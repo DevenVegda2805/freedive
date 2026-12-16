@@ -10,11 +10,6 @@ import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
 import android.text.Spanned
-import android.text.style.CharacterStyle
-import android.text.style.ReplacementSpan
-import android.text.style.StrikethroughSpan
-import android.text.style.SubscriptSpan
-import android.text.style.SuperscriptSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -25,14 +20,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import kotlin.math.roundToInt
-
-// Flattening a styled exponent can turn 10⁻² into subtraction.
-private fun Spanned.hasAmbiguousFormatting(): Boolean =
-    getSpans(0, length, CharacterStyle::class.java).any {
-        val style = it.underlying
-        style is SuperscriptSpan || style is SubscriptSpan ||
-            style is StrikethroughSpan || style is ReplacementSpan
-    }
 
 internal fun selectionAnswer(request: Intent): String? {
     if (request.action != Intent.ACTION_PROCESS_TEXT || request.type != "text/plain" ||

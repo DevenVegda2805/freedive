@@ -1,7 +1,21 @@
 package dev.freedive
 
+import android.text.Spanned
+import android.text.style.CharacterStyle
+import android.text.style.ReplacementSpan
+import android.text.style.StrikethroughSpan
+import android.text.style.SubscriptSpan
+import android.text.style.SuperscriptSpan
 import android.view.KeyEvent
 import android.widget.EditText
+
+// Flattening a styled exponent can turn 10⁻² into subtraction.
+internal fun Spanned.hasAmbiguousFormatting(): Boolean =
+    getSpans(0, length, CharacterStyle::class.java).any {
+        val style = it.underlying
+        style is SuperscriptSpan || style is SubscriptSpan ||
+            style is StrikethroughSpan || style is ReplacementSpan
+    }
 
 internal fun EditText.onEditorSubmit(expectedAction: Int, submit: () -> Unit) {
     setOnEditorActionListener { _, action, key ->

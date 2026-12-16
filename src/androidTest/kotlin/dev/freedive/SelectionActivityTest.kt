@@ -21,6 +21,7 @@ import android.text.style.SuperscriptSpan
 import android.text.style.URLSpan
 import android.view.View
 import android.view.WindowManager
+import android.widget.EditText
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.intent.IntentCallback
@@ -134,6 +135,32 @@ class SelectionActivityTest {
             setSpan(SuperscriptSpan(), 2, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         checkDialog(selection(exponent).putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true), null)
+    }
+
+    @Test fun pastingAnExponentIntoTheCommandFieldCannotChangeItsMeaning() {
+        val host = instrumentation.startActivitySync(Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        try {
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                val field = host.findViewById<EditText>(R.id.command)
+                field.setText(SpannableString("10−2").apply {
+                    setSpan(SuperscriptSpan(), 2, 4, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                })
+                assertTrue(field.text.getSpans(0, 4, SuperscriptSpan::class.java).isNotEmpty())
+                host.findViewById<View>(R.id.preview).performClick()
+                assertEquals(host.getString(R.string.no_match),
+                    host.findViewById<TextView>(R.id.status).text.toString())
+                assertFalse(host.findViewById<View>(R.id.confirm).isEnabled)
+                field.setText(SpannableString("12 + 8").apply {
+                    setSpan(StyleSpan(Typeface.BOLD), 0, 2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                })
+                host.findViewById<View>(R.id.preview).performClick()
+                assertEquals("12 + 8 = 20", host.findViewById<TextView>(R.id.status).text.toString())
+            }
+        } finally {
+            instrumentation.runOnMainSync { host.finishAndRemoveTask() }
+        }
     }
 
     @Test fun superscriptDigitDoesNotChangeTheSelectedQuantity() {

@@ -275,6 +275,7 @@ open class MainActivity : Activity() {
         // On Android 8, clearFocus can immediately focus the editor again.
         if (field.hasFocus() && !home.preview.requestFocus()) home.surface.requestFocus()
         home.root.scrollTo(0, 0)
+        if (field.text.hasAmbiguousFormatting()) return clearPreview(R.string.no_match)
         val command = field.text.toString()
         if (isAppRequest(command)) return previewApp(command, selected)
         val action = session.preview(command, screen)
@@ -391,6 +392,7 @@ open class MainActivity : Activity() {
     }
 
     private fun dispatch() {
+        if (home.input.text.hasAmbiguousFormatting()) return clearPreview(R.string.preview_expired)
         clearPendingControls()
         home.ready(false)
         when (val action = session.confirm(home.input.text.toString(), screen)) {

@@ -179,7 +179,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
                 submit()
             }
             approve.setOnClickListener {
-                if (!current) closeGuide()
+                if (!current || input.text.hasAmbiguousFormatting()) closeGuide()
                 else if (mode == Mode.PREVIEW) playlist.confirm(input.text.toString())
             }
             edit.setOnClickListener {
@@ -261,7 +261,10 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
 
     private fun showTargets(labels: List<Target>) {
         targets = labels
-        if (targets.isEmpty()) {
+        if (panel.mode == Mode.ANSWER) {
+            // A local answer does not depend on the host's labels.
+            show(Mode.ANSWER)
+        } else if (targets.isEmpty()) {
             resetAction()
             panel.status.setText(R.string.guide_empty)
         } else {
@@ -272,6 +275,10 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
 
     private fun showPrompt() {
         val text = panel.input.text
+        if (text.hasAmbiguousFormatting()) {
+            hint = null
+            return panel.status.setText(R.string.guide_help)
+        }
         val draft = guideCommand(text)
         val review = when (draft) {
             is Command.Timer -> ui.getString(R.string.guide_review_timer, durationLabel(draft.seconds))
@@ -309,7 +316,8 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             // Android 12 lacks onInvisible. Even labels without actions belong to the source.
             if (source == activityId) closeGuide()
         } else if (targets.any { it.playlist?.activity == activityId }) {
-            showProgress(R.string.playlist_changed, PlaylistAction.Stage.FINISHED)
+            if (panel.mode == Mode.ANSWER) showTargets(emptyList())
+            else showProgress(R.string.playlist_changed, PlaylistAction.Stage.FINISHED)
         }
     }
 
@@ -376,6 +384,11 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
 
     private fun submit() {
         if (!current) return closeGuide()
+        if (panel.input.text.hasAmbiguousFormatting()) {
+            hint = null
+            resetAction()
+            return panel.status.setText(R.string.guide_help)
+        }
         val input = panel.input.text.toString()
         val command = guideCommand(input)
         if (command == Command.Stop) return closeGuide()
@@ -387,6 +400,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         if (command == null) offlineAnswer(ui, input)?.let { answer ->
             keyboard.hideSoftInputFromWindow(panel.input.windowToken, 0)
             panel.input.clearFocus()
+            show(Mode.ANSWER)
             return panel.showAnswer(answer)
         }
         if (command is Command.Timer) return review(DestinationReview.intent(context, command))

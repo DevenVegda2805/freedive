@@ -251,7 +251,7 @@ internal class CommandDialogs(
                 if (zh) "倒计时$value" + listOf("秒", "分钟", "小时")[unit]
                 else "Set a timer for $value " + listOf("seconds", "minutes", "hours")[unit]
             } else if (zh) "在地图上搜索$value" else "Search maps for $value"
-            val parsed = parseCommand(text)
+            val parsed = if (input.text.hasAmbiguousFormatting()) null else parseCommand(text)
             val valid = if (timer) parsed is Command.Timer else
                 parsed is Command.Launch && (parsed.destination as? MapSearch)?.place == value
             if (valid) {

@@ -28,7 +28,7 @@ import android.widget.TextView
 import kotlin.math.roundToInt
 
 internal class GuidePanel(private val context: Context) {
-    enum class Mode { ASK, SHORTCUT, LABELS, HINT, CHECKING, PREVIEW, DONE }
+    enum class Mode { ASK, ANSWER, SHORTCUT, LABELS, HINT, CHECKING, PREVIEW, DONE }
 
     private val mint = Color.rgb(119, 235, 208)
     private val ink = Color.rgb(6, 22, 32)

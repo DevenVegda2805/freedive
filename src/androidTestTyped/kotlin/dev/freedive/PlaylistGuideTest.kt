@@ -133,6 +133,23 @@ class PlaylistGuideTest {
         assertFalse(device.hasObject(detail))
     }
 
+    @SdkSuppress(minSdkVersion = 32)
+    @Test fun replacementAfterEditingRevokesOnlyTheScreenTargets() {
+        visible(By.text("Replace in 15s")).click()
+        preview()
+        visible(field).text = "5 miles to km"
+        visible(By.pkg(assistant).text("Find")).click()
+        val result = By.pkg(assistant).text("5 mi = 8.04672 km")
+        visible(result)
+        assertFalse(device.hasObject(approve))
+        assertTrue(device.wait(Until.gone(By.pkg(assistant).text("Labels")), 18000))
+        assertTrue(device.hasObject(result))
+        assertFalse(device.hasObject(approve))
+        stop()
+        visible(By.textStartsWith("New mix"))
+        assertFalse(device.hasObject(detail))
+    }
+
     @Test fun opensOnePlaylistAfterApproval() {
         preview()
         visible(approve).click()
