@@ -11,7 +11,7 @@ Freedive is an open-source Android agent for controlling your phone in natural l
 | Typed · Android 8+ | No requested permissions. Find a demo row or preview “打开相机” to open the camera. |
 | Assistant · Android 12+ | Use on-device speech if available. Optionally select Freedive as the digital assistant and ask “Where is Display?” over Android Settings. |
 
-The cross-app guide highlights labels in one snapshot. It cannot tap a third-party app or execute a multi-step plan. See [build and device instructions](https://github.com/LarryWg/freedive/blob/feat/guide-and-voice/ANDROID.md) for limitations. Check PR status before assuming a feature is on main.
+The cross-app guide highlights labels in one snapshot. It cannot tap a third-party app or execute a multi-step plan. See [build and device instructions](ANDROID.md) for limitations. Check PR status before assuming a feature is on main.
 
 ## Why start here?
 
@@ -24,7 +24,6 @@ The cross-app guide highlights labels in one snapshot. It cannot tap a third-par
 | To… | Start with |
 | --- | --- |
 | Build the first release or pick up a task | [Milestones and acceptance tests](ROADMAP.md) |
-| Transfer the whole project to a new agent | [Engineering handoff](AGENT_HANDOFF.md) |
 | Coordinate agents and understand the execution contract | [Project memory](AGENTS.md) |
 | Compare Freefall, Android agents, runtimes and benchmarks | [Research notes](RESEARCH.md) |
 | Open a focused PR | [Contributing](CONTRIBUTING.md) |
