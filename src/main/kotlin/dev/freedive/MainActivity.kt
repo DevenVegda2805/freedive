@@ -108,7 +108,8 @@ class MainActivity : Activity() {
                 clearPreview(R.string.changed)
             }
             choose?.setOnClickListener { chooseAssistant() }
-            setContentView(root)
+            keepStopVisible { hasPendingRequest() || countdown != null }
+            setContentView(surface)
         }
         if (state == null) openEntry(intent)
     }
@@ -269,6 +270,8 @@ class MainActivity : Activity() {
                 field.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true)) {
             getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0)
         }
+        // A focused editor scrolls itself back into view when the Stop bar appears.
+        if (field.hasFocus() && !home.preview.requestFocus()) field.clearFocus()
         home.root.scrollTo(0, 0)
         val command = field.text.toString()
         if (isAppRequest(command)) return previewApp(command, selected)
