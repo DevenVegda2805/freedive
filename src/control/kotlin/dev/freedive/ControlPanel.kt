@@ -76,6 +76,8 @@ internal class ControlPanel(private val service: ControlService, private val man
     private var writing = false
     private var active = false
     private var editing = false
+    var inspection: ControlScreen? = null
+        private set
     var clicking = false
     private var ready = false
     private val expire = Runnable { service.showHandle() }
@@ -261,24 +263,44 @@ internal class ControlPanel(private val service: ControlService, private val man
         done(service.getString(R.string.screen_help), false)
     }
 
-    fun changed(screen: ControlScreen) {
+    fun changed(screen: ControlScreen, clearNumber: Boolean = false) {
+        if (clearNumber) {
+            writing = true
+            input.text.clear()
+            writing = false
+        }
         app.text = service.getString(R.string.screen_header, screen.packageName,
-            screen.targets.count { it.available && it.label.isNotBlank() })
+            screen.numberedTargets.size)
         labels.text = ""
         showList(false)
     }
 
     private fun showList(show: Boolean) {
+        if (!show) inspection = null
         labels.visibility = if (show) View.VISIBLE else View.GONE
         inspect.setText(if (show) R.string.screen_hide_labels else R.string.screen_labels)
     }
 
     fun showLabels(screen: ControlScreen) {
-        val names = if (share.isChecked) screen.shareableLabels()
-            else screen.targets.filter { it.available && it.label.isNotBlank() }.map { it.label }
-        labels.text = if (names.isEmpty()) service.getString(R.string.screen_empty)
+        inspection = screen.takeUnless { share.isChecked }
+        labels.text = if (share.isChecked) {
+            val names = screen.shareableLabels()
+            if (names.isEmpty()) service.getString(R.string.screen_empty)
             else service.getString(R.string.screen_names, names.joinToString(" · "))
-        done(service.getString(R.string.screen_help), false)
+        } else {
+            screen.numberedTargets.mapIndexed { index, target ->
+                val role = when {
+                    target.editor -> R.string.screen_role_field
+                    target.checked != null -> R.string.screen_role_toggle
+                    target.clickable -> R.string.screen_role_button
+                    target.longClickable -> R.string.screen_role_hold
+                    target.scrollable -> R.string.screen_role_scroll
+                    else -> R.string.screen_role_text
+                }
+                service.getString(R.string.screen_entry, (index + 1).toString(), service.getString(role), target.label)
+            }.joinToString("\n").ifEmpty { service.getString(R.string.screen_no_labels) }
+        }
+        done(service.getString(if (share.isChecked) R.string.screen_help else R.string.screen_number_help), false)
         showList(true)
     }
 
@@ -337,6 +359,11 @@ internal class ControlPanel(private val service: ControlService, private val man
     fun describe(step: ControlStep, screen: ControlScreen): String = with(service) {
         when (step) {
             is Tap -> getString(if (step.hold) R.string.step_hold else R.string.step_tap, step.label)
+            is Numbered -> {
+                val label = screen.resolve(step)?.label.orEmpty()
+                val action = getString(if (step.point) R.string.step_point else R.string.step_tap, label)
+                getString(R.string.screen_target, action, "#${step.number}")
+            }
             is TapAt -> {
                 val description = getString(R.string.step_xy, step.x, step.y)
                 val label = screen.resolve(step)?.label

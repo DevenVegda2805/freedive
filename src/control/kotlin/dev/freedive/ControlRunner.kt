@@ -64,7 +64,10 @@ internal class ControlRunner(private val service: ControlService, private val pa
     fun run(text: String, quick: Boolean, model: ModelSession?, share: Boolean) {
         val before = origin ?: return fail(R.string.screen_unavailable, true)
         cancel()
-        val steps = controlSteps(text)
+        val steps = controlSteps(text, panel.inspection)
+        if (steps?.singleOrNull() is Numbered && (model != null || panel.inspection !== before)) {
+            return fail(R.string.screen_inspect_first)
+        }
         if (steps?.singleOrNull() == Stop) {
             service.showHandle()
             return
@@ -152,19 +155,20 @@ internal class ControlRunner(private val service: ControlService, private val pa
     private fun act(screen: ControlScreen, plan: ControlPlan, position: String) {
         if (!plan.valid(elapsedRealtime())) return fail(R.string.preview_expired, true)
         val step = plan.current
+        if (step.isPoint) {
+            val target = screen.resolve(step) ?: return fail(R.string.screen_missing)
+            finish(service.getString(R.string.screen_marked, target.label))
+            panel.mark(target)
+            return
+        }
         when (step) {
             Inspect -> inspect()
             Stop -> service.showHandle()
-            is Point -> {
-                val target = screen.resolve(step) ?: return fail(R.string.screen_missing)
-                finish(service.getString(R.string.screen_marked, target.label))
-                panel.mark(target)
-            }
             is WaitFor -> observe(screen, plan, step, position)
             is Open, Back, Home, Recents -> navigate(step)
             else -> {
                 panel.working(position)
-                panel.clicking = step is Tap || step is TapAt
+                panel.clicking = step is Tap || step is TapAt || step is Numbered
                 val job = generation
                 read({
                     tree.perform(screen, step, plan.entries) { job == generation && plan.valid(elapsedRealtime()) }
@@ -188,7 +192,7 @@ internal class ControlRunner(private val service: ControlService, private val pa
                     return@read
                 }
                 origin = current
-                panel.changed(current)
+                panel.changed(current, clearNumber = step is Numbered)
                 if (plan.last) {
                     val message = if (step is Type) R.string.screen_verified else R.string.screen_finished
                     finish(service.getString(message, plan.position + 1, plan.steps.size))

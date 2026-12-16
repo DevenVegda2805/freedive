@@ -118,6 +118,29 @@ class ControlDemoTest {
         assertFalse(device.hasObject(By.pkg(playlist).text("4:08")))
     }
 
+    @Test fun numberedSearchRequiresInspectionAndReviewAndExpiresOnChange() {
+        enter("Tap #1")
+        visible(view("screen_progress").textStartsWith("Numbers work only locally"))
+        assertFalse(device.hasObject(view("screen_approve")))
+        tap("screen_inspect")
+        val list = visible(view("screen_readout")).text.orEmpty()
+        val number = checkNotNull(Regex("""#([0-9]+) Button · Search""").find(list)).groupValues[1]
+        enter("Point to #$number")
+        visible(view("screen_progress").textStartsWith("Marked"))
+        assertFalse(device.hasObject(song()))
+        enter("Tap number $number")
+        visible(view("screen_approve"))
+        assertTrue(status().orEmpty().contains("Search” · #$number"))
+        assertFalse(device.hasObject(song()))
+        tap("screen_approve")
+        visible(song())
+        visible(view("screen_progress").textStartsWith("1 of 1"))
+        assertFalse(visible(view("screen_text")).text == "Tap number $number")
+        enter("Tap #$number")
+        visible(view("screen_progress").textStartsWith("Numbers work only locally"))
+        assertFalse(device.hasObject(view("screen_approve")))
+    }
+
     @Test fun editingTheVerifiedFieldCancelsTheNextStep() {
         tap("screen_quick")
         enter("Tap Search then type “Sea Glass” into “Song” then tap Find")

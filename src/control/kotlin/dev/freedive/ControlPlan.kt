@@ -27,7 +27,7 @@ internal fun ControlScreen.decision(step: ControlStep, model: Boolean, quick: Bo
         else -> Unit
     }
     val target = resolve(step) ?: return Decision.MISSING
-    if (step is ControlStep.Point) return if (model) Decision.REVIEW else Decision.DIRECT
+    if (step.isPoint) return if (model) Decision.REVIEW else Decision.DIRECT
     val targetDecision = if (target.checked != null || target.caption != null) Decision.REVIEW else allow
     if (step is ControlStep.Scroll) return targetDecision
     if (privateControl(target.label) || consequential.containsMatchIn(target.label)) return Decision.MANUAL

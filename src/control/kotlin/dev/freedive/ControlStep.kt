@@ -10,6 +10,7 @@ internal enum class ScrollDirection { UP, DOWN, LEFT, RIGHT }
 internal sealed interface ControlStep {
     data class Tap(val label: String, val hold: Boolean = false) : ControlStep
     data class TapAt(val x: Int, val y: Int) : ControlStep
+    data class Numbered(val number: Int, val point: Boolean, val inspection: ControlScreen?) : ControlStep
     data class Type(val label: String, val text: String) : ControlStep
     data class Scroll(val direction: ScrollDirection) : ControlStep
     data class Point(val label: String) : ControlStep
@@ -22,11 +23,14 @@ internal sealed interface ControlStep {
     data object Stop : ControlStep
 }
 
+internal val ControlStep.isPoint get() = this is ControlStep.Point || this is ControlStep.Numbered && point
+
 // An observation can finish a local plan but cannot trigger another step.
 internal fun List<ControlStep>.validSequence(model: Boolean): Boolean =
     size in 1..MAX_STEPS && indices.all { index ->
         when (val step = get(index)) {
             is ControlStep.WaitFor -> !model && index == lastIndex && controlLabel(step.label) == step.label
+            is ControlStep.Numbered -> !model && size == 1
             is ControlStep.Tap, is ControlStep.Type, is ControlStep.Scroll, is ControlStep.TapAt -> true
             else -> size == 1
         }

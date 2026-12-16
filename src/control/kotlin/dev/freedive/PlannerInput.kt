@@ -28,7 +28,9 @@ private val namedNavigation = Regex(
 
 internal fun ParsedRequest.canShare(withLabels: Boolean): Boolean {
     val normalized = spaces.replace(Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase().trim(), " ")
-    if (privateControl(normalized) || privateData.containsMatchIn(normalized)) return false
+    if (privateControl(normalized) || privateData.containsMatchIn(normalized) || mentionsNumberedTarget(normalized)) {
+        return false
+    }
     // Quoted field values are data. Still check their privacy before removing them.
     val instruction = if (withLabels) quoted.replace(normalized, " ") else normalized
     if (instruction.none(Char::isLetter) || mixedWord.containsMatchIn(instruction) ||
@@ -55,7 +57,7 @@ private fun ControlStep.matches(step: ControlStep): Boolean = when {
 internal fun PlannerResult.checkedFor(goal: String, labels: List<String>): PlannerResult {
     if (error != null || steps.isEmpty()) return this
     val invalid = PlannerResult(error = PlannerError.INVALID_REPLY, usage = usage)
-    if (steps.any { it is WaitFor }) return invalid
+    if (steps.any { it is WaitFor || it is Numbered }) return invalid
     if (labels.isEmpty() && steps.singleOrNull() !is Open) return invalid
     val expected = controlSteps(goal) ?: suggestCommand(goal) { label ->
         labels.any { it.equals(label, true) }

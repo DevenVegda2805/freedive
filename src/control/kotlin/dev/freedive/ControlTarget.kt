@@ -39,6 +39,8 @@ internal data class ControlScreen(
     val windowId: Int,
     val targets: List<ControlTarget>
 ) {
+    val numberedTargets get() = targets.filter { it.available && it.label.isNotBlank() }
+
     private fun named(label: String, fieldsOnly: Boolean = false): ControlTarget? {
         if (label.isBlank() || label.length > MAX_LABEL) return null
         val key = label.lowercase()
@@ -48,6 +50,11 @@ internal data class ControlScreen(
     }
 
     fun resolve(step: ControlStep): ControlTarget? = when (step) {
+        is ControlStep.Numbered -> if (step.inspection !== this) null else {
+            numberedTargets.getOrNull(step.number - 1)?.takeIf {
+                (step.point || it.clickable) && controlLabel(it.label) == it.label
+            }
+        }
         is ControlStep.Point -> named(step.label)
         is ControlStep.Tap -> named(step.label)?.takeIf {
             if (step.hold) it.longClickable else it.clickable
