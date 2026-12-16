@@ -6,6 +6,32 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SuggestionsTest {
+    @Test fun onlyAnAbsentOpenLabelCanYieldANavigationSuggestion() {
+        for ((request, destination) in listOf(
+            "Open the sound settings for me." to Destination.SOUND,
+            "Open my calendar for me" to Destination.CALENDAR,
+            "打开手机相册。" to Destination.GALLERY
+        )) {
+            val label = (parseCommand(request) as Command.Open).name
+            assertNull(request, suggestCommand(request))
+            assertNull(request, suggestCommand(request) { it == label })
+            assertEquals(request, "Open ${destination.title}", suggestCommand(request) { false })
+            for (items in listOf(
+                listOf(Item(1, label, false)), listOf(Item(1, label), Item(2, label))
+            )) {
+                val screen = Screen(1, items)
+                val session = Session { 0 }
+                assertNull(session.preview(request, screen))
+                assertNull(suggestCommand(request) { name -> screen.visible.any { it.label == name } })
+                assertNull(session.confirm(request, screen))
+            }
+        }
+        for (request in listOf(
+            "Open Tide", "Open Sam’s Camera", "Open the camera and calendar", "Open it",
+            "Show me sound settings", "Launch app Calendar", "Stop", "请打开相册然后打开地图"
+        )) assertNull(request, suggestCommand(request) { false })
+    }
+
     @Test fun suggestionsAreCanonicalAndCannotReplaceAnExactCommand() {
         for (request in listOf("Take me to the camera", "带我去相机")) {
             val suggestion = suggestCommand(request)
@@ -125,6 +151,11 @@ class SuggestionsTest {
             val exact = parseCommand(request)
             val suggestion = suggestCommand(request)
             if (exact != null || target == null) assertNull(id, suggestion)
+            if (exact is Command.Open) {
+                suggestCommand(request) { false }?.let {
+                    assertEquals(id, "Open ${requireNotNull(target).title}", it)
+                }
+            }
             when {
                 exact is Command.Launch -> {
                     assertEquals(id, target, exact.destination)

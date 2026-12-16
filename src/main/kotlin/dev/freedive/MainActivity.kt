@@ -309,6 +309,10 @@ open class MainActivity : Activity() {
                 val parsed = request.command
                 if (parsed == Command.Stop) return stop(R.string.stopped)
                 if (parsed is Command.Open && command.none { it.isISOControl() }) {
+                    val suggested = request.suggestCommand { label ->
+                        screen.visible.any { it.label.equals(demoLabel(label), true) }
+                    }
+                    if (suggested != null) return showSuggestion(suggested)
                     val app = lookupSuggestion(parsed)
                     if (app != null && screen.visible.none { it.label.equals(app, true) }) {
                         return offerPreview(getString(R.string.launch_app, app),

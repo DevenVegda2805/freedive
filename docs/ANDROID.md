@@ -170,7 +170,7 @@ Android shares the selected text with Freedive when you choose the action. The a
 
 ## Offline suggestions
 
-Try **Take me to the camera** or **带我去相机**. If there is one supported suggestion, tap it to see a new preview. Only Confirm can hand off to Android. Editing, leaving the app or tapping Stop clears the suggestion. Try **Take me to camera and settings** to see a refusal.
+Try **Take me to the camera** or **带我去相机**. If there is one supported suggestion, tap it to see a new preview. For **Open the sound settings for me** or **打开手机相册**, an exact label in the current list takes priority. If no such label exists, Freedive can suggest the named Android destination before offering an app lookup. Only Confirm can hand off to Android. Editing, leaving the app or tapping Stop clears the suggestion. Try **Take me to camera and settings** to see a refusal.
 
 With Assist on a readable screen, type the same request and tap **Find**, or speak it. Check “Did you mean…?” before tapping **Preview**. The separate Freedive screen still needs **Confirm**. **Labels** only searches the current screen and never offers commands.
 
