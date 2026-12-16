@@ -221,7 +221,7 @@ class CommandToolsTest {
                 command.setText(text)
                 tap(R.id.preview)
                 assertFalse(text, confirm.isEnabled)
-                status(R.string.no_match)
+                status(R.string.place_error)
             }
         }
     }

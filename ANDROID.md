@@ -51,7 +51,7 @@ Choose **Browse commands** to search in either language. A result fills in an ed
 | Calendar | Open calendar on 2027-05-18 | 打开日历 2027-05-18 | Show the chosen day in the calendar. No event is created. |
 | Settings | Open storage settings | 打开存储设置 | Open Android storage settings. No files are modified. |
 
-Search for one place at a time. Omit alternative places, exclusions and follow-up instructions. Check the complete query before sharing it with a map app.
+Search for one place at a time. For example, `在地图上搜索北京颐和园东门` keeps the full landmark name. `在地图上搜索颐和园和雍和宫` asks you to choose one. Matching uses a small set of language rules, so an unfamiliar name may need a street address instead. Check the complete query before sharing it with a map app.
 
 Timers accept a positive whole number of seconds, minutes or hours, up to 24 hours. If an active timer ends or is paused while replacing it, preview again. Calendar dates must exist. Map searches accept one plain place name. To test refusal, try `Search maps for Tide then open camera`.
 

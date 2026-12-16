@@ -24,7 +24,7 @@
     <string name="pause">Pause</string>
     <string name="resume">Resume</string>
     <string name="place">Place or landmark</string>
-    <string name="place_error">Enter one place using letters, numbers or spaces.</string>
+    <string name="place_error">Enter one place. Try a landmark name or a street address using letters, numbers and spaces.</string>
     <string name="map_question">Search for “%1$s”? The map app will receive this text and may go online.</string>
     <string name="calendar_question">Open %1$s in your calendar?</string>
 </resources>
