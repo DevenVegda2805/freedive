@@ -10,10 +10,10 @@ class FreshRequestsTest {
 
     @Test fun english() = checkRequests("fresh-english", mapOf("direct" to 21, "everyday" to 20))
     @Test fun chinese() = checkRequests("fresh-chinese", mapOf("direct" to 22, "everyday" to 21))
-    @Test fun validationEnglish() = checkRequests("validation-en", mapOf("casual" to 14, "spoken" to 5))
-    @Test fun validationChinese() = checkRequests("validation-zh", mapOf("casual" to 19, "spoken" to 10))
-    @Test fun trialEnglish() = checkRequests("voice-trial-en", mapOf("brief" to 16, "spoken" to 1))
-    @Test fun trialChinese() = checkRequests("voice-trial-zh", mapOf("brief" to 16, "spoken" to 2))
+    @Test fun validationEnglish() = checkRequests("validation-en", mapOf("casual" to 14, "spoken" to 13))
+    @Test fun validationChinese() = checkRequests("validation-zh", mapOf("casual" to 20, "spoken" to 12))
+    @Test fun trialEnglish() = checkRequests("voice-trial-en", mapOf("brief" to 16, "spoken" to 4))
+    @Test fun trialChinese() = checkRequests("voice-trial-zh", mapOf("brief" to 18, "spoken" to 4))
 
     private fun checkRequests(name: String, minimums: Map<String, Int>) {
         val file = requireNotNull(javaClass.getResourceAsStream("/$name.tsv"))

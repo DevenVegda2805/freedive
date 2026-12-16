@@ -15,7 +15,7 @@ On `868a176` the parser and fallback found **28 of 88** requested destinations. 
 
 Four direct requests match one of the earlier 290 examples after Unicode NFKC normalization, case folding and removing non-alphanumeric characters. All four were correct (`fresh-en-001`, `fresh-zh-009`, `fresh-zh-013`, `fresh-zh-025`). Excluding them leaves **24/84** correct and all **88/88** refusals. Wording can still resemble training examples.
 
-Direct requests can miss when a literal label takes priority. For example, “Open my alarms” asks to open a label called “my alarms”. More conversational requests often describe a menu without using its exact name. “Show me” still asks for a label. A label or a suggestion to look up an installed app earns no destination credit.
+Direct requests can miss when a literal label takes priority. For example, the first build treated “Open my alarms” as a label called “my alarms”. More conversational requests often describe a menu without using its exact name. “Show me” still asks for a label. A label or a suggestion to look up an installed app earns no destination credit.
 
 ## After updating the grammar
 
@@ -54,20 +54,25 @@ We shared the weak conversational score with two other agents and asked them to 
 
 A separate agent wrote 176 [English](../src/test/resources/voice-trial-en.tsv) and [Simplified Chinese](../src/test/resources/voice-trial-zh.tsv) requests without seeing the repository or earlier examples. We froze the files before scoring. Each language has one short request and one conversational request per destination. The other 44 rows per language cover no intent or unsupported actions. All inputs are synthetic text.
 
-On `d2a1ee4`, the combined parser and suggestions found **35/88** destinations. It made no wrong destination proposals. All 88 negatives produced no command, lookup or suggestion.
+Two other agents worked on how people describe Settings pages in English and Mandarin. They could read the language code and its tests. They had no access to the new sample or its scores. We froze both changes before their first run against these files.
 
-| Requests | English | Chinese |
+| Requests | Before at `d2a1ee4` | After at `6e63f2f` |
 | --- | ---: | ---: |
-| Short | 16/22 | 16/22 |
-| Conversational | 1/22 | 2/22 |
-| No intent declined | 22/22 | 22/22 |
-| Unsupported requests declined | 22/22 | 22/22 |
+| English short | 16/22 | 16/22 |
+| English conversational | 1/22 | 4/22 |
+| Chinese short | 16/22 | 18/22 |
+| Chinese conversational | 2/22 | 4/22 |
+| Correct destinations | 35/88 | 42/88 |
+| No intent declined | 44/44 | 44/44 |
+| Unsupported requests declined | 44/44 | 44/44 |
 
-Against the earlier 642 rows, the same normalization found seven repeated positives, six correct, and two repeated negatives. Removing all nine gives **29/81** destinations and **86/86** negatives declined. The sample is synthetic and intentionally balanced. It cannot predict the mix of requests on a phone.
+No wrong destinations were proposed. All 88 negatives produced no command, lookup or suggestion on either build. The same normalization found seven positives from the earlier 642 rows, six correct on both builds, and two repeated negatives. Removing all nine gives **29/81** before and **36/81** after, with **86/86** negatives declined. This balanced sample cannot predict the mix of requests on a phone.
+
+Only **8/44** conversational requests worked on this new sample. On the two earlier samples the same build reached 84/88 and 59/88. Those are regression scores on familiar inputs. The test now checks all three sets. Use new examples for the next independent comparison.
 
 ## Reproduce
 
-The [test](../src/test/kotlin/dev/freedive/FreshRequestsTest.kt) runs the real parser, checks each canonical suggestion by parsing it again and rejects wrong destinations. For negatives it also checks for other parsed commands and explicit app requests. Use revision `c35db76` to reproduce the first pass.
+The [test](../src/test/kotlin/dev/freedive/FreshRequestsTest.kt) runs the real parser, checks each canonical suggestion by parsing it again and rejects wrong destinations. For negatives it also checks for other parsed commands and explicit app requests. Use revision `c35db76` to reproduce the first pass on the first sample. For the third sample use `d0082fc` (the fixtures on top of `d2a1ee4`) and `6e63f2f`.
 
 ```sh
 ./gradlew --max-workers 1 testTypedDebugUnitTest --tests dev.freedive.FreshRequestsTest --info

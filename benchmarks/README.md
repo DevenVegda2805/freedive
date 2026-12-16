@@ -6,7 +6,7 @@ The rule parser keeps priority. When it returns no command, [the fallback](../sr
 
 A [separate bilingual check](FRESH.md) found a much larger gap on conversational wording. Only 2 of 44 everyday requests reached the right destination proposal on the first run.
 
-The updated grammar reached 41 of those 44 familiar requests. A [second independent sample](FRESH.md#second-independent-sample) improved from 19/88 to 36/88 overall, including 6/44 conversational requests. All figures measure typed text.
+The updated grammar reached 41 of those 44 familiar requests. A [second independent sample](FRESH.md#second-independent-sample) improved from 19/88 to 36/88 overall on the initial comparison. After further tuning it reached 59/88. On a [third sample](FRESH.md#third-independent-sample) the latest build found 42/88 destinations, including only 8/44 conversational requests. All figures measure typed text.
 
 Try `Get me into my Bluetooth preferences` or `带我进入蓝牙偏好设置`. Both suggest Bluetooth settings. The same navigation phrases work with all 22 destination names. A settings request needs a recognized topic. For example, `Go to sound options` now suggests Sound settings because it names the same page as `Go to audio options`. The original lookup inherited the ranker's refusal of that wording. `Go to camera settings` still gets no suggestion.
 
