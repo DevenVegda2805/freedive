@@ -3,6 +3,7 @@ package dev.freedive
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
@@ -114,6 +115,10 @@ internal class HomeScreen(
         })
     }
 
+    val surface = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        setBackgroundColor(ink)
+    }
     val root = ScrollView(context)
     val input = EditText(context).apply {
         id = R.id.command
@@ -145,13 +150,19 @@ internal class HomeScreen(
         .apply { id = R.id.preview }
     val confirm = button(R.string.confirm)
         .apply { id = R.id.confirm }
-    val stop = button(R.string.stop, Color.rgb(66, 38, 48), Color.rgb(255, 178, 179))
-        .apply { id = R.id.stop }
+    private fun stopButton() = button(R.string.stop, Color.rgb(66, 38, 48), Color.rgb(255, 178, 179))
+    val stop = stopButton().apply { id = R.id.stop }
+    private val pinnedStop = stopButton().apply {
+        id = R.id.pinned_stop
+        visibility = View.GONE
+        setOnClickListener { stop.performClick() }
+    }
     val change = button(R.string.change_list, ink, mint)
     val speak = if (assistant) button(R.string.speak, panel, mint).apply { id = R.id.speak } else null
     val language = if (assistant) button(R.string.voice_language, panel, mint).apply { id = R.id.language } else null
     val choose = if (assistant) button(R.string.choose_assistant, panel, mint) else null
     val catalog = button(R.string.catalog, panel, mint).apply { id = R.id.catalog }
+    val apps = button(R.string.apps, panel, mint).apply { id = R.id.apps }
     val timer = button(R.string.timer).apply { id = R.id.timer }
     val map = button(R.string.map).apply { id = R.id.map }
     val day = button(R.string.day).apply { id = R.id.day }
@@ -174,9 +185,13 @@ internal class HomeScreen(
     private val cards = items.associateWith(::card)
 
     init {
-        root.setBackgroundColor(ink)
+        surface.addView(root, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        surface.addView(pinnedStop, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+            val margin = dp(maxOf(20, (config.screenWidthDp - 500) / 2))
+            setMargins(margin, dp(5), margin, dp(9))
+        })
         if (Build.VERSION.SDK_INT >= 30) {
-            root.setOnApplyWindowInsetsListener { view, insets ->
+            surface.setOnApplyWindowInsetsListener { view, insets ->
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or
                     WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
                 view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
@@ -227,7 +242,10 @@ internal class HomeScreen(
                 cell(map, 1.2f)
                 cell(day, 1.2f)
             }
-            line(catalog, 8)
+            with(row(8)) {
+                cell(catalog, 1.5f)
+                cell(apps)
+            }
             if (language != null) line(language, 8)
         }
         with(demo) {
@@ -258,6 +276,18 @@ internal class HomeScreen(
             demo.line(choose, 12)
         }
         ready(false)
+    }
+
+    fun keepStopVisible(needed: () -> Boolean) {
+        val row = stop.parent as View
+        val visible = Rect()
+        surface.viewTreeObserver.addOnPreDrawListener {
+            val pinned = needed() && (!row.getLocalVisibleRect(visible) || visible.height() < row.height)
+            if (pinned == (pinnedStop.visibility == View.VISIBLE)) return@addOnPreDrawListener true
+            pinnedStop.visibility = if (pinned) View.VISIBLE else View.GONE
+            stop.visibility = if (pinned) View.INVISIBLE else View.VISIBLE
+            false
+        }
     }
 
     fun ready(value: Boolean) {

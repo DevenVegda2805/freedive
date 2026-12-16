@@ -54,6 +54,10 @@ internal class CommandDialogs(
         current = null
     }
 
+    fun apps(entries: List<LaunchableApp>, selected: (LaunchableApp) -> Unit) {
+        show(appPicker(activity, entries, selected))
+    }
+
     private fun show(dialog: Dialog) {
         dismiss()
         current = dialog

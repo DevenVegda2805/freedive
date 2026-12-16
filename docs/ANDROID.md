@@ -49,7 +49,7 @@ shasum -a 256 Freedive-Assist.apk Freedive.apk Playlists.apk > SHA256SUMS
 
 - Tap **Where is Tide?** to highlight the row. **Open it** creates a fresh preview. Confirm once and check for *High water at noon*. Try **珊瑚礁在哪里？** and **打开它**.
 - Try **Please open Tide**, **Can you open Wi-Fi settings?** or **请打开珊瑚礁**. Each still requires Confirm. Try **请问潮汐在哪里？** for guidance only. Only the demo translates its two item names.
-- Preview **Open Reef**, then press **Stop**. Repeat with **Change list**, editing, rotating and leaving the app. Each must disable Confirm. With two Tide items, guidance must refuse the ambiguity.
+- Preview **Open Reef** and scroll to the bottom of a short screen. **Stop** stays available during a preview or active countdown. Press it to cancel. Repeat the preview with **Change list**, editing, rotating and leaving the app. Each must disable Confirm. With two Tide items, guidance must refuse the ambiguity.
 - Try **Open Wi-Fi settings**, **打开相机** or **Open calculator**. Confirm to hand off. Other destinations include Bluetooth, display, sound, battery saver, Android settings, browser, maps and alarms. Availability depends on installed handlers. A handoff cannot prove a downstream change.
 - Try **delete Tide**, **open Ti** and **do not open Reef**. No action should be available.
 
@@ -60,6 +60,14 @@ On a disposable English API 35 emulator with the typed APK installed, run `pytho
 Long-press the Freedive or Freedive Assist icon and choose the timer, command catalog or place search. For a blank command, edit Android’s Quick Settings tiles and add **New command**. Unlock the phone when asked.
 
 Each shortcut opens a screen. It clears any previous approval, ignores supplied command text and leaves confirmation to you.
+
+## Open an installed app
+
+Tap **My apps** and search for a name or package. Selecting one opens a preview with its name and package ID. Or type **Launch app Playlists** or **启动应用 歌单** with the exact launcher name on this phone and press Preview. Check the package before tapping Confirm.
+
+Freedive asks Android for visible launchable apps only when you use this feature. It keeps the results in memory. A duplicate label stays disabled even if a package filter hides the other copy. Some names with special characters or instruction-like text are deliberately unavailable. Use the Android launcher for these.
+
+Editing, opening notifications or pressing Stop revokes approval. Freedive checks the app again before starting it. Android takes over at that point.
 
 ## Quick tools
 

@@ -10,6 +10,8 @@ sealed interface Action {
     data class Timer(val seconds: Int) : Action
 }
 
+internal data class LaunchApp(val target: LaunchableApp) : Action
+
 internal fun demoLabel(name: String): String = when (name) {
     "潮汐" -> "Tide"
     "珊瑚礁" -> "Reef"
@@ -45,6 +47,7 @@ class Session(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
         val previous = hint?.takeIf { time - createdAt in 0 until LIFETIME_MS }
         cancel()
         createdAt = time
+        if (isAppRequest(command)) return null
         val snapshot = screen.copy(visible = screen.visible.toList())
         val action = when (val parsed = parseCommand(command)) {
             is Command.Guide -> {
@@ -62,6 +65,16 @@ class Session(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
             else -> return null
         }
         pending = Preview(command, snapshot, action)
+        return action
+    }
+
+    internal fun previewApp(command: String, screen: Screen, target: LaunchableApp): LaunchApp? {
+        cancel()
+        val name = requestedApp(command) ?: return null
+        if (resolveApp(name, listOf(target)) != target) return null
+        createdAt = now()
+        val action = LaunchApp(target)
+        pending = Preview(command, screen.copy(visible = screen.visible.toList()), action)
         return action
     }
 
