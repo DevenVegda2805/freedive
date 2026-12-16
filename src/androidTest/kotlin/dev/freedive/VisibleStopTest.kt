@@ -40,10 +40,12 @@ class VisibleStopTest {
             }
             for (timer in listOf(false, true)) {
                 onMain {
-                    activity.findViewById<EditText>(R.id.command).setText(
-                        if (timer) "Set a timer for 5 minutes" else "Open Tide"
-                    )
+                    val query = activity.findViewById<EditText>(R.id.command)
+                    if (timer) query.requestFocusFromTouch() else query.requestFocus()
+                    assertTrue(query.hasFocus())
+                    query.setText(if (timer) "Set a timer for 5 minutes" else "Open Tide")
                     view(R.id.preview).performClick()
+                    assertFalse(query.hasFocus())
                     assertTrue(view(R.id.confirm).isEnabled)
                     if (timer) view(R.id.confirm).performClick()
                 }
