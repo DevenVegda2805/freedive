@@ -43,23 +43,12 @@ The screenshots and recordings show a development build. The manta, squid cursor
   <a href="docs/media/playlist.png"><img src="docs/media/playlist.png" width="23%" alt="Freedive asks for confirmation before opening Weekend in Playlists"></a>
 </p>
 
-<table>
-  <tr>
-    <td width="38%" align="center">
-      <a href="docs/media/guide.gif"><img src="docs/media/guide.gif" width="166" alt="Freedive circles Apps, draws a wave, then shows a calculation over Android Settings"></a>
-    </td>
-    <td>
-      <p><strong>One screen, three requests</strong></p>
-      <p><code>Circle Apps</code> marks the label in Android Settings. You decide when to tap.</p>
-      <p><code>Draw a wave</code> draws over the screen. Try <code>画星星</code> for a star.</p>
-      <p><code>What is 18% of 240?</code> shows <strong>43.2</strong> in place.</p>
-      <p>Results clear automatically. Tap the pencil to edit or <strong>Stop</strong> to close the guide.</p>
-      <p><a href="docs/media/guide.mp4?raw=true"><strong>Watch the guide</strong></a> · 22 seconds</p>
-      <p><a href="docs/media/playlist.mp4?raw=true"><strong>Watch playlist approval</strong></a> · 23 seconds</p>
-      <p><a href="docs/media/cursor.gif"><strong>See the squid cursor</strong></a> · Slow motion</p>
-    </td>
-  </tr>
-</table>
+
+<p align="center">
+  <a href="docs/media/guide.gif">
+    <img src="docs/media/guide.gif" width="360" alt="Freedive circles Apps, draws a wave, then shows a calculation over Android Settings">
+  </a>
+</p>
 
 ## Quick start
 
