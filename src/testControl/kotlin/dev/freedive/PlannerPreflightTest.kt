@@ -121,7 +121,8 @@ class PlannerPreflightTest {
     }
 
     @Test fun rejectReportsAndUnsupportedTasksBeforeSending() {
-        val fixtures = listOf("suggestions-android", "fresh-english", "fresh-chinese", "validation-en", "validation-zh")
+        val fixtures = listOf("suggestions-android", "fresh-english", "fresh-chinese", "validation-en",
+            "validation-zh", "planner-independent", "planner-check")
         val failures = fixtures.flatMap { file ->
             val cases = requireNotNull(javaClass.getResourceAsStream("/$file.tsv"))
             cases.bufferedReader().useLines { rows ->
