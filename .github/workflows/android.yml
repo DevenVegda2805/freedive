@@ -18,11 +18,9 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
       - run: python3 -m unittest -q test_smoke
       - run: >-
-          gradle testTypedDebugUnitTest testAssistantDebugUnitTest :playlist:testDebugUnitTest
+          ./gradlew testTypedDebugUnitTest testAssistantDebugUnitTest :playlist:testDebugUnitTest
           assembleDebug assembleTypedDebugAndroidTest :playlist:assembleDebugAndroidTest
           lintTypedDebug lintAssistantDebug :playlist:lintDebug
       - name: Check packaged permission sets
