@@ -90,7 +90,16 @@ private val protectedLabel = Regex(
         """recovery|security[ _]?answer|seed[ _]?phrase|backup[ _]?code|private[ _]?key|""" +
         """(?:account|routing|passport)[ _-]?number|social[ _-]?security|date[ _-]?of[ _-]?birth|""" +
         """(?:first|last|full|family|given)[ _-]?name|(?:street|postal|home)[ _-]?address|""" +
-        """密码|口令|验证码|银行卡|身份证|密钥|暗証番号|パスワード|비밀번호|contraseña|mot de passe|passwort""",
+        """密码|口令|验证码|银行卡|身份证|密钥|暗証番号|パスワード|認証コード|비밀번호|인증 ?(?:번호|코드)|""" +
+        """contraseña|mot de passe|passwort|(?<![\p{L}\p{M}\p{N}])(?:código de verificación|""" +
+        """code de vérification|bestätigungscode|codice di verifica|senha|palavra-passe|código de verificação|""" +
+        """parolă|cod de verificare|heslo|ověřovací kód|hasło|kod weryfikacyjny|salasana|vahvistuskoodi|""" +
+        """lösenord|verifieringskod|şifre|parola|doğrulama kodu|пароль|код (?:подтверждения|проверки|підтвердження)|""" +
+        """κωδικός (?:πρόσβασης|επαλήθευσης)|كلمة المرور|رمز التحقق|رمز عبور|کد ت[أا]یید|پاس ورڈ|تصدیقی کوڈ|""" +
+        """סיסמה|קוד אימות|পাসওয়ার্ড|যাচাই(?:করণ)? কোড|पासवर्ड|सत्यापन कोड|संकेतशब्द|पडताळणी कोड|""" +
+        """கடவுச்சொல்|சரிபார்ப்பு(?:க்)? குறியீடு|kontrasenya|code sa pag-verify|kata sandi|kode verifikasi|""" +
+        """kata laluan|kod pengesahan|nenosiri|msimbo wa uthibitishaji|mật khẩu|mã xác minh|""" +
+        """รหัสผ่าน|รหัสยืนยัน)(?![\p{L}\p{M}\p{N}])""",
     RegexOption.IGNORE_CASE
 )
 
