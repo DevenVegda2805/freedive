@@ -1,0 +1,126 @@
+package dev.freedive
+
+import android.text.InputType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ControlTreeTest {
+    private val node = ControlNode("0.2", 12, "Button", "song", null)
+    private val song = ControlTarget("Song", node, 30, 40, 150, 110, clickable = true)
+    private val field = song.copy(label = "Search", clickable = false, editor = true, editable = true)
+    private fun screen(vararg rows: ControlTarget) = ControlScreen("example.player", 3, rows.toList())
+
+    @Test fun matchWholeVisibleLabelsOnly() {
+        val text = song.copy(label = "Café", clickable = false)
+        val list = screen(song, text)
+        assertEquals(song, list.resolve(ControlStep.Tap("song")))
+        assertEquals(text, list.resolve(ControlStep.Point("CAFÉ")))
+        assertNull(list.resolve(ControlStep.Tap("Café")))
+        assertNull(list.resolve(ControlStep.Tap("Song", hold = true)))
+        assertNull(list.resolve(ControlStep.Point("Caf")))
+        assertNull(list.resolve(ControlStep.Tap("Song ")))
+        assertNull(list.resolve(ControlStep.Open(Destination.CAMERA)))
+        val hold = song.copy(longClickable = true)
+        assertEquals(hold, screen(hold).resolve(ControlStep.Tap("SONG", hold = true)))
+    }
+
+    @Test fun rejectDuplicatesEvenWhenOnlyOneCanBeClicked() {
+        val list = screen(song, song.copy(label = "song", available = false))
+        assertNull(list.resolve(ControlStep.Tap("Song")))
+        assertNull(list.resolve(ControlStep.Point("Song")))
+        assertNull(screen(song.copy(available = false)).resolve(ControlStep.Tap("Song")))
+        assertNull(screen(song.copy(available = false)).resolve(ControlStep.Point("Song")))
+    }
+
+    @Test fun coordinatesNeedOneCompleteNamedActionAtThatPoint() {
+        val point = ControlStep.TapAt(30, 40)
+        assertEquals(song, screen(song).resolve(point))
+        assertNull(screen(song).resolve(ControlStep.TapAt(150, 40)))
+        assertNull(screen(song).resolve(ControlStep.TapAt(30, 110)))
+        assertNull(screen(song, song.copy(label = "Other")).resolve(point))
+        assertNull(screen(song.copy(label = "")).resolve(point))
+        assertNull(screen(song.copy(available = false)).resolve(point))
+        assertNull(screen(song.copy(clickable = false)).resolve(point))
+    }
+
+    @Test fun placeholderOnlyCountsAsEmptyWhenAndroidAgrees() {
+        assertTrue(emptyEditor(null, null, false))
+        assertTrue(emptyEditor("", "Song", true))
+        assertTrue(emptyEditor(StringBuilder("Song"), "Song", true))
+        assertFalse(emptyEditor("Song", "Song", false))
+        assertFalse(emptyEditor("Song", null, true))
+        assertFalse(emptyEditor("Other", "Song", true))
+        assertFalse(emptyEditor(" ", "Song", false))
+    }
+
+    @Test fun typingNeedsOneEmptyLabeledField() {
+        val type = ControlStep.Type("Search", "晚风")
+        val label = field.copy(editor = false, editable = false)
+        assertEquals(field, screen(label, field).resolve(type))
+        assertNull(screen(field, field.copy(editable = false)).resolve(type))
+        assertNull(screen(field.copy(editable = false)).resolve(type))
+        assertNull(screen(field).resolve(type.copy(text = "x".repeat(MAX_ENTRY + 1))))
+        assertNull(screen(field).resolve(type.copy(text = "Hello\n")))
+        assertNull(screen(field).resolve(type.copy(text = " ")))
+        assertNull(screen(field).resolve(type.copy(text = "a\u202eb")))
+    }
+
+    @Test fun scrollOnlyWhenDirectionHasOneEligibleView() {
+        val up = ControlStep.Scroll(ScrollDirection.UP)
+        val page = song.copy(label = "", clickable = false, scrollActions = mapOf(ScrollDirection.UP to 5))
+        assertEquals(page, screen(song, page).resolve(up))
+        assertNull(screen(page).resolve(ControlStep.Scroll(ScrollDirection.DOWN)))
+        assertNull(screen(page, page).resolve(up))
+        assertNull(screen(page).resolve(ControlStep.Point("")))
+    }
+
+    @Test fun recheckTheWholeScreenAndStableViewIdentity() {
+        val preview = screen(song)
+        assertNotEquals(preview, preview.copy(windowId = 4))
+        assertNotEquals(preview, preview.copy(packageName = "example.other"))
+        for (changed in listOf(
+            song.copy(label = "Reef"), song.copy(left = 29), song.copy(selected = true),
+            song.copy(checked = true), song.copy(clickable = false), song.copy(available = false),
+            song.copy(node = node.copy(path = "0.3")), song.copy(node = node.copy(source = 99)),
+            song.copy(node = node.copy(viewId = "replace")), song.copy(node = node.copy(className = "Custom"))
+        )) assertNotEquals(preview, screen(changed))
+    }
+
+    @Test fun refuseSensitiveFieldsEvenWhenTheViewOmitsItsPasswordFlag() {
+        for (variation in listOf(InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) {
+            assertTrue(privateInput(InputType.TYPE_CLASS_TEXT or variation or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS))
+        }
+        assertTrue(privateInput(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD))
+        assertFalse(privateInput(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_FILTER))
+        assertFalse(privateInput(InputType.TYPE_CLASS_NUMBER))
+        for (name in listOf("passwordEntry", "pin_input", "otp", "email", "verification_code", "cvv",
+            "cardNumber", "token", "security_answer", "密码", "验证码", "private_key")) {
+            assertTrue(name, privateControl(name))
+        }
+        for (name in listOf("Song", "Spin", "Search", "Search songs", "search_src_text", "เพลง", "搜索")) {
+            assertFalse(name, privateControl(name))
+        }
+    }
+
+    @Test fun screenDataHasBoundsAndNeverBecomesAnInstruction() {
+        for (value in listOf("", "abc\n", "hi\u202e", "Reef\u200b", "Password", "104857", "a@test.example",
+            "a".repeat(MAX_LABEL + 1), "https://example.org")) assertNull(value, controlLabel(value))
+        for (value in listOf("Save", "搜索", "Búsqueda", "हिन्दी", "찾기", "音楽", "Search songs", "A & B")) {
+            assertEquals(value, controlLabel(value))
+        }
+    }
+
+    @Test fun excludeTheAssistantAndSystemSurfaces() {
+        for (pkg in listOf("android", "dev.freedive.control", "com.android.settings", "com.android.systemui",
+            "com.google.android.permissioncontroller", "com.android.packageinstaller", "com.vendor.keyguard")) {
+            assertFalse(pkg, controlApp(pkg, "dev.freedive.control"))
+        }
+        assertTrue(controlApp("dev.freedive.playlist", "dev.freedive.control"))
+        assertTrue(controlApp("org.example.player", "dev.freedive.control"))
+    }
+}

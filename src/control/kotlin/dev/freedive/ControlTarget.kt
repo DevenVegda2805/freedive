@@ -1,0 +1,114 @@
+package dev.freedive
+
+import android.text.InputType
+import android.text.Spanned
+
+internal data class ControlNode(
+    val path: String,
+    val source: Int,
+    val className: String?,
+    val viewId: String?,
+    val uniqueId: String?
+)
+
+internal data class ControlTarget(
+    val label: String,
+    val node: ControlNode,
+    val left: Int,
+    val top: Int,
+    val right: Int,
+    val bottom: Int,
+    val available: Boolean = true,
+    val clickable: Boolean = false,
+    val longClickable: Boolean = false,
+    val editor: Boolean = false,
+    val editable: Boolean = false,
+    val checked: Boolean? = null,
+    val selected: Boolean = false,
+    val scrollActions: Map<ScrollDirection, Int> = emptyMap(),
+    val caption: ControlNode? = null
+) {
+    val scrollable: Boolean get() = scrollActions.isNotEmpty()
+
+    fun contains(x: Int, y: Int) = x in left until right && y in top until bottom
+}
+
+internal data class ControlScreen(
+    val packageName: String,
+    val windowId: Int,
+    val targets: List<ControlTarget>
+) {
+    private fun named(label: String, fieldsOnly: Boolean = false): ControlTarget? {
+        if (label.isBlank() || label.length > MAX_LABEL) return null
+        val key = label.lowercase()
+        return targets.singleOrNull {
+            (!fieldsOnly || it.editor) && it.label.lowercase() == key
+        }?.takeIf { it.available }
+    }
+
+    fun resolve(step: ControlStep): ControlTarget? = when (step) {
+        is ControlStep.Point -> named(step.label)
+        is ControlStep.Tap -> named(step.label)?.takeIf {
+            if (step.hold) it.longClickable else it.clickable
+        }
+        is ControlStep.TapAt -> targets.singleOrNull {
+            it.clickable && it.contains(step.x, step.y)
+        }?.takeIf { it.available && it.label.isNotBlank() }
+        is ControlStep.Type -> named(step.label, fieldsOnly = true)?.takeIf {
+            it.editable && step.text.length in 1..MAX_ENTRY && step.text.isNotBlank() &&
+                !unsafeText.containsMatchIn(step.text)
+        }
+        is ControlStep.Scroll -> targets.singleOrNull {
+            step.direction in it.scrollActions
+        }?.takeIf { it.available }
+        else -> null
+    }
+}
+
+private val protectedPackage = Regex(
+    """(?:^|\.)(?:settings|systemui|permissioncontroller|packageinstaller|keyguard|""" +
+        """credentialmanager|securitycenter|devicepolicy|setupwizard|installer)(?:\.|$)""",
+    RegexOption.IGNORE_CASE
+)
+
+internal fun controlApp(pkg: String, own: String) =
+    pkg.isNotBlank() && pkg != own && pkg != "android" && !protectedPackage.containsMatchIn(pkg)
+
+private val protectedLabel = Regex(
+    """password|passcode|passphrase|credential|(?:^|[^a-z])pin(?:_?(?:entry|input|field|code|view)|\b)|""" +
+        """(?:^|[^a-z])otp|security[ _]?code|card[ _]?number|cvv|cvc|secret|token|user[ _]?name|e[ _-]?mail|""" +
+        """phone[ _]?number|verifi(?:cation|er)[ _]?code|one[ _-]?time|credit[ _]?card|""" +
+        """recovery|security[ _]?answer|seed[ _]?phrase|backup[ _]?code|private[ _]?key|""" +
+        """密码|口令|验证码|银行卡|身份证|密钥|暗証番号|パスワード|비밀번호|contraseña|mot de passe|passwort""",
+    RegexOption.IGNORE_CASE
+)
+
+internal fun privateControl(name: String?) = !name.isNullOrEmpty() && protectedLabel.containsMatchIn(name)
+
+internal fun privateInput(type: Int): Boolean = when (type and InputType.TYPE_MASK_CLASS) {
+    InputType.TYPE_CLASS_PHONE -> true
+    InputType.TYPE_CLASS_NUMBER ->
+        (type and InputType.TYPE_MASK_VARIATION) == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+    InputType.TYPE_CLASS_TEXT -> when (type and InputType.TYPE_MASK_VARIATION) {
+        InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+        InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+        InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS -> true
+        else -> false
+    }
+    else -> false
+}
+
+// TextView exposes its placeholder as text while the editor is empty.
+internal fun emptyEditor(text: CharSequence?, hint: CharSequence?, showingHint: Boolean) =
+    text.isNullOrEmpty() || showingHint && !hint.isNullOrEmpty() && text.contentEquals(hint)
+
+private val unsafeText = Regex("""[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]""")
+private val privateValue = Regex("""\p{N}{4}|@|://""")
+
+internal fun controlLabel(value: CharSequence?): String? {
+    if (value == null || value.length !in 1..MAX_LABEL || value is Spanned && value.hasAmbiguousFormatting())
+        return null
+    val text = value.toString()
+    if (unsafeText.containsMatchIn(text) || privateValue.containsMatchIn(text) || privateControl(text)) return null
+    return text.trim().takeIf { it.isNotEmpty() }
+}
