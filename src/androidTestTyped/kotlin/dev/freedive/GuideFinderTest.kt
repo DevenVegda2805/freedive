@@ -75,7 +75,7 @@ class GuideFinderTest {
         assertFalse(device.hasObject(control("Preview")))
         assertFalse(device.hasObject(control("Confirm")))
         visible(control("Back")).click()
-        for (text in listOf("Launch app Settings", "Launch \u00a0app Settings", "Launch \u3000app Settings")) {
+        for (text in listOf("Could you launch app Settings?", "Launch \u00a0app Settings", "Launch \u3000app Settings")) {
             visible(field).text = text
             assertEquals(text, visible(field).text)
             assertFalse(text, device.hasObject(control("Preview")))
