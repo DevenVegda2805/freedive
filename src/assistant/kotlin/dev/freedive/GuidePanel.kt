@@ -1,0 +1,218 @@
+package dev.freedive
+
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.RippleDrawable
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.WindowInsets
+import android.view.inputmethod.EditorInfo
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import kotlin.math.roundToInt
+
+internal class GuidePanel(private val context: Context) {
+    enum class Mode { ASK, LABELS, HINT, CHECKING, PREVIEW, DONE }
+
+    private val mint = Color.rgb(119, 235, 208)
+    private val ink = Color.rgb(6, 22, 32)
+    private val slate = Color.rgb(20, 47, 60)
+    private var placement = Gravity.BOTTOM
+    private fun dp(value: Int) = (value * context.resources.displayMetrics.density).roundToInt()
+
+    private fun tile(tint: Int, radius: Int = 14) = GradientDrawable().apply {
+        setColor(tint)
+        cornerRadius = dp(radius).toFloat()
+    }
+
+    private fun button(textId: Int, color: Int = slate, textColor: Int = Color.WHITE) =
+        Button(context).apply {
+            setText(textId)
+            textSize = 15f
+            isAllCaps = false
+            minHeight = dp(48)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            stateListAnimator = null
+            background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), tile(color), null)
+            setTextColor(textColor)
+        }
+
+    val layer = FrameLayout(context).apply {
+        isSaveFromParentEnabled = false
+        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+    }
+    private val box = View(context).apply {
+        val border = tile(Color.TRANSPARENT, 10).apply { setStroke(dp(5), ink) }
+        val ring = tile(Color.TRANSPARENT, 8).apply { setStroke(dp(2), mint) }
+        background = LayerDrawable(arrayOf(border, ring)).apply {
+            setLayerInset(1, dp(1), dp(1), dp(1), dp(1))
+        }
+        contentDescription = context.getString(R.string.guide_highlight)
+        visibility = View.GONE
+    }
+    private val bar = LinearLayout(context).apply {
+        setPadding(dp(12), dp(10), dp(12), dp(10))
+        background = tile(ink, 20).apply { setStroke(dp(1), Color.rgb(50, 81, 96)) }
+        elevation = dp(8).toFloat()
+        orientation = LinearLayout.VERTICAL
+        isClickable = true
+    }
+    val status = TextView(context).apply {
+        setTextColor(Color.WHITE)
+        textSize = 15f
+        setPadding(dp(4), 0, dp(4), dp(8))
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+    val input = EditText(context).apply {
+        setSingleLine()
+        textSize = 16f
+        minHeight = dp(48)
+        setTextColor(Color.WHITE)
+        setHintTextColor(Color.rgb(171, 197, 209))
+        background = tile(ink).apply { setStroke(dp(1), Color.rgb(68, 108, 120)) }
+        setPadding(dp(12), dp(8), dp(12), dp(8))
+        isSaveEnabled = false
+        imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or
+            EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
+    }
+    val labels = button(R.string.guide_labels, slate, mint)
+    val speak = button(R.string.speak)
+    val approve = button(R.string.confirm, mint, ink)
+    val primary = button(R.string.find, mint, ink)
+    val edit = button(R.string.edit)
+    val stop = button(R.string.stop, Color.rgb(66, 38, 48), Color.rgb(255, 178, 179))
+    val done = button(R.string.done, mint, ink)
+    private val chips = LinearLayout(context)
+    private val strip = HorizontalScrollView(context).apply { addView(chips) }
+    private val query = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        addView(input, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        addView(labels, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+            marginStart = dp(6)
+        })
+    }
+
+    var mode = Mode.ASK
+        private set
+
+    init {
+        val body = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(status)
+            addView(query)
+            addView(strip, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(6) })
+        }
+        // Keep the exit row pinned above the keyboard on short screens.
+        bar.addView(ScrollView(context).apply { addView(body) },
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1f))
+        val controls = LinearLayout(context)
+        // Open it and Confirm occupy different positions, even during a rapid double tap.
+        for (control in listOf(speak, approve, primary, edit, stop, done)) {
+            controls.addView(control, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
+                setMargins(dp(2), dp(6), dp(2), 0)
+            })
+        }
+        bar.addView(controls)
+        layer.addView(box)
+        layer.addView(bar)
+        layer.setOnApplyWindowInsetsListener { _, insets ->
+            position(placement, insets)
+            insets
+        }
+        show(Mode.ASK, false)
+        position(Gravity.BOTTOM)
+    }
+
+    fun show(next: Mode, hasLabels: Boolean) {
+        mode = next
+        val browsing = next == Mode.LABELS
+        val preview = next == Mode.PREVIEW
+        val finished = next == Mode.DONE
+        val working = next == Mode.CHECKING
+        if (next == Mode.ASK || browsing || finished) box.visibility = View.GONE
+        if (finished || !hasLabels) position(Gravity.BOTTOM)
+        if (!browsing) chips.removeAllViews()
+        strip.visible(browsing)
+        labels.visible(hasLabels && !working && !preview && !finished)
+        labels.setText(if (browsing) R.string.guide_back else R.string.guide_labels)
+        query.visible(!finished)
+        speak.visible(!preview && !finished && !browsing)
+        speak.isEnabled = !working
+        approve.visible(preview)
+        edit.visible(preview)
+        primary.visible(!preview && !finished)
+        primary.isEnabled = !working
+        primary.setText(when (next) {
+            Mode.HINT -> R.string.open_it
+            Mode.CHECKING -> R.string.checking
+            else -> R.string.find
+        })
+        stop.visible(!finished)
+        done.visible(finished)
+    }
+
+    private fun View.visible(show: Boolean) {
+        visibility = if (show) View.VISIBLE else View.GONE
+    }
+
+    fun displayChoices(choices: List<GuideChoice>, select: (String) -> Unit) {
+        chips.removeAllViews()
+        strip.scrollTo(0, 0)
+        strip.visible(choices.isNotEmpty())
+        for (choice in choices) {
+            val chip = button(R.string.find, slate, mint).apply {
+                maxWidth = dp(220)
+                setSingleLine()
+                ellipsize = TextUtils.TruncateAt.END
+                isEnabled = choice.count == 1
+                text = if (isEnabled) choice.label else context.getString(R.string.guide_count, choice.label, choice.count)
+                if (!isEnabled) setTextColor(Color.LTGRAY)
+                setOnClickListener { if (isAttachedToWindow && isEnabled) select(choice.label) }
+            }
+            chips.addView(chip, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                marginEnd = dp(6)
+            })
+        }
+    }
+
+    private fun position(gravity: Int, insets: WindowInsets? = layer.rootWindowInsets) {
+        placement = gravity
+        val edges = insets?.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+        val keyboard = insets?.getInsets(WindowInsets.Type.ime())?.bottom ?: 0
+        val gutter = maxOf(dp(10), (layer.width - dp(540)) / 2)
+        bar.layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, gravity).apply {
+            setMargins(gutter + (edges?.left ?: 0), dp(6) + (edges?.top ?: 0),
+                gutter + (edges?.right ?: 0), dp(6) + maxOf(edges?.bottom ?: 0, keyboard))
+        }
+    }
+
+    fun highlight(screenBounds: Rect): Boolean {
+        val origin = IntArray(2)
+        layer.getLocationOnScreen(origin)
+        val bounds = Rect(screenBounds)
+        bounds.offset(-origin[0], -origin[1])
+        if (!bounds.intersect(0, 0, layer.width, layer.height)) return false
+        position(if (bounds.centerY() > layer.height / 2) Gravity.TOP else Gravity.BOTTOM)
+        bounds.inset(-dp(6), -dp(6))
+        if (!bounds.intersect(0, 0, layer.width, layer.height)) return false
+        box.layoutParams = FrameLayout.LayoutParams(bounds.width(), bounds.height()).apply {
+            leftMargin = bounds.left
+            topMargin = bounds.top
+        }
+        box.visibility = View.VISIBLE
+        return true
+    }
+}

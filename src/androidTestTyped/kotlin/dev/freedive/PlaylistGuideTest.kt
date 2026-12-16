@@ -1,5 +1,7 @@
 package dev.freedive
 
+import android.app.KeyguardManager
+import android.os.Build
 import android.view.KeyEvent
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
@@ -140,7 +142,6 @@ class PlaylistGuideTest {
         assertFalse(device.hasObject(detail))
     }
 
-    @SdkSuppress(minSdkVersion = 32)
     @Test fun switchingAppsDismissesThePreview() {
         preview()
         device.executeShellCommand("am start -W -a android.settings.SETTINGS")
@@ -148,6 +149,31 @@ class PlaylistGuideTest {
         assertFalse(device.hasObject(approve))
         device.pressBack()
         visible(By.res(fixture, "weekend_title"))
+        assertFalse(device.hasObject(detail))
+    }
+
+    @Test fun expiredSnapshotDismissesApproval() {
+        preview()
+        assertTrue(device.wait(Until.gone(field), 48_000))
+        assertFalse(device.hasObject(approve))
+        visible(By.res(fixture, "weekend_title"))
+        assertFalse(device.hasObject(detail))
+    }
+
+    @Test fun lockAndWakeDiscardApproval() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assumeTrue(!context.getSystemService(KeyguardManager::class.java).isKeyguardSecure)
+        preview()
+        try {
+            device.sleep()
+            assertTrue(device.wait(Until.gone(field), 5000))
+        } finally {
+            device.wakeUp()
+            device.executeShellCommand("wm dismiss-keyguard")
+        }
+        visible(By.res(fixture, "weekend_title"))
+        assertFalse(device.hasObject(field))
+        assertFalse(device.hasObject(approve))
         assertFalse(device.hasObject(detail))
     }
 
@@ -166,8 +192,13 @@ class PlaylistGuideTest {
         visible(By.text("Replace in 15s")).click()
         preview()
         assertTrue(device.wait(Until.gone(approve), 18000))
-        visible(By.textStartsWith("Playlist changed"))
-        done()
+        if (Build.VERSION.SDK_INT >= 32) {
+            visible(By.textStartsWith("Playlist changed"))
+            done()
+        } else {
+            assertTrue(device.wait(Until.gone(field), 3000))
+            visible(By.textStartsWith("The tracks changed"))
+        }
         visible(By.textStartsWith("New mix"))
         assertFalse(device.hasObject(detail))
     }
