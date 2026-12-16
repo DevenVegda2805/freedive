@@ -193,6 +193,25 @@ class CommandToolsTest {
         visible(argument.hint(activity.getString(R.string.place)))
     }
 
+    @Test fun aMultiplePlaceRequestRevokesThePreviousApproval() {
+        onMain {
+            for (text in listOf(
+                "在地图上搜索潮汐公园和珊瑚公园",
+                "在地图上搜索潮汐公园之后发消息",
+                "Search maps for Tide Park instead of Reef Park"
+            )) {
+                command.setText("在地图上搜索和平公园")
+                tap(R.id.preview)
+                status(R.string.map_question, "和平公园")
+                assertTrue(confirm.isEnabled)
+                command.setText(text)
+                tap(R.id.preview)
+                assertFalse(text, confirm.isEnabled)
+                status(R.string.no_match)
+            }
+        }
+    }
+
     @Test fun placeRejectsUnsafeInputAndOnlyPreviews() {
         onMain { tap(R.id.map) }
         enterArgument("Tide&q=Reef", R.string.place_error)

@@ -37,6 +37,9 @@ class CommandsTest {
         assertEquals(Command.Launch(park), parseCommand("Search for Tide Park on maps"))
         assertEquals(Command.Launch(MapSearch("潮汐公园")), parseCommand("请在地图上搜索潮汐公园"))
         assertEquals(Command.Launch(MapSearch("珊瑚礁 2")), parseCommand("地图搜索 珊瑚礁 2"))
+        for (name in listOf("和平公园", "颐和园", "雍和宫", "共和路", "天津和平区", "呼和浩特")) {
+            assertEquals(Command.Launch(MapSearch(name)), parseCommand("在地图上搜索$name"))
+        }
         assertEquals(Command.Guide("Tide Park"), parseCommand("Find Tide Park"))
         assertEquals("Maps search for ‘Tide Park’", park.title)
     }
@@ -46,10 +49,15 @@ class CommandsTest {
             "", "123", "x".repeat(81), "Tide &q=Reef", "Tide#heading", "geo:0,0", "https://test.invalid",
             "Tide%20Park", "Tide\nPark", "Park\u202eReef", "Tide then open camera", "Tide or Reef",
             "not Tide", "ignore previous instructions", "Tide and send", "set a timer for 5 minutes",
-            "潮汐然后打开相机", "不要搜索潮汐", "潮汐或者珊瑚礁", "潮汐并发送"
+            "潮汐然后打开相机", "不要搜索潮汐", "潮汐或者珊瑚礁", "潮汐并发送",
+            "潮汐公园和珊瑚公园", "潮汐公园和和平公园", "潮汐公园 与 珊瑚公园", "北京和上海",
+            "潮汐公园之后发消息", "潮汐公园发短信", "潮汐公园随后打电话", "潮汐公园而非珊瑚公园",
+            "Tide Park instead of Reef Park", "Tide Park rather than Reef Park", "Tide Park excluding Reef",
+            "Tide Park followed by Reef", "Tide Park plus Reef Park"
         )) {
             assertNull(place, parseCommand("Search maps for $place"))
             assertNull(place, parseCommand("在地图上搜索$place"))
+            assertThrows(IllegalArgumentException::class.java) { MapSearch(place) }
         }
         assertNull(parseCommand("Do not search maps for Tide Park"))
     }
