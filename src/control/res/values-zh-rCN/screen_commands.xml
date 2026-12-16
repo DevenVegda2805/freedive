@@ -31,6 +31,16 @@
     <string name="screen_read">查看屏幕</string>
     <string name="screen_empty">当前屏幕没有可分享的标签。</string>
     <string name="screen_names">可见标签 · %1$s</string>
+    <string name="screen_no_labels">当前屏幕没有可读取的标签。</string>
+    <string name="screen_number_help">试试“指向 #1”或“点击1号”。按编号点击前需确认。</string>
+    <string name="screen_inspect_first">编号仅限本机使用。打开“标签”，选择编号并点按“执行”。</string>
+    <string name="screen_entry">#%1$s %2$s · %3$s</string>
+    <string name="screen_role_field">输入框</string>
+    <string name="screen_role_toggle">开关</string>
+    <string name="screen_role_button">按钮</string>
+    <string name="screen_role_hold">长按</string>
+    <string name="screen_role_scroll">滚动区域</string>
+    <string name="screen_role_text">文本</string>
     <string name="screen_marked">已标记“%1$s”。关闭以返回应用。</string>
     <string name="step_tap">点按“%1$s”</string>
     <string name="step_hold">长按“%1$s”</string>

@@ -201,6 +201,7 @@ private class Scan(
         return when (step) {
             is ControlStep.Tap -> node.performAction(if (step.hold) Node.ACTION_LONG_CLICK else Node.ACTION_CLICK)
             is ControlStep.TapAt -> node.performAction(Node.ACTION_CLICK)
+            is ControlStep.Numbered -> !step.point && node.performAction(Node.ACTION_CLICK)
             is ControlStep.Type -> {
                 if (node.maxTextLength >= 0 && step.text.length > node.maxTextLength) return false
                 node.performAction(Node.ACTION_SET_TEXT, Bundle().apply {

@@ -56,6 +56,16 @@ private val waitFor = listOf(
     Regex("""(.+?)(?:を|が表示されるまで)待(?:つ|って)""")
 )
 private val visibleTime = Regex("""[0-9]{1,2}:[0-5][0-9]""")
+private val englishNumbers = listOf("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+private const val CHINESE_NUMBERS = "一二三四五六七八九十"
+private const val CHINESE_NUMBER = "([0-9]+|[$CHINESE_NUMBERS])"
+private val numbered = form(
+    """[#＃] *([0-9]+)|number +([0-9]+|${englishNumbers.joinToString("|")})""" +
+        """|编号 *$CHINESE_NUMBER|$CHINESE_NUMBER *号|第 *$CHINESE_NUMBER *个"""
+)
+
+internal fun mentionsNumberedTarget(text: String) = numbered.containsMatchIn(literal.replace(text, " "))
+
 private val japanese = Regex("""(.+)を(タップ(?:して)?|長押し(?:して)?|指して)""")
 private const val WORDS = """(\S+(?: \S+)*)"""
 private val entryFirst = listOf(
@@ -83,17 +93,17 @@ private val ambiguous = form(
         """等待|等到|撤回|改主意|改成|换成|作废|勿|点击|点按|长按|输入|指向|坐标|次に|それから|しない|やめて|タップ|長押し|入力"""
 )
 
-internal fun controlSteps(text: String): List<ControlStep>? {
+internal fun controlSteps(text: String, inspection: ControlScreen? = null): List<ControlStep>? {
     if (text.length !in 1..MAX_GOAL || unsafe.containsMatchIn(text)) return null
     when (val command = parseCommand(text)) {
         Command.Stop -> return listOf(Stop)
         is Command.Launch -> return (command.destination as? Destination)?.let { listOf(Open(it)) }
         else -> Unit
     }
-    return ControlRequest().parse(text.trim(' '))
+    return ControlRequest(inspection).parse(text.trim(' '))
 }
 
-private class ControlRequest {
+private class ControlRequest(private val inspection: ControlScreen?) {
     private val values = mutableListOf<String>()
 
     fun parse(text: String): List<ControlStep>? {
@@ -120,7 +130,21 @@ private class ControlRequest {
         return result.takeIf { it.length <= limit && it.isNotBlank() }
     }
 
-    private fun label(argument: String) = value(argument, MAX_LABEL)?.takeIf { it == it.trim() }
+    private fun label(argument: String) = value(argument, MAX_LABEL)?.takeIf {
+        it == it.trim() && !numbered.containsMatchIn(argument)
+    }
+
+    private fun select(argument: String, point: Boolean): ControlStep? {
+        numbered.matchEntire(argument)?.let { match ->
+            val word = match.groupValues.drop(1).first { it.isNotEmpty() }.lowercase()
+            if (word.startsWith('0')) return null
+            val number = word.toIntOrNull() ?: (maxOf(englishNumbers.indexOf(word), CHINESE_NUMBERS.indexOf(word)) + 1)
+            if (number < 1) return null
+            return Numbered(number, point, inspection)
+        }
+        val name = label(argument) ?: return null
+        return if (point) Point(name) else Tap(name)
+    }
 
     private fun type(field: String, entry: String): Type? {
         val target = label(field) ?: return null
@@ -133,9 +157,9 @@ private class ControlRequest {
             val (x, y) = it.destructured
             return TapAt(x.toInt(), y.toInt())
         }
-        tap.matchEntire(body)?.let { return Tap(label(it.groupValues[1]) ?: return null) }
+        tap.matchEntire(body)?.let { return select(it.groupValues[1], point = false) }
         hold.matchEntire(body)?.let { return Tap(label(it.groupValues[1]) ?: return null, hold = true) }
-        point.matchEntire(body)?.let { return Point(label(it.groupValues[1]) ?: return null) }
+        point.matchEntire(body)?.let { return select(it.groupValues[1], point = true) }
         for (pattern in waitFor) {
             val argument = pattern.matchEntire(body)?.groupValues?.get(1) ?: continue
             return WaitFor(argument.takeIf { visibleTime.matches(it) } ?: label(argument) ?: return null)

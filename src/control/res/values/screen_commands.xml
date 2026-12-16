@@ -31,6 +31,16 @@
     <string name="screen_read">Inspect screen</string>
     <string name="screen_empty">No shareable labels on this screen.</string>
     <string name="screen_names">Visible labels · %1$s</string>
+    <string name="screen_no_labels">No readable labels on this screen.</string>
+    <string name="screen_number_help">Try “Point to #1” or “Tap number 1”. Numbered taps always pause for review.</string>
+    <string name="screen_inspect_first">Numbers work only locally. Open Labels, choose a number and tap Run.</string>
+    <string name="screen_entry">#%1$s %2$s · %3$s</string>
+    <string name="screen_role_field">Field</string>
+    <string name="screen_role_toggle">Toggle</string>
+    <string name="screen_role_button">Button</string>
+    <string name="screen_role_hold">Long press</string>
+    <string name="screen_role_scroll">Scroll area</string>
+    <string name="screen_role_text">Text</string>
     <string name="screen_marked">Marked “%1$s”. Close to return to the app.</string>
     <string name="step_tap">Tap “%1$s”</string>
     <string name="step_hold">Long press “%1$s”</string>
