@@ -59,10 +59,14 @@ class SuggestionUiTest {
                         "Can you pull up the WiFi menu for me?" to Destination.WIFI,
                         "Let's bring up my music player" to Destination.MUSIC,
                         "Can I get the calculator up on my screen?" to Destination.CALCULATOR,
+                        "Hey, could you please open my Wi-Fi settings for me?" to Destination.WIFI,
+                        "I’d like to get to my calendar, please." to Destination.CALENDAR,
                         "带我进入无线网络页面" to Destination.WIFI,
                         "能不能帮我把“声音设置”调出来？" to Destination.SOUND,
                         "帮我把那个计算器调出来吧" to Destination.CALCULATOR,
                         "带我去选手机显示语言的地方吧" to Destination.LANGUAGE,
+                        "麻烦你带我去看看蓝牙设置那一页，好吗？" to Destination.BLUETOOTH,
+                        "能帮我把手机里的计算器开一下吗？" to Destination.CALCULATOR,
                         "能带我进网络设置页面吗？" to Destination.NETWORK,
                         "我想看看日历" to Destination.CALENDAR,
                         "能带我去辅助功能设置吗？" to Destination.ACCESSIBILITY
@@ -79,10 +83,15 @@ class SuggestionUiTest {
                         findViewById<View>(R.id.stop).performClick()
                         assertFalse(confirm.isEnabled)
                     }
-                    command.setText("去日期和时间设置，把时间调快五分钟")
-                    preview.performClick()
-                    assertFalse(suggestion.isShown)
-                    assertFalse(confirm.isEnabled)
+                    for (invalid in listOf(
+                        "去日期和时间设置，把时间调快五分钟", "请帮我把蓝牙打开一下",
+                        "Hey, please don’t open Wi-Fi settings", "I’d like to see my calendar or Maps, thanks"
+                    )) {
+                        command.setText(invalid)
+                        preview.performClick()
+                        assertFalse(invalid, suggestion.isShown)
+                        assertFalse(invalid, confirm.isEnabled)
+                    }
                 }
             }
         } finally {

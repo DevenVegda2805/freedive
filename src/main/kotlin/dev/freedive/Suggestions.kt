@@ -4,7 +4,7 @@ package dev.freedive
 internal fun suggestCommand(text: String): String? {
     if (text.length !in 2..80 || parseCommand(text) != null) return null
     val request = text.trim(' ')
-    val destination = if (request.all { it.code < 128 }) {
+    val destination = if (request.all { it.code < 128 || it == '’' }) {
         englishDestination(request.lowercase())
     } else {
         chineseDestination(request)

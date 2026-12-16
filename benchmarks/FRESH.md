@@ -46,6 +46,10 @@ The same normalization found four repeats across earlier samples, `check-en-001`
 
 Neither build proposed a fixed destination in the 88 negative trials. Both offered irrelevant app lookups for three requests involving a browser tab, a camera shot and a map search. A fourth request used “Show me” and stayed a label search. The follow-up fix rejects those three lookups and checks each negative with an empty screen. No negative now offers an app lookup, a destination or a pending action. This last check uses known inputs.
 
+### Later speech phrasing checks
+
+We shared the weak conversational score with two other agents and asked them to improve general phrasing without reading the fixtures. The English rules now accept common greetings and contractions. The Chinese rules handle more word orders, classifiers and polite endings. The follow-up reached **48/88**, including 14 short and 5 conversational English requests and 19 short and 10 conversational Chinese requests. Zero wrong destinations and 88/88 negatives without an app lookup. We had already evaluated this file, so this is a regression check. We did not run speech recognition.
+
 ## Reproduce
 
 The [test](../src/test/kotlin/dev/freedive/FreshRequestsTest.kt) runs the real parser, checks each canonical suggestion by parsing it again and rejects wrong destinations. For negatives it also checks for other parsed commands and explicit app requests. Use revision `c35db76` to reproduce the first pass.
