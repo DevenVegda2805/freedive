@@ -1,0 +1,31 @@
+<resources>
+    <string name="library">LOCAL MUSIC</string>
+    <string name="playlists">Playlists</string>
+    <string name="weekend">Weekend</string>
+    <string name="track_count">3 tracks · 10 min</string>
+    <string name="remixed">New mix · 3 tracks</string>
+    <string name="another_mix">Alternate mix · 4 tracks</string>
+    <string name="back">Back</string>
+    <string name="try_freedive">Try Freedive</string>
+    <string name="guidance">Set Freedive Assist as your digital assistant. Ask “Where is Weekend?” then try “Open it”.</string>
+    <string name="ask_assistant">Ask assistant</string>
+    <string name="assist_missing">Could not open the assistant. Check your digital assistant settings or use the system gesture.</string>
+    <string name="duplicate_guidance">Two playlists share a name. Freedive should ask for a unique match.</string>
+    <string name="replace_guidance">The tracks will change in 15 seconds. An older preview should expire even though the name stays the same.</string>
+    <string name="replaced_guidance">The tracks changed. Ask Freedive again for a fresh preview.</string>
+    <string name="duplicate">Add duplicate</string>
+    <string name="restore">Remove duplicate</string>
+    <string name="replace">Replace in 15s</string>
+    <string name="cancel_replace">Cancel replacement</string>
+    <string name="tracks">Tracks</string>
+    <string name="golden_hour">Golden Hour</string>
+    <string name="sea_glass">Sea Glass</string>
+    <string name="last_ferry">Last Ferry</string>
+    <string name="morning_light">Morning Light</string>
+    <string name="track_one">01</string>
+    <string name="track_two">02</string>
+    <string name="track_three">03</string>
+    <string name="time_one">3:42</string>
+    <string name="time_two">4:08</string>
+    <string name="time_three">2:10</string>
+</resources>

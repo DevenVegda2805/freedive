@@ -161,7 +161,7 @@ def main():
     tap("Where is Tide?")
     if find("TextView", "Tide").get("selected") != "true":
         raise AssertionError("Tide was not highlighted")
-    expect("Found Tide. Say or type “Open it” to preview.")
+    expect("Found Tide. Use “Open it” to preview.")
     tap("Open it")
     confirm_tide()
     print("Typed commands, guidance, follow-up and detail checks passed.", flush=True)

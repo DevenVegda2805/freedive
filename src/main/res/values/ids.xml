@@ -1,0 +1,8 @@
+<resources>
+    <item type="id" name="command" />
+    <item type="id" name="preview" />
+    <item type="id" name="confirm" />
+    <item type="id" name="stop" />
+    <item type="id" name="status" />
+    <item type="id" name="detail" />
+</resources>

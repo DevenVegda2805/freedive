@@ -3,17 +3,19 @@ package dev.freedive
 import android.Manifest
 import android.app.KeyguardManager
 import android.app.assist.AssistStructure
+import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.service.voice.VoiceInteractionService
 import android.service.voice.VoiceInteractionSession
 import android.service.voice.VoiceInteractionSessionService
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
@@ -33,11 +35,11 @@ class DiveSessions : VoiceInteractionSessionService() {
     override fun onNewSession(args: Bundle?): VoiceInteractionSession = ScreenGuide(this)
 }
 
-// A box has no execution capability. Never feed a screen label back into the command parser.
-private data class Target(val label: String, val box: Rect)
+private data class Target(val label: String, val box: Rect, val playlist: PlaylistTarget?)
 
-private fun AssistStructure.targets(): List<Target> {
+private fun AssistStructure.targets(activity: VoiceInteractionSession.ActivityId): List<Target> {
     if (windowNodeCount != 1) return emptyList()
+    val playlist = activityComponent == ComponentName(PLAYLIST_PACKAGE, "$PLAYLIST_PACKAGE.PlaylistActivity")
     val window = getWindowNodeAt(0)
     val out = mutableListOf<Target>()
     var budget = 1500
@@ -52,8 +54,12 @@ private fun AssistStructure.targets(): List<Target> {
         val bounds = Rect(left, top, left + node.width, top + node.height)
         if (!bounds.intersect(clip)) return
         val label = (node.text ?: node.contentDescription)?.toString()?.trim()
-        if (node.isEnabled && !label.isNullOrBlank() && label.length <= 80)
-            out.add(Target(label, bounds))
+        if (node.isEnabled && !label.isNullOrBlank() && label.length <= 80) {
+            val revision = if (playlist && label == "Weekend" && node.idEntry == "weekend_title" &&
+                node.idPackage == PLAYLIST_PACKAGE && node.extras?.getString("item") == "weekend")
+                node.extras?.getString("revision")?.takeIf { it.length == 36 } else null
+            out.add(Target(label, bounds, revision?.let { PlaylistTarget(activity, it) }))
+        }
         for (i in 0 until node.childCount) {
             visit(node.getChildAt(i), left - node.scrollX, top - node.scrollY, bounds, depth + 1)
         }
@@ -69,46 +75,87 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     private val lock = ctx.getSystemService(KeyguardManager::class.java)
     private var active = false
     private var targets = emptyList<Target>()
+    private var hint: Target? = null
+    private var source: ActivityId? = null
+    private var stopWatching: (() -> Unit)? = null
+    private var barGravity = Gravity.BOTTOM
     private lateinit var layer: FrameLayout
     private lateinit var box: View
     private lateinit var status: TextView
     private lateinit var field: EditText
     private lateinit var bar: LinearLayout
+    private lateinit var primary: Button
     private val timeout = Runnable { if (active) closeGuide() }
+    private val playlist = PlaylistAction(this, { target ->
+        active && !lock.isKeyguardLocked && layer.isAttachedToWindow &&
+            VoiceInteractionService.isActiveService(context, ComponentName(context, DiveService::class.java)) &&
+            targets.singleOrNull { it.label.equals("Weekend", true) }?.playlist == target
+    }, ::showProgress)
+
+    private fun showProgress(message: Int, stage: PlaylistAction.Stage) {
+        status.setText(message)
+        when (stage) {
+            PlaylistAction.Stage.PREVIEW -> {
+                primary.setText(R.string.confirm)
+                primary.isEnabled = true
+                primary.setOnClickListener { if (active) playlist.confirm(field.text.toString()) }
+            }
+            PlaylistAction.Stage.WORKING -> {
+                primary.isEnabled = false
+                primary.setText(R.string.checking)
+            }
+            PlaylistAction.Stage.FINISHED -> {
+                resetAction()
+                targets = emptyList()
+            }
+        }
+    }
+
     private fun dp(value: Int) = (value * context.resources.displayMetrics.density).toInt()
+    private val mint = Color.rgb(119, 235, 208)
+    private val ink = Color.rgb(6, 22, 32)
+
+    private fun panel(color: Int) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(16).toFloat()
+    }
 
     override fun onCreateContentView(): View {
-        // Keep snapshot coordinates fixed when the keyboard opens.
+        // Preserve screen coordinates while the keyboard opens and closes.
         window?.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
         layer = FrameLayout(context)
         box = View(context).apply {
-            background = GradientDrawable().apply {
-                setStroke(dp(3), Color.rgb(23, 231, 186))
-                setColor(0x3324efca)
-                cornerRadius = dp(10).toFloat()
+            background = panel(0x2224efca).apply {
+                cornerRadius = dp(8).toFloat()
+                setStroke(dp(2), mint)
             }
             visibility = View.GONE
         }
         layer.addView(box)
         bar = LinearLayout(context).apply {
-            setBackgroundColor(Color.rgb(6, 22, 32))
+            setPadding(dp(16), dp(14), dp(16), dp(12))
+            background = panel(ink).apply { setStroke(dp(1), Color.rgb(50, 81, 96)) }
+            elevation = dp(8).toFloat()
             orientation = LinearLayout.VERTICAL
+            isClickable = true
         }
         status = TextView(context).apply {
             setTextColor(Color.WHITE)
+            textSize = 16f
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         field = EditText(context).apply {
             setSingleLine()
+            textSize = 17f
             setTextColor(Color.WHITE)
-            setHintTextColor(Color.LTGRAY)
+            setHintTextColor(Color.rgb(171, 197, 209))
             hint = "Where is Search?"
             isSaveEnabled = false
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
             setOnEditorActionListener { _, action, _ ->
                 if (action == EditorInfo.IME_ACTION_SEARCH) {
-                    findTarget()
+                    submit()
                     true
                 } else false
             }
@@ -117,35 +164,51 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
                 override fun afterTextChanged(s: Editable?) {
                     if (!active) return
-                    voice.cancel()
-                    box.visibility = View.GONE
-                    status.text = "Tap Find to search this snapshot."
+                    resetAction()
+                    status.setText(R.string.guide_ready)
                 }
             })
         }
         bar.addView(status)
         bar.addView(field)
         val controls = LinearLayout(context)
-        fun control(title: String, run: () -> Unit) {
-            controls.addView(Button(context).apply {
+        fun control(title: String, accent: Boolean = false, run: () -> Unit): Button {
+            val button = Button(context).apply {
                 text = title
                 isAllCaps = false
+                textSize = 15f
+                minHeight = dp(48)
+                background = panel(if (accent) mint else Color.rgb(20, 47, 60))
+                setTextColor(if (accent) ink else Color.WHITE)
                 setOnClickListener { run() }
-            }, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            controls.addView(button, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                setMargins(dp(2), dp(4), dp(2), 0)
+            })
+            return button
         }
         control("Speak") { listen() }
-        control("Find") { findTarget() }
+        primary = control("Find", true) { submit() }
         control("Stop") { closeGuide() }
         bar.addView(controls)
-        layer.addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        positionBar(Gravity.BOTTOM)
+        layer.addView(bar)
         layer.setOnApplyWindowInsetsListener { _, insets ->
-            val edges = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-            val bottom = maxOf(edges.bottom, insets.getInsets(WindowInsets.Type.ime()).bottom)
-            bar.setPadding(dp(14) + edges.left, dp(12) + edges.top, dp(14) + edges.right, dp(14) + bottom)
+            positionBar(barGravity, insets)
             insets
         }
         layer.setOnClickListener { closeGuide() }
         return layer
+    }
+
+    private fun positionBar(gravity: Int, insets: WindowInsets? = layer.rootWindowInsets) {
+        barGravity = gravity
+        val edges = insets?.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+        val keyboard = insets?.getInsets(WindowInsets.Type.ime())?.bottom ?: 0
+        bar.layoutParams = FrameLayout.LayoutParams(-1, -2, gravity).apply {
+            setMargins(dp(10) + (edges?.left ?: 0), dp(8) + (edges?.top ?: 0),
+                dp(10) + (edges?.right ?: 0), dp(8) + maxOf(edges?.bottom ?: 0, keyboard))
+        }
     }
 
     override fun onShow(args: Bundle?, showFlags: Int) {
@@ -153,80 +216,164 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         clear()
         if (lock.isKeyguardLocked) return hide()
         active = true
-        status.text = "Freedive · Ask about a visible label. Guide only."
+        if (Build.VERSION.SDK_INT >= 32) {
+            val watcher = object : VisibleActivityCallback {
+                override fun onInvisible(activityId: ActivityId) {
+                    if (active && source == activityId) closeGuide()
+                }
+            }
+            registerVisibleActivityCallback(context.mainExecutor, watcher)
+            stopWatching = { unregisterVisibleActivityCallback(watcher) }
+        }
+        positionBar(Gravity.BOTTOM)
+        status.setText(R.string.guide_intro)
         layer.postDelayed(timeout, 45_000)
     }
 
-    override fun onHandleAssist(state: VoiceInteractionSession.AssistState) {
-        if (!active || !state.isFocused || lock.isKeyguardLocked) return
+    override fun onHandleAssist(state: AssistState) {
+        if (!active) return
+        if (lock.isKeyguardLocked) return closeGuide()
         targets = try {
-            if (state.count == 1) state.assistStructure?.targets().orEmpty() else emptyList()
+            if (source == null && state.count == 1 && state.isFocused)
+                state.assistStructure?.targets(state.activityId).orEmpty() else emptyList()
         } catch (_: RuntimeException) {
             emptyList()
         }
-        box.visibility = View.GONE
-        if (targets.isEmpty()) status.text = "No readable labels. Check screen context or try another app."
+        source = state.activityId
+        if (targets.isEmpty()) {
+            resetAction()
+            status.setText(R.string.guide_empty)
+        } else if (targets.any { it.playlist != null } && field.text.isEmpty()) {
+            field.hint = "Where is Weekend?"
+            status.setText(R.string.guide_playlist)
+        }
+    }
+
+    override fun onDirectActionsInvalidated(activityId: ActivityId) {
+        if (!active || playlist.dispatched || targets.none { it.playlist?.activity == activityId }) return
+        targets = emptyList()
+        hint = null
+        resetAction()
+        status.setText(R.string.playlist_changed)
     }
 
     private fun listen() {
         if (!active || lock.isKeyguardLocked) return closeGuide()
+        resetAction()
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            status.text = "Enable Speak in Freedive first, or type here."
+            status.setText(R.string.voice_disabled)
             return
         }
-        box.visibility = View.GONE
-        status.text = "Listening on device…"
-        voice.start({ status.text = it }, { field.setText(it); findTarget() }, { status.text = it })
+        status.setText(R.string.voice_listening)
+        voice.start({ status.text = it }, {
+            field.setText(it)
+            submit()
+        }, { status.text = it })
     }
 
-    private fun findTarget() {
-        voice.cancel()
+    private fun submit() {
         if (!active || lock.isKeyguardLocked) return closeGuide()
-        box.visibility = View.GONE
-        val command = parseCommand(field.text.toString())
-        if (command == Command.Stop) return closeGuide()
-        if (command !is Command.Guide) {
-            status.text = "Guide only. Try “Where is Search?”"
+        resetAction()
+        val previous = hint
+        hint = null
+        val input = field.text.toString()
+        val command = parseCommand(input)
+        val name = when (command) {
+            Command.Stop -> return closeGuide()
+            is Command.Guide -> command.name
+            is Command.Open -> command.name
+            Command.FollowUp -> previous?.label
+            else -> null
+        }
+        if (name == null) {
+            status.setText(R.string.guide_help)
             return
         }
-        val matches = targets.filter { it.label.equals(command.name, ignoreCase = true) }
+        val matches = targets.filter { it.label.equals(name, ignoreCase = true) }
         val target = matches.singleOrNull()
-        if (target == null) {
-            status.text = if (matches.isEmpty()) "No exact match in this snapshot." else "Multiple matches."
+        if (target == null || (command == Command.FollowUp && previous !== target)) {
+            status.setText(if (matches.isEmpty()) R.string.guide_missing else R.string.guide_duplicate)
             return
         }
         context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0)
+        if (!mark(target)) return
+        if (command is Command.Guide) {
+            hint = target
+            if (target.playlist != null) {
+                status.setText(R.string.guide_weekend)
+                primary.setText(R.string.open_it)
+                primary.setOnClickListener {
+                    field.setText(R.string.open_it)
+                    submit()
+                }
+            } else {
+                status.setText(R.string.guide_found)
+            }
+        } else if (target.playlist != null) {
+            playlist.preview(input, target.playlist)
+        } else {
+            status.setText(R.string.guide_only)
+        }
+    }
+
+    private fun mark(target: Target): Boolean {
         val origin = IntArray(2)
         layer.getLocationOnScreen(origin)
         val bounds = Rect(target.box)
         bounds.offset(-origin[0], -origin[1])
+        bounds.inset(-dp(7), -dp(3))
         if (!bounds.intersect(0, 0, layer.width, layer.height)) {
-            status.text = "Outside the visible area."
-            return
+            status.setText(R.string.guide_clipped)
+            return false
         }
-        bar.layoutParams = FrameLayout.LayoutParams(-1, -2,
-            if (bounds.centerY() > layer.height / 2) Gravity.TOP else Gravity.BOTTOM)
+        positionBar(if (bounds.centerY() > layer.height / 2) Gravity.TOP else Gravity.BOTTOM)
         box.layoutParams = FrameLayout.LayoutParams(bounds.width(), bounds.height()).apply {
             leftMargin = bounds.left
             topMargin = bounds.top
         }
         box.visibility = View.VISIBLE
-        status.text = "Found in the snapshot. Stop to return to the app."
+        return true
+    }
+
+    private fun resetAction() {
+        voice.cancel()
+        playlist.cancel()
+        box.visibility = View.GONE
+        primary.isEnabled = true
+        primary.setText(R.string.find)
+        primary.setOnClickListener { submit() }
     }
 
     private fun clear() {
         active = false
+        stopWatching?.invoke()
+        stopWatching = null
+        source = null
         targets = emptyList()
-        voice.cancel()
+        hint = null
         if (::layer.isInitialized) {
+            resetAction()
             layer.removeCallbacks(timeout)
             field.setText("")
+            field.hint = "Where is Search?"
             status.text = ""
-            box.visibility = View.GONE
         }
     }
 
-    private fun closeGuide() { clear(); hide() }
-    override fun onHide() { clear(); super.onHide() }
-    override fun onDestroy() { clear(); super.onDestroy() }
+    private fun closeGuide() {
+        clear()
+        finish()
+    }
+
+    override fun onLockscreenShown() = closeGuide()
+
+    override fun onHide() {
+        clear()
+        super.onHide()
+    }
+
+    override fun onDestroy() {
+        clear()
+        super.onDestroy()
+    }
 }

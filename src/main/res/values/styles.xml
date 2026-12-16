@@ -1,0 +1,9 @@
+<resources>
+    <color name="ocean">#061620</color>
+    <style name="Freedive" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ocean</item>
+        <item name="android:statusBarColor">@color/ocean</item>
+        <item name="android:navigationBarColor">@color/ocean</item>
+        <item name="android:colorAccent">#77EBD0</item>
+    </style>
+</resources>
