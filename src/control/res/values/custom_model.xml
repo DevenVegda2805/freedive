@@ -8,7 +8,7 @@
     <string name="model_id_hint">Model name on your server</string>
     <string name="model_key">API key · optional</string>
     <string name="model_key_hint">Bearer token</string>
-    <string name="model_memory">The address, key and rates stay in memory for this session. Forget model clears them. Closing the app process clears them too.</string>
+    <string name="model_memory">The key and rates stay in memory until you forget the model or the app process ends. Editing the server clears the key and rates. Changing the model clears the rates.</string>
     <string name="model_rates">Rates in USD per million tokens</string>
     <string name="model_rate_hint">Use your provider’s current rates. Enter zero for no token fee or leave both blank for unknown. Estimates exclude other charges.</string>
     <string name="model_in">Input</string>

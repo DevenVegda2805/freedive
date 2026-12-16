@@ -81,6 +81,7 @@ internal class ControlRunner(private val service: ControlService, private val pa
                 if (model == null) {
                     advance(before, ControlPlan(requireNotNull(steps), false, quick, started))
                 } else {
+                    if (ModelSession.current !== model) return@read fail(R.string.model_cancelled)
                     val labels = if (share) before.shareableLabels() else emptyList()
                     plannerInputError(text, labels)?.let {
                         return@read fail(if (it == PlannerError.REFUSED) R.string.model_refused else R.string.model_invalid)
@@ -90,6 +91,7 @@ internal class ControlRunner(private val service: ControlService, private val pa
                     panel.working(service.getString(R.string.model_pending, model.config.model))
                     service.requests.execute {
                         if (job != generation) return@execute
+                        if (ModelSession.current !== model) request.cancel()
                         val reply = request.plan(text, labels)
                         main.post {
                             if (job == generation && client === request) {
@@ -101,7 +103,8 @@ internal class ControlRunner(private val service: ControlService, private val pa
                                     return@post fail(R.string.model_format)
                                 }
                                 read(tree::snapshot) { latest ->
-                                    if (latest != before) fail(R.string.screen_changed, true)
+                                    if (ModelSession.current !== model) fail(R.string.model_cancelled)
+                                    else if (latest != before) fail(R.string.screen_changed, true)
                                     else advance(before, ControlPlan(reply.steps, true, false, started))
                                 }
                             }

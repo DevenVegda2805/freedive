@@ -8,7 +8,7 @@
     <string name="model_id_hint">服务器上的模型名称</string>
     <string name="model_key">API 密钥（可选）</string>
     <string name="model_key_hint">访问令牌</string>
-    <string name="model_memory">地址、密钥和价格仅在本次运行期间保存在内存中。清除模型或应用进程结束后即移除。</string>
+    <string name="model_memory">密钥和价格仅保存在内存中。清除模型或应用进程结束后即移除。编辑服务器地址会清空密钥和价格，更改模型会清空价格。</string>
     <string name="model_rates">每百万词元价格（美元）</string>
     <string name="model_rate_hint">请输入服务商当前价格。免费请输入零，价格未知请全部留空。估算不含其他费用。</string>
     <string name="model_in">输入</string>

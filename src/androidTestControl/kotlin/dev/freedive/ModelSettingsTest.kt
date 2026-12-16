@@ -1,0 +1,66 @@
+package dev.freedive
+
+import android.app.Activity
+import android.content.Intent
+import android.widget.EditText
+import android.widget.TextView
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ModelSettingsTest {
+    private fun withSettings(block: (Activity) -> Unit) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val before = ModelSession.current
+        ModelSession.current = ModelSession(PlannerConfig("https://first.example/v1", "test", "example-only"),
+            TokenRates.parse("0.50", "2"))
+        val activity = instrumentation.startActivitySync(Intent(instrumentation.targetContext, ModelSettings::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        try {
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync { block(activity) }
+        } finally {
+            instrumentation.runOnMainSync {
+                activity.finish()
+                ModelSession.current = before
+            }
+        }
+    }
+
+    @Test fun switchServersWithoutCarryingCredentialsOrRates() = withSettings { host ->
+        host.findViewById<EditText>(R.id.model_url).setText("https://second.example/v1")
+        assertTrue(host.findViewById<EditText>(R.id.model_token).text.isEmpty())
+        assertTrue(host.findViewById<TextView>(R.id.model_apply).performClick())
+        val saved = requireNotNull(ModelSession.current)
+        assertEquals("https://second.example/v1", saved.config.baseUrl)
+        assertTrue(saved.config.token.isEmpty())
+        assertNull(saved.rates)
+    }
+
+    @Test fun changeModelKeepsOnlyTheSameServerKey() = withSettings { host ->
+        host.findViewById<EditText>(R.id.model_id).setText("other-model")
+        assertTrue(host.findViewById<TextView>(R.id.model_apply).performClick())
+        val saved = requireNotNull(ModelSession.current)
+        assertEquals("other-model", saved.config.model)
+        assertTrue(saved.config.token.isNotEmpty())
+        assertNull(saved.rates)
+    }
+
+    @Test fun blankPricesDifferFromFreeAndForgetClearsSettings() = withSettings { host ->
+        val quote = host.findViewById<TextView>(R.id.model_quote)
+        assertTrue(quote.text.contains("USD 0.001"))
+        val input = host.findViewById<EditText>(R.id.model_input_rate)
+        val output = host.findViewById<EditText>(R.id.model_output_rate)
+        input.setText("")
+        assertEquals(host.getString(R.string.model_bad_rates), quote.text)
+        output.setText("")
+        assertEquals(host.getString(R.string.model_unknown), quote.text)
+        input.setText("0")
+        output.setText("0")
+        assertTrue(quote.text.contains("USD 0"))
+        assertTrue(host.findViewById<TextView>(R.id.model_reset).performClick())
+        assertNull(ModelSession.current)
+    }
+}

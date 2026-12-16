@@ -180,6 +180,7 @@ class ControlActivity : Activity() {
         ask.isEnabled = false
         status.text = getString(R.string.model_pending, session.config.model)
         worker.execute {
+            if (ModelSession.current !== session) client.cancel()
             val result = client.plan(text)
             runOnUiThread {
                 if (client !== pending) return@runOnUiThread

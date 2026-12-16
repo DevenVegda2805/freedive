@@ -35,7 +35,7 @@ internal data class TokenRates(val input: BigDecimal, val output: BigDecimal) {
 
 internal class ModelSession(val config: PlannerConfig, val rates: TokenRates?) {
     companion object {
-        var current: ModelSession? = null
+        @Volatile var current: ModelSession? = null
     }
 
     fun quote(context: Context) = if (rates == null) context.getString(R.string.model_unknown)
@@ -71,6 +71,7 @@ internal fun EditText.onEdit(changed: () -> Unit) {
 class ModelSettings : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        ControlService.connected?.hide()
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         if (Build.VERSION.SDK_INT < 35) {
             @Suppress("DEPRECATION")
@@ -109,6 +110,15 @@ class ModelSettings : Activity() {
                     else -> getString(R.string.model_estimate, rates.price(PlannerUsage(1000, 250)), PLANNER_MAX_TOKENS)
                 }
             }
+            fun resetRates() {
+                input.text.clear()
+                output.text.clear()
+            }
+            url.onEdit {
+                key.text.clear()
+                resetRates()
+            }
+            name.onEdit(::resetRates)
             input.onEdit(::preview)
             output.onEdit(::preview)
             preview()
