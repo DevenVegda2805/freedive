@@ -545,6 +545,7 @@ class PlaylistGuideTest {
         } finally {
             if (previous == "null") device.executeShellCommand("settings delete $setting")
             else device.executeShellCommand("settings put $setting $previous")
+            if (device.hasObject(field)) device.pressHome()
             check(readSetting() == previous) { "Could not restore screen context" }
         }
     }
