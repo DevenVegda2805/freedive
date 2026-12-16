@@ -9,6 +9,8 @@
     <string name="guide_suggestion">Did you mean “%1$s”?</string>
     <string name="guide_review_app">Look up the app “%1$s” in Freedive.</string>
     <string name="guide_review_timer">Review a %1$s countdown in Freedive.</string>
+    <string name="guide_review_place">Review a map search for “%1$s” in Freedive.</string>
+    <string name="guide_review_date">Review the calendar for %1$s in Freedive.</string>
     <string name="guide_review_failed">Could not open the preview. Try the command in Freedive.</string>
     <string name="guide_labels">Labels</string>
     <string name="guide_back">Back</string>

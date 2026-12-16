@@ -187,6 +187,8 @@ On Android 13 or later, choose English or Simplified Chinese separately for Free
 4. Tap **Labels** to browse the words on the current screen. Swipe the row to see up to eight matches per page. Use the left and right arrows beside **Find** for more pages. Typing a filter returns to the first page. A duplicate stays disabled even when the other copy appears farther down the screen. Choosing a label only highlights it. For a playlist action, return to the command field and ask for the song list by name.
 5. On a screen with readable labels, type “Open Wi-Fi settings” or “打开相机” and tap **Preview**. A final spoken command can also open this review. Freedive shows the requested destination in its own app. **Stop** discards the preview and **Confirm** requests the Android handoff.
 
+   You can also type **Search maps for Tide Park**, **在地图上搜索潮汐公园**, **Open calendar on 2027-05-18** or **打开日历 2027-05-18**. Only the place or date you requested goes to the review screen. Check it before confirming. A map app can receive the place and use the network. Opening a calendar day creates no event.
+
    For an installed app, ask **Launch app Playlists** or **启动应用 歌单** with the full launcher label in the language shown on your phone. Tap **Preview** to look it up, check the package name, then **Confirm**. Typing in the Labels filter never starts a lookup. Missing or duplicate apps get no approval.
 6. For a local countdown, type “Timer 5 min” and tap **Preview**, or say “Set a timer for 5 minutes”. Only the duration goes to Freedive. Edit and preview again if needed. **Confirm** starts the timer. **Stop** or leaving Freedive ends it.
 
