@@ -3,7 +3,6 @@ package dev.freedive
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.DatePickerDialog
-import android.app.Dialog
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -43,9 +42,11 @@ internal fun PhoneTask.displayName(context: Context) = when (this) {
 
 internal class CommandDialogs(
     private val activity: Activity,
-    private val submit: (String) -> Unit
+    private val submit: (String) -> Unit,
+    private val hasTimer: () -> Boolean,
+    private val stopTimer: () -> Unit
 ) {
-    private var current: Dialog? = null
+    private var current: AlertDialog? = null
     private val zh get() = activity.chinese
     private fun dp(value: Int) = (activity.resources.displayMetrics.density * value).roundToInt()
 
@@ -58,12 +59,22 @@ internal class CommandDialogs(
         show(appPicker(activity, entries, selected))
     }
 
-    private fun show(dialog: Dialog) {
+    fun timerFinished() {
+        current?.getButton(AlertDialog.BUTTON_NEUTRAL)?.visibility = View.GONE
+    }
+
+    private fun show(dialog: AlertDialog) {
         dismiss()
         current = dialog
+        if (hasTimer()) {
+            dialog.setButton(AlertDialog.BUTTON_NEUTRAL, activity.getString(R.string.stop)) { _, _ ->
+                if (current === dialog && dialog.isShowing && hasTimer()) stopTimer()
+            }
+        }
         dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         dialog.setOnDismissListener { if (current === dialog) current = null }
         dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(Color.rgb(255, 178, 179))
         dialog.window?.apply {
             val width = minOf(540, activity.resources.configuration.screenWidthDp - 32)
             setLayout(dp(width), WRAP_CONTENT)
