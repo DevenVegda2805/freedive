@@ -1,0 +1,32 @@
+package dev.freedive
+
+private val ControlTarget.parentPath get() = node.path.substringBeforeLast('.', "")
+
+private fun ControlTarget.readableCell() =
+    available && !editor && !actionable && checked == null && caption == null &&
+        node.className == "android.widget.TextView" && left < right && top < bottom &&
+        controlLabel(label) == label
+
+internal fun ControlScreen.readRow(label: String): List<String>? {
+    val anchor = resolve(ControlStep.Point(label)) ?: return null
+    val parent = anchor.parentPath
+    if (parent.isEmpty() || !anchor.readableCell()) return null
+
+    // Android may expose several rows as children of one list.
+    val cells = targets.filter { it.parentPath == parent && it.top < anchor.bottom && it.bottom > anchor.top }
+    if (cells.size < 2 || cells.any { !it.readableCell() }) return null
+    val first = cells.first().node.path.substringAfterLast('.').toIntOrNull() ?: return null
+    if (cells.indices.any { cells[it].node.path != "$parent.${first + it}" }) return null
+
+    val band = cells.maxOf { it.top } until cells.minOf { it.bottom }
+    if (cells.any { (it.top + it.bottom) / 2 !in band }) return null
+    val row = cells.sortedBy { it.left }
+    for ((previous, next) in row.zipWithNext()) {
+        val gap = next.left - previous.right
+        if (gap !in 0..maxOf(previous.bottom - previous.top, next.bottom - next.top)) return null
+    }
+
+    // Separate cells can form a private number when read together.
+    val values = row.map { it.label }
+    return values.takeIf { controlLabel(it.joinToString(" ")) != null }
+}
