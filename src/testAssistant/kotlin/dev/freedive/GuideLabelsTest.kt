@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 class GuideLabelsTest {
     private fun guideDraftLabel(text: String) = guideCommand(text).guideLabelName()
@@ -54,6 +55,24 @@ class GuideLabelsTest {
             "Timer 5", "Timer 0 seconds", "Timer 86401 seconds", "倒计时25小时",
             "Timer 1 minute\n", "Timer 2 minutes then open camera", "倒计时5分钟然后打开相机"
         )) assertNull(text, guideCommand(text))
+    }
+
+    @Test fun placeAndDateReviewsPreserveOneTargetAcrossLanguages() {
+        val screen = Screen(1, listOf(Item(1, "Weekend")))
+        val session = Session()
+        for ((english, chinese, target) in listOf(
+            Triple("Search maps for Tide Park", "在地图上搜索Tide Park", MapSearch("Tide Park")),
+            Triple("Search maps for 北京颐和园东门", "在地图上搜索北京颐和园东门", MapSearch("北京颐和园东门")),
+            Triple("Open calendar on 2028-02-29", "打开日历 2028-02-29", CalendarDay(LocalDate.of(2028, 2, 29)))
+        )) {
+            for (text in listOf(english, chinese)) {
+                assertNull(text, guideDraftLabel(text))
+                assertEquals(Command.Launch(target), guideCommand(text))
+                assertEquals(Action.Handoff(target), session.preview(text, screen))
+                assertEquals(Action.Handoff(target), session.confirm(text, screen))
+                assertNull(session.confirm(text, screen))
+            }
+        }
     }
 
     @Test fun onlyExplicitPhoneCommandsChooseABuiltInDestination() {

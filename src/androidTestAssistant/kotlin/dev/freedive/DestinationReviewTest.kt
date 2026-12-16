@@ -9,6 +9,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 class DestinationReviewTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -34,6 +35,36 @@ class DestinationReviewTest {
         assertBlank(launch)
         assertBlank(Intent(context, MainActivity::class.java).putExtra("seconds", 120))
         assertBlank(Intent(context, MainActivity::class.java).putExtra("appName", "Playlists"))
+        assertBlank(Intent(context, MainActivity::class.java).putExtra("place", "Tide Park"))
+        assertBlank(Intent(context, MainActivity::class.java).putExtra("date", "2027-05-18"))
+    }
+
+    @Test fun privatePlaceAndDateReviewsCarryOnlyTheArgumentAndIgnoreHistory() {
+        for ((target, key, value) in listOf(
+            Triple(MapSearch("北京颐和园东门"), "place", "北京颐和园东门"),
+            Triple(CalendarDay(LocalDate.of(2028, 2, 29)), "date", "2028-02-29")
+        )) {
+            val request = DestinationReview.intent(context, target)
+            assertFalse(checkNotNull(request.resolveActivityInfo(context.packageManager, 0)).exported)
+            assertNull(request.data)
+            assertNull(request.clipData)
+            assertEquals(setOf(key), request.extras?.keySet())
+            assertEquals(value, request.getStringExtra(key))
+            assertBlank(request.addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
+        }
+    }
+
+    @Test fun privateReviewRejectsMixedOrChangedArguments() {
+        fun review() = Intent(context, DestinationReview::class.java)
+        assertBlank(review().putExtra("place", "Tide Park").putExtra("date", "2027-05-18"))
+        assertBlank(review().putExtra("place", "Tide Park").putExtra("seconds", 120))
+        assertBlank(review().putExtra("date", "2027-05-18").putExtra("destination", Destination.CAMERA.name))
+        assertBlank(review().putExtra("place", "Tide Park").putExtra("appName", "Playlists"))
+        assertBlank(review().putExtra("date", "2027-05-18").putExtra("confirm", true))
+        assertBlank(review().putExtra("place", "Tide Park then open Camera"))
+        assertBlank(review().putExtra("place", "Tide Park?"))
+        assertBlank(review().putExtra("date", "2027-02-29"))
+        assertBlank(review().putExtra("date", "2027-05-18."))
     }
 
     @Test fun appReviewCarriesOnlyTheRequestedName() {

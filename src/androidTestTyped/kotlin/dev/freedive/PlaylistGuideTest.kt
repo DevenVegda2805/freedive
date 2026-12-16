@@ -229,6 +229,60 @@ class PlaylistGuideTest {
         visible(By.pkg(assistant).text("Preview")).click()
     }
 
+    @Test fun placeAndDateReviewsKeepTheExactTargetUntilEditedOrStopped() {
+        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        visible(shortcut)
+        visible(field).text = "在地图上搜索Tide Park"
+        visible(By.pkg(assistant).text("Review a map search for “Tide Park” in Freedive."))
+        assertFalse(device.hasObject(approve))
+        visible(By.pkg(assistant).text("Preview")).click()
+        val confirm = By.res(assistant, "confirm")
+        visible(By.res(assistant, "status").text(
+            "Search for “Tide Park”? The map app will receive this text and may go online."))
+        assertTrue(visible(confirm).isEnabled)
+        visible(By.res(assistant, "command").text("Search maps for Tide Park")).text = "Search maps for Reef Park"
+        assertFalse(visible(confirm).isEnabled)
+        visible(By.res(assistant, "preview")).click()
+        visible(By.res(assistant, "status").textStartsWith("Search for “Reef Park”?"))
+        visible(By.res(assistant, "stop")).click()
+        assertFalse(visible(confirm).isEnabled)
+        device.pressBack()
+        visible(By.res(fixture, "weekend_title"))
+
+        requestReview("打开日历 2028-02-29")
+        visible(By.res(assistant, "command").text("Open calendar on 2028-02-29"))
+        visible(By.res(assistant, "status").text("Open 2028-02-29 in your calendar?"))
+        assertTrue(visible(confirm).isEnabled)
+        visible(By.res(assistant, "stop")).click()
+        assertFalse(visible(confirm).isEnabled)
+        device.pressBack()
+        visible(By.res(fixture, "weekend_title"))
+    }
+
+    @Test fun placeAndDateReviewsRequireOneCommandOutsideTheLabelFilter() {
+        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        visible(By.pkg(assistant).text("Labels")).click()
+        val preview = By.pkg(assistant).text("Preview")
+        val find = By.pkg(assistant).text("Find")
+        for (text in listOf("Search maps for Tide Park", "Open calendar on 2027-05-18")) {
+            visible(field).text = text
+            visible(find).click()
+            assertFalse(device.hasObject(preview))
+            assertFalse(device.hasObject(approve))
+        }
+        visible(By.pkg(assistant).text("Back")).click()
+        visible(field).text = "Open calendar on 2027-05-18"
+        visible(By.pkg(assistant).text("Review the calendar for 2027-05-18 in Freedive."))
+        visible(preview)
+        for (invalid in listOf("Open calendar on 2027-02-29", "Search maps for Tide Park then open Camera")) {
+            visible(field).text = invalid
+            visible(find).click()
+            assertFalse(device.hasObject(preview))
+            assertFalse(device.hasObject(approve))
+        }
+        stop()
+    }
+
     @Test fun aSuggestionMustBeChosenBeforeItsSeparatePreview() {
         device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
         visible(shortcut)
@@ -472,11 +526,13 @@ class PlaylistGuideTest {
         visible(By.pkg(assistant).text("Find")).click()
         visible(By.textStartsWith("No readable labels"))
         assertFalse(device.hasObject(By.pkg(assistant).text("Preview")))
-        visible(field).text = "Open camera"
-        visible(By.pkg(assistant).text("Find")).click()
-        visible(By.textStartsWith("No readable labels"))
-        assertFalse(device.hasObject(By.pkg(assistant).text("Preview")))
-        assertFalse(device.hasObject(approve))
+        for (request in listOf("Open camera", "Search maps for Tide Park", "Open calendar on 2027-05-18")) {
+            visible(field).text = request
+            visible(By.pkg(assistant).text("Find")).click()
+            visible(By.textStartsWith("No readable labels"))
+            assertFalse(device.hasObject(By.pkg(assistant).text("Preview")))
+            assertFalse(device.hasObject(approve))
+        }
         stop()
     }
 

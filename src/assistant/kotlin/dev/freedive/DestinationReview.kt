@@ -7,8 +7,14 @@ import android.os.Bundle
 // Only the assistant can open this screen. A command never carries approval.
 class DestinationReview : MainActivity() {
     companion object {
-        fun intent(context: Context, destination: Destination) =
-            Intent(context, DestinationReview::class.java).putExtra("destination", destination.name)
+        fun intent(context: Context, destination: PhoneTask) =
+            Intent(context, DestinationReview::class.java).apply {
+                when (destination) {
+                    is Destination -> putExtra("destination", destination.name)
+                    is MapSearch -> putExtra("place", destination.place)
+                    is CalendarDay -> putExtra("date", destination.date.toString())
+                }
+            }
 
         fun intent(context: Context, timer: Command.Timer) =
             Intent(context, DestinationReview::class.java).putExtra("seconds", timer.seconds)
@@ -21,23 +27,25 @@ class DestinationReview : MainActivity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        if (state != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        if (intent.hasExtra("appName")) {
-            if (intent.hasExtra("destination") || intent.hasExtra("seconds")) return finish()
-            val name = intent.getStringExtra("appName") ?: return finish()
-            return previewInstalledApp(name)
-        }
-        if (intent.hasExtra("seconds")) {
-            if (intent.hasExtra("destination")) return finish()
+        val request = intent
+        setIntent(Intent())
+        if (state != null || request.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val key = request.extras?.keySet()?.singleOrNull() ?: return
+        if (key == "seconds") {
             val timer = try {
-                Command.Timer(intent.getIntExtra("seconds", 0))
+                Command.Timer(request.getIntExtra(key, 0))
             } catch (_: IllegalArgumentException) {
                 return finish()
             }
             return previewTimer(timer)
         }
-        val name = intent.getStringExtra("destination")
-        val destination = Destination.entries.firstOrNull { it.name == name } ?: return finish()
-        previewDestination(destination)
+        val value = request.getStringExtra(key) ?: return finish()
+        when (key) {
+            "appName" -> previewInstalledApp(value)
+            "place" -> previewPlace(value)
+            "date" -> previewCalendarDay(value)
+            "destination" -> previewDestination(Destination.entries.firstOrNull { it.name == value } ?: return finish())
+            else -> finish()
+        }
     }
 }

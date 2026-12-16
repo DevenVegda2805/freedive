@@ -24,9 +24,22 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 
 open class MainActivity : Activity() {
+    private val chinese get() = resources.configuration.locales[0].language == "zh"
     protected fun previewDestination(destination: Destination) = submit(destination.example(this))
-    protected fun previewTimer(timer: Command.Timer) =
-        submit(timer.example(resources.configuration.locales[0].language == "zh"))
+    protected fun previewTimer(timer: Command.Timer) = submit(timer.example(chinese))
+
+    protected fun previewPlace(place: String) {
+        val command = if (chinese) "在地图上搜索$place" else "Search maps for $place"
+        val target = (parseCommand(command) as? Command.Launch)?.destination
+        if (target is MapSearch && target.place == place) submit(command)
+    }
+
+    protected fun previewCalendarDay(date: String) {
+        val command = if (chinese) "打开日历 $date" else "Open calendar on $date"
+        val target = (parseCommand(command) as? Command.Launch)?.destination
+        if (target is CalendarDay && target.date.toString() == date) submit(command)
+    }
+
     protected fun previewInstalledApp(name: String) {
         val command = getString(R.string.launch_app, name)
         if (requestedApp(command) != name) return finish()

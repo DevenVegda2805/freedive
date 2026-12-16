@@ -338,8 +338,10 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
                 requestedApp(input)?.let { ui.getString(R.string.guide_review_app, it) }
             }
             draft is Command.Timer -> ui.getString(R.string.guide_review_timer, durationLabel(draft.seconds))
-            draft is Command.Launch -> (draft.destination as? Destination)?.let {
-                ui.getString(R.string.guide_review, it.displayName(ui))
+            draft is Command.Launch -> when (val target = draft.destination) {
+                is Destination -> ui.getString(R.string.guide_review, target.displayName(ui))
+                is MapSearch -> ui.getString(R.string.guide_review_place, target.place)
+                is CalendarDay -> ui.getString(R.string.guide_review_date, target.date)
             }
             else -> null
         }
@@ -475,8 +477,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             return
         }
         if (command is Command.Timer) return review(DestinationReview.intent(context, command))
-        if (command is Command.Launch && command.destination is Destination)
-            return review(DestinationReview.intent(context, command.destination))
+        if (command is Command.Launch) return review(DestinationReview.intent(context, command.destination))
         val name = when (command) {
             is Command.Guide -> command.name
             is Command.Open -> command.name
