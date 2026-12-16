@@ -130,6 +130,33 @@ class CommandToolsTest {
         }
     }
 
+    @Test fun spokenTimersStillNeedAnUnchangedApproval() {
+        onMain {
+            command.setText("Start a twenty-five minute timer")
+            tap(R.id.preview)
+            status(R.string.timer_question, "25:00")
+            assertTrue(confirm.isEnabled)
+            assertFalse(label(R.id.timer_status).isShown)
+
+            command.setText("倒计时五分钟然后打开相机")
+            assertFalse(confirm.isEnabled)
+            tap(R.id.preview)
+            status(R.string.no_match)
+            assertFalse(confirm.isEnabled)
+            assertFalse(label(R.id.timer_status).isShown)
+
+            command.setText("设一个两分钟的计时器")
+            tap(R.id.preview)
+            status(R.string.timer_question, "02:00")
+            assertFalse(label(R.id.timer_status).isShown)
+            tap(R.id.confirm)
+            assertCountdown(R.string.timer_left, R.string.pause)
+            tap(R.id.stop)
+            assertFalse(label(R.id.timer_status).isShown)
+            status(R.string.stopped)
+        }
+    }
+
     @Test fun leavingCancelsRunningTimer() {
         onMain {
             command.setText("倒计时2分钟")
