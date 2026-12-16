@@ -55,6 +55,24 @@ shasum -a 256 Freedive-Assist.apk Freedive.apk Playlists.apk > SHA256SUMS
 
 On a disposable English API 35 emulator with the typed APK installed, run `python3 smoke.py`. With multiple emulators, select one with `ANDROID_SERIAL=emulator-5554 python3 smoke.py`, substituting its serial from `adb devices`. The test cold-starts Freedive, checks the rendered detail and Confirm button, edits a preview, backgrounds the app, rotates the display and opens Wi-Fi settings without toggling Wi-Fi. It restores the rotation policy and removes temporary UI dumps. Normal use requires no adb connection.
 
+### Full emulator suite
+
+Use a disposable English API 35 emulator with screen context enabled. After installing all three apps, select Freedive Assist in Android settings before running the tests. CI makes that selection only on its temporary emulator. The runner discovers functional tests in each APK. Timing experiments run separately.
+
+```sh
+./gradlew installTypedDebug installAssistantDebug :playlist:installDebug
+./gradlew assembleTypedDebugAndroidTest assembleAssistantDebugAndroidTest :playlist:assembleDebugAndroidTest
+adb install -r build/outputs/apk/androidTest/typed/debug/*.apk
+adb install -r build/outputs/apk/androidTest/assistant/debug/*.apk
+adb install -r playlist/build/outputs/apk/androidTest/debug/*.apk
+# Select Freedive Assist in Android settings now.
+adb shell am instrument -w -e playlist true -e notClass dev.freedive.InteractionTimingTest,dev.freedive.SuggestionTimingTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner
+adb shell am instrument -w -e notClass dev.freedive.InteractionTimingTest dev.freedive.assistant.test/androidx.test.runner.AndroidJUnitRunner
+adb shell am instrument -w dev.freedive.playlist.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Restore the previous assistant when finished.
+
 ## Launch shortcuts
 
 Long-press the Freedive or Freedive Assist icon and choose the timer, command catalog or place search. For a blank command, edit Android’s Quick Settings tiles and add **New command**. Unlock the phone when asked.
@@ -135,7 +153,7 @@ With Freedive Assist selected, install Playlists and open it. Tap **Ask assistan
 
 Only the cooperating Playlists activity offers this action. The assistant rechecks the activity and playlist revision, requests the action once, then checks that the rendered detail offers Back for the same revision. Playlists checks the title, mix subtitle and last track against its current state before reporting success. Other apps get label guidance only. Stop cancels pending work and cannot undo an action already received by Playlists.
 
-For automated tests, use an English disposable API 35 emulator with all three apps installed, screen context enabled and Freedive Assist selected. Install the test packages too.
+To run just the guide and fixture tests, use the same disposable emulator and apps as the full suite above.
 
 ```sh
 ./gradlew assembleTypedDebugAndroidTest :playlist:assembleDebugAndroidTest
