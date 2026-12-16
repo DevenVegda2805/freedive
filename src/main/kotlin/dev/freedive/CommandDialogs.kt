@@ -160,12 +160,19 @@ internal class CommandDialogs(
         add("What Android version am I running?", "安卓版本是多少？")
         add("What time is it?", "现在几点？", "local time 当前时间")
         add("What time is it in Tokyo?", "东京现在几点？", "world clock time zone UTC 世界时钟 时区")
+        add("9 am in Vancouver to Tokyo", "北京时间 09:00 是温哥华几点？", "meeting time zone convert 会议 时差 时区")
         add("What day is it today?", "今天星期几？", "today date 日期")
         for (destination in Destination.entries) {
             add("Open ${destination.title}", "打开${destination.chineseName}", destination.aliases.joinToString(" "))
         }
         add("Where is Tide?", "Tide 在哪？", "find 潮汐")
         add("Open Reef", "打开 Reef", "珊瑚礁")
+        add("Circle Tide", "圈出 Tide", "mark ink 潮汐 标注")
+        add("Point to Reef", "指向 Reef", "arrow ink 珊瑚礁 标注 箭头")
+        add("Underline Tide", "给 Tide 画下划线", "mark ink 潮汐 标注")
+        add("Draw a wave", "画一道波浪", "ink sketch 标注")
+        add("Draw a star", "画星星", "ink sketch 标注")
+        add("Draw a heart", "画爱心", "ink sketch 标注")
         results.addView(empty.apply { visibility = View.GONE })
         query.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}

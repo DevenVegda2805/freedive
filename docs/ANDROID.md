@@ -49,6 +49,10 @@ shasum -a 256 Freedive-Assist.apk Freedive.apk Playlists.apk > SHA256SUMS
 
 ## Try a command
 
+In either development APK, tap **Circle Tide** in the practice list. The button changes to the next example. Tap through all six, or type **Point to Reef**, **给潮汐画下划线** or **Draw a wave** and press Enter. You can also search for **ink** in Browse commands. This only draws on the practice cards. It works without changing the default assistant. [Watch the practice demo](media/practice.mp4?raw=true).
+
+Tap **Stop**, edit the command, scroll or change the list to clear the mark. With duplicate Tide cards, **Circle Tide** must refuse to choose. Drawing never activates **Confirm** or creates a target for **Open it**.
+
 Type **Open Tide** and press Enter to preview it. Enter also submits a timer duration, a place or a question in the assistant. Actions still need **Confirm**.
 
 - Tap **Where is Tide?** to highlight the row. **Open it** creates a fresh preview. Confirm once and check for *High water at noon*. Try **珊瑚礁在哪里？** and **打开它**.
@@ -133,6 +137,10 @@ Type `18 × 4` or `5 miles to km` in the main command field. The answer appears 
 Ask **How much battery is left?** or **手机在充电吗？** and press Preview. Freedive can also show available internal storage, time since boot, Android version, local time and today’s date. These answers reflect the phone at the time you ask. Uptime includes sleep. Use **Browse commands** to find examples in either language.
 
 For a world clock, ask **What time is it in Tokyo?**, **温哥华现在几点？**, **Time in America/Toronto** or **UTC time**. The answer gives the local date, 24-hour time and UTC offset. Freedive uses the phone’s clock and time zone database. No location access is needed. The [city list](../src/main/kotlin/dev/freedive/WorldClock.kt) includes 56 cities and UTC. Use a city name instead of an ambiguous abbreviation like CST.
+
+To compare meeting times, ask **9 am in Vancouver to Tokyo** or **北京时间 09:00 是温哥华几点？**. The result includes both local dates. The date defaults to today in the first city. For a different day, try **2026-01-02 09:30 London to New York**.
+
+Freedive declines times skipped during a clock change. If a local hour occurs twice, specify the offset. On **2024-11-03** in New York, **01:30 UTC-04:00** and **01:30 UTC-05:00** are one hour apart. Try `2024-11-03 01:30 UTC-05:00 New York to London`.
 
 Try **What is 15% of 80?**, **十八乘以四** or **(2 + 3) × 4**. Arithmetic supports decimals, parentheses and the four basic operations. Put spaces around subtraction to distinguish it from a date or phone number. For repeated division, try **1000 / 50 / 2** or use **÷** if the numbers resemble a date. Division by zero, unsupported text and combined requests leave Confirm disabled.
 

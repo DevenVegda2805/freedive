@@ -214,6 +214,12 @@ internal class HomeScreen(
         visibility = View.GONE
     }
     private val cards = items.associateWith(::card)
+    private var nextExample = R.string.circle_tide
+    private val example = button(nextExample, Color.rgb(16, 60, 66), mint).apply {
+        id = R.id.circle_tide
+        textSize = 14f
+        setOnClickListener { submit(context.getString(nextExample)) }
+    }
     private val board = FrameLayout(context)
     private val drawing = GuideInk(context).apply {
         id = R.id.practice_ink
@@ -295,18 +301,13 @@ internal class HomeScreen(
             if (language != null) line(language, 8)
         }
         with(demo) {
-            val circle = button(R.string.circle_tide, Color.rgb(16, 60, 66), mint).apply {
-                id = R.id.circle_tide
-                textSize = 14f
-                setOnClickListener { submit(context.getString(R.string.circle_tide)) }
-            }
-            val inline = minOf(500, columnWidth) >= 330 * config.fontScale
+            val inline = minOf(500, columnWidth) >= 340 * config.fontScale
             with(row(if (compact) 8 else 22)) {
                 cell(heading(R.string.practice, 19))
-                if (inline) cell(circle, 0f)
+                if (inline) cell(example, 0f)
                 cell(change, 0f)
             }
-            if (!inline) line(circle, 6)
+            if (!inline) line(example, 6)
             board.addView(LinearLayout(context).apply {
                 if (stackControls) orientation = LinearLayout.VERTICAL
                 isBaselineAligned = false
@@ -394,6 +395,10 @@ internal class HomeScreen(
     fun clearInk() {
         pendingMark = null
         drawing.clear()
+        if (nextExample != R.string.circle_tide) {
+            nextExample = R.string.circle_tide
+            example.setText(nextExample)
+        }
     }
 
     private fun clearMovedMark() {
@@ -408,7 +413,16 @@ internal class HomeScreen(
                 else R.string.no_match)
             cards[item] ?: return status.setText(R.string.no_match)
         }
-        status.setText(R.string.practice_hint)
+        nextExample = when (mark.shape) {
+            InkShape.CIRCLE -> R.string.point_reef
+            InkShape.POINT -> R.string.underline_tide
+            InkShape.UNDERLINE -> R.string.draw_wave
+            InkShape.WAVE -> R.string.draw_star
+            InkShape.STAR -> R.string.draw_heart
+            InkShape.HEART -> R.string.circle_tide
+        }
+        example.setText(nextExample)
+        status.text = context.getString(R.string.practice_hint, context.getString(nextExample))
         pendingMark = PendingMark(mark, card)
         root.invalidate()
     }

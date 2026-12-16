@@ -21,25 +21,39 @@
 </p>
 
 <p align="center">
-  签名正式版 · v0.1.0 · <a href="docs/media/screen-guide.mp4?raw=true">观看 Android 开发版录屏 · 25 秒</a> · <a href="#试试开发版">体验新功能</a>
+  签名正式版 · v0.1.0 · <a href="#试试开发版">从源码构建，体验新功能</a>
 </p>
 
 <p align="center">
   <a href="#快速上手"><strong>安装</strong></a> ·
-  <a href="#设计预览">演示</a> ·
+  <a href="#android-演示">演示</a> ·
   <a href="docs/ANDROID.md">文档</a> ·
   <a href=".github/CONTRIBUTING.md">参与贡献</a>
 </p>
 
 <p align="center"><a href="README.md">English</a> · <strong>简体中文</strong></p>
 
-<br>
+## Android 演示
+
+两段视频都来自开启飞行模式的 Android 15 模拟器，使用的是开发版。第一段演示无需权限的文字版，第二段演示在系统设置中用手势唤起助手。
+
+<p align="center">
+  <a href="docs/media/practice.mp4?raw=true"><img src="docs/media/practice-point.png" width="28%" alt="箭头指向练习列表中的 Reef"></a>
+  <a href="docs/media/practice.mp4?raw=true"><img src="docs/media/home-live.png" width="28%" alt="输入英里数后实时显示公里数"></a>
+  <a href="docs/media/screen-guide.mp4?raw=true"><img src="docs/media/point-to-battery.png" width="28%" alt="箭头指向 Android 设置中的电池选项"></a>
+</p>
+
+<p align="center">
+  <a href="docs/media/practice.mp4?raw=true"><strong>标注练习和实时换算 · 20 秒</strong></a> ·
+  <a href="docs/media/screen-guide.mp4?raw=true"><strong>屏幕指引 · 25 秒</strong></a>
+</p>
+
+<details>
+<summary>早期设计原型和插图</summary>
 
 <p align="center">
   <a href="docs/media/guide.mp4?raw=true"><img src="docs/media/freedive.png" width="100%" alt="观看设计预览。中间是 Freedive，两侧是 Android 设置和歌单确认界面"></a>
 </p>
-
-## 设计预览
 
 以下截图和录屏展示的是设计原型。当前开发版已经支持[标注屏幕文字和绘图](docs/ANDROID.md#mark-the-screen)，控件和图案与预览有所不同。想试试正式版，请看[快速上手](#快速上手)。要体验最新功能，可以[从源码构建](docs/ANDROID.md#build-from-source)。
 
@@ -67,6 +81,8 @@
     </td>
   </tr>
 </table>
+
+</details>
 
 ## 快速上手
 
@@ -96,7 +112,9 @@ Freedive 在手机上运行，无需注册账号或下载模型。你可以问�
 
 以下功能可通过[源码构建](docs/ANDROID.md#build-from-source)体验，已发布的 v0.1.0 暂未包含这些功能。
 
+- 在练习列表点按 **圈出 Tide**，跟着按钮依次体验[六种标注](docs/media/practice.mp4?raw=true)，点按**停止**即可清除。无需更换默认助理。
 - 在[主界面](docs/media/home-live.png)输入 `18 × 4` 或 `5英里转公里`，结果会随输入更新。
+- 输入 `北京时间 09:00 是温哥华几点？`，查看[两地日期和时间](docs/ANDROID.md#offline-answers)。查询其他日期时，在指令开头加上年月日，如 `2026-01-02`。
 - 在其他应用中选中 `３公里`，从文字菜单中选择 [Freedive 计算](docs/ANDROID.md#calculate-selected-text) 或 **Freedive 助手计算**，查看换算结果。原文会保持不变。
 - 添加[桌面小组件](docs/ANDROID.md#launch-shortcuts)，或通过[本机应用](docs/ANDROID.md#open-an-installed-app)查找已安装的应用。也可以用系统手势唤起助手，输入 `启动应用 歌单`，核对包名后再点按**确认**。
 - 唤起助手，问 `东京现在几点？` 或 `十八乘以四`，答案会出现在当前应用上方。在设置中试试[圈出应用、指向电池或画一道波浪](docs/ANDROID.md#mark-the-screen)。点按**停止**关闭助手。
