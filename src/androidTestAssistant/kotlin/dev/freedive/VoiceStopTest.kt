@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.view.View
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
@@ -187,6 +188,31 @@ class VoiceStopTest {
             assertEquals(context.getString(R.string.stopped), status)
             assertFalse(confirm.isEnabled)
         }
+    }
+
+    @Test fun quickRunWaitsForAFinalResultAndIgnoresLateCallbacks() {
+        activity.awaitCommandFocus()
+        instrumentation.runOnMainSync { checkDirectRun() }
+    }
+
+    private fun checkDirectRun() {
+        val quick = activity.findViewById<CheckBox>(R.id.quick_run)
+        quick.performClick()
+        assertTrue(quick.isChecked)
+        tap(R.id.speak)
+        latest.events.partial("Timer 5 minutes")
+        assertFalse(activity.findViewById<View>(R.id.timer_status).isShown)
+        latest.events.result("Timer 5 minutes")
+        latest.deliverLateResult()
+        assertEquals(context.getString(R.string.timer_started), status)
+        assertFalse(confirm.isEnabled)
+        assertTrue(activity.findViewById<View>(R.id.timer_status).isShown)
+        tap(R.id.stop)
+        tap(R.id.speak)
+        tap(R.id.stop)
+        latest.deliverLateResult()
+        assertFalse(activity.findViewById<View>(R.id.timer_status).isShown)
+        assertEquals(context.getString(R.string.stopped), status)
     }
 
     @Test fun finalTranscriptAloneCanPreviewAndNeverConfirms() = instrumentation.runOnMainSync {

@@ -12,6 +12,14 @@ sealed interface Action {
 
 internal data class LaunchApp(val target: LaunchableApp) : Action
 
+// Only a direct, complete request can use the Run button or a final transcript.
+internal fun Action.canRunDirectly(command: Command?, timerRunning: Boolean): Boolean = when (this) {
+    is Action.Open -> command is Command.Open
+    is Action.Timer -> !timerRunning && command is Command.Timer
+    is Action.Handoff -> destination is Destination && command is Command.Launch
+    is Action.Point, is LaunchApp -> false
+}
+
 internal fun demoLabel(name: String): String = when (name) {
     "潮汐" -> "Tide"
     "珊瑚礁" -> "Reef"

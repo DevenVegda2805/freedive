@@ -15,6 +15,7 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -170,6 +171,18 @@ internal class HomeScreen(
     }
     val preview = button(R.string.preview)
         .apply { id = R.id.preview }
+    val quick = CheckBox(context).apply {
+        id = R.id.quick_run
+        setText(R.string.quick_actions)
+        textSize = 15f
+        minHeight = dp(48)
+        setTextColor(muted)
+        isSaveEnabled = false
+        isChecked = BuildConfig.FLAVOR == "control"
+    }
+    val control = if (BuildConfig.FLAVOR == "control") button(R.string.control_setup, panel, mint).apply {
+        id = R.id.control_setup
+    } else null
     val confirm = button(R.string.confirm)
         .apply { id = R.id.confirm }
     private fun stopButton() = button(R.string.stop, Color.rgb(66, 38, 48), Color.rgb(255, 178, 179))
@@ -298,7 +311,9 @@ internal class HomeScreen(
                 cell(catalog, 1.5f)
                 cell(apps)
             }
+            if (control != null) line(control, 8)
             if (language != null) line(language, 8)
+            line(quick, 6)
         }
         with(demo) {
             val inline = minOf(500, columnWidth) >= 340 * config.fontScale
