@@ -1,6 +1,8 @@
 # Freedive on Android
 
-Freedive understands a small English and Chinese command grammar. It can guide you to a label, open a demo item or cooperating playlist, or ask Android to open an app or Settings page. It does not generate plans, tap arbitrary apps or change settings.
+This guide covers the current source build. The signed v0.1.0 release predates the widget, installed app picker, selection menu and inline answers. See the [release notes](https://github.com/LarryWg/freedive/releases/tag/v0.1.0) for that version.
+
+Freedive understands English and Chinese commands. It can guide you to a label, open a demo item or cooperating playlist, answer a question offline, or ask Android to open an app or Settings page. It does not generate plans, tap arbitrary apps or change settings.
 
 | APK | Device | Capabilities |
 | --- | --- | --- |
@@ -142,7 +144,7 @@ Select **18 × 4**, **5 miles** or **72 F** in an Android app. Choose **Freedive
 
 Common distances, weights, speeds and temperatures work without a target unit. Select the full phrase, such as **5 miles to m**, to choose the output unit yourself.
 
-Freedive skips selections that arrive with superscripts, subscripts, crossed-out text or embedded images. Removing that formatting could change the calculation.
+Freedive skips selections and pasted commands that arrive with superscripts, subscripts, crossed-out text or embedded images. Removing that formatting could change the calculation. Full-width numbers and nonbreaking spaces work. For repeated division, use `÷` or put spaces around each slash. Compact dates like `20/12/1` get no answer.
 
 Android shares the selected text with Freedive when you choose the action. The answer appears locally in a read-only dialog. **Close** leaves the source text unchanged. The dialog accepts short calculations and conversions only. It cannot execute a selected command or read phone status.
 

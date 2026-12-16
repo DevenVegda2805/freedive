@@ -37,7 +37,7 @@
 
 ## 设计预览
 
-以下截图和录屏来自开发版。[查看已发布版本的实际界面](docs/ANDROID.md#verify-an-action-across-two-apps)。小蝠鲼、鱿鱼光标、手绘标注、屏幕涂鸦和浮动答案仍在开发中。想体验 `main` 分支已有的功能，请看[快速上手](#快速上手)。
+以下截图和录屏展示的是设计原型。小蝠鲼、鱿鱼光标、手绘标注和屏幕涂鸦仍在开发中。想试试正式版，请看[快速上手](#快速上手)。要体验最新功能，可以[从源码构建](docs/ANDROID.md#build-from-source)。
 
 <p align="center">
   <a href="docs/media/home.png"><img src="docs/media/home.png" width="23%" alt="Freedive 首页上的 Tide 和 Reef 练习卡片"></a>
@@ -52,7 +52,7 @@
       <a href="docs/media/guide.gif"><img src="docs/media/guide.gif" width="166" alt="Freedive 在 Android 设置界面上圈出 Apps、画出波浪，再显示计算结果"></a>
     </td>
     <td>
-      <p><strong>在同一个界面试试三条指令</strong></p>
+      <p><strong>演示中的三条指令</strong></p>
       <p><code>Circle Apps</code> 会圈出 Android 设置里的 Apps。何时点开，由你决定。</p>
       <p><code>Draw a wave</code> 会在屏幕上画一道波浪。想画一颗星，试试 <code>画星星</code>。</p>
       <p>输入 <code>What is 18% of 240?</code>，答案 <strong>43.2</strong> 就会出现在当前界面上。</p>
@@ -87,6 +87,14 @@ Freedive 在手机上运行，无需注册账号或下载模型。你可以问�
 设置好默认数字助理后，打开 Android 设置。看到“显示”时，唤起助理，输入 `显示在哪里？`，点按 **查找**。提问时请使用屏幕上的原文。如果屏幕上写的是 Display，就问 `Where is Display?`。
 
 要验证跨应用操作，请另外安装[歌单应用 Playlists](https://github.com/LarryWg/freedive/releases/latest/download/Playlists.apk)。打开 **歌单**，点按 **唤起助理**，输入 `Weekend 在哪里？`，点按 **查找**。找到 Weekend 后，依次点按 **打开它** 和 **确认**。Freedive 会核对打开的歌单是否为 Weekend。
+
+### 试试开发版
+
+以下功能可通过[源码构建](docs/ANDROID.md#build-from-source)体验，已发布的 v0.1.0 暂未包含这些功能。
+
+- 在其他应用中选中 `３公里`，从文字菜单中选择 [Freedive 计算](docs/ANDROID.md#calculate-selected-text) 或 **Freedive 助手计算**，查看换算结果。原文会保持不变。
+- 添加[桌面小组件](docs/ANDROID.md#launch-shortcuts)，或通过[本机应用](docs/ANDROID.md#open-an-installed-app)查找已安装的应用，核对后再打开。
+- 唤起助手，问 `东京现在几点？` 或 `十八乘以四`，答案会出现在当前应用上方。点按**屏幕文字**查找屏幕上的控件，点按**停止**关闭助手。
 
 ## 你能控制什么
 
