@@ -49,7 +49,7 @@ shasum -a 256 Freedive-Assist.apk Freedive.apk Playlists.apk > SHA256SUMS
 
 - Tap **Where is Tide?** to highlight the row. **Open it** creates a fresh preview. Confirm once and check for *High water at noon*. Try **珊瑚礁在哪里？** and **打开它**.
 - Try **Please open Tide**, **Can you open Wi-Fi settings?** or **请打开珊瑚礁**. Each still requires Confirm. Try **请问潮汐在哪里？** for guidance only. Only the demo translates its two item names.
-- Preview **Open Reef** and scroll to the bottom of a short screen. **Stop** stays available during a preview or active countdown. Press it to cancel. Repeat the preview with **Change list**, editing, rotating and leaving the app. Each must disable Confirm. With two Tide items, guidance must refuse the ambiguity.
+- Preview **Open Reef** and scroll to the bottom of a short screen. **Stop** stays available during a preview or active countdown, including in the tool dialogs while a countdown is running. Press it to cancel. Repeat the preview with **Change list**, editing, rotating and leaving the app. Each must disable Confirm. With two Tide items, guidance must refuse the ambiguity.
 - Try **Open Wi-Fi settings**, **打开相机** or **Open calculator**. Confirm to hand off. Other destinations include Bluetooth, display, sound, battery saver, Android settings, browser, maps and alarms. Availability depends on installed handlers. A handoff cannot prove a downstream change.
 - Try **delete Tide**, **open Ti** and **do not open Reef**. No action should be available.
 
