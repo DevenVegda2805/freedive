@@ -170,6 +170,8 @@ Suggestions cover all 22 built-in destinations. Try **Go to date and time settin
 
 For a more conversational request, try **Get me into my Bluetooth preferences**, **Go to sound options** or **带我进入蓝牙偏好设置**. Ask for **wireless network settings** to get Wi-Fi, or **network settings** for the broader Android page. Adding “and turn it off” leaves you without a suggestion.
 
+You can name the page in a longer question. Try **Can you pull up the WiFi menu for me?** or **Can I get the calculator up on my screen?** For settings, include the word “menu” or “settings” when a short request could mean turning something on.
+
 See the [synthetic evaluation](../benchmarks/README.md) for per-language results, misses and limitations.
 
 ## Optional assistant
