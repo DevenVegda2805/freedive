@@ -1,0 +1,84 @@
+package dev.freedive
+
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PlannerTransportTest {
+    private val body = """{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"[{\"open\":\"CAMERA\"}]"}}]}"""
+
+    private fun exchange(reply: (Socket, PlannerClient) -> Unit): PlannerResult {
+        val worker = Executors.newSingleThreadExecutor()
+        try {
+            ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
+                server.soTimeout = 5000
+                val client = PlannerClient(PlannerConfig("http://127.0.0.1:${server.localPort}/v1", "tiny"))
+                val result = worker.submit<PlannerResult> { client.plan("打开相机") }
+                server.accept().use { socket ->
+                    socket.soTimeout = 5000
+                    val input = socket.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+                    assertEquals("POST /v1/chat/completions HTTP/1.1", input.readLine())
+                    val headers = generateSequence { input.readLine() }.takeWhile { it.isNotEmpty() }.toList()
+                    assertFalse(headers.any { it.startsWith("Authorization:", ignoreCase = true) })
+                    val length = headers.single { it.startsWith("Content-Length:", ignoreCase = true) }
+                        .substringAfter(':').trim().toInt()
+                    val json = JSONObject(ByteArray(length) { input.read().toByte() }.decodeToString())
+                    assertEquals("tiny", json.getString("model"))
+                    val goal = json.getJSONArray("messages").getJSONObject(1).getString("content")
+                    assertEquals("打开相机", JSONObject(goal).getString("goal"))
+                    reply(socket, client)
+                }
+                return result.get(5, TimeUnit.SECONDS)
+            }
+        } finally {
+            worker.shutdownNow()
+        }
+    }
+
+    @Test fun loopbackReceivesOneRequestWithNoCredentials() {
+        val result = exchange { socket, _ ->
+            socket.getOutputStream().write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n$body".toByteArray())
+        }
+        assertNull(result.error)
+        assertNull(result.usage)
+        assertEquals(listOf(ControlStep.Open(Destination.CAMERA)), result.steps)
+    }
+
+    @Test fun cancelDiscardsAReplyInFlight() {
+        val result = exchange { _, client -> client.cancel() }
+        assertEquals(PlannerError.CANCELLED, result.error)
+        assertTrue(result.steps.isEmpty())
+    }
+
+    @Test fun redirectsAndServerErrorsNeverReturnProposals() {
+        for (status in listOf("307 Temporary Redirect", "403 Forbidden")) {
+            val result = exchange { socket, _ ->
+                val target = "http://127.0.0.1:${socket.localPort}/v1/redirected"
+                val headers = "HTTP/1.1 $status\r\nLocation: $target\r\nConnection: close\r\n\r\n"
+                socket.getOutputStream().write((headers + body).toByteArray())
+            }
+            assertEquals(PlannerError.HTTP, result.error)
+            assertTrue(result.steps.isEmpty())
+        }
+    }
+
+    @Test fun rejectOversizedRepliesWithOrWithoutContentLength() {
+        for (length in listOf("Content-Length: 65537\r\n", "")) {
+            val result = exchange { socket, _ ->
+                val headers = "HTTP/1.1 200 OK\r\n${length}Connection: close\r\n\r\n"
+                val payload = if (length.isEmpty()) body.padEnd(65537) else ""
+                socket.getOutputStream().write((headers + payload).toByteArray())
+            }
+            assertEquals(PlannerError.INVALID_REPLY, result.error)
+            assertTrue(result.steps.isEmpty())
+        }
+    }
+}
