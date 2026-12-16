@@ -263,6 +263,10 @@ class MainActivity : Activity() {
                 val parsed = parseCommand(command)
                 if (parsed == Command.Stop) return stop(R.string.stopped)
                 if (parsed == null) {
+                    convertUnits(command)?.let {
+                        home.status.text = it
+                        return
+                    }
                     val suggested = suggestCommand(command)
                     if (suggested != null) return showSuggestion(suggested)
                 }
