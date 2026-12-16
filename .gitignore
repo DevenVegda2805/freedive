@@ -1,0 +1,16 @@
+.DS_Store
+.idea/
+*.iml
+.gradle/
+.kotlin/
+build/
+local.properties
+*.jks
+*.keystore
+*.apk
+*.aab
+.env
+.env.*
+*.onnx
+*.gguf
+*.litertlm
