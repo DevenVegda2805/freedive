@@ -100,6 +100,34 @@ class MainActivity : Activity() {
             choose?.setOnClickListener { chooseAssistant() }
             setContentView(root)
         }
+        if (state == null) openEntry(intent)
+    }
+
+    override fun onNewIntent(next: Intent) {
+        super.onNewIntent(next)
+        openEntry(next)
+    }
+
+    private fun openEntry(request: Intent) {
+        val entry = quickEntry(request) ?: return
+        dialogs.dismiss()
+        clearPreview(R.string.initial_hint)
+        home.root.scrollTo(0, 0)
+        when (entry) {
+            QuickEntry.CATALOG -> dialogs.catalog()
+            QuickEntry.TIMER -> dialogs.timer()
+            QuickEntry.PLACE -> dialogs.place()
+            QuickEntry.COMPOSE -> {
+                home.input.text.clear()
+                home.input.requestFocus()
+                window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+                home.input.post {
+                    if (home.input.hasWindowFocus()) {
+                        getSystemService(InputMethodManager::class.java).showSoftInput(home.input, 0)
+                    }
+                }
+            }
+        }
     }
 
     private fun openTool(open: () -> Unit) {
