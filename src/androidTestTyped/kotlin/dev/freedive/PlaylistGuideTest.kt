@@ -510,6 +510,41 @@ class PlaylistGuideTest {
         visible(By.res(fixture, "weekend_title"))
     }
 
+    @Test fun assistWithoutScreenContextAllowsOnlyLocalAnswers() {
+        val setting = "secure assist_structure_enabled"
+        fun readSetting() = device.executeShellCommand("settings get $setting").trim()
+        val previous = readSetting()
+        check(previous in setOf("0", "1", "null")) { "Unexpected assist_structure_enabled value" }
+        try {
+            device.executeShellCommand("settings put $setting 0")
+            check(readSetting() == "0") { "Could not disable screen context" }
+            device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+            visible(field)
+            val disabled = By.pkg(assistant).textStartsWith("Screen context is off")
+            visible(disabled)
+            assertFalse(device.hasObject(By.pkg(assistant).text("Labels")))
+            assertFalse(device.hasObject(shortcut))
+            val find = By.pkg(assistant).text("Find")
+            visible(field).text = "18 times 4"
+            visible(find).click()
+            visible(By.pkg(assistant).text("18 × 4 = 72"))
+            for (request in listOf("Take me to the camera", "Open Weekend", "Launch app Playlists", "Timer 5 min")) {
+                visible(field).text = request
+                visible(find).click()
+                visible(disabled)
+                assertFalse(device.hasObject(By.pkg(assistant).text("Preview")))
+                assertFalse(device.hasObject(approve))
+            }
+            stop()
+            visible(By.res(fixture, "weekend_title"))
+            assertFalse(device.hasObject(detail))
+        } finally {
+            if (previous == "null") device.executeShellCommand("settings delete $setting")
+            else device.executeShellCommand("settings put $setting $previous")
+            check(readSetting() == previous) { "Could not restore screen context" }
+        }
+    }
+
     @Test fun protectedActivityDoesNotReuseTheLastSnapshot() {
         preview()
         stop()
