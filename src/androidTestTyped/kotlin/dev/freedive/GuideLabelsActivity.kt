@@ -1,7 +1,9 @@
 package dev.freedive
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -50,6 +52,14 @@ class GuideLabelsActivity : Activity(), View.OnClickListener {
             grid.addView(line, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         }
         setContentView(grid)
+    }
+
+    override fun onProvideAssistData(data: Bundle?) {
+        super.onProvideAssistData(data)
+        if (intent.getBooleanExtra("switchOnAssist", false)) {
+            intent.removeExtra("switchOnAssist")
+            startActivity(Intent(Settings.ACTION_SETTINGS))
+        }
     }
 
     override fun onClick(view: View?) {

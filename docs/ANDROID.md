@@ -225,7 +225,7 @@ If the guide covers the part you need, tap the arrow beside the prompt or swipe 
 
 If a label is cut off, tap **Stop**, scroll until you can see the entire label and invoke Assist again. A partially visible duplicate still counts as a second match.
 
-On Android 12L and later the guide checks that the captured app is visible before displaying its labels. On Android 12 (API 31), switching apps can leave a previous mark or labels visible until dismissal or the 45-second timeout. Press **Stop** before switching.
+On Android 12L and later, Android tells the guide when the captured app leaves the screen. On Android 12 (API 31), Playlists reports changes directly. For other readable apps, the guide opens a temporary translucent window that can pause the app underneath. It checks the original activity is still visible without taking another snapshot. If that check fails or another app takes focus, the guide closes. Invoke Assist again on the new screen.
 
 Android may expose app text and layout to the selected assistant. Freedive disables screenshot context and uses a single assist structure in memory. It skips editable, blocked, transformed and known sensitive fields and declines multi-window snapshots. These filters cannot identify all private text. Use the guide on non-sensitive screens. Some apps omit labels. Coordinates can be inaccurate with custom layouts, keyboards or scrolling. The session clears on dismissal, screen lock or after 45 seconds. No screen text becomes an instruction.
 
