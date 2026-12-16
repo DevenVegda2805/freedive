@@ -43,6 +43,8 @@ android {
             versionNameSuffix = "-dev"
         }
     }
+
+    sourceSets.getByName("androidTestTyped").assets.srcDir("src/test/resources")
 }
 
 kotlin {
