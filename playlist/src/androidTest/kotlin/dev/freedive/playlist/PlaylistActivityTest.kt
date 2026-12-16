@@ -7,6 +7,8 @@ import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Parcel
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.EditText
 import android.widget.TextView
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
@@ -127,6 +129,61 @@ class PlaylistActivityTest {
         })
         assertTrue(actions().isEmpty())
         assertFalse(perform(open))
+    }
+
+    private fun tap(id: Int) {
+        instrumentation.runOnMainSync {
+            val view = activity.requireViewById<View>(id)
+            assertTrue(view.isShown)
+            assertTrue(view.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null))
+        }
+        instrumentation.waitForIdleSync()
+    }
+
+    @Test fun findSongThroughVisibleControlsAndDiscardItOnReturn() {
+        val open = actions().single()
+        tap(R.id.search)
+        assertTrue(actions().isEmpty())
+        assertFalse(perform(open))
+        instrumentation.runOnMainSync {
+            val field = activity.requireViewById<EditText>(R.id.song)
+            assertEquals(activity.getString(R.string.song), field.hint)
+            assertTrue(field.isShown && field.text.isEmpty())
+            assertFalse(field.hasFocus())
+            val args = Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Sea Glass")
+            }
+            assertTrue(field.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args))
+            assertEquals("Sea Glass", field.text.toString())
+        }
+        tap(R.id.find)
+        instrumentation.runOnMainSync {
+            val tracks = activity.requireViewById<View>(R.id.tracks)
+            assertTrue(tracks.isShown)
+            val visible = arrayListOf<View>()
+            for (text in listOf("Sea Glass", "Weekend", "4:08", "Golden Hour", "Last Ferry")) {
+                tracks.findViewsWithText(visible, text, View.FIND_VIEWS_WITH_TEXT)
+            }
+            assertEquals(setOf("Sea Glass", "Weekend", "4:08"),
+                visible.filter { it.isShown }.map { (it as TextView).text.toString() }.toSet())
+            activity.requireViewById<EditText>(R.id.song).setText("Missing song")
+            assertFalse(tracks.isShown)
+        }
+        tap(R.id.find)
+        instrumentation.runOnMainSync {
+            val status = activity.requireViewById<TextView>(R.id.search_status)
+            assertTrue(status.isShown)
+            assertEquals(activity.getString(R.string.search_missing), status.text)
+            assertFalse(activity.requireViewById<View>(R.id.tracks).isShown)
+        }
+        tap(R.id.back)
+        assertEquals(OPEN, actions().single().id)
+        assertFalse(perform(open))
+        tap(R.id.search)
+        instrumentation.runOnMainSync {
+            assertTrue(activity.requireViewById<EditText>(R.id.song).text.isEmpty())
+            assertFalse(activity.requireViewById<View>(R.id.tracks).isShown)
+        }
     }
 
     @Test fun duplicateAndRestoredListRejectPreviousAction() {

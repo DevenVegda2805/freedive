@@ -1,6 +1,12 @@
 <resources>
     <string name="library">本地音乐</string>
     <string name="playlists">歌单</string>
+    <string name="search">搜索</string>
+    <string name="song">歌曲</string>
+    <string name="find">查找</string>
+    <string name="search_help">试试输入“Sea Glass”或歌曲名的一部分。</string>
+    <string name="search_empty">请输入歌曲名。</string>
+    <string name="search_missing">Weekend 中没有匹配的歌曲。</string>
     <string name="weekend">Weekend</string>
     <string name="track_count">3 首 · 10 分钟</string>
     <string name="remixed">新版歌单 · 3 首</string>

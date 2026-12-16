@@ -1,6 +1,12 @@
 <resources>
     <string name="library">LOCAL MUSIC</string>
     <string name="playlists">Playlists</string>
+    <string name="search">Search</string>
+    <string name="song">Song</string>
+    <string name="find">Find</string>
+    <string name="search_help">Try “Sea Glass” or part of a song title.</string>
+    <string name="search_empty">Enter a song title.</string>
+    <string name="search_missing">No matching songs in Weekend.</string>
     <string name="weekend">Weekend</string>
     <string name="track_count">3 tracks · 10 min</string>
     <string name="remixed">New mix · 3 tracks</string>
