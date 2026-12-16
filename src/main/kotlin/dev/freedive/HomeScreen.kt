@@ -178,7 +178,6 @@ internal class HomeScreen(
         minHeight = dp(48)
         setTextColor(muted)
         isSaveEnabled = false
-        isChecked = BuildConfig.FLAVOR == "control"
     }
     val control = if (BuildConfig.FLAVOR == "control") button(R.string.control_setup, panel, mint).apply {
         id = R.id.control_setup

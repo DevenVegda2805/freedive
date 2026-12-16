@@ -87,9 +87,10 @@ class ControlDemoTest {
                 visible(view("screen_voice").enabled(true))
             }
             if (!device.hasObject(view("screen_text"))) return
-            if (!device.hasObject(view("screen_hide"))) {
-                val button = device.findObject(view("screen_submit")) ?: visible(view("screen_voice").enabled(true))
-                button.longClick()
+            if (!device.hasObject(view("screen_hide"))) openOptions()
+            device.findObject(view("screen_quick").checked(false))?.let {
+                it.click()
+                visible(view("screen_quick").checked(true))
             }
             tap("screen_hide")
             assertTrue(device.wait(Until.gone(view("screen_panel")), 3000))
@@ -116,6 +117,14 @@ class ControlDemoTest {
         val button = device.findObject(view("screen_submit")) ?: visible(view("screen_voice").enabled(true))
         button.longClick()
         visible(view("screen_options"))
+    }
+
+    private fun turnOffQuickNavigation() {
+        openOptions()
+        visible(view("screen_quick").checked(true)).click()
+        visible(view("screen_quick").checked(false))
+        tap("screen_options")
+        assertTrue(device.wait(Until.gone(view("screen_options")), 3000))
     }
 
     private fun openFields(extra: String = "searchEditors", marker: String = "Golden Hour") {
@@ -194,9 +203,7 @@ class ControlDemoTest {
         enter("Scroll down until “Blue Reef”")
         visible(view("screen_progress").text("Found “Blue Reef”."))
         visible(By.pkg("dev.freedive.test").text("Blue Reef"))
-        openOptions()
-        tap("screen_quick")
-        tap("screen_options")
+        turnOffQuickNavigation()
         enter("Scroll up until Start")
         visible(view("screen_approve"))
         tap("screen_cancel")
@@ -492,11 +499,31 @@ class ControlDemoTest {
         assertFalse(device.hasObject(view("screen_approve")))
     }
 
-    @Test fun editingTheVerifiedFieldCancelsTheNextStep() {
-        visible(view("screen_voice")).longClick()
-        tap("screen_quick")
+    @Test fun cancellingAndReopeningKeepsQuickNavigationOff() {
+        turnOffQuickNavigation()
+        enter("Tap Search")
+        visible(view("screen_approve"))
+        tap("screen_cancel")
+        reopen()
+        enter("Tap Search")
+        visible(view("screen_approve"))
+        assertFalse(device.hasObject(song()))
+        tap("screen_cancel")
+        reopen()
+        openOptions()
+        visible(view("screen_quick").checked(false)).click()
+        visible(view("screen_quick").checked(true))
         tap("screen_options")
+        enter("Tap Search")
+        visible(song())
+        visible(view("control_handle"))
+    }
+
+    @Test fun editingTheVerifiedFieldCancelsTheNextStep() {
+        turnOffQuickNavigation()
         enter("Tap Search then type “Sea Glass” into “Song” then tap Find")
+        val preview = visible(view("screen_progress")).text.orEmpty()
+        assertTrue(preview, preview.contains("1 of 3"))
         tap("screen_approve")
         visible(view("screen_progress").textContains("2 of 3"))
         tap("screen_approve")

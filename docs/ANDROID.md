@@ -62,7 +62,7 @@ shasum -a 256 Freedive.apk Freedive-Assist.apk Freedive-Control.apk Playlists.ap
 
 ## Try a command
 
-These examples use Typed or Assist in the default preview mode. Control starts with **Run direct requests for apps, pages and new timers** enabled. When enabled, an exact request submitted with **Run**, the keyboard or a final voice result can launch a destination or start a new timer immediately. Turn it off to preview first. Follow-ups, data sent to another app and replacing a running timer still need review. The floating manta has a separate **Quick navigation** setting.
+These examples use Typed or Assist in the default preview mode. Control starts with **Run direct requests for apps, pages and new timers** enabled. When enabled, an exact request submitted with **Run**, the keyboard or a final voice result can launch a destination or start a new timer immediately. Turn it off to preview first. Follow-ups, data sent to another app and replacing a running timer still need review. The floating manta has a separate **Quick navigation** setting. Control saves both switches independently on the device. Turning either off keeps review enabled there until you turn it back on. Typed and Assist start new command screens in preview mode.
 
 Tap **Circle Tide** in the practice list. The button changes to the next example. Tap through all six, or type **Point to Reef**, **给潮汐画下划线** or **Draw a wave** and press Enter. You can also search for **ink** in Browse commands. This only draws on the practice cards. It works without changing the default assistant. [Watch the practice demo](media/practice.mp4?raw=true).
 

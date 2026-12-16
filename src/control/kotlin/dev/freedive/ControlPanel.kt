@@ -1,6 +1,7 @@
 package dev.freedive
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
@@ -79,7 +80,11 @@ internal class ControlPanel(
     private val inspect = ui.button(R.string.screen_labels, R.id.screen_inspect)
     private val ask = ui.button(R.string.model_ask, R.id.screen_model)
     private val review = ui.button(R.string.screen_allow, R.id.screen_approve, ui.mint)
-    private val quick = ui.check(R.string.screen_quick, R.id.screen_quick).apply { isChecked = true }
+    private val quick = ui.check(R.string.screen_quick, R.id.screen_quick).apply {
+        val settings = service.getSharedPreferences("control_options", Context.MODE_PRIVATE)
+        isChecked = settings.getBoolean("quick_navigation", true)
+        setOnClickListener { settings.edit().putBoolean("quick_navigation", isChecked).apply() }
+    }
     private val share = ui.check(R.string.screen_include, R.id.screen_share)
     private val app = ui.label(R.string.screen_title, 14, ui.mint).apply { id = R.id.screen_info }
     private val status = ui.label(R.string.screen_checking, 15, Color.WHITE).apply {

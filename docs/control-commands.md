@@ -22,7 +22,7 @@ In the [Android 12 typing demo](media/manta-scroll.mp4?raw=true), the user drags
 
 ## What runs immediately
 
-**Quick navigation** starts on in the manta. Direct local requests can open supported Android destinations, move to Home or Recents, scroll, use simple navigation buttons such as Search, and fill an eligible empty Search field. To review those actions, hold the microphone or submit arrow and turn off **Quick navigation**. The main app has a separate switch for direct requests.
+**Quick navigation** starts on in the manta. Direct local requests can open supported Android destinations, move to Home or Recents, scroll, use simple navigation buttons such as Search, and fill an eligible empty Search field. To review those actions, hold the microphone or submit arrow and turn off **Quick navigation**. Control remembers this choice on the device, including after Stop, Hide or a restart. The main app saves its direct requests switch separately.
 
 Other taps, Back, long presses, drags, numbered or coordinate taps, unfamiliar fields and all [model proposals](custom-models.md) require review. Each approval covers one action on the rechecked target. A changed window, expired review, ambiguous match or failed verification stops the plan. Use the red Stop badge while it runs. Stopping does not undo a completed action.
 

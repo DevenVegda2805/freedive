@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.os.Build
@@ -22,6 +23,8 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
+
+private const val DIRECT_REQUESTS = "direct_requests"
 
 open class MainActivity : Activity() {
     private val chinese get() = resources.configuration.locales[0].language == "zh"
@@ -48,6 +51,11 @@ open class MainActivity : Activity() {
 
     private val session = Session(SystemClock::elapsedRealtime)
     private val phrases by lazy { PersonalPhrases(this) }
+    private val controlSettings by lazy { getSharedPreferences("control_options", MODE_PRIVATE) }
+    // The assistant can open a second command window.
+    private val onDirectRequestsChanged = SharedPreferences.OnSharedPreferenceChangeListener { settings, key ->
+        if (key == DIRECT_REQUESTS) home.quick.isChecked = settings.getBoolean(key, true)
+    }
     internal open val voice by lazy { LocalVoice(this) }
     private var microphoneNeedsReview = false
     private val dialogs by lazy {
@@ -131,6 +139,13 @@ open class MainActivity : Activity() {
                     clearPreview(if (active.paused) R.string.timer_on_hold else R.string.timer_started)
                 }
                 renderTime()
+            }
+            if (control != null) {
+                controlSettings.registerOnSharedPreferenceChangeListener(onDirectRequestsChanged)
+                quick.isChecked = controlSettings.getBoolean(DIRECT_REQUESTS, true)
+                quick.setOnClickListener {
+                    controlSettings.edit().putBoolean(DIRECT_REQUESTS, quick.isChecked).apply()
+                }
             }
             preview.setText(if (quick.isChecked) R.string.run_request else R.string.preview)
             quick.setOnCheckedChangeListener { _, checked ->
@@ -288,6 +303,7 @@ open class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (home.control != null) controlSettings.unregisterOnSharedPreferenceChangeListener(onDirectRequestsChanged)
         reader.shutdownNow()
         super.onDestroy()
     }
