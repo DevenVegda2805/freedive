@@ -11,7 +11,8 @@ internal sealed interface ControlStep {
     data class Tap(val label: String, val hold: Boolean = false) : ControlStep
     data class TapAt(val x: Int, val y: Int) : ControlStep
     data class Numbered(val number: Int, val point: Boolean, val inspection: ControlScreen?) : ControlStep
-    data class Type(val label: String, val text: String) : ControlStep
+    data class Drag(val source: String, val destination: String) : ControlStep
+    data class Type(val label: String?, val text: String) : ControlStep
     data class Scroll(val direction: ScrollDirection) : ControlStep
     data class ScrollUntil(val direction: ScrollDirection, val label: String) : ControlStep
     data class Point(val label: String) : ControlStep
@@ -35,7 +36,9 @@ internal fun List<ControlStep>.validSequence(model: Boolean): Boolean =
             is ControlStep.WaitFor -> !model && index == lastIndex && controlLabel(step.label) == step.label
             is ControlStep.ScrollUntil -> !model && size == 1 && controlLabel(step.label) == step.label
             is ControlStep.Numbered, is ControlStep.ReadRow, is ControlStep.Search -> !model && size == 1
-            is ControlStep.Tap, is ControlStep.Type, is ControlStep.Scroll, is ControlStep.TapAt -> true
+            is ControlStep.Drag -> !model && size == 1
+            is ControlStep.Type -> step.label != null || !model && size == 1
+            is ControlStep.Tap, is ControlStep.Scroll, is ControlStep.TapAt -> true
             else -> size == 1
         }
     }

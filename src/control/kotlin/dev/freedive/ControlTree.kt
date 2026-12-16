@@ -34,9 +34,39 @@ internal class ControlTree(private val service: AccessibilityService) {
     ): Boolean {
         val target = screen.resolve(step) ?: return false
         return inspect { current, scan ->
-            current == screen && running() && entries.all { scan.matches(it.target, it.text) } &&
-                scan.perform(target, step, running)
+            if (current != screen || !running() || !entries.all { scan.matches(it.target, it.text) }) return@inspect false
+            if (step is ControlStep.Drag) drag(screen, scan, target, step, running)
+            else scan.perform(target, step, running)
         } == true
+    }
+
+    private fun drag(
+        screen: ControlScreen, scan: Scan, source: ControlTarget, step: ControlStep.Drag, running: () -> Boolean
+    ): Boolean {
+        if (Build.VERSION.SDK_INT < 32 || screen.decision(step, false, false) != Decision.REVIEW) return false
+        val target = screen.resolve(ControlStep.Point(step.destination)) ?: return false
+        val node = scan.ready(source, running) ?: return false
+        if (node.actionList.none { it.id == Action.ACTION_DRAG_START.id } ||
+            node.actionList.any { it.id == Action.ACTION_DRAG_CANCEL.id }) return false
+        if (!running() || !node.performAction(Action.ACTION_DRAG_START.id)) return false
+        var dropped = false
+        try {
+            // Android reveals drop actions only after the drag starts.
+            dropped = inspect { current, fresh ->
+                if (current != screen || !running()) return@inspect false
+                val from = fresh.ready(source, running) ?: return@inspect false
+                val to = fresh.ready(target, running) ?: return@inspect false
+                from.actionList.any { it.id == Action.ACTION_DRAG_CANCEL.id } &&
+                    to.actionList.any { it.id == Action.ACTION_DRAG_DROP.id } &&
+                    running() && to.performAction(Action.ACTION_DRAG_DROP.id)
+            } == true
+            return dropped
+        } finally {
+            if (!dropped && node.refresh() && node.windowId == screen.windowId &&
+                node.key(source.node.path) == source.node && node.actionList.any { it.id == Action.ACTION_DRAG_CANCEL.id }) {
+                node.performAction(Action.ACTION_DRAG_CANCEL.id)
+            }
+        }
     }
 
     fun observedAfter(before: ControlScreen, step: ControlStep, next: ControlStep?): ControlScreen? =
@@ -166,6 +196,8 @@ private class Scan(
             editable = empty && node.isEditable && Node.ACTION_SET_TEXT in actions,
             checked = node.isChecked.takeIf { node.isCheckable },
             selected = node.isSelected,
+            draggable = Build.VERSION.SDK_INT >= 32 && !editor &&
+                (Action.ACTION_DRAG_START.id in actions || Action.ACTION_DRAG_CANCEL.id in actions),
             scrollActions = if (!editor && node.isScrollable) scrollActions(actions) else emptyMap()
         )
     }
@@ -188,7 +220,7 @@ private class Scan(
         return node
     }
 
-    fun perform(target: ControlTarget, step: ControlStep, running: () -> Boolean): Boolean {
+    fun ready(target: ControlTarget, running: () -> Boolean): Node? {
         val node = refreshed(target.node)
         val bounds = Rect().also(node::getBoundsInScreen)
         val current = if (target.caption == null) {
@@ -199,7 +231,11 @@ private class Scan(
             subtree.visit(node, target.node.path, bounds, true)
             subtree.targets.firstOrNull()
         }
-        if (current != target || SystemClock.elapsedRealtime() >= deadline || !running()) return false
+        return node.takeIf { current == target && SystemClock.elapsedRealtime() < deadline && running() }
+    }
+
+    fun perform(target: ControlTarget, step: ControlStep, running: () -> Boolean): Boolean {
+        val node = ready(target, running) ?: return false
         return when (step) {
             is ControlStep.Tap -> node.performAction(if (step.hold) Node.ACTION_LONG_CLICK else Node.ACTION_CLICK)
             is ControlStep.TapAt -> node.performAction(Node.ACTION_CLICK)

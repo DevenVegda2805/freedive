@@ -1,6 +1,9 @@
 package dev.freedive
 
+import android.app.Activity
 import android.app.UiAutomation
+import android.content.Intent
+import androidx.annotation.RequiresApi
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -54,6 +57,8 @@ class ControlDemoTest {
         visible(view("screen_text"))
     }
 
+    private var board: Activity? = null
+
     @After fun close() {
         if (!::device.isInitialized) return
         try {
@@ -63,6 +68,7 @@ class ControlDemoTest {
                 tap("screen_hide")
             }
         } finally {
+            board?.let { instrumentation.runOnMainSync { it.finish() } }
             configurator.uiAutomationFlags = previous
         }
     }
@@ -82,6 +88,66 @@ class ControlDemoTest {
         visible(By.pkg("dev.freedive.test").text(marker))
         tap("control_handle")
         if (extra != "privateEditor") visible(view("screen_text"))
+    }
+
+    @RequiresApi(32)
+    private fun openDragBoard(moveTarget: Boolean) {
+        tap("screen_cancel")
+        visible(view("control_handle"))
+        val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        val host = instrumentation.startActivitySync(intent)
+        board = host
+        instrumentation.runOnMainSync { host.showDragBoard(moveTarget) }
+        visible(By.pkg("dev.freedive").text("Blue Reef"))
+        tap("control_handle")
+        visible(view("screen_text"))
+    }
+
+    @Test @SdkSuppress(minSdkVersion = 32)
+    fun aReviewedDragUsesTheNamedNativeDropTarget() {
+        openDragBoard(moveTarget = false)
+        enter("Drag “Blue Reef” to “Weekend”")
+        visible(view("screen_approve"))
+        assertTrue(status().orEmpty().contains("Weekend"))
+        visible(By.pkg("dev.freedive").text("Ready"))
+        tap("screen_approve")
+        visible(By.pkg("dev.freedive").text("Added Blue Reef"))
+        assertTrue(device.wait(Until.gone(view("screen_approve")), 5000))
+    }
+
+    @Test @SdkSuppress(minSdkVersion = 32)
+    fun changingTheDropTargetCancelsTheNativeDrag() {
+        openDragBoard(moveTarget = true)
+        enter("Drag “Blue Reef” to “Weekend”")
+        tap("screen_approve")
+        visible(By.pkg("dev.freedive").text("Cancelled move"))
+        assertFalse(device.hasObject(By.pkg("dev.freedive").text("Added Blue Reef")))
+        assertFalse(device.hasObject(view("screen_approve")))
+    }
+
+    @Test fun typingHereShowsTheOnlyFieldAndNeverOverwritesIt() {
+        enter("Tap Search")
+        visible(song())
+        visible(view("screen_progress").textStartsWith("1 of 1"))
+        enter("Type “Sea Glass”")
+        visible(view("screen_approve"))
+        assertTrue(status().orEmpty().contains("Song"))
+        assertFalse(visible(song()).text == "Sea Glass")
+        tap("screen_approve")
+        visible(view("screen_progress").textStartsWith("1 of 1"))
+        assertEquals("Sea Glass", visible(song()).text)
+        enter("Type here Reef")
+        visible(view("screen_progress").textStartsWith("No unique"))
+        assertEquals("Sea Glass", visible(song()).text)
+    }
+
+    @Test fun typingHereNeverChoosesBetweenEditors() {
+        openFields()
+        enter("Type here Sea Glass")
+        visible(view("screen_progress").textStartsWith("No unique"))
+        assertFalse(device.hasObject(view("screen_approve")))
+        assertFalse(device.hasObject(By.pkg("dev.freedive.test").text("Sea Glass")))
     }
 
     @Test fun scrollUntilStopsAtTheFirstVisibleMatchAndRespectsReview() {

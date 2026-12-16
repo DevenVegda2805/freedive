@@ -68,6 +68,13 @@ class PlannerPreflightTest {
         assertFalse(validPlannerInput("Don’t type “Stop or go” into “Song”", labels))
     }
 
+    @Test fun dragsAndUnspecifiedFieldsNeverGoToAModel() {
+        for (goal in listOf("Type here Sea Glass", "Type “Sea Glass”", "Drag A to B", "把“甲”拖到“乙”")) {
+            assertFalse(goal, validPlannerInput(goal, labels))
+            assertFalse(goal, validPlannerInput(goal, emptyList()))
+        }
+    }
+
     @Test fun waitingNeverSendsTheGoalOrLabelsToAPlanner() {
         for (goal in listOf("wait for Results", "Tap Find then wait for “4:08”", "等待完成",
             "Wait for Search then tap Find", "Warte auf Suchen dann tippe auf Finden")) {

@@ -42,10 +42,12 @@ internal fun ControlScreen.decision(step: ControlStep, model: Boolean, quick: Bo
     if (step is ControlStep.Scroll) return targetDecision
     if (privateControl(target.label) || consequential.containsMatchIn(target.label)) return Decision.MANUAL
     return when (step) {
+        is ControlStep.Drag -> if (model || privateControl(step.destination) ||
+            consequential.containsMatchIn(step.destination)) Decision.MANUAL else Decision.REVIEW
         is ControlStep.Tap -> if (step.hold || target.label.lowercase() !in navigation) Decision.REVIEW else targetDecision
         is ControlStep.Type -> when {
-            privateControl(step.text) -> Decision.MANUAL
-            target.label.lowercase() in searchLabels && controlLabel(step.text) != null -> targetDecision
+            privateControl(step.text) || model && step.label == null -> Decision.MANUAL
+            step.label != null && target.label.lowercase() in searchLabels && controlLabel(step.text) != null -> targetDecision
             else -> Decision.REVIEW
         }
         else -> Decision.REVIEW
@@ -91,7 +93,8 @@ internal fun ControlScreen.match(step: ControlStep.WaitFor): LabelMatch {
 internal fun ControlScreen.shareableLabels(): List<String> {
     val counts = targets.groupingBy { it.label.lowercase() }.eachCount()
     return targets.filter { target ->
-        target.available && target.actionable && target.caption == null && (!target.editor || target.editable) &&
+        target.available && target.actionable && !target.draggable && target.caption == null &&
+            (!target.editor || target.editable) &&
             controlLabel(target.label) == target.label && counts[target.label.lowercase()] == 1 &&
             !consequential.containsMatchIn(target.label)
     }.map { it.label }.take(PLANNER_MAX_LABELS)

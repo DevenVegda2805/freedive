@@ -14,6 +14,18 @@ class ControlCommandsTest {
         for (request in requests) assertNull(request, controlSteps(request))
     }
 
+    @Test fun nativeDragAndUnnamedEntryAreSingleLocalSteps() {
+        expect("Drag Blue Reef to Weekend", Drag("Blue Reef", "Weekend"))
+        expect("Drag “A to B” onto “Work and travel”", Drag("A to B", "Work and travel"))
+        expect("把“晴天”拖到“周末”", Drag("晴天", "周末"))
+        expect("Type “Sea Glass”", Type(null, "Sea Glass"))
+        expect("在这里输入海浪", Type(null, "海浪"))
+        expect("Type here Blue Reef", Type(null, "Blue Reef"))
+        refuse("Drag A to a", "Drag A to B to C", "Drag A and C to B", "把雪拖到周末拖到夜晚",
+            "Drag A to B then tap X", "Drag A to B stop", "Drag #1 to #2", "Type here",
+            "Type here Sunset actually cancel", "在这里输入海浪 请停", "Tap Add then type “song”")
+    }
+
     @Test fun explicitSequenceKeepsTheRequestedOrderAndCase() {
         val steps = arrayOf(Tap("Search"), Type("Song", "Weekend"), Tap("Find"))
         expect("""Tap "Search" then type "Weekend" into "Song" then tap "Find"""", *steps)

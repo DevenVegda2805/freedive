@@ -12,6 +12,40 @@ class ControlPlanTest {
         ControlNode("0.$id", id, "Button", null, null), 0, 0, 100, 100, clickable = true)
     private fun screen(vararg targets: ControlTarget) = ControlScreen("dev.example", 9, targets.toList())
 
+    @Test fun dragNeedsTwoDistinctVisibleTargetsAndSeparateReview() {
+        val song = button("Blue Reef").copy(draggable = true)
+        val list = button("Weekend", 2)
+        val ui = screen(song, list)
+        val move = ControlStep.Drag(song.label, list.label)
+        assertEquals(song, ui.resolve(move))
+        assertEquals(Decision.REVIEW, ui.decision(move, model = false, quick = true))
+        assertEquals(Decision.MANUAL, ui.decision(move, model = true, quick = true))
+        assertNull(screen(song, list.copy(available = false)).resolve(move))
+        assertNull(screen(song, list.copy(editor = true)).resolve(move))
+        assertNull(screen(song.copy(draggable = false), list).resolve(move))
+        assertNull(screen(song, list, button("WEEKEND", 3)).resolve(move))
+        assertNull(screen(song, list.copy(node = song.node)).resolve(move))
+        assertEquals(Decision.MANUAL, screen(song, button("Delete", 2))
+            .decision(ControlStep.Drag("Blue Reef", "Delete"), model = false, quick = true))
+        assertEquals(Decision.MANUAL, screen(song.copy(label = "Buy"), list)
+            .decision(ControlStep.Drag("Buy", "Weekend"), model = false, quick = true))
+        assertFalse(listOf(move).validSequence(model = true))
+    }
+
+    @Test fun anUnnamedEntryNeedsExactlyOneEmptyNamedFieldAndAlwaysPauses() {
+        val step = ControlStep.Type(null, "Blue Reef")
+        val search = button("Search").copy(clickable = false, editor = true, editable = true)
+        val ui = screen(search)
+        assertEquals(search, ui.resolve(step))
+        assertEquals(Decision.REVIEW, ui.decision(step, model = false, quick = true))
+        assertNull(screen(search, search.copy(label = "Song", editable = false)).resolve(step))
+        assertNull(screen(search.copy(editable = false)).resolve(step))
+        assertNull(screen(search.copy(label = "")).resolve(step))
+        assertNull(screen(search.copy(label = "Password")).resolve(step))
+        assertFalse(listOf(step).validSequence(model = true))
+        assertFalse(listOf(step, ControlStep.Tap("Find")).validSequence(model = false))
+    }
+
     @Test fun directNavigationIsBoundToTheActualLabel() {
         val ui = screen(button("Search"))
         val search = ControlStep.Tap("Search")

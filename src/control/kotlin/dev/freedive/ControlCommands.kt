@@ -45,6 +45,10 @@ private val coordinates = form("""(?:(?:tap|click)(?: +at)? +|点击 *(?:坐标 
 private val tap = form(
     """(?:(?:(?:tap|click)(?: on)?|toca|pulsa|haz clic en|appuie sur|clique sur|tippe auf) +|(?:点击|点按|轻点) *)(.+)"""
 )
+private val drag = listOf(form("""drag +(.+?) +(?:to|onto) +(.+)"""), Regex("""把 *(.+?) *拖到 *(.+)"""))
+private val dragSeparator = form("""\b(?:to|onto)\b|拖到""")
+private val typeHere = form("""(?:type +here +|在这里输入 *)(.+)""")
+private val typeLiteral = form("""(?:type +|输入 *)(.+)""")
 private val hold = form(
     """(?:(?:long[ -]press|press and hold|mantén pulsado|appuie longuement sur|drücke lange auf) +|长按 *)(.+)"""
 )
@@ -206,6 +210,14 @@ private class ControlRequest(private val inspection: ControlScreen?) {
             val (x, y) = it.destructured
             return TapAt(x.toInt(), y.toInt())
         }
+        for (pattern in drag) {
+            val (from, to) = pattern.matchEntire(body)?.destructured ?: continue
+            if (dragSeparator.containsMatchIn(to)) return null
+            val source = label(from) ?: return null
+            val destination = label(to) ?: return null
+            if (source.equals(destination, true)) return null
+            return Drag(source, destination)
+        }
         tap.matchEntire(body)?.let { return select(it.groupValues[1], point = false) }
         hold.matchEntire(body)?.let { return Tap(label(it.groupValues[1]) ?: return null, hold = true) }
         point.matchEntire(body)?.let { return select(it.groupValues[1], point = true) }
@@ -238,6 +250,9 @@ private class ControlRequest(private val inspection: ControlScreen?) {
                 else -> Tap(target, hold = it.groupValues[2].startsWith("長押し"))
             }
         }
+        val entryHere = typeHere.matchEntire(body)?.groupValues?.get(1)
+            ?: typeLiteral.matchEntire(body)?.groupValues?.get(1)?.takeIf(slot::matches)
+        if (entryHere != null) return Type(null, value(entryHere, MAX_ENTRY) ?: return null)
         for (pattern in entryFirst) {
             val (entry, field) = pattern.matchEntire(body)?.destructured ?: continue
             return type(field, entry)

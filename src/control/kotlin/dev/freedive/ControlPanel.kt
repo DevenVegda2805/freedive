@@ -291,6 +291,7 @@ internal class ControlPanel(private val service: ControlService, private val man
             screen.numberedTargets.mapIndexed { index, target ->
                 val role = when {
                     target.editor -> R.string.screen_role_field
+                    target.draggable -> R.string.screen_role_drag
                     target.checked != null -> R.string.screen_role_toggle
                     target.clickable -> R.string.screen_role_button
                     target.longClickable -> R.string.screen_role_hold
@@ -369,7 +370,8 @@ internal class ControlPanel(private val service: ControlService, private val man
                 val label = screen.resolve(step)?.label
                 if (label == null) description else getString(R.string.screen_target, description, label)
             }
-            is Type -> getString(R.string.step_type, step.text, step.label)
+            is Drag -> getString(R.string.step_drag, step.source, step.destination)
+            is Type -> getString(R.string.step_type, step.text, step.label ?: screen.resolve(step)?.label.orEmpty())
             is Point -> getString(R.string.step_point, step.label)
             is ReadRow -> getString(R.string.step_read_row, step.label)
             is ScrollUntil -> getString(R.string.step_seek, describe(Scroll(step.direction), screen), step.label)

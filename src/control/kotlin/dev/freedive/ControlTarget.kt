@@ -26,10 +26,11 @@ internal data class ControlTarget(
     val checked: Boolean? = null,
     val selected: Boolean = false,
     val scrollActions: Map<ScrollDirection, Int> = emptyMap(),
-    val caption: ControlNode? = null
+    val caption: ControlNode? = null,
+    val draggable: Boolean = false
 ) {
     val scrollable: Boolean get() = scrollActions.isNotEmpty()
-    val actionable: Boolean get() = clickable || longClickable || editable || scrollable
+    val actionable: Boolean get() = clickable || longClickable || editable || scrollable || draggable
     val visibleName: Boolean get() = available && label.isNotBlank() && (!editor || editable)
 
     fun contains(x: Int, y: Int) = x in left until right && y in top until bottom
@@ -50,6 +51,14 @@ internal data class ControlScreen(
         }?.takeIf { it.visibleName }
     }
 
+    private fun dragEnd(label: String) = named(label)?.takeIf {
+        !it.editor && it.checked == null && it.caption == null && controlLabel(it.label) == it.label
+    }
+
+    private fun editor(label: String?) = if (label == null) {
+        targets.singleOrNull { it.editor }?.takeIf { it.visibleName && controlLabel(it.label) == it.label }
+    } else named(label, fieldsOnly = true)
+
     fun resolve(step: ControlStep): ControlTarget? = when (step) {
         is ControlStep.Numbered -> if (step.inspection !== this) null else {
             numberedTargets.getOrNull(step.number - 1)?.takeIf {
@@ -63,7 +72,10 @@ internal data class ControlScreen(
         is ControlStep.TapAt -> targets.singleOrNull {
             it.clickable && it.contains(step.x, step.y)
         }?.takeIf { it.available && it.label.isNotBlank() }
-        is ControlStep.Type -> named(step.label, fieldsOnly = true)?.takeIf {
+        is ControlStep.Drag -> dragEnd(step.source)?.takeIf { source ->
+            source.draggable && dragEnd(step.destination)?.let { it.node != source.node } == true
+        }
+        is ControlStep.Type -> editor(step.label)?.takeIf {
             it.editable && step.text.length in 1..MAX_ENTRY && step.text.isNotBlank() &&
                 !unsafeText.containsMatchIn(step.text)
         }

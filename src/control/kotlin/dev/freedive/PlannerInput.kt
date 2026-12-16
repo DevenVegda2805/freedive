@@ -89,6 +89,9 @@ private val screenRequest = Regex(
 private fun normalizedGoal(text: String) =
     spaces.replace(Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase().trim(), " ")
 
+private fun ControlStep.localOnly() = this is WaitFor || this is ReadRow || this is Search ||
+    this is ScrollUntil || this is Numbered || this is Drag || this is Type && label == null
+
 internal fun ParsedRequest.canShare(withLabels: Boolean): Boolean {
     val normalized = normalizedGoal(text)
     if (privateControl(normalized) || privateData.containsMatchIn(normalized) || mentionsNumberedTarget(normalized)) {
@@ -103,7 +106,7 @@ internal fun ParsedRequest.canShare(withLabels: Boolean): Boolean {
         externalAction.containsMatchIn(instruction)) return false
     if (command is Command.Timer || command == Command.FollowUp || isMapRequest(text) || isAppRequest(text)) return false
     val local = controlSteps(text)
-    if (local?.any { it is WaitFor || it is ReadRow || it is Search || it is ScrollUntil } == true) return false
+    if (local?.any { it.localOnly() } == true) return false
     if (local != null) return withLabels
     // In “Role para baixo”, para is a preposition.
     if (containsTranslatedStop(instruction) || translatedVeto.containsMatchIn(instruction) ||
@@ -133,7 +136,7 @@ private fun ControlStep.matches(step: ControlStep): Boolean = when {
 internal fun PlannerResult.checkedFor(goal: String, labels: List<String>): PlannerResult {
     if (error != null || steps.isEmpty()) return this
     val invalid = PlannerResult(error = PlannerError.INVALID_REPLY, usage = usage)
-    if (steps.any { it is WaitFor || it is Numbered || it is ReadRow || it is Search || it is ScrollUntil }) return invalid
+    if (steps.any { it.localOnly() }) return invalid
     if (labels.isEmpty() && steps.singleOrNull() !is Open) return invalid
     val parsed = ParsedRequest(goal)
     if (labels.isNotEmpty() && steps.any { it is Open } && !parsed.canShare(false)) return invalid
