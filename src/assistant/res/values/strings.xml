@@ -6,6 +6,8 @@
     <string name="guide_ready">Freedive · Ready</string>
     <string name="guide_intro">Freedive · Try “Circle Apps” or “Draw a wave”.</string>
     <string name="guide_empty">No readable labels. Check screen context or try another app.</string>
+    <string name="guide_context_off">Screen context is off. Try math or conversions.</string>
+    <string name="guide_local_hint">18 times 4</string>
     <string name="guide_playlist">Freedive · Try “Where is Weekend?”</string>
     <string name="playlist_changed">Playlist changed. Reopen Freedive to try again.</string>
     <string name="voice_disabled">Enable Speak in Freedive first, or type here.</string>
