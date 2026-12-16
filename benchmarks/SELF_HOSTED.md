@@ -2,6 +2,8 @@
 
 This Python 3.10+ command sends the [frozen synthetic cases](MODELS.md) to one server you choose. It sends the classification prompt and one request at a time. The server never receives expected labels, previous requests, screenshots or voice data. No Android app, model download or Python package installation is required. Predictions cannot launch anything.
 
+For a local GGUF, follow the [llama.cpp setup for macOS and Android](GGUF.md).
+
 ## Run a comparison
 
 Start a server separately and use its advertised model ID or public alias. For example, with Qwen3-0.6B already running on SGLang, run this from the repository root.
