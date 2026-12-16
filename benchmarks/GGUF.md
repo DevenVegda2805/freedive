@@ -1,0 +1,100 @@
+# Compare a local GGUF with llama.cpp
+
+Run inference on an Apple silicon Mac or an arm64 Android test device. The [benchmark client](SELF_HOSTED.md) runs on the host and sends one synthetic request at a time. The runtime stays outside the Freedive APK. No source build or new app permission is needed. Predictions cannot launch actions.
+
+Use two terminals, Python 3.10+, curl, tar and shasum. For Android, install [ADB](https://developer.android.com/tools/adb) and authorize debugging on a disposable test device. Set `ANDROID_SERIAL` if several devices are connected. Use a trusted device with enough free storage for the model and unpacked runtime (about 1 GB combined for this example). Leave memory for the OS, model, context and scratch buffers. A native throughput test stalled on a 2.5 GB emulator under heavy host load.
+
+## Choose a model in terminal 1
+
+Create a temporary directory outside the repository.
+
+```sh
+work=$(mktemp -d)
+```
+
+For the pinned [Qwen3-0.6B Q8_0](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/tree/23749fefcc72300e3a2ad315e1317431b06b590a) example, download the Apache-2.0 weights and verify the digest. Stop if any download or checksum fails.
+
+```sh
+model="$work/Qwen3-0.6B-Q8_0.gguf"
+base=https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/23749fefcc72300e3a2ad315e1317431b06b590a
+curl -fL "$base/Qwen3-0.6B-Q8_0.gguf" -o "$model"
+sha=9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031
+printf '%s  %s\n' "$sha" "$model" | shasum -a 256 -c -
+```
+
+To use your own single-file chat GGUF, skip the download and set `model` to its absolute path. Verify the publisher’s digest and license. Check that the runtime supports the model architecture, quantization and embedded chat template. Use a distinct public alias in both commands and omit `--reasoning off` and `--no-thinking` if the template lacks a thinking switch. Keep weights out of Git.
+
+## Start one server in terminal 1
+
+The [llama.cpp b13361](https://github.com/ggml-org/llama.cpp/releases/tag/b13361) archives include the MIT license and shared libraries. Keep the extracted files together. Both commands bind to loopback and disable the web UI. Other local processes can reach the server while it runs.
+
+### macOS arm64
+
+```sh
+release=https://github.com/ggml-org/llama.cpp/releases/download/b13361
+curl -fL "$release/llama-b13361-bin-macos-arm64.tar.gz" -o "$work/mac.tar.gz"
+sha=37b5ee4943c0beba867aa256c050c895eaf85ba7c238afbe09a3bf4e75568dc9
+printf '%s  %s\n' "$sha" "$work/mac.tar.gz" | shasum -a 256 -c - &&
+  tar -xzf "$work/mac.tar.gz" -C "$work" &&
+  "$work/llama-b13361/llama-server" -m "$model" --alias qwen3 \
+    --host 127.0.0.1 --port 18791 --no-webui --cors-origins localhost \
+    -t 2 -c 1024 -np 1 --reasoning off
+```
+
+### Android arm64
+
+Check that the device reports `arm64-v8a`. Use a new temporary directory and a free port. If forwarding fails, leave existing forwards alone and choose a different port throughout.
+
+```sh
+adb shell getprop ro.product.cpu.abi
+release=https://github.com/ggml-org/llama.cpp/releases/download/b13361
+curl -fL "$release/llama-b13361-bin-android-arm64.tar.gz" -o "$work/android.tar.gz"
+sha=90adcb6566a50d434e2fdd14ec7e3c26c3f69221cf4b376707e9ad5dc02f0b05
+printf '%s  %s\n' "$sha" "$work/android.tar.gz" | shasum -a 256 -c - &&
+  tar -xzf "$work/android.tar.gz" -C "$work" &&
+  remote=$(adb shell -T mktemp -d /data/local/tmp/freedive-gguf.XXXXXX) &&
+  test -n "$remote" &&
+  adb push "$work/llama-b13361" "$remote/" &&
+  adb push "$model" "$remote/model.gguf" &&
+  adb shell sha256sum "$remote/model.gguf"
+```
+
+Compare the device digest to the model digest before starting.
+
+```sh
+adb forward --no-rebind tcp:18791 tcp:18791 &&
+  adb shell -tt "cd '$remote/llama-b13361' && exec env LD_LIBRARY_PATH=. \
+    ./llama-server -m ../model.gguf --alias qwen3 \
+    --host 127.0.0.1 --port 18791 --no-webui --cors-origins localhost \
+    -t 2 -c 1024 -np 1 --reasoning off"
+```
+
+## Evaluate in terminal 2
+
+From the repository root, wait for the server to load. Check for a healthy response, then run the 72 development cases. Increase `--timeout` for a slow device.
+
+```sh
+curl -fsS http://127.0.0.1:18791/health
+python3 -m benchmarks.self_hosted --backend llama.cpp \
+  --base-url http://127.0.0.1:18791/v1 --model qwen3 \
+  --no-thinking --json-schema --split dev
+```
+
+Freeze the settings before switching to `--split heldout`. Report the model digest, hardware, server options and [quality and latency counts](MODELS.md#read-the-report). Android times include the ADB round trip. Exit 1 can mean the model failed the quality checks even when inference succeeded.
+
+On an Apple M5, the pinned Qwen3 model and JSON prompt got 30/50 held-out destinations right. The model proposed a destination on 62/80 refusals despite zero protocol errors. It fails the [app evaluation criteria](../RESEARCH.md#evaluation-protocol).
+
+## Clean up in terminal 1
+
+Press Ctrl+C and wait for the server to exit. For Android, remove only the forward you created and its temporary files.
+
+```sh
+adb forward --remove tcp:18791
+adb shell rm -r "$remote"
+```
+
+For either platform, remove the temporary host directory. Keep any original GGUF you supplied outside that directory.
+
+```sh
+rm -r "$work"
+```
