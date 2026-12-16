@@ -1,23 +1,29 @@
 package dev.freedive
 
-private const val POLITE = """(?:(?:can|could|would) (?:you|we) |let's |let us )?(?:please,? )?"""
-private const val TARGET = """(?:the |my )?([a-z][a-z '&-]*?)"""
-private const val ENDING = """(?: (?:for me|real quick))?(?:,? please)?[.!?]?"""
+private const val GREETING = """(?:(?:(?:hey|hi|hello|ok|okay)(?: freedive)?|excuse me),? )?"""
+private const val MODAL = """(?:(?:can|could|would|will) (?:you|we) |let['’]s |let us )"""
+private const val POLITE = """(?:$MODAL(?:please,? )?|please,? $MODAL?)?(?:just |quickly )?"""
+private const val PERSONAL = """(?:(?:can|could|may) i (?:please |just )?|i (?:just )?(?:want|need) to |""" +
+    """i['’]d (?:just )?like to |i['’]m trying to )"""
+private const val REQUEST = """$GREETING(?:$POLITE|$PERSONAL)"""
+private const val TARGET = """(?:the |my )?([a-z][a-z '’&-]*?)"""
+private const val ENDING = """(?: (?:for me|real quick))?(?:,? (?:please|thanks|thank you))?[.!?]?"""
 private const val ON_PHONE = """(?: on (?:my|this) (?:phone|device|screen))?"""
-private const val VIEW = """(?:use|see|open|check|view)"""
+private const val NAVIGATE = """(?:go (?:to|into)|bring up|pull up|switch (?:over )?to|navigate to|jump to|head to)"""
+private const val VIEW = """(?:use|see|open|check|view|look at)"""
 
 private val navigation = Regex(
-    """(?:$POLITE(?:(?:go|(?:take|bring|get) me) (?:to|into)|bring up|pull up|switch (?:over )?to|""" +
-        """navigate to|jump to|head to|help me (?:find|open)|let me $VIEW)|""" +
-        """(?:i want to|i need to|i'd like to|can i) $VIEW) $TARGET$ON_PHONE$ENDING"""
+    """$GREETING(?:$POLITE(?:$NAVIGATE|open|(?:take|bring|get) me (?:to|into)|help me (?:find|open|get to)|let me $VIEW)|""" +
+        """$PERSONAL(?:$NAVIGATE|$VIEW|get (?:to|into))|""" +
+        """would you mind (?:opening|pulling up|bringing up|taking me to)) $TARGET$ON_PHONE$ENDING"""
 )
-private val bringUp = Regex("""$POLITE(?:bring|pull) $TARGET up$ON_PHONE$ENDING""")
-private val getOnScreen = Regex("""(?:(?:can|could) i |$POLITE)get $TARGET (?:up )?on (?:my|the) screen$ENDING""")
+private val bringUp = Regex("""$REQUEST(?:bring|pull) $TARGET up$ON_PHONE$ENDING""")
+private val getOnScreen = Regex("""${REQUEST}get $TARGET (?:up )?on (?:my|the) screen$ENDING""")
 
 private const val PAGE = """(?:page|section|menu|screen)"""
 private val inSettings = Regex("""(.+) in (?:android |system |phone )?settings""")
 private val namedPage = Regex("""(.+) $PAGE""")
-private val pageFor = Regex("""$PAGE for (?:the |my )?(?:phone's )?(.+)""")
+private val pageFor = Regex("""$PAGE for (?:the |my )?(?:phone['’]s )?(.+)""")
 private val managementPage = Regex("""$PAGE (?:where i (?:can )?|to )(manage .+)""")
 
 internal fun englishDestination(request: String): Destination? {
