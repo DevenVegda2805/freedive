@@ -107,7 +107,7 @@ jobs:
             adb install playlist/build/outputs/apk/androidTest/debug/*.apk
             adb shell cmd role add-role-holder android.app.role.ASSISTANT dev.freedive.assistant
             python3 smoke.py --check-assistant
-            adb shell am instrument -w -r -e playlist true -e notClass dev.freedive.InteractionTimingTest,dev.freedive.SuggestionTimingTest,dev.freedive.ControlDemoTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner | tee typed-tests.log
+            adb shell am instrument -w -r -e playlist true -e notClass dev.freedive.InteractionTimingTest,dev.freedive.SuggestionTimingTest,dev.freedive.ControlDemoTest,dev.freedive.ControlModelDemoTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner | tee typed-tests.log
             test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' typed-tests.log)" = 0
             grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.DemoOutcomeTest[[:space:]]*$' typed-tests.log
             grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.SuggestionUiTest[[:space:]]*$' typed-tests.log
