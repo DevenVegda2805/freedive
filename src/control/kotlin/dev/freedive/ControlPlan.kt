@@ -2,13 +2,21 @@ package dev.freedive
 
 internal enum class Decision { DIRECT, REVIEW, MANUAL, MISSING }
 
+// Include combining marks in word boundaries so short verbs like "Sil" only match whole words.
 private val consequential = Regex(
-    """\b(?:delete|erase|remove|uninstall|install|confirm|approve|allow|grant|authorize|pay|buy|""" +
+    """(?<![\p{L}\p{M}\p{N}])(?:delete|erase|remove|uninstall|install|confirm|approve|allow|grant|authorize|pay|buy|""" +
         """purchase|subscribe|transfer|order|checkout|send|submit|share|post|publish|call|dial|""" +
         """unlock|password|log in|sign in|sign up|accept|agree|reset|factory|continue|ok|yes|""" +
-        """eliminar|borrar|pagar|enviar|comprar|supprimer|envoyer|payer|acheter|löschen|senden|bezahlen)\b""" +
+        """eliminar|borrar|pagar|enviar|comprar|supprimer|envoyer|payer|acheter|löschen|senden|bezahlen|""" +
+        """elimina|paga|invia|excluir|apagar|șterge|plătește|trimite|smazat|odstranit|zaplatit|odeslat|""" +
+        """usuń|zapłać|wyślij|poista|maksa|lähetä|radera|ta bort|betala|skicka|sil|öde|gönder|""" +
+        """удалить|оплатить|отправить|видалити|сплатити|надіслати|διαγραφή|πληρωμή|αποστολή|""" +
+        """حذف|دفع|إرسال|ارسال|پرداخت|ادائیگی|بھیجیں|מחק|מחיקה|תשלום|שליחה|""" +
+        """মুছুন|পেমেন্ট|পাঠান|हटाएं|हटाएँ|भुगतान|भेजें|हटवा|पैसे द्या|पाठवा|நீக்கு|பணம் செலுத்து|அனுப்பு|""" +
+        """tanggalin|bayaran|ipadala|hapus|bayar|kirim|padam|hantar|futa|lipa|tuma|""" +
+        """xóa|thanh toán|gửi|ลบ|ชำระเงิน|ส่ง)(?![\p{L}\p{M}\p{N}])""" +
         """|删除|移除|清空|卸载|安装|付款|支付|购买|转账|订阅|下单|确认|允许|授权|发送|发布|提交|同意|拨打|""" +
-        """重置|解锁|登录|分享|削除|送信|購入|支払い|許可|送る|결제|구매|전송|삭제""",
+        """重置|解锁|登录|分享|削除|送信|購入|支払い|許可|送る|결제|구매|전송|삭제|보내기""",
     RegexOption.IGNORE_CASE
 )
 
