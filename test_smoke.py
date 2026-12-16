@@ -1,3 +1,4 @@
+import subprocess
 import unittest
 from unittest.mock import patch
 from xml.etree.ElementTree import Element
@@ -46,3 +47,51 @@ class ConfirmTest(unittest.TestCase):
         self.assertIs(smoke.button("Confirm", enabled=False), node)
         shell.assert_called_once()
         self.assertEqual(shell.call_args.args[:2], ("input", "swipe"))
+
+    def test_reads_one_page_per_side_of_confirmation(self, snapshot, shell):
+        def label(text):
+            return confirm(text=text, **{"class": "android.widget.TextView"})
+
+        snapshot.side_effect = [
+            (0, [label("Open Tide in this list?"), confirm(enabled="true")]),
+            (0, [label("Tide · High water at noon"), label("Verified in demo · Tide"), confirm()]),
+        ]
+        smoke.confirm_tide()
+        self.assertEqual(snapshot.call_count, 2)
+        shell.assert_called_once()
+        self.assertEqual(shell.call_args.args[:2], ("input", "tap"))
+
+    def test_uses_the_latest_controls_after_scrolling(self, snapshot, shell):
+        scroll = Element("node", scrollable="true", bounds="[0,0][360,700]")
+        status = confirm(text="Stopped", **{"class": "android.widget.TextView"})
+        snapshot.side_effect = lambda: (0, [status, confirm(enabled="true")] if shell.called
+                                        else [scroll, confirm()])
+        with self.assertRaisesRegex(AssertionError, "Expected Confirm"):
+            smoke.expect("Stopped")
+
+
+@patch("smoke.subprocess.check_output")
+class SnapshotTest(unittest.TestCase):
+    def test_retries_a_timeout_and_waits_for_the_requested_rotation(self, run):
+        screen = '<hierarchy rotation="1"><node package="dev.freedive"/></hierarchy>'
+        run.side_effect = [
+            subprocess.TimeoutExpired("adb", 15),
+            screen.replace('rotation="1"', 'rotation="0"'),
+            screen.replace("dev.freedive", "other.app"),
+            screen,
+        ]
+        self.assertEqual(smoke.snapshot(rotation=1)[0], 1)
+        self.assertEqual(run.call_count, 4)
+
+    def test_caps_each_read_by_the_remaining_budget(self, run):
+        run.side_effect = subprocess.TimeoutExpired("adb", 15)
+        with patch("smoke.time.monotonic", side_effect=[0, 0, 18, 30]):
+            with self.assertRaisesRegex(AssertionError, "Screen unavailable"):
+                smoke.snapshot(rotation=1)
+        self.assertEqual([call.kwargs["timeout"] for call in run.call_args_list], [15, 12])
+
+    def test_never_retries_a_timed_out_tap(self, run):
+        run.side_effect = subprocess.TimeoutExpired("adb", 20)
+        with self.assertRaises(subprocess.TimeoutExpired):
+            smoke.touch(confirm())
+        run.assert_called_once()
