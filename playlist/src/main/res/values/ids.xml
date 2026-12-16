@@ -1,0 +1,5 @@
+<resources>
+    <item name="weekend_title" type="id" />
+    <item name="weekend_detail" type="id" />
+    <item name="toggle_duplicate" type="id" />
+</resources>

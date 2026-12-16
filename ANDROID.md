@@ -1,13 +1,14 @@
 # Freedive on Android
 
-Freedive understands a small English and Chinese command grammar. It can guide you to a label, open an item in the demo, or ask Android to open an app or Settings page. It does not generate plans, tap arbitrary apps or change settings.
+Freedive understands a small English and Chinese command grammar. It can guide you to a label, open a demo item or cooperating playlist, or ask Android to open an app or Settings page. It does not generate plans, tap arbitrary apps or change settings.
 
 | Debug APK | Device | Capabilities |
 | --- | --- | --- |
 | typed | Android 8+ | No requested permissions. Local list guidance, follow-ups and confirmed Android handoffs. |
 | assistant | Android 12+ | Adds optional microphone access and a user-selected digital assistant for one-screen guidance. Separate application ID ending in .assistant. |
+| playlist | Android 12+ | Playlists offers one local, verifiable action on an invented library. |
 
-Neither APK requests Internet or an accessibility service. Android and destination apps control their own network access. Both apps are labeled Freedive. Install one at a time for easier testing.
+None of the three apps requests Internet or accessibility access. Android and destination apps control their own network access. The launcher labels are Freedive, Freedive Assist and Playlists.
 
 ## Build or install
 
@@ -15,13 +16,13 @@ Use JDK 17, Gradle 8.11.1 and Android SDK Platform 35 with Build Tools 35.0.0. S
 
 ```sh
 python3 -m unittest -q test_smoke
-gradle testTypedDebugUnitTest testAssistantDebugUnitTest assembleDebug lintTypedDebug lintAssistantDebug
+gradle testTypedDebugUnitTest testAssistantDebugUnitTest :playlist:testDebugUnitTest assembleDebug lintTypedDebug lintAssistantDebug :playlist:lintDebug
 gradle installTypedDebug
 # Alternatively
 gradle installAssistantDebug
 ```
 
-GitHub Actions also packages both variants in the **freedive-debug** artifact after the host tests and permission checks pass. Debug keys can differ across builds.
+GitHub Actions also packages all three apps in the **freedive-debug** artifact after the host tests and permission checks pass. Debug keys can differ across builds.
 
 ## Try a command
 
@@ -36,10 +37,26 @@ On a disposable English API 35 emulator with the typed APK installed, run `pytho
 ## Optional assistant
 
 1. Launch the assistant build. Tap **Speak** to request microphone access. Tap again and say “Open camera”. Only a final transcript can produce a preview. Stop cancels listening. Recognition times out after 12 seconds. If your device has no on-device speech engine or language pack, type instead.
-2. Tap **Choose digital assistant** to open Android settings. Note the current default before selecting Freedive and accepting Android’s prompt. Use the system assistant gesture on a non-sensitive screen with a distinct label, for example Settings. Enable screen context in Android if required.
+2. Tap **Choose digital assistant** to open Android settings. Note the current default before selecting Freedive Assist and accepting Android’s prompt. Use the system assistant gesture on a non-sensitive screen with a distinct label, for example Settings. Enable screen context in Android if required.
 3. Type or speak “Where is Display?” using a label visible on your device. The guide marks an approximate rectangle on the snapshot. Editing the query clears the rectangle and cancels pending speech. Stop closes the guide. Interact with the underlying app yourself. Invoke again after any screen change.
 4. Restore the previous assistant under Android’s default apps settings. Microphone access can be revoked independently.
 
 Android may expose app text and layout to the selected assistant. Freedive disables screenshot context and uses a single assist structure in memory. It skips editable, blocked and transformed subtrees and declines multi-window snapshots. Some apps omit labels. Coordinates can be inaccurate with custom layouts, keyboards or scrolling. The session clears on dismissal or after 45 seconds. No screen text becomes an instruction.
 
-The guide over another app only finds labels. Confirmed handoffs and “Open it” are confined to the main activity. Voice, assistant role selection and highlight alignment require device testing. No learned model is bundled.
+## Verify an action across two apps
+
+With Freedive Assist selected, install Playlists and open it. Tap **Ask assistant**, ask “Where is Weekend?” and choose **Open it**. The first tap previews the action. Only **Confirm** can open the playlist. Look for **Verified** and tap **Done** to inspect the track list. Return to the library, add a duplicate and repeat. The guide must refuse to choose a row.
+
+Only the cooperating Playlists activity offers this action. The assistant rechecks the activity and playlist revision, requests the action once, then checks that the rendered detail offers Back for the same revision. Other apps get label guidance only. Stop cancels pending work and cannot undo an action already received by Playlists.
+
+For automated tests, use an English disposable API 35 emulator with all three apps installed, screen context enabled and Freedive Assist selected. Install the test packages too.
+
+```sh
+gradle assembleTypedDebugAndroidTest :playlist:assembleDebugAndroidTest
+adb install -r build/outputs/apk/androidTest/typed/debug/*.apk
+adb install -r playlist/build/outputs/apk/androidTest/debug/*.apk
+adb shell am instrument -w dev.freedive.playlist.test/androidx.test.runner.AndroidJUnitRunner
+adb shell am instrument -w -e playlist true -e class dev.freedive.PlaylistGuideTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+The tests use synthetic labels, force-stop the fixture and switch apps. Restore your previous assistant after testing. Voice accuracy and gesture behavior still need a physical phone.
