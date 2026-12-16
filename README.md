@@ -24,6 +24,7 @@ The cross-app guide highlights labels in one snapshot. It cannot tap a third-par
 | To… | Start with |
 | --- | --- |
 | Build the first release or pick up a task | [Milestones and acceptance tests](ROADMAP.md) |
+| Transfer the whole project to a new agent | [Engineering handoff](AGENT_HANDOFF.md) |
 | Coordinate agents and understand the execution contract | [Project memory](AGENTS.md) |
 | Compare Freefall, Android agents, runtimes and benchmarks | [Research notes](RESEARCH.md) |
 | Open a focused PR | [Contributing](CONTRIBUTING.md) |

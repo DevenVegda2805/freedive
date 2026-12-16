@@ -6,6 +6,8 @@ Read this file first. It is the shared handoff for humans and agents. Keep it sh
 
 **Current stage.** M0, the offline demo. Check the tree and [milestone gates](ROADMAP.md) for what actually runs. The [research notes](RESEARCH.md) describe candidates, not dependencies. Do not infer merged work from open PRs or previous chats.
 
+For a full onboarding brief, read [AGENT_HANDOFF.md](AGENT_HANDOFF.md). The live branch and CI take precedence over the dated snapshot.
+
 ## Integration map
 
 - [PR 1](https://github.com/LarryWg/freedive/pull/1) holds these docs. [PR 2](https://github.com/LarryWg/freedive/pull/2) establishes the offline APK. [PR 3](https://github.com/LarryWg/freedive/pull/3) builds on PR 2. Check the actual base and diff before updating a stacked PR.
