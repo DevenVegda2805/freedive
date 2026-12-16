@@ -7,6 +7,23 @@ from xml.etree.ElementTree import Element, tostring
 import smoke
 
 
+@patch("smoke.time.sleep", lambda _: None)
+@patch("smoke.shell")
+class AssistantTest(unittest.TestCase):
+    def test_waits_for_android_to_publish_the_selected_service(self, shell):
+        shell.side_effect = ["", "other/.Voice", "dev.freedive.assistant/dev.freedive.DiveService"]
+        smoke.wait_for_assistant()
+        for call in shell.call_args_list:
+            self.assertEqual(call.args, ("settings", "get", "secure", "voice_interaction_service"))
+
+    def test_wrong_service_fails_without_printing_the_component(self, shell):
+        shell.return_value = "dev.freedive.assistant/.PrivateService"
+        with patch("smoke.time.monotonic", side_effect=[0, 1, 15]):
+            with self.assertRaisesRegex(AssertionError, "not selected") as error:
+                smoke.wait_for_assistant()
+        self.assertNotIn("PrivateService", str(error.exception))
+
+
 def confirm(**attrs):
     return Element("node", {
         "class": "android.widget.Button", "text": "Confirm", "bounds": "[20,40][160,90]",
