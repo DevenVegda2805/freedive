@@ -4,6 +4,8 @@ The rule parser keeps priority. When it returns no command, [the fallback](../sr
 
 ## Everyday requests
 
+A [separate bilingual check](FRESH.md) found a much larger gap on conversational wording. Only 2 of 44 everyday requests reached the right destination proposal on the first run.
+
 Try `Get me into my Bluetooth preferences` or `带我进入蓝牙偏好设置`. Both suggest Bluetooth settings. The same navigation phrases work with all 22 destination names. A settings request needs a recognized topic. For example, `Go to sound options` now suggests Sound settings because it names the same page as `Go to audio options`. The original lookup inherited the ranker's refusal of that wording. `Go to camera settings` still gets no suggestion.
 
 `Go to wireless network settings` and `带我进入无线网络页面` suggest Wi-Fi. `Go to network settings` and `带我进网络设置` suggest the broader network page. `Show me Bluetooth preferences` still asks for a label. A request such as `Get me into Bluetooth preferences and turn it off` gets no destination.
