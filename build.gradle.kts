@@ -22,6 +22,11 @@ android {
         }
     }
 
+    sourceSets {
+        getByName("test").java.srcDir("src/planner/kotlin")
+        getByName("androidTest").java.srcDir("src/planner/kotlin")
+    }
+
     buildFeatures { buildConfig = true }
 
     defaultConfig {
