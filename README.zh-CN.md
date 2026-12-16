@@ -21,6 +21,10 @@
 </p>
 
 <p align="center">
+  签名正式版 · v0.1.0 · <a href="docs/media/screen-guide.mp4?raw=true">观看 Android 开发版录屏 · 25 秒</a> · <a href="#试试开发版">体验新功能</a>
+</p>
+
+<p align="center">
   <a href="#快速上手"><strong>安装</strong></a> ·
   <a href="#设计预览">演示</a> ·
   <a href="docs/ANDROID.md">文档</a> ·
@@ -56,7 +60,7 @@
       <p><code>Circle Apps</code> 会圈出 Android 设置里的 Apps。何时点开，由你决定。</p>
       <p><code>Draw a wave</code> 会在屏幕上画一道波浪。想画一颗星，试试 <code>画星星</code>。</p>
       <p>输入 <code>What is 18% of 240?</code>，答案 <strong>43.2</strong> 就会出现在当前界面上。</p>
-      <p>标注和答案会自动消失。点按铅笔图标可修改指令，点按<strong>停止</strong>可关闭指引。</p>
+      <p>开发版中，点按<strong>编辑</strong>可修改标注指令。先点按<strong>停止</strong>关闭指引，再操作原来的应用。</p>
       <p><a href="docs/media/guide.mp4?raw=true"><strong>观看屏幕指引演示</strong></a> · 22 秒</p>
       <p><a href="docs/media/playlist.mp4?raw=true"><strong>观看打开歌单前的确认流程</strong></a> · 23 秒</p>
       <p><a href="docs/media/cursor.gif"><strong>观看鱿鱼光标演示</strong></a> · 慢动作</p>
@@ -92,6 +96,7 @@ Freedive 在手机上运行，无需注册账号或下载模型。你可以问�
 
 以下功能可通过[源码构建](docs/ANDROID.md#build-from-source)体验，已发布的 v0.1.0 暂未包含这些功能。
 
+- 在[主界面](docs/media/home-live.png)输入 `18 × 4` 或 `5英里转公里`，结果会随输入更新。
 - 在其他应用中选中 `３公里`，从文字菜单中选择 [Freedive 计算](docs/ANDROID.md#calculate-selected-text) 或 **Freedive 助手计算**，查看换算结果。原文会保持不变。
 - 添加[桌面小组件](docs/ANDROID.md#launch-shortcuts)，或通过[本机应用](docs/ANDROID.md#open-an-installed-app)查找已安装的应用，核对后再打开。
 - 唤起助手，问 `东京现在几点？` 或 `十八乘以四`，答案会出现在当前应用上方。在设置中试试[圈出应用、指向电池或画一道波浪](docs/ANDROID.md#mark-the-screen)。点按**停止**关闭助手。
