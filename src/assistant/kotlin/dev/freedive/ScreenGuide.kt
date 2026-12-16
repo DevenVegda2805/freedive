@@ -108,6 +108,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     }
     private val keyboard = ctx.getSystemService(InputMethodManager::class.java)
     private var active = false
+    private var screenContextOff = false
     private var deadline = 0L
     private val current get() = active && usable && SystemClock.elapsedRealtime() < deadline &&
         VoiceInteractionService.isActiveService(context, ComponentName(context, DiveService::class.java))
@@ -129,6 +130,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     private fun show(mode: Mode) {
         panel.show(mode, targets.isNotEmpty())
         panel.input.setHint(when {
+            screenContextOff -> R.string.guide_local_hint
             panel.compact && mode == Mode.LABELS -> R.string.guide_short_filter
             panel.compact -> R.string.guide_short_prompt
             mode == Mode.LABELS -> R.string.guide_filter
@@ -224,6 +226,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         context.registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
         deadline = SystemClock.elapsedRealtime() + Session.LIFETIME_MS
         active = true
+        screenContextOff = userDisabledShowContext and SHOW_WITH_ASSIST != 0
         if (Build.VERSION.SDK_INT >= 32) {
             var watching = true
             val watcher = object : VisibleActivityCallback {
@@ -248,12 +251,14 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
                 unregisterVisibleActivityCallback(watcher)
             }
         }
-        panel.status.setText(R.string.guide_intro)
+        show(Mode.ASK)
+        panel.status.setText(if (screenContextOff) R.string.guide_context_off else R.string.guide_intro)
         panel.layer.postDelayed(timeout, Session.LIFETIME_MS)
     }
 
     override fun onHandleAssist(state: AssistState) {
-        if (!active || panel.mode == Mode.DONE) return
+        // A disabled screen can supply a placeholder activity ID.
+        if (!active || screenContextOff || panel.mode == Mode.DONE) return
         if (!current) return closeGuide()
         if (Build.VERSION.SDK_INT == 31 && stopWatching != null) return closeGuide()
         if (visibleSource != null && visibleSource != state.activityId) return closeGuide()
@@ -325,6 +330,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     }
 
     private fun showPrompt() {
+        if (screenContextOff) return panel.status.setText(R.string.guide_context_off)
         val text = panel.input.text
         if (text.hasAmbiguousFormatting()) {
             hint = null
@@ -452,6 +458,10 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         resetAction()
         val previous = hint
         hint = null
+        if (screenContextOff) {
+            val answer = offlineAnswer(ui, input) ?: return panel.status.setText(R.string.guide_context_off)
+            return showAnswer(answer)
+        }
         if (isAppRequest(input)) {
             val request = DestinationReview.appIntent(context, input)
                 ?: return panel.status.setText(R.string.guide_help)
@@ -464,11 +474,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             if (target != null && target.box == null) return panel.status.setText(R.string.guide_clipped)
             return panel.annotate(mark.shape, target?.box)
         }
-        if (command == null) offlineAnswer(ui, input)?.let { answer ->
-            dismissKeyboard()
-            show(Mode.ANSWER)
-            return panel.showAnswer(answer)
-        }
+        if (command == null) offlineAnswer(ui, input)?.let { return showAnswer(it) }
         if (command == null || command is Command.Open) suggestedPage(input)?.let { destination ->
             if (targets.isEmpty()) return panel.status.setText(R.string.guide_empty)
             dismissKeyboard()
@@ -503,6 +509,12 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         } else if (target.playlist != null) {
             playlist.preview(input, target.playlist)
         } else panel.status.setText(R.string.guide_only)
+    }
+
+    private fun showAnswer(answer: String) {
+        dismissKeyboard()
+        show(Mode.ANSWER)
+        panel.showAnswer(answer)
     }
 
     private fun suggestedPage(text: String): Destination? {
@@ -559,6 +571,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     private fun clear() {
         if (active) context.unregisterReceiver(screenOff)
         active = false
+        screenContextOff = false
         stopWatching?.invoke()
         stopWatching = null
         source = null

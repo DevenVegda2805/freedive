@@ -200,6 +200,8 @@ Scroll to **Assistant setup** in Freedive Assist to see which steps your phone s
 
 If the phone has no on-device recognizer or needs microphone permission, tapping **Speak** clears any previous hint. Ask for the target again before saying or typing **Open it**.
 
+You can leave Android’s screen context off. Invoke Assist, type **18 times 4** or **5英里转公里** and tap **Find**. The answer appears above the app. Labels, marks, timers and app previews stay unavailable in this panel. Tap **Stop** to return. The Freedive home screen still supports typed commands.
+
 On Android 13 or later, choose English or Simplified Chinese separately for Freedive, Freedive Assist and Playlists in Android’s app language settings. The sample playlist keeps the name Weekend in both languages. On older versions use the device language. The command parser always accepts both languages.
 
 1. Launch the assistant build. The speech selector offers the device default, US English and Mandarin for the current process. It also reports whether Android provides an on-device engine. Language packs can still be missing. With an engine available, tap **Speak** to request microphone access. After allowing access, tap again and say “Open camera”. If Android stops offering the prompt, long-press the Freedive Assist icon and choose **App info › Permissions › Microphone** to review access. Typing still works with the microphone off. Only a final transcript can produce a preview. Stop cancels listening. Recognition times out after 12 seconds. If your device has no on-device speech engine or language pack, type instead.
