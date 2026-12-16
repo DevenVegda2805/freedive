@@ -32,9 +32,14 @@ internal fun offlineAnswer(context: Context, text: String): String? =
     mathAnswer(text) ?: deviceAnswer(context, text)
 
 internal fun answerText(answer: String, color: Int) = SpannableString(answer).apply {
-    val end = answer.substringBefore('\n').length
-    setSpan(ForegroundColorSpan(color), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-    if (end <= 32) setSpan(RelativeSizeSpan(1.25f), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    fun emphasize(start: Int) {
+        val end = answer.indexOf('\n', start).takeIf { it >= 0 } ?: answer.length
+        setSpan(ForegroundColorSpan(color), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        if (end - start <= 32) setSpan(RelativeSizeSpan(1.25f), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+    emphasize(0)
+    val destination = answer.indexOf("\n→ ")
+    if (destination >= 0) emphasize(destination + 1)
 }
 
 private val repeatedSpaces = Regex(" +")

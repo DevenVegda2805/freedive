@@ -90,8 +90,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 720x1600 -camera-back none -camera-front none
           disable-animations: true
           script: |
-            timeout 150 bash .github/prepare-emulator.sh
             adb shell wm density 280
+            timeout 150 bash .github/prepare-emulator.sh
             adb install build/outputs/apk/typed/debug/*.apk
             python3 smoke.py
             adb install build/outputs/apk/assistant/debug/*.apk
