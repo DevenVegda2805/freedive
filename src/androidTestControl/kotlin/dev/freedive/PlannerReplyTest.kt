@@ -56,6 +56,20 @@ class PlannerReplyTest {
         assertEquals(injected, input.getJSONArray("labels").getString(2))
     }
 
+    @Test fun aKnownActionShapeKeepsPrivateLiteralsAndLabelsOutOfTheSystemPrompt() {
+        fun format(goal: String): String {
+            val body = plannerBody("tiny", goal, listOf("Browse")).decodeToString()
+            val messages = JSONObject(body).getJSONArray("messages")
+            val prompt = messages.getJSONObject(0).getString("content")
+            assertFalse(prompt.contains("Browse"))
+            assertFalse(prompt.contains("Glass Beach"))
+            return prompt.lineSequence().last()
+        }
+        assertEquals("""[{"tap":"<label>"}]""", format("Tap Browse"))
+        assertEquals("""[{"tap":"<label>"},{"type":"<label>","text":"<text>"}]""",
+            format("Tap Browse then type “Glass Beach” into “Song”"))
+    }
+
     @Test fun aPlanMayUseLaterLabelsOnlyWhenTheUserSpecifiedThoseActions() {
         val request = "Tap Search then type “Sea Glass” into “Song” then tap Find"
         val visible = listOf("Search")
