@@ -39,6 +39,21 @@ class PlaylistStateTest {
         assertNull(list.perform(OPEN, WEEKEND, "", true))
     }
 
+    @Test fun searchHidesDirectActionsAndRevokesTheOriginalApproval() {
+        val search = list.search()
+        assertTrue(search.searching)
+        assertNotEquals(token, search.revision)
+        assertNull(search.action(true))
+        assertNull(search.perform(OPEN, WEEKEND, token, true))
+        assertNull(search.perform(BACK, WEEKEND, search.revision, true))
+        val restored = search.backToList()
+        assertEquals(OPEN, restored.action(true))
+        assertNull(restored.perform(OPEN, WEEKEND, token, true))
+        assertTrue(list.replace().search().backToList().remixed)
+        val duplicate = list.toggleDuplicate()
+        assertEquals(duplicate, duplicate.search())
+    }
+
     @Test fun duplicatesBlockEvenFreshRequests() {
         val duplicate = list.toggleDuplicate()
         assertNull(duplicate.action(true))

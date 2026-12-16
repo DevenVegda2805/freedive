@@ -7,13 +7,18 @@ import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.ViewStructure
 import android.view.WindowInsets
+import android.view.inputmethod.EditorInfo
 import android.widget.Button
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -61,7 +66,40 @@ internal class PlaylistScreen(private val context: Context, describe: (ViewStruc
         isAccessibilityHeading = true
         setTypeface(null, Typeface.BOLD)
     }
-    val back = button(R.string.back)
+    val back = button(R.string.back).apply { id = R.id.back }
+    val search = button(R.string.search).apply { id = R.id.search }
+    private val form = column()
+    private val song = object : EditText(context) {
+        override fun onProvideStructure(structure: ViewStructure) {
+            super.onProvideStructure(structure)
+            structure.setText("")
+        }
+    }.apply {
+        id = R.id.song
+        setHint(R.string.song)
+        setSingleLine()
+        textSize = 18f
+        minHeight = dp(56)
+        setTextColor(Color.WHITE)
+        setHintTextColor(muted)
+        background = tile(panel)
+        setPadding(dp(18), dp(12), dp(18), dp(12))
+        isSaveEnabled = false
+        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+    }
+    private val status = label(R.string.search_help, 16, muted).apply {
+        id = R.id.search_status
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+    private val find = button(R.string.find).apply {
+        id = R.id.find
+        background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), tile(mint), null)
+        setTextColor(ink)
+        setOnClickListener { findSongs() }
+    }
     val open = column()
     private val title = object : TextView(context) {
         override fun onProvideStructure(structure: ViewStructure) {
@@ -85,7 +123,10 @@ internal class PlaylistScreen(private val context: Context, describe: (ViewStruc
     }
     val duplicate = button(R.string.duplicate).apply { id = R.id.toggle_duplicate }
     val replace = button(R.string.replace)
-    private val tracks = column()
+    private val tracks = column().apply { id = R.id.tracks }
+    private val tracksHeading = label(R.string.tracks, 20).apply { isAccessibilityHeading = true }
+    private val tracksMeta = label(R.string.track_count, 15, muted)
+    private val songs = mutableMapOf<TextView, View>()
     private val lastTrack = label(R.string.last_ferry, 18).apply { id = R.id.last_track }
 
     init {
@@ -105,9 +146,34 @@ internal class PlaylistScreen(private val context: Context, describe: (ViewStruc
             compoundDrawablePadding = dp(10)
             setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.music_mark, 0, 0, 0)
         })
-        page.line(heading, 12)
-        page.addView(back, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
-            topMargin = dp(10)
+        val header = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            val config = resources.configuration
+            if (config.screenWidthDp < 300 * config.fontScale) {
+                orientation = LinearLayout.VERTICAL
+                line(heading)
+            } else {
+                addView(heading, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            }
+            addView(search)
+            addView(back)
+        }
+        page.line(header, 12)
+        page.line(form, 18)
+        form.line(song)
+        form.line(find, 12)
+        form.line(status, 16)
+        song.setOnEditorActionListener { _, action, _ ->
+            if (action != EditorInfo.IME_ACTION_SEARCH) return@setOnEditorActionListener false
+            findSongs()
+            true
+        }
+        song.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(text: Editable?) {
+                if (form.isShown) searchHint(R.string.search_help)
+            }
         })
         page.line(open, 18)
         open.background = tile(panel)
@@ -150,7 +216,8 @@ internal class PlaylistScreen(private val context: Context, describe: (ViewStruc
         demo.line(replace, 10)
 
         page.line(tracks, 26)
-        tracks.line(label(R.string.tracks, 20).apply { isAccessibilityHeading = true })
+        tracks.line(tracksHeading)
+        tracks.line(tracksMeta, 4)
         addTrack(R.string.track_one, label(R.string.golden_hour, 18), R.string.time_one)
         addTrack(R.string.track_two, label(R.string.sea_glass, 18), R.string.time_two)
         addTrack(R.string.track_three, lastTrack, R.string.time_three)
@@ -166,9 +233,36 @@ internal class PlaylistScreen(private val context: Context, describe: (ViewStruc
             addView(label(time, 14, muted))
         }
         tracks.line(row, 4)
+        songs[name] = row
+    }
+
+    private fun searchHint(message: Int) {
+        tracks.visibility = View.GONE
+        status.setText(message)
+        status.visibility = View.VISIBLE
+    }
+
+    private fun findSongs() {
+        if (!form.isShown) return
+        root.requestFocus()
+        root.windowInsetsController?.hide(WindowInsets.Type.ime())
+        val query = song.text.toString().trim()
+        if (query.isEmpty()) return searchHint(R.string.search_empty)
+        for ((name, row) in songs) {
+            row.visibility = if (name.text.contains(query, ignoreCase = true)) View.VISIBLE else View.GONE
+        }
+        if (songs.values.none { it.visibility == View.VISIBLE }) return searchHint(R.string.search_missing)
+        status.visibility = View.GONE
+        tracks.visibility = View.VISIBLE
+    }
+
+    fun clearSearch() {
+        song.text.clear()
+        searchHint(R.string.search_help)
     }
 
     fun matches(state: PlaylistState): Boolean {
+        if (state.searching) return false
         val bounds = Rect()
         if (!title.isShown || !title.isEnabled || title.alpha <= 0 || !open.isEnabled ||
             title.text.toString() != context.getString(R.string.weekend) ||
@@ -186,17 +280,27 @@ internal class PlaylistScreen(private val context: Context, describe: (ViewStruc
     }
 
     fun render(state: PlaylistState, replacing: Boolean) {
-        val list = if (state.detail) View.GONE else View.VISIBLE
-        val detail = if (state.detail) View.VISIBLE else View.GONE
-        heading.visibility = list
-        demo.visibility = list
-        back.visibility = detail
-        tracks.visibility = detail
+        if (form.isShown) root.windowInsetsController?.hide(WindowInsets.Type.ime())
+        clearSearch()
+        root.isFocusableInTouchMode = state.searching
+        if (state.searching) root.requestFocus()
+        heading.visibility = if (state.detail) View.GONE else View.VISIBLE
+        heading.setText(if (state.searching) R.string.search else R.string.playlists)
+        search.visibility = if (state.library && !state.duplicate && !replacing) View.VISIBLE else View.GONE
+        back.visibility = if (state.library) View.GONE else View.VISIBLE
+        form.visibility = if (state.searching) View.VISIBLE else View.GONE
+        demo.visibility = if (state.library) View.VISIBLE else View.GONE
+        open.visibility = if (state.searching) View.GONE else View.VISIBLE
+        tracks.visibility = if (state.detail) View.VISIBLE else View.GONE
+        tracksHeading.setText(if (state.searching) R.string.weekend else R.string.tracks)
+        tracksMeta.visibility = if (state.searching) View.VISIBLE else View.GONE
+        songs.values.forEach { it.visibility = View.VISIBLE }
         title.id = if (state.detail) R.id.weekend_detail else R.id.weekend_title
         title.isAccessibilityHeading = state.detail
         subtitle.setText(if (state.remixed) R.string.remixed else R.string.track_count)
+        tracksMeta.text = subtitle.text
         lastTrack.setText(if (state.remixed) R.string.morning_light else R.string.last_ferry)
-        open.isClickable = !state.detail && !state.duplicate
+        open.isClickable = state.library && !state.duplicate
         open.isFocusable = open.isClickable
         open.foreground = if (open.isClickable) RippleDrawable(ColorStateList.valueOf(0x33FFFFFF),
             null, tile(Color.WHITE)) else null

@@ -43,6 +43,9 @@ class PlaylistActivity : Activity() {
         screen.open.setOnClickListener {
             state.perform(OPEN, WEEKEND, state.revision, available())?.let(::show)
         }
+        screen.search.setOnClickListener {
+            if (!replacing) show(state.search())
+        }
         screen.back.setOnClickListener { backToList() }
         screen.ask.setOnClickListener {
             val invoked = try {
@@ -83,6 +86,11 @@ class PlaylistActivity : Activity() {
         super.onPause()
     }
 
+    override fun onStop() {
+        if (state.searching) screen.clearSearch()
+        super.onStop()
+    }
+
     private fun cancelReplacement() {
         screen.root.removeCallbacks(replacement)
         replacing = false
@@ -90,11 +98,11 @@ class PlaylistActivity : Activity() {
 
     private fun show(next: PlaylistState) {
         cancelReplacement()
-        val destinationChanged = state.detail != next.detail
+        val destinationChanged = state.library != next.library
         state = next
         screen.render(next, false)
         if (destinationChanged && Build.VERSION.SDK_INT >= 33 && systemBack != null) {
-            if (next.detail) {
+            if (!next.library) {
                 onBackInvokedDispatcher.registerOnBackInvokedCallback(
                     OnBackInvokedDispatcher.PRIORITY_DEFAULT, systemBack
                 )
@@ -106,13 +114,13 @@ class PlaylistActivity : Activity() {
     }
 
     private fun backToList() {
-        if (state.detail) show(PlaylistState(remixed = state.remixed))
+        if (!state.library) show(state.backToList())
     }
 
     @Suppress("DEPRECATION")
     @Deprecated("For Android 12")
     override fun onBackPressed() {
-        if (state.detail) backToList() else super.onBackPressed()
+        if (state.library) super.onBackPressed() else backToList()
     }
 
     private fun available(): Boolean {
