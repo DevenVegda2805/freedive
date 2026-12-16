@@ -4,7 +4,7 @@ Use the same synthetic English and Chinese requests for every backend. The [deve
 
 ## Run the Kotlin baselines
 
-From the repository root, use Python 3.10+ and the [Android build prerequisites](../ANDROID.md). The CLI runs a Gradle host test with the actual Kotlin parser. It needs no emulator, model or server.
+From the repository root, use Python 3.10+ and the [Android build prerequisites](../docs/ANDROID.md). The CLI runs a Gradle host test with the actual Kotlin parser. It needs no emulator, model or server.
 
 ```sh
 python3 -m unittest -q benchmarks.test_evaluate
@@ -46,4 +46,4 @@ Each language has its own counts. For one development pass the always-abstain co
 
 Kotlin timings include parsing and optional suggestion generation. They exclude JVM startup, Gradle, result reparsing and file I/O. Python measures the entire predictor call, including transport and queuing for self-hosted models. Neither measures the Android UI or confirmed actions. For fresh JVM measurements use the [timing pilot](README.md).
 
-Record the Git revision, hardware, runtime, backend, model digest and settings with each report. Compare like conditions and keep cold and warm results separate. See the [evaluation protocol](../RESEARCH.md#evaluation-protocol) before making claims about accuracy or speed.
+Record the Git revision, hardware, runtime, backend, model digest and settings with each report. Compare like conditions and keep cold and warm results separate. See the [evaluation protocol](../docs/RESEARCH.md#evaluation-protocol) before making claims about accuracy or speed.
