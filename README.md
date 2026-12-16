@@ -107,6 +107,7 @@ These features are in [source](docs/ANDROID.md#build-from-source) and are newer 
 - Ask `9 am in Vancouver to Tokyo` for [both local dates and times](docs/ANDROID.md#offline-answers). Add a date for a future meeting.
 - Select `5 miles` in another app and choose [Freedive Math](docs/ANDROID.md#calculate-selected-text) or **Freedive Assist Math**. The answer appears without changing the original text.
 - Add the [home screen widget](docs/ANDROID.md#launch-shortcuts) or choose [My apps](docs/ANDROID.md#open-an-installed-app). With Assist, try `Launch app Playlists` from the system gesture. Check the package before confirming.
+- Scroll to [Assistant setup](docs/ANDROID.md#optional-assistant) in Freedive Assist to check the gesture, offline speech engine and microphone permission. You can type without setting up voice.
 - With Assist, ask `Time in Tokyo` or `What is 15% of 80?` above your current app. Try [Circle Apps, Point to Battery or Draw a wave](docs/ANDROID.md#mark-the-screen) in Settings. **Stop** closes the panel.
 
 ## What stays in your control
