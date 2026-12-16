@@ -62,7 +62,9 @@ jobs:
             adb install build/outputs/apk/typed/debug/*.apk
             python3 smoke.py
             adb install build/outputs/apk/androidTest/typed/debug/*.apk
-            adb shell am instrument -w -e class dev.freedive.DemoOutcomeTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner | tee outcome-tests.log
+            adb shell am instrument -w -e class dev.freedive.DemoOutcomeTest,dev.freedive.SuggestionUiTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner | tee outcome-tests.log
+            grep -F 'dev.freedive.DemoOutcomeTest:.' outcome-tests.log
+            grep -F 'dev.freedive.SuggestionUiTest:.' outcome-tests.log
             grep -E '^OK \([1-9][0-9]* tests?\)' outcome-tests.log
             adb install playlist/build/outputs/apk/debug/*.apk
             adb install playlist/build/outputs/apk/androidTest/debug/*.apk

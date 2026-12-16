@@ -34,6 +34,31 @@ GitHub Actions also packages all three apps in the **freedive-debug** artifact a
 
 On a disposable English API 35 emulator with the typed APK installed, run `python3 smoke.py`. With multiple emulators, select one with `ANDROID_SERIAL=emulator-5554 python3 smoke.py`, substituting its serial from `adb devices`. The test cold-starts Freedive, checks the rendered detail and Confirm button, edits a preview, backgrounds the app, rotates the display and opens Wi-Fi settings without toggling Wi-Fi. It restores the rotation policy and removes temporary UI dumps. Normal use requires no adb connection.
 
+## Launch shortcuts
+
+Long-press the Freedive or Freedive Assist icon and choose the timer, command catalog or place search. For a blank command, edit Android’s Quick Settings tiles and add **New command**. Unlock the phone when asked.
+
+Each shortcut opens a screen. It clears any previous approval, ignores supplied command text and leaves confirmation to you.
+
+## Quick tools
+
+Choose **Browse commands** to search in either language. A result fills in an editable example. The list includes 22 Android destinations. Files needs Android 10 or later. Availability varies by phone. The app checks approvals again at confirmation and discards them after 45 seconds.
+
+| Goal | English | 中文 | What happens |
+| --- | --- | --- | --- |
+| Countdown | Set a timer for 5 minutes | 倒计时5分钟 | Confirm to start. Pause, resume or stop it here. Leaving Freedive ends the countdown. |
+| Map search | Search maps for Tide Park | 在地图上搜索潮汐公园 | Confirm to share that query with a map app. The receiving app may use the Internet. |
+| Calendar | Open calendar on 2027-05-18 | 打开日历 2027-05-18 | Show the chosen day in the calendar. No event is created. |
+| Settings | Open storage settings | 打开存储设置 | Open Android storage settings. No files are modified. |
+
+Timers accept a positive whole number of seconds, minutes or hours, up to 24 hours. If an active timer ends or is paused while replacing it, preview again. Calendar dates must exist. Map searches accept one plain place name. To test refusal, try `Search maps for Tide then open camera`.
+
+## Offline conversions
+
+Type **Convert 5 miles to km**, **72华氏度转摄氏度**, **5 ft 8 in to cm** or **1 GiB in MiB** and press Preview. The answer appears immediately. An equals sign marks an exact answer and ≈ marks a rounded result. Confirm stays disabled.
+
+Length, mass, volume, temperature, speed and storage work locally. Specify **US gallon** or **imperial gallon**. Capitalization matters for symbols such as **MB** (megabytes) and **Mb** (megabits). Incompatible units, ambiguous names and multiple instructions get no answer.
+
 ## Offline suggestions
 
 Try **Take me to the camera** or **带我去相机**. If there is one supported suggestion, tap it to see a new preview. Only Confirm can hand off to Android. Editing, leaving the app or tapping Stop clears the suggestion. Try **Take me to camera and settings** to see a refusal.

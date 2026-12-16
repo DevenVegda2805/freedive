@@ -27,6 +27,9 @@ internal class HomeScreen(
     assistant: Boolean,
     submit: (String) -> Unit
 ) {
+    private val config = context.resources.configuration
+    private val wide = config.screenWidthDp >= 720
+    private val compact = wide || config.screenHeightDp < 870
     private val ink = context.getColor(R.color.ocean)
     private val panel = Color.rgb(20, 47, 60)
     private val mint = Color.rgb(119, 235, 208)
@@ -78,6 +81,7 @@ internal class HomeScreen(
     }
 
     private fun LinearLayout.row(gap: Int) = LinearLayout(context).also {
+        it.isBaselineAligned = false
         it.gravity = Gravity.CENTER_VERTICAL
         line(it, gap)
     }
@@ -99,7 +103,7 @@ internal class HomeScreen(
         addView(ImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             setImageResource(if (item.label == "Tide") R.drawable.tide else R.drawable.reef)
-        }, MATCH_PARENT, dp(82))
+        }, MATCH_PARENT, dp(if (compact && !wide) 68 else 82))
         line(TextView(context).apply {
             text = item.label
             gravity = Gravity.CENTER
@@ -120,13 +124,14 @@ internal class HomeScreen(
         background = tile(panel).apply { setStroke(dp(1), Color.rgb(55, 92, 106)) }
         setPadding(dp(16), dp(17), dp(16), dp(17))
         setSingleLine()
-        imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or
+            EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
         isSaveEnabled = false
         importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
     }
     val status = label(R.string.initial_hint, 16).apply {
         id = R.id.status
-        minHeight = dp(58)
+        minHeight = dp(if (compact) 50 else 58)
         setPadding(0, dp(9), 0, dp(9))
         gravity = Gravity.CENTER_VERTICAL
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -146,8 +151,24 @@ internal class HomeScreen(
     val speak = if (assistant) button(R.string.speak, panel, mint).apply { id = R.id.speak } else null
     val language = if (assistant) button(R.string.voice_language, panel, mint).apply { id = R.id.language } else null
     val choose = if (assistant) button(R.string.choose_assistant, panel, mint) else null
+    val catalog = button(R.string.catalog, panel, mint).apply { id = R.id.catalog }
+    val timer = button(R.string.timer).apply { id = R.id.timer }
+    val map = button(R.string.map).apply { id = R.id.map }
+    val day = button(R.string.day).apply { id = R.id.day }
     val suggestion = button(R.string.suggestion_help, panel, mint).apply {
         id = R.id.suggestion
+        visibility = View.GONE
+    }
+    val timerStatus = label(R.string.timer, 20, mint).apply {
+        id = R.id.timer_status
+        setTypeface(null, Typeface.BOLD)
+    }
+    val timerControl = button(R.string.pause).apply { id = R.id.timer_control }
+    val timerRow = LinearLayout(context).apply {
+        isBaselineAligned = false
+        gravity = Gravity.CENTER_VERTICAL
+        cell(timerStatus)
+        cell(timerControl, 0f)
         visibility = View.GONE
     }
     private val cards = items.associateWith(::card)
@@ -162,13 +183,11 @@ internal class HomeScreen(
                 insets
             }
         }
-        val config = context.resources.configuration
-        val wide = config.screenWidthDp >= 720
         val body = LinearLayout(context).apply {
             orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
             val maxWidth = if (wide) 1020 else 500
             val gutter = dp(maxOf(20, (config.screenWidthDp - maxWidth) / 2))
-            setPadding(gutter, dp(if (wide) 10 else 18), gutter, dp(24))
+            setPadding(gutter, dp(if (compact) 10 else 18), gutter, dp(if (compact) 12 else 24))
         }
         root.addView(body)
         fun column(): LinearLayout {
@@ -185,12 +204,12 @@ internal class HomeScreen(
         with(commands) {
             with(row(0)) {
                 addView(ImageView(context).apply { setImageResource(R.drawable.dive) }, dp(48), dp(48))
-                cell(heading(R.string.title, 33))
-                if (config.fontScale <= 1.5f || config.screenWidthDp in 400..719) {
+                cell(heading(R.string.title, if (config.fontScale > 1.3f) 26 else 33))
+                if (config.fontScale <= 1.3f && config.screenWidthDp >= 360) {
                     cell(label(R.string.on_device, 12, mint).apply { letterSpacing = 0.10f }, 0f)
                 }
             }
-            with(row(if (wide) 10 else 18)) {
+            with(row(if (compact) 10 else 16)) {
                 cell(input)
                 if (speak != null) cell(speak, 0f)
             }
@@ -202,10 +221,17 @@ internal class HomeScreen(
             }
             line(suggestion, 8)
             line(detail)
+            line(timerRow, 12)
+            with(row(if (compact) 10 else 16)) {
+                cell(timer)
+                cell(map, 1.2f)
+                cell(day, 1.2f)
+            }
+            line(catalog, 8)
             if (language != null) line(language, 8)
         }
         with(demo) {
-            with(row(if (wide) 0 else 22)) {
+            with(row(if (compact) 8 else 22)) {
                 cell(heading(R.string.practice))
                 cell(change, 0f)
             }
@@ -218,19 +244,17 @@ internal class HomeScreen(
                         if (id == R.string.where_tide) 1.35f else 1f)
                 }
             }
-        }
-        with(commands) {
-            line(heading(R.string.android_apps), if (wide) 14 else 26)
-            if (!wide) line(label(R.string.shortcut_hint, 15, muted), 6)
-            with(row(if (wide) 8 else 12)) {
+            line(heading(R.string.android_apps), if (compact) 12 else 22)
+            if (!compact) line(label(R.string.shortcut_hint, 15, muted), 6)
+            with(row(if (compact) 8 else 12)) {
                 for ((title, target) in listOf(R.string.camera to Destination.CAMERA,
                     R.string.wifi to Destination.WIFI, R.string.settings to Destination.SETTINGS)) {
-                    cell(button(title).apply { setOnClickListener { submit("Open ${target.title}") } })
+                    cell(button(title).apply { setOnClickListener { submit(target.example(context)) } })
                 }
             }
         }
         if (choose != null) {
-            demo.line(label(R.string.assistant_disclosure, 15, muted), if (wide) 14 else 24)
+            demo.line(label(R.string.assistant_disclosure, 15, muted), if (compact) 12 else 24)
             demo.line(choose, 12)
         }
         ready(false)

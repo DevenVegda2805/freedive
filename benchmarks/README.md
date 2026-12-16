@@ -13,7 +13,7 @@ The [development](../src/test/resources/suggestions-dev.tsv) and [held-out](../s
 | Held-out, English | 5/25 | 19/25 | 0/25 | 0/40 | 6/25 |
 | Held-out, Chinese | 5/25 | 21/25 | 0/25 | 0/40 | 4/25 |
 
-[The test](../src/test/kotlin/dev/freedive/SuggestionsTest.kt) checks the actual parser on every row and reparses each suggestion to check its destination. Both the parser at `735c18e` and the release parser gave these counts. The ten held-out misses were `en11`, `en14`, `en19`, `en23–25`, `zh19` and `zh23–25`. They include “Get me into…” and “帮我进一下…” requests. No retry was allowed.
+[The test](../src/test/kotlin/dev/freedive/SuggestionsTest.kt) checks the actual parser on every row and reparses each suggestion to check its destination. Both the [original parser](https://github.com/LarryWg/freedive/blob/e4bc9809a6b563828e1ce747883c43c799407c68/src/main/kotlin/dev/freedive/Commands.kt) and the [expanded parser used for timing](https://github.com/LarryWg/freedive/blob/25bfb9b9b2acf5f6b299c17c16a5a97333e03258/src/main/kotlin/dev/freedive/Commands.kt) gave these counts. The ten held-out misses were `en11`, `en14`, `en19`, `en23–25`, `zh19` and `zh23–25`. They include “Get me into…” and “帮我进一下…” requests. No retry was allowed.
 
 The ranker fits TF-IDF weights to 57 original English and Chinese destination names across 11 destinations, using padded character pairs and triples. It compares normalized vectors and uses each destination's strongest match. The development set selected a minimum cosine score of 0.60 and a lead of 0.09 over the next destination. Each English word or adjacent Chinese character pair must also occur at a matching position in a same-length example for that destination.
 
@@ -35,19 +35,23 @@ The model uses 419 distinct features and 961 nonzero document weights. All refer
 
 ## Reproduce
 
-Run from the repository root. The optional [timing driver](SuggestionsBenchmark.kt) uses the Kotlin command-line compiler with JDK 17. The last two commands print one first-call duration each in nanoseconds. Repeat in fresh JVMs for cold samples.
+Run from the repository root. The timing pilot used the sources at `25bfb9b9b2acf5f6b299c17c16a5a97333e03258`. The optional [timing driver](SuggestionsBenchmark.kt) uses the Kotlin command-line compiler with JDK 17. The last two commands print one first-call duration each in nanoseconds. Repeat in fresh JVMs for cold samples.
 
 ```sh
 ./gradlew testTypedDebugUnitTest --tests dev.freedive.SuggestionsTest --info
 out=$(mktemp -d)
-kotlinc src/main/kotlin/dev/freedive/Commands.kt src/main/kotlin/dev/freedive/Suggestions.kt \
-  benchmarks/SuggestionsBenchmark.kt -jvm-target 17 -include-runtime -d "$out/suggestions.jar"
+revision=25bfb9b9b2acf5f6b299c17c16a5a97333e03258
+git show "$revision:src/main/kotlin/dev/freedive/Commands.kt" > "$out/Commands.kt"
+git show "$revision:src/main/kotlin/dev/freedive/Suggestions.kt" > "$out/Suggestions.kt"
+git show "$revision:benchmarks/SuggestionsBenchmark.kt" > "$out/SuggestionsBenchmark.kt"
+shasum -a 256 "$out/Commands.kt" "$out/Suggestions.kt"
+kotlinc "$out"/*.kt -jvm-target 17 -include-runtime -d "$out/suggestions.jar"
 java -jar "$out/suggestions.jar"
 java -jar "$out/suggestions.jar" rules
 java -jar "$out/suggestions.jar" combined
 ```
 
-The measured source and fixture SHA-256 digests were as follows.
+The original parser from the earlier suggestion PR has SHA-256 `52bc3723392b656a3de1ee30ce99ce4c08192aa565cae1899738ae8995f5bdb7`. The following digests identify the expanded parser and other inputs used for timing.
 
 ```text
 c32b68d47d9b3449e2ec1cdf88c58b7c30c8ab4409e9a16ff7a993f4a8861b9c  Suggestions.kt
