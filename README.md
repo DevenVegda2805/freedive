@@ -46,7 +46,7 @@ The screenshots and recordings show a development build. The manta, squid cursor
 
 <p align="center">
   <a href="docs/media/guide.gif">
-    <img src="docs/media/guide.gif" width="360" alt="Freedive circles Apps, draws a wave, then shows a calculation over Android Settings">
+    <img src="docs/media/guide.gif" width="300" alt="Freedive circles Apps, draws a wave, then shows a calculation over Android Settings">
   </a>
 </p>
 
