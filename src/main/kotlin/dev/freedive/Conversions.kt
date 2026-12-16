@@ -4,7 +4,7 @@ import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
 
-private enum class Dimension { LENGTH, TEMPERATURE, VOLUME, MASS, SPEED, STORAGE }
+private enum class Dimension { LENGTH, AREA, DURATION, TEMPERATURE, VOLUME, MASS, SPEED, STORAGE }
 
 private data class Measure(
     val dimension: Dimension,
@@ -13,7 +13,7 @@ private data class Measure(
     val offset: BigDecimal
 )
 
-private val measures = buildMap {
+private val measures = buildMap<String, Measure> {
     fun add(kind: Dimension, symbol: String, scale: String, aliases: String, offset: String = "0") {
         val measure = Measure(kind, symbol, scale.toBigDecimal(), offset.toBigDecimal())
         put(symbol, measure)
@@ -28,6 +28,30 @@ private val measures = buildMap {
     add(Dimension.LENGTH, "ft", "0.3048", "foot|feet|英尺|'|′")
     add(Dimension.LENGTH, "yd", "0.9144", "yard|yards|码")
     add(Dimension.LENGTH, "mi", "1609.344", "mile|miles|英里")
+
+    fun square(length: String, aliases: String) {
+        val scale = getValue(length).scale.pow(2)
+        val symbols = "${length}2|$length^2|sq $length|sq$length|sq. $length|sq. $length."
+        add(Dimension.AREA, "${length}²", scale.toPlainString(), "$symbols|$aliases")
+    }
+
+    square("mm", "square millimeter|square millimeters|square millimetre|square millimetres|平方毫米")
+    square("cm", "square centimeter|square centimeters|square centimetre|square centimetres|平方厘米|平方公分")
+    square("m", "square meter|square meters|square metre|square metres|平方米|平方公尺|平米|㎡")
+    square("km", "square kilometer|square kilometers|square kilometre|square kilometres|平方公里|平方千米")
+    square("in", "square inch|square inches|平方英寸")
+    square("ft", "square foot|square feet|平方英尺")
+    square("yd", "square yard|square yards|平方码")
+    square("mi", "square mile|square miles|平方英里")
+    add(Dimension.AREA, "acre", "4046.8564224", "ac|acres|英亩")
+    add(Dimension.AREA, "ha", "10000", "hectare|hectares|公顷")
+
+    add(Dimension.DURATION, "ms", "0.001", "millisecond|milliseconds|毫秒")
+    add(Dimension.DURATION, "s", "1", "second|seconds|sec|secs|秒|秒钟")
+    add(Dimension.DURATION, "min", "60", "minute|minutes|mins|分钟")
+    add(Dimension.DURATION, "h", "3600", "hour|hours|hr|hrs|小时")
+    add(Dimension.DURATION, "d", "86400", "day|days|天|日")
+    add(Dimension.DURATION, "wk", "604800", "week|weeks|wks|周|星期|礼拜")
 
     // Nine times kelvin keeps all temperature scales exact until the final division.
     add(Dimension.TEMPERATURE, "K", "9", "k|kelvin|开尔文")
@@ -81,17 +105,18 @@ private val singleMeasure = Regex("""$AMOUNT ?(.+)""")
 private val conversion = Regex(
     """(?:(?:convert|what is) |请?(?:把|将) ?)?""" +
         """(?:([0-9]{1,8}) ?(?:ft|feet|foot|英尺|'|′) ?)?""" +
-        """($AMOUNT) ?(.+?)""" +
+        """($AMOUNT) ?(sq\.? in\.?|.+?)""" +
         """(?: (?:to|in) | ?(?:换算成|换算为|转换成|转换为|换成|转为|转|等于多少|是多少) ?)(.+?)[?.。？]?""",
     RegexOption.IGNORE_CASE
 )
 private val spaces = Regex(" +")
 private val twelve = BigDecimal("12")
+private val metricAreaSymbol = Regex("""(?:sq\.? ?)?[cmk]?m(?:\^?2|\.)?""", RegexOption.IGNORE_CASE)
 
 private fun unit(name: String): Measure? {
     measures[name]?.let { return it }
-    // Do not confuse mg with Mg or mL with ML.
-    if (name.length <= 2 || name.any { it.code >= 128 }) return null
+    // Keep prefixes case sensitive even in abbreviations like sq mm.
+    if (name.length <= 2 || name.any { it.code >= 128 } || metricAreaSymbol.matches(name)) return null
     return measures[name.lowercase()]
 }
 

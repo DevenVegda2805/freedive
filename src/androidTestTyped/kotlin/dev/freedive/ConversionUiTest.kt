@@ -44,6 +44,10 @@ class ConversionUiTest {
                 }
 
                 checkAnswer("5 miles to km", "5 mi = 8.04672 km")
+                checkAnswer("1000 sq ft to m²", "1000 ft² = 92.90304 m²")
+                checkAnswer("1.5小时等于多少分钟？", "1.5 h = 90 min")
+                checkAnswer("1 month to hours", activity.getString(R.string.no_match))
+                checkAnswer("90 min to hours then open camera", activity.getString(R.string.no_match))
                 checkAnswer("72华氏度转摄氏度", "72 °F ≈ 22.2222 °C")
                 checkAnswer("What is 18 times 4?", "18 × 4 = 72")
                 checkAnswer("80的15%是多少？", "15% × 80 = 12")
