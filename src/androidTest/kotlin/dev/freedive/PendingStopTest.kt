@@ -94,6 +94,26 @@ class PendingStopTest {
         }
     }
 
+    @Test fun stopRemainsReachableWhenTheKeyboardAndAnErrorAreVisible() {
+        onMain {
+            query.setText("Timer 5 minutes")
+            view(R.id.preview).performClick()
+            view(R.id.confirm).performClick()
+            view(R.id.map).performClick()
+        }
+        val input = By.res(context.packageName, "argument")
+        checkNotNull(device.wait(Until.findObject(input), 5000)).click()
+        device.waitForIdle()
+        checkNotNull(device.wait(Until.findObject(By.res("android", "button1")), 5000)).click()
+        assertTrue(device.wait(Until.hasObject(By.res(context.packageName, "argument_error")), 5000))
+        checkNotNull(device.wait(Until.findObject(By.res("android", "button3")), 5000)).click()
+        assertTrue(device.wait(Until.gone(input), 5000))
+        onMain {
+            assertFalse(view(R.id.timer_status).isShown)
+            assertFalse(view(R.id.timer_status).keepScreenOn)
+        }
+    }
+
     @Test fun stopInsideAToolCancelsAnActiveTimer() {
         val stop = By.res("android", "button3")
         val tools = listOf(R.id.catalog, R.id.timer, R.id.map, R.id.day, R.id.apps, R.id.language)
