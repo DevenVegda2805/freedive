@@ -15,3 +15,4 @@ local.properties
 *.gguf
 *.litertlm
 __pycache__/
+/AGENT_HANDOFF.md

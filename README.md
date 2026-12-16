@@ -15,13 +15,16 @@
   <a href="LICENSE"><img height="18" src="https://img.shields.io/badge/MIT-1972b3" alt="MIT license"></a>
 </p>
 
-<br>
+<p align="center">
+  <a href="https://github.com/LarryWg/freedive/releases/latest/download/Freedive-Assist.apk"><strong>Download Assist · Android 12+</strong></a> ·
+  <a href="https://github.com/LarryWg/freedive/releases/latest/download/Freedive.apk"><strong>Download Typed · Android 8+</strong></a>
+</p>
 
 <p align="center">
   <a href="#quick-start"><strong>Install</strong></a> ·
   <a href="#design-preview">Demo</a> ·
-  <a href="ANDROID.md">Docs</a> ·
-  <a href="CONTRIBUTING.md">Contribute</a>
+  <a href="docs/ANDROID.md">Docs</a> ·
+  <a href=".github/CONTRIBUTING.md">Contribute</a>
 </p>
 
 <p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
@@ -34,7 +37,7 @@
 
 ## Design preview
 
-The screenshots and recordings show a development build. The manta, squid cursor, hand-drawn marks, sketches, and inline answers are still in development. [Quick start](#quick-start) covers what you can try on the main branch today.
+These screenshots and recordings show a development build. [See the released Android app](docs/ANDROID.md#verify-an-action-across-two-apps). The manta, squid cursor, hand-drawn marks, sketches, and inline answers are still in development. [Quick start](#quick-start) covers what you can try on the main branch today.
 
 <p align="center">
   <a href="docs/media/home.png"><img src="docs/media/home.png" width="23%" alt="Freedive home with Tide and Reef practice cards"></a>
@@ -54,33 +57,26 @@ The screenshots and recordings show a development build. The manta, squid cursor
 
 Ask where to find a setting, preview an action, or start a timer. Freedive runs on your phone without an account or a model download.
 
-Use JDK 17, Android SDK Platform 35, and Build Tools 35.0.0. Set `ANDROID_HOME` to your SDK directory and connect a device or start an emulator. The wrapper downloads Gradle 8.11.1 on first use.
+Choose **one** APK on your phone.
 
-### Freedive · Android 8+
+- [Freedive Assist](https://github.com/LarryWg/freedive/releases/latest/download/Freedive-Assist.apk) for **Android 12+** includes typing, optional voice input and screen guidance.
+- [Freedive](https://github.com/LarryWg/freedive/releases/latest/download/Freedive.apk) for **Android 8+** is the typed version. It requests no permissions.
 
-Install the typed demo from the project root. It requests no permissions.
+Open the downloaded APK and tap **Install**. If Android asks, temporarily allow installs from your browser or file manager, then turn that permission off after installation. [Release notes and checksums](https://github.com/LarryWg/freedive/releases/latest) · [Build from source](docs/ANDROID.md#build-or-install)
 
-```sh
-./gradlew installTypedDebug
-```
+### Try your first command
 
 1. Tap **Where is Tide?** to highlight Tide in the practice list.
 2. Tap **Open it**, check the preview, then tap **Confirm**. You should see *High water at noon*.
 3. Try **Open Reef** and tap **Change list** before confirming. The old approval is cancelled. Ask for Tide again and Freedive refuses to guess between the two Tide cards.
 
-Explore the [command catalog and timer](ANDROID.md#quick-tools), [launcher shortcuts](ANDROID.md#launch-shortcuts), or [offline suggestions](ANDROID.md#offline-suggestions).
+Explore the [command catalog and timer](docs/ANDROID.md#quick-tools), [launcher shortcuts](docs/ANDROID.md#launch-shortcuts), or [offline suggestions](docs/ANDROID.md#offline-suggestions).
 
 ### Freedive Assist · Android 12+
 
-Install the assistant for on-device speech and guidance over other apps.
+Follow the [assistant setup guide](docs/ANDROID.md#optional-assistant) to enable voice or select Freedive Assist as your digital assistant. Both are optional. With the assistant selected, open Android Settings and ask `Where is Display?` while the label is visible.
 
-```sh
-./gradlew installAssistantDebug
-```
-
-Follow the [assistant setup guide](ANDROID.md#optional-assistant) to enable voice or select Freedive Assist as your digital assistant. Both are optional. With the assistant selected, open Android Settings and ask `Where is Display?` while the label is visible.
-
-For a verified action across two apps, install [Playlists](ANDROID.md#verify-an-action-across-two-apps) with `./gradlew :playlist:installDebug`. Tap **Ask assistant**, enter `Where is Weekend?`, then choose **Open it** and **Confirm**. Freedive checks that the right playlist opened.
+For a verified action across two apps, install the optional [Playlists demo](https://github.com/LarryWg/freedive/releases/latest/download/Playlists.apk). Tap **Ask assistant**, enter `Where is Weekend?`, then choose **Open it** and **Confirm**. Freedive checks that the right playlist opened.
 
 ## What stays in your control
 
@@ -90,6 +86,6 @@ For a verified action across two apps, install [Playlists](ANDROID.md#verify-an-
 
 ## Contribute
 
-A good first contribution is a [command test](src/test/kotlin/dev/freedive) that covers a successful request and one that should stop. See the [build and test commands](ANDROID.md#build-or-install), [roadmap](ROADMAP.md), and [contribution guide](CONTRIBUTING.md).
+A good first contribution is a [command test](src/test/kotlin/dev/freedive) that covers a successful request and one that should stop. See the [build and test commands](docs/ANDROID.md#build-or-install), [roadmap](docs/ROADMAP.md), and [contribution guide](.github/CONTRIBUTING.md).
 
-[Research](RESEARCH.md) · [Conventions](AGENTS.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
+[Research](docs/RESEARCH.md) · [Conventions](AGENTS.md) · [Security](.github/SECURITY.md) · [MIT license](LICENSE)

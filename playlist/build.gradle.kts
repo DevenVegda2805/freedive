@@ -12,8 +12,14 @@ android {
         minSdk = 31
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 1
-        versionName = "0.1.0-dev"
+        versionCode = providers.gradleProperty("freediveVersionCode").get().toInt()
+        versionName = providers.gradleProperty("freediveVersionName").get()
+    }
+
+    buildTypes {
+        debug {
+            versionNameSuffix = "-dev"
+        }
     }
 
     compileOptions {
