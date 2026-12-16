@@ -21,7 +21,8 @@ private val appRequest = Regex(
     RegexOption.IGNORE_CASE
 )
 private val reserved = setOf(
-    "tide", "reef", "潮汐", "珊瑚礁", "weekend", "freedive", "freedive assist", "freedive assistant", "freedive 助手"
+    "tide", "reef", "潮汐", "珊瑚礁", "weekend", "freedive", "freedive assist", "freedive assistant",
+    "freedive 助手", "freedive control", "freedive 控制"
 )
 private const val APP_WORD = "[A-Za-z0-9\\u3400-\\u9fff]+"
 private val appName = Regex("$APP_WORD(?:[ '’-]$APP_WORD)*")
@@ -51,7 +52,7 @@ private fun validAppName(label: String): Boolean {
 
 internal fun eligibleApp(label: String, packageName: String): Boolean =
     packageName != "dev.freedive" && packageName != "dev.freedive.assistant" &&
-        packageName != "android" && validAppName(label)
+        packageName != "dev.freedive.control" && packageName != "android" && validAppName(label)
 
 internal fun isAppRequest(text: String): Boolean = appPrefix.containsMatchIn(text.trimStart())
 

@@ -62,7 +62,7 @@ open class MainActivity : Activity() {
     private lateinit var home: HomeScreen
     private var verifying: ViewTreeObserver.OnPreDrawListener? = null
     private var filling = false
-    private val assistant = BuildConfig.FLAVOR == "assistant"
+    private val assistant = BuildConfig.FLAVOR != "typed"
     private var countdown: Countdown? = null
     private val tick = Runnable { renderTime() }
     private val expire = Runnable {

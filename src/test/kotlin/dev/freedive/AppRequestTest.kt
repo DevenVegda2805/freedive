@@ -127,7 +127,7 @@ class AppRequestTest {
         val other = playlists.copy(packageName = "sample.other", label = "PLAYLISTS")
         assertNull(resolveApp("Playlists", listOf(playlists, alias)))
         assertNull(resolveApp("Playlists", listOf(playlists, other)))
-        for (excluded in listOf("dev.freedive", "dev.freedive.assistant", "android")) {
+        for (excluded in listOf("dev.freedive", "dev.freedive.assistant", "dev.freedive.control", "android")) {
             assertNull(resolveApp("Playlists", listOf(playlists.copy(packageName = excluded))))
         }
     }

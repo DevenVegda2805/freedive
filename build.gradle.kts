@@ -20,9 +20,19 @@ android {
             minSdk = 31
             applicationIdSuffix = ".assistant"
         }
+        create("control") {
+            dimension = "interaction"
+            minSdk = 31
+            applicationIdSuffix = ".control"
+        }
     }
 
     sourceSets {
+        getByName("control") {
+            java.srcDir("src/assistant/kotlin")
+            res.srcDir("src/assistant/res")
+        }
+        getByName("testControl").java.srcDir("src/testAssistant/kotlin")
         getByName("test").java.srcDir("src/planner/kotlin")
         getByName("androidTest").java.srcDir("src/planner/kotlin")
         getByName("androidTestTyped").assets.srcDir("src/test/resources")
