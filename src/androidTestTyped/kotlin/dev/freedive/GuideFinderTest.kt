@@ -8,6 +8,7 @@ import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -74,11 +75,14 @@ class GuideFinderTest {
         assertFalse(device.hasObject(control("Preview")))
         assertFalse(device.hasObject(control("Confirm")))
         visible(control("Back")).click()
-        visible(field).text = "Launch app Settings"
-        visible(control("Find")).click()
-        visible(By.textStartsWith("Try “Where is Search?"))
-        assertFalse(device.hasObject(control("Preview")))
-        assertFalse(device.hasObject(control("Confirm")))
+        for (text in listOf("Launch app Settings", "Launch \u00a0app Settings", "Launch \u3000app Settings")) {
+            visible(field).text = text
+            assertEquals(text, visible(field).text)
+            assertFalse(text, device.hasObject(control("Preview")))
+            visible(control("Find")).click()
+            visible(By.textStartsWith("Try “Where is Search?"))
+            assertFalse(text, device.hasObject(control("Confirm")))
+        }
     }
 
     @Test fun draftsOnlyPointAndAnEditClearsTheMatch() {

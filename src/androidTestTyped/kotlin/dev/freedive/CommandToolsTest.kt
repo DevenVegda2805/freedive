@@ -230,7 +230,7 @@ class CommandToolsTest {
 
     @Test fun addingCityOrEntranceToANameKeepsTheExactPlace() {
         onMain {
-            for (name in listOf("颐和园", "北京颐和园东门", "呼和浩特", "内蒙古呼和浩特")) {
+            for (name in listOf("颐和园", "北京颐和园东门", "呼和浩特", "内蒙古呼和浩特", "和平公园", "平安公园")) {
                 command.setText("在地图上搜索$name")
                 tap(R.id.preview)
                 status(R.string.map_question, name)
@@ -246,6 +246,8 @@ class CommandToolsTest {
         onMain {
             for (text in listOf(
                 "在地图上搜索潮汐公园和珊瑚公园",
+                "在地图上搜索潮汐公园和平安公园",
+                "在地图上搜索潮汐公园and珊瑚礁公园",
                 "在地图上搜索颐和园还有雍和宫",
                 "在地图上搜索颐和园另外设一个两分钟的计时器",
                 "在地图上搜索潮汐公园之后发消息",
