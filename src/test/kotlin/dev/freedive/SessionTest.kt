@@ -59,6 +59,42 @@ class SessionTest {
         assertEquals(Action.Handoff(Destination.WIFI), session.confirm(wifi, screen))
     }
 
+    @Test fun demoAliasesNeedOneCurrentTarget() {
+        for ((alias, item) in listOf("潮汐" to tide, "珊瑚礁" to Item(2, "Reef"))) {
+            val guide = "${alias}在哪里？"
+            val open = "打开${alias}"
+            assertEquals(Action.Point(item), session.preview(guide, screen))
+            assertEquals(Action.Open(item), session.preview("打开它", screen))
+            assertEquals(Action.Open(item), session.confirm("打开它", screen))
+            assertEquals(Action.Open(item), session.preview(open, screen))
+            assertEquals(Action.Open(item), session.confirm(open, screen))
+
+            for (items in listOf(emptyList(), listOf(item, item.copy(id = 3)))) {
+                val changed = Screen(1, items)
+                assertNull(session.preview(guide, changed))
+                assertNull(session.preview("打开它", changed))
+                assertNull(session.preview(open, changed))
+            }
+        }
+    }
+
+    @Test fun politeFollowUpNeedsFreshGuidanceAndOneMatchingConfirmation() {
+        val guide = "请问潮汐在哪里？"
+        val followUp = "Can you open it?"
+        assertNull(session.preview(followUp, screen))
+        assertEquals(Action.Point(tide), session.preview(guide, screen))
+        assertNull(session.preview("请打开它", screen.copy(revision = 1)))
+        assertEquals(Action.Point(tide), session.preview(guide, screen))
+        assertEquals(Action.Open(tide), session.preview(followUp, screen))
+        assertNull(session.confirm("Open it", screen))
+        assertNull(session.confirm(followUp, screen))
+        assertEquals(Action.Point(tide), session.preview("Please find Tide", screen))
+        assertEquals(Action.Open(tide), session.preview("请打开它", screen))
+        assertEquals(Action.Open(tide), session.confirm("请打开它", screen))
+        assertNull(session.confirm("请打开它", screen))
+        assertNull(session.preview("Please open Tide", Screen(1, listOf(tide, Item(2, "TIDE")))))
+    }
+
     @Test fun guidanceNeverAuthorizesAnAction() {
         assertEquals(Action.Point(tide), session.preview("Where is Tide?", screen))
         assertNull(session.confirm("Where is Tide?", screen))

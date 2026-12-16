@@ -37,25 +37,30 @@ private fun destination(name: String): Destination? = when (name) {
     else -> null
 }
 
+// Only strip one request prefix. A label such as 请假记录 can start with 请.
+private val politePrefix = Regex(
+    """^(?:please +|can you +|could you +|请(?=打开|找到|停$|停止$|取消$))""",
+    RegexOption.IGNORE_CASE
+)
 private val openPrefixes = listOf("open ", "launch ", "打开")
 private val guidePrefixes = listOf("where is ", "where's ", "find ", "show me ", "找到")
 private val guideSuffixes = listOf("在哪里", "在哪")
 
 private val labelShape = Regex("""[\p{L}\p{N}][\p{L}\p{M}\p{N} ’'_-]{0,79}""")
 private val extraInstruction = Regex(
-    """\b(and|or|then|next|after|before|also|don't|don’t|not|no|never|except|without|open|launch|delete|send|cancel|stop)\b""" +
-        """|然后|接着|再|以及|并|或者|不要|别|不|取消|停止|打开|删除|发送"""
+    """\b(and|or|then|next|after|before|also|don't|don’t|not|no|never|except|without|""" +
+        """ignore|open|launch|delete|send|cancel|stop)\b""" +
+        """|然后|接着|再|以及|并|或者|不要|别|不|取消|停止|忽略|打开|删除|发送"""
 )
 
-// Pass the entire candidate to Session. Only a unique exact match on the current screen can act.
-private fun localLabel(target: String): String? = when (val key = target.lowercase()) {
-    "tide", "潮汐" -> "Tide"
-    "reef", "珊瑚礁" -> "Reef"
-    else -> target.takeIf { labelShape.matches(it) && !extraInstruction.containsMatchIn(key) }
-}
+// Keep the requested label literal across apps.
+private fun requestedLabel(target: String): String? =
+    target.takeIf { labelShape.matches(it) && !extraInstruction.containsMatchIn(it.lowercase()) }
 
 fun parseCommand(text: String): Command? {
-    val phrase = text.trim().trimEnd('.', '!', '?', '。', '！', '？').trimEnd()
+    val request = text.trim().trimEnd('.', '!', '?', '。', '！', '？').trimEnd()
+    if ('\n' in request || '\r' in request) return null
+    val phrase = request.replaceFirst(politePrefix, "")
     when (phrase.lowercase()) {
         "stop", "cancel", "never mind", "停止", "取消", "停" -> return Command.Stop
         "open it", "open that", "打开它", "打开这个" -> return Command.FollowUp
@@ -65,12 +70,13 @@ fun parseCommand(text: String): Command? {
     if (prefix != null) {
         val target = phrase.drop(prefix.length).trim()
         destination(target.lowercase())?.let { return Command.Launch(it) }
-        return localLabel(target)?.let { Command.Open(it) }
+        return requestedLabel(target)?.let { Command.Open(it) }
     }
 
     val label = guidePrefixes.firstOrNull { phrase.startsWith(it, ignoreCase = true) }
         ?.let { phrase.drop(it.length) }
-        ?: guideSuffixes.firstOrNull { phrase.endsWith(it) }?.let { phrase.dropLast(it.length) }
+        ?: guideSuffixes.firstOrNull { phrase.endsWith(it) }
+            ?.let { phrase.dropLast(it.length).removePrefix("请问") }
         ?: return null
-    return localLabel(label.trim())?.let { Command.Guide(it) }
+    return requestedLabel(label.trim())?.let { Command.Guide(it) }
 }

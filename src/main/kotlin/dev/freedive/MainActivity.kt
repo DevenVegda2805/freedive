@@ -207,7 +207,8 @@ class MainActivity : Activity() {
             is Action.Open -> "Open ${action.item.label} in this list?"
             null -> {
                 val parsed = parseCommand(command)
-                val name = (parsed as? Command.Guide)?.name ?: (parsed as? Command.Open)?.name
+                val name = ((parsed as? Command.Guide)?.name ?: (parsed as? Command.Open)?.name)
+                    ?.let(::demoLabel)
                 when {
                     parsed == Command.Stop -> "Stopped. No action pending."
                     parsed == Command.FollowUp -> "Find a target first."
