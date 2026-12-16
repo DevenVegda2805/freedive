@@ -3,11 +3,36 @@ package dev.freedive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.text.Normalizer
 
 class MultilingualRequestsTest {
     private fun launch(destination: Destination, text: String) {
         assertEquals(text, Command.Launch(destination), multilingualCommand(text))
         assertEquals(text, Command.Launch(destination), parseCommand(text))
+    }
+
+    @Test fun translatedStopsAreCanonicalWholeCommands() {
+        assertEquals(90, translatedStops.size)
+        for (stop in translatedStops) {
+            assertEquals(stop, Normalizer.normalize(stop.lowercase(), Normalizer.Form.NFC))
+            assertEquals(stop, Command.Stop, multilingualCommand(stop))
+            assertEquals(stop, Command.Stop, multilingualCommand(" $stop !"))
+            assertNull(stop, multilingualCommand("$stop x"))
+        }
+    }
+
+    @Test fun sharedVerbsKeepTheirOwnNamesAndEndings() {
+        launch(Destination.CAMERA, "Abre la cámara")
+        launch(Destination.CAMERA, "Abre a câmera")
+        launch(Destination.WIFI, "Tolong buka tetapan Wi-Fi")
+        launch(Destination.WIFI, "Tolong buka pengaturan Wi-Fi")
+        launch(Destination.CAMERA, "Abre la cámara, por favor")
+        launch(Destination.CAMERA, "Abra a câmera, por favor")
+        assertNull(multilingualCommand("Por favor abre a câmera"))
+        assertNull(multilingualCommand("Abra la cámara, por favor"))
+        assertNull(multilingualCommand("Abre a câmera, por favor"))
+        assertNull(multilingualCommand("開いて"))
+        assertNull(multilingualCommand(" . "))
     }
 
     @Test fun oneCommandAtATimeAcrossLanguages() {
