@@ -135,6 +135,8 @@ Android shares the selected text with Freedive when you choose the action. The a
 
 Try **Take me to the camera** or **带我去相机**. If there is one supported suggestion, tap it to see a new preview. Only Confirm can hand off to Android. Editing, leaving the app or tapping Stop clears the suggestion. Try **Take me to camera and settings** to see a refusal.
 
+Suggestions cover all 22 built-in destinations. Try **Go to date and time settings**, **Can I see my contacts?** or **我想看看日历**. “Show me” still searches for a label. “Go to” asks for a destination. Neither phrase can change a setting.
+
 See the [synthetic evaluation](../benchmarks/README.md) for per-language results, misses and limitations.
 
 ## Optional assistant

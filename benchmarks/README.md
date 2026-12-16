@@ -2,7 +2,22 @@
 
 The rule parser keeps priority. When it returns no command, [the fallback](../src/main/kotlin/dev/freedive/Suggestions.kt) can suggest a canonical English command such as `Open Camera`. A user must choose the suggestion to preview it and confirm separately. The fallback cannot execute commands or read screen content.
 
-## Synthetic evaluation
+## Android coverage
+
+All 22 destinations have English and Chinese names. The [additional Android cases](../src/test/resources/suggestions-android.tsv) cover the 11 newer destinations. Each has two positive requests and two refusals per language. The parser alone proposed no destination on those rows.
+
+| Pass | English | Chinese | Wrong destinations | False proposals on refusals |
+| --- | ---: | ---: | ---: | ---: |
+| New names, original phrasing | 12/22 | 9/22 | 0/44 | 0/44 |
+| Expanded phrasing | 17/22 | 22/22 | 0/44 | 0/44 |
+
+The first pass used names frozen before the independent synthetic cases were inspected. Subsequent changes used these cases. Treat the second row as a regression check. All five remaining misses start with a form of “Show me”. The existing guide takes priority, so those requests look for a label instead of proposing a destination.
+
+On the original held-out file, the expanded phrasing covers 19/25 English and 24/25 Chinese requests with no wrong destination and no false proposal on 80 refusals. The files are unchanged. These are repeat measurements on known data.
+
+Run `./gradlew testTypedDebugUnitTest --tests dev.freedive.SuggestionsTest --info` to see all three splits and `python3 -m benchmarks.evaluate --baseline combined --split heldout` for the original held-out file.
+
+## Original synthetic evaluation
 
 The [development](../src/test/resources/suggestions-dev.tsv) and [held-out](../src/test/resources/suggestions-heldout.tsv) files contain 202 distinct requests. The split keeps whole phrasing families separate. An expected value of `-` means no destination launch. A guide or Stop can still be the correct parser response. Some refusals deliberately contain mixed scripts or invisible characters.
 
@@ -25,7 +40,7 @@ The [original TF-IDF ranker](https://github.com/LarryWg/freedive/blob/dfcf127889
 2. At each position, take every observed English word or adjacent Chinese character pair. Combine these choices across positions. Discard repeated terms and require adjacent Chinese pairs to overlap. This yields 67 candidates, including ten extra English names.
 3. Run [the vocabulary test](../src/test/kotlin/dev/freedive/SuggestionNamesTest.kt) against both implementations. Of the ten extra names, the old ranker accepted `wi-fi menu`, `wi-fi options`, `wifi settings`, `display options`, `screen settings`, `audio settings`, `alarm app` and `alarms clock`. It rejected `sound options` and `web app`. All 57 original names passed.
 
-The lookup lists those 65 accepted names explicitly. This removes the cost of building vectors and comparing all destinations on the phone. A new alias requires an explicit entry and a test.
+The first lookup listed those 65 accepted names explicitly. This removes the cost of building vectors and comparing all destinations on the phone. A new alias requires an explicit entry and a test.
 
 ## Host timing pilot
 
@@ -45,20 +60,22 @@ The [earlier timing pilot and its reproduction steps](https://github.com/LarryWg
 
 ## Reproduce
 
-Use a checkout containing `dfcf127`, the Android SDK, JDK 17 and Kotlin CLI 2.1.20. Run from the repository root. Extract the baseline to a temporary directory and copy in the vocabulary test to check both implementations.
+Use a checkout containing `dfcf127` and `e97fdd7`, the Android SDK, JDK 17 and Kotlin CLI 2.1.20. Run from the repository root. Use the original lookup and vocabulary test to reproduce the timing comparison.
 
 ```sh
 out=$(mktemp -d)
 git archive dfcf1278894e5d9962fa8e7fe50253a6cab2bda6 | tar -x -C "$out"
 testfile=src/test/kotlin/dev/freedive/SuggestionNamesTest.kt
-cp "$testfile" "$out/$testfile"
+lookup=e97fdd7923c97436b1926525f6b0909525ad9236
+git show "$lookup:$testfile" > "$out/$testfile"
 ./gradlew -p "$out" testTypedDebugUnitTest --tests 'dev.freedive.Suggestion*Test' --info
-./gradlew testTypedDebugUnitTest --tests 'dev.freedive.Suggestion*Test' --info
 
 src=src/main/kotlin/dev/freedive
 kotlinc "$out/$src/Commands.kt" "$out/$src/Suggestions.kt" "$out/benchmarks/SuggestionsBenchmark.kt" \
   -jvm-target 17 -include-runtime -d "$out/original.jar"
-kotlinc "$out/$src/Commands.kt" "$src/Suggestions.kt" "$out/benchmarks/SuggestionsBenchmark.kt" \
+git show "$lookup:$src/Suggestions.kt" > "$out/$src/Suggestions.kt"
+./gradlew -p "$out" testTypedDebugUnitTest --tests 'dev.freedive.Suggestion*Test' --info
+kotlinc "$out/$src/Commands.kt" "$out/$src/Suggestions.kt" "$out/benchmarks/SuggestionsBenchmark.kt" \
   -jvm-target 17 -include-runtime -d "$out/lookup.jar"
 cd "$out"
 java -jar original.jar

@@ -52,6 +52,27 @@ class SuggestionUiTest {
                     preview.performClick()
                     assertFalse(suggestion.isShown)
                     assertFalse(confirm.isEnabled)
+                    for ((request, target) in listOf(
+                        "Go to date and time settings" to Destination.DATE_TIME,
+                        "我想看看日历" to Destination.CALENDAR,
+                        "能带我去辅助功能设置吗？" to Destination.ACCESSIBILITY
+                    )) {
+                        command.setText(request)
+                        preview.performClick()
+                        assertTrue(suggestion.isShown)
+                        assertFalse(confirm.isEnabled)
+                        suggestion.performClick()
+                        assertEquals(target.example(this), command.text.toString())
+                        assertEquals(getString(R.string.handoff_question, target.displayName(this)),
+                            status.text.toString())
+                        assertTrue(confirm.isEnabled)
+                        findViewById<View>(R.id.stop).performClick()
+                        assertFalse(confirm.isEnabled)
+                    }
+                    command.setText("去日期和时间设置，把时间调快五分钟")
+                    preview.performClick()
+                    assertFalse(suggestion.isShown)
+                    assertFalse(confirm.isEnabled)
                 }
             }
         } finally {

@@ -15,7 +15,8 @@ class SuggestionsTest {
         for (destination in Destination.entries) {
             assertNull(suggestCommand("Open ${destination.title}"))
         }
-        for (request in listOf("Find camera", "打开地图", "open Tide", "Open it", "停止")) {
+        for (request in listOf("Find camera", "打开地图", "open Tide", "Open it", "停止",
+            "Show me the calendar", "Can you show me Accessibility?")) {
             assertNull(request, suggestCommand(request))
         }
     }
@@ -24,7 +25,10 @@ class SuggestionsTest {
         for (request in listOf(
             "Go to web app", "Bring up camera camera", "Switch to settings system",
             "Take me to the camera\nStop", "Go to camera\u0000", "Go to ca\u202emera",
-            "Go to camera" + " ".repeat(80), "进入相机和地图", "请调出相机1", "调出计 算器"
+            "Go to camera" + " ".repeat(80), "进入相机和地图", "请调出相机1", "调出计 算器",
+            "Can we go to contacts and call", "I'd like to see my files please then upload",
+            "I need to use another camera", "Can you please go to storage or network settings?",
+            "请帮我进相册并且分享", "能切换到音乐和语言设置吗？", "请不要带我去日历", "能进入相册吗然后打开相机"
         )) assertNull(request, suggestCommand(request))
     }
 
@@ -52,10 +56,25 @@ class SuggestionsTest {
                 val minimum = when {
                     split == "dev" -> 15
                     language == "en" -> 19
-                    else -> 21
+                    else -> 24
                 }
                 evaluate("$split $language", rows.filter { it.id.startsWith(language) }, minimum)
             }
+        }
+    }
+
+    @Test fun newAndroidDestinationsKeepTheirOwnPositiveAndRefusalCases() {
+        val rows = cases("android")
+        assertEquals(88, rows.distinctBy { it.id }.size)
+        assertEquals(88, rows.distinctBy { it.text }.size)
+        for (language in listOf("en", "zh")) {
+            val sample = rows.filter { it.id.startsWith(language) }
+            val positives = sample.mapNotNull { it.target }
+            assertEquals(44, sample.size)
+            assertEquals(22, positives.size)
+            assertEquals(11, positives.distinct().size)
+            assertTrue(positives.groupingBy { it }.eachCount().values.all { it == 2 })
+            evaluate("android $language", sample, if (language == "en") 17 else 22)
         }
     }
 
