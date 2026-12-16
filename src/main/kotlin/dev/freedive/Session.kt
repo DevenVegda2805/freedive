@@ -9,6 +9,12 @@ sealed interface Action {
     data class Handoff(val destination: Destination) : Action
 }
 
+internal fun demoLabel(name: String): String = when (name) {
+    "潮汐" -> "Tide"
+    "珊瑚礁" -> "Reef"
+    else -> name
+}
+
 fun Screen.unique(name: String): Item? {
     val item = visible.singleOrNull { it.label.equals(name, ignoreCase = true) } ?: return null
     return item.takeIf { it.enabled && visible.count { row -> row.id == it.id } == 1 }
@@ -18,6 +24,7 @@ class Session {
     private data class Preview(val command: String, val screen: Screen, val action: Action)
     private var pending: Preview? = null
     private var hint: Pair<Screen, Item>? = null
+    val hasPendingWork: Boolean get() = pending != null || hint != null
 
     fun edit() { pending = null }
 
@@ -32,7 +39,7 @@ class Session {
         val snapshot = screen.copy(visible = screen.visible.toList())
         val action = when (val parsed = parseCommand(command)) {
             is Command.Guide -> {
-                val target = snapshot.unique(parsed.name) ?: return null
+                val target = snapshot.unique(demoLabel(parsed.name)) ?: return null
                 hint = snapshot to target
                 return Action.Point(target)
             }
@@ -41,7 +48,7 @@ class Session {
                 Action.Open(previous.second)
             }
             is Command.Launch -> Action.Handoff(parsed.destination)
-            is Command.Open -> Action.Open(snapshot.unique(parsed.name) ?: return null)
+            is Command.Open -> Action.Open(snapshot.unique(demoLabel(parsed.name)) ?: return null)
             else -> return null
         }
         pending = Preview(command, snapshot, action)

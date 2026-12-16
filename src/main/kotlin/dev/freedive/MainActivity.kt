@@ -4,11 +4,14 @@ import android.Manifest
 import android.app.Activity
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.*
@@ -26,6 +29,7 @@ class MainActivity : Activity() {
     private lateinit var confirm: Button
     private lateinit var list: LinearLayout
     private lateinit var detail: TextView
+    private var verifying: Item? = null
     private val dark = Color.rgb(6, 22, 32)
     private val panel = Color.rgb(20, 47, 60)
     private val mint = Color.rgb(119, 235, 208)
@@ -84,6 +88,13 @@ class MainActivity : Activity() {
             label("Freedive", 32, Color.WHITE).setTypeface(null, Typeface.BOLD)
             list = row()
             detail = label("", 17, mint)
+            detail.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                val item = verifying ?: return@addOnLayoutChangeListener
+                verifying = null
+                val visible = detail.isShown && detail.getGlobalVisibleRect(Rect())
+                status.text = if (item.verifiesDetail(detail.text, visible))
+                    "Verified in demo · ${item.label}" else "Could not verify the detail."
+            }
             renderList()
             val examples = row()
             for (example in listOf("Where is Tide?", "Open it", "Open Reef")) {
@@ -122,6 +133,7 @@ class MainActivity : Activity() {
                     voice.cancel()
                     session.edit()
                     ready(false)
+                    if (detail.visibility == View.VISIBLE) renderList()
                     status.text = "Preview before confirming."
                 }
             })
@@ -155,6 +167,7 @@ class MainActivity : Activity() {
     }
 
     private fun renderList(point: Item? = null) {
+        verifying = null
         list.removeAllViews()
         detail.visibility = View.GONE
         for (item in screen.visible) {
@@ -185,7 +198,9 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
-        stop("Session paused. Preview again.")
+        if (session.hasPendingWork || voice.isListening || verifying != null) {
+            stop("Session paused. Preview again.")
+        }
         super.onPause()
     }
 
@@ -207,7 +222,8 @@ class MainActivity : Activity() {
             is Action.Open -> "Open ${action.item.label} in this list?"
             null -> {
                 val parsed = parseCommand(command)
-                val name = (parsed as? Command.Guide)?.name ?: (parsed as? Command.Open)?.name
+                val name = ((parsed as? Command.Guide)?.name ?: (parsed as? Command.Open)?.name)
+                    ?.let(::demoLabel)
                 when {
                     parsed == Command.Stop -> "Stopped. No action pending."
                     parsed == Command.FollowUp -> "Find a target first."
@@ -226,14 +242,10 @@ class MainActivity : Activity() {
             is Action.Handoff -> handoff(action.destination)
             is Action.Open -> {
                 val item = screen.unique(action.item.label) ?: return stop("Item unavailable.")
-                detail.text = when (item.id) {
-                    1 -> "Tide · High water at noon"
-                    2 -> "Reef · Sheltered lagoon"
-                    else -> return stop("Detail unavailable.")
-                }
+                detail.text = item.detailText ?: return stop("Detail unavailable.")
+                verifying = item
+                status.text = "Checking the detail."
                 detail.visibility = View.VISIBLE
-                status.text = if (detail.isShown && detail.text.startsWith(action.item.label + " · "))
-                    "Verified in demo · ${item.label}" else "Could not verify the detail."
             }
         }
     }
@@ -256,13 +268,20 @@ class MainActivity : Activity() {
         when {
             !role.isRoleAvailable(RoleManager.ROLE_ASSISTANT) -> status.text = "Role unavailable."
             role.isRoleHeld(RoleManager.ROLE_ASSISTANT) -> status.text = "Use your assistant gesture over another app."
-            else -> startActivityForResult(role.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT), 2)
+            else -> try {
+                startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
+            } catch (_: ActivityNotFoundException) {
+                stop("Choose Freedive under Default apps in Android Settings.")
+            } catch (_: SecurityException) {
+                stop("Android blocked assistant settings.")
+            }
         }
     }
 
     private fun listen() {
         session.edit()
         ready(false)
+        renderList()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
             return

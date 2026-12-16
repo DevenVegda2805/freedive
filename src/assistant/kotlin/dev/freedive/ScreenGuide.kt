@@ -12,8 +12,12 @@ import android.os.Bundle
 import android.service.voice.VoiceInteractionService
 import android.service.voice.VoiceInteractionSession
 import android.service.voice.VoiceInteractionSessionService
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.*
@@ -74,6 +78,8 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     private fun dp(value: Int) = (value * context.resources.displayMetrics.density).toInt()
 
     override fun onCreateContentView(): View {
+        // Keep snapshot coordinates fixed when the keyboard opens.
+        window?.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
         layer = FrameLayout(context)
         box = View(context).apply {
             background = GradientDrawable().apply {
@@ -85,7 +91,6 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         }
         layer.addView(box)
         bar = LinearLayout(context).apply {
-            setPadding(dp(14), dp(12), dp(14), dp(14))
             setBackgroundColor(Color.rgb(6, 22, 32))
             orientation = LinearLayout.VERTICAL
         }
@@ -102,8 +107,21 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
             setOnEditorActionListener { _, action, _ ->
-                if (action == EditorInfo.IME_ACTION_SEARCH) { findTarget(); true } else false
+                if (action == EditorInfo.IME_ACTION_SEARCH) {
+                    findTarget()
+                    true
+                } else false
             }
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    if (!active) return
+                    voice.cancel()
+                    box.visibility = View.GONE
+                    status.text = "Tap Find to search this snapshot."
+                }
+            })
         }
         bar.addView(status)
         bar.addView(field)
@@ -120,6 +138,12 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         control("Stop") { closeGuide() }
         bar.addView(controls)
         layer.addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        layer.setOnApplyWindowInsetsListener { _, insets ->
+            val edges = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            val bottom = maxOf(edges.bottom, insets.getInsets(WindowInsets.Type.ime()).bottom)
+            bar.setPadding(dp(14) + edges.left, dp(12) + edges.top, dp(14) + edges.right, dp(14) + bottom)
+            insets
+        }
         layer.setOnClickListener { closeGuide() }
         return layer
     }

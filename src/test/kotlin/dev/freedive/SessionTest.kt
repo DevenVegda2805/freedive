@@ -9,6 +9,20 @@ class SessionTest {
     private val screen = Screen(0, listOf(tide, Item(2, "Reef")))
     private val command = "Open Tide"
 
+    @Test fun onlyPendingWorkNeedsAPauseMessage() {
+        assertFalse(session.hasPendingWork)
+        session.preview("find Tide", screen)
+        assertTrue(session.hasPendingWork)
+        session.cancel()
+        assertFalse(session.hasPendingWork)
+        val handoff = "open Wi-Fi settings"
+        session.preview(handoff, screen)
+        assertTrue(session.hasPendingWork)
+        assertEquals(Action.Handoff(Destination.WIFI), session.confirm(handoff, screen))
+        assertFalse(session.hasPendingWork)
+        assertNull(session.confirm(handoff, screen))
+    }
+
     @Test fun uniqueTargetAndSingleUse() {
         assertNull(session.confirm(command, screen))
         assertEquals(Action.Open(tide), session.preview(command, screen))
@@ -57,6 +71,42 @@ class SessionTest {
         assertNull(session.confirm(wifi, screen.copy(revision = 1)))
         session.preview(wifi, screen)
         assertEquals(Action.Handoff(Destination.WIFI), session.confirm(wifi, screen))
+    }
+
+    @Test fun demoAliasesNeedOneCurrentTarget() {
+        for ((alias, item) in listOf("潮汐" to tide, "珊瑚礁" to Item(2, "Reef"))) {
+            val guide = "${alias}在哪里？"
+            val open = "打开${alias}"
+            assertEquals(Action.Point(item), session.preview(guide, screen))
+            assertEquals(Action.Open(item), session.preview("打开它", screen))
+            assertEquals(Action.Open(item), session.confirm("打开它", screen))
+            assertEquals(Action.Open(item), session.preview(open, screen))
+            assertEquals(Action.Open(item), session.confirm(open, screen))
+
+            for (items in listOf(emptyList(), listOf(item, item.copy(id = 3)))) {
+                val changed = Screen(1, items)
+                assertNull(session.preview(guide, changed))
+                assertNull(session.preview("打开它", changed))
+                assertNull(session.preview(open, changed))
+            }
+        }
+    }
+
+    @Test fun politeFollowUpNeedsFreshGuidanceAndOneMatchingConfirmation() {
+        val guide = "请问潮汐在哪里？"
+        val followUp = "Can you open it?"
+        assertNull(session.preview(followUp, screen))
+        assertEquals(Action.Point(tide), session.preview(guide, screen))
+        assertNull(session.preview("请打开它", screen.copy(revision = 1)))
+        assertEquals(Action.Point(tide), session.preview(guide, screen))
+        assertEquals(Action.Open(tide), session.preview(followUp, screen))
+        assertNull(session.confirm("Open it", screen))
+        assertNull(session.confirm(followUp, screen))
+        assertEquals(Action.Point(tide), session.preview("Please find Tide", screen))
+        assertEquals(Action.Open(tide), session.preview("请打开它", screen))
+        assertEquals(Action.Open(tide), session.confirm("请打开它", screen))
+        assertNull(session.confirm("请打开它", screen))
+        assertNull(session.preview("Please open Tide", Screen(1, listOf(tide, Item(2, "TIDE")))))
     }
 
     @Test fun guidanceNeverAuthorizesAnAction() {
