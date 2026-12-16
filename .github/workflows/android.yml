@@ -87,3 +87,36 @@ jobs:
             adb shell am instrument -w -r dev.freedive.playlist.test/androidx.test.runner.AndroidJUnitRunner | tee playlist-tests.log
             test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' playlist-tests.log)" = 0
             grep -E '^OK \([1-9][0-9]* tests?\)' playlist-tests.log
+  typed-android-8:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew assembleTypedDebug assembleTypedDebugAndroidTest
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 26
+          arch: x86_64
+          target: google_apis
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb install build/outputs/apk/typed/debug/*.apk
+            adb install build/outputs/apk/androidTest/typed/debug/*.apk
+            adb shell am instrument -w -r -e notClass dev.freedive.InteractionTimingTest,dev.freedive.SuggestionTimingTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner | tee typed-26.log
+            test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' typed-26.log)" = 0
+            grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.VisibleStopTest[[:space:]]*$' typed-26.log
+            grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.CommandToolsTest[[:space:]]*$' typed-26.log
+            grep -E '^OK \([1-9][0-9]* tests?\)' typed-26.log

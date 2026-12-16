@@ -76,6 +76,14 @@ adb shell am instrument -w dev.freedive.playlist.test/androidx.test.runner.Andro
 
 Restore the previous assistant when finished.
 
+CI also runs the typed app on Android 8, its oldest supported version. This catches differences in keyboard focus, scrolling and error messages. To repeat that check on a disposable English API 26 emulator, install only the typed app and its tests.
+
+```sh
+./gradlew installTypedDebug assembleTypedDebugAndroidTest
+adb install -r build/outputs/apk/androidTest/typed/debug/*.apk
+adb shell am instrument -w -r -e notClass dev.freedive.InteractionTimingTest,dev.freedive.SuggestionTimingTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner
+```
+
 ## Launch shortcuts
 
 Long-press the Freedive or Freedive Assist icon and choose the timer, command catalog or place search. For a blank command, edit Android’s Quick Settings tiles and add **New command**. Unlock the phone when asked.
