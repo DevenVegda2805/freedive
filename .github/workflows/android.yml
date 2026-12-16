@@ -58,8 +58,12 @@ jobs:
           arch: x86_64
           profile: pixel_6
           target: google_apis
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 720x1600 -camera-back none -camera-front none
           disable-animations: true
           script: |
+            adb shell wm density 280
             adb install build/outputs/apk/typed/debug/*.apk
             python3 smoke.py
             adb install build/outputs/apk/assistant/debug/*.apk
@@ -68,7 +72,7 @@ jobs:
             adb install build/outputs/apk/androidTest/assistant/debug/*.apk
             adb install playlist/build/outputs/apk/androidTest/debug/*.apk
             adb shell cmd role add-role-holder android.app.role.ASSISTANT dev.freedive.assistant
-            adb shell settings get secure voice_interaction_service | grep '^dev\.freedive\.assistant/'
+            python3 smoke.py --check-assistant
             adb shell am instrument -w -r -e playlist true -e notClass dev.freedive.InteractionTimingTest,dev.freedive.SuggestionTimingTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner | tee typed-tests.log
             test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' typed-tests.log)" = 0
             grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.DemoOutcomeTest[[:space:]]*$' typed-tests.log
