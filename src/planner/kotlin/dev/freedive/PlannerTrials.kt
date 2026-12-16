@@ -7,6 +7,16 @@ internal fun interface DestinationPlanner {
     fun suggest(request: String, isCancelled: () -> Boolean): Destination?
 }
 
+// Keep the experiment vocabulary fixed as Android adds more handoffs.
+internal val benchmarkDestinations = listOf(
+    Destination.WIFI, Destination.BLUETOOTH, Destination.DISPLAY, Destination.SOUND,
+    Destination.BATTERY, Destination.SETTINGS, Destination.CAMERA, Destination.CALCULATOR,
+    Destination.MAPS, Destination.BROWSER, Destination.ALARMS
+)
+
+private fun Command.fixedDestination(): Destination? =
+    if (this is Command.Launch) benchmarkDestinations.singleOrNull { it == destination } else null
+
 private val hidden = Regex("""[\p{C}\p{Zl}\p{Zp}]""")
 
 private fun validInput(request: String) =
@@ -16,7 +26,7 @@ internal object OfflinePlanner : DestinationPlanner {
     override fun suggest(request: String, isCancelled: () -> Boolean): Destination? {
         if (isCancelled() || !validInput(request)) return null
         val command = parseCommand(request) ?: suggestCommand(request)?.let(::parseCommand)
-        return (command as? Command.Launch)?.destination?.takeUnless { isCancelled() }
+        return command?.fixedDestination()?.takeUnless { isCancelled() }
     }
 }
 
@@ -29,8 +39,8 @@ internal class PlannerTrials {
         cancel()
         if (!validInput(request)) return null
         val command = parseCommand(request)
-        if (command != null && command !is Command.Launch) return null
-        return Trial(request, command as? Command.Launch).also { active = it }
+        val exact = if (command == null) null else command.fixedDestination() ?: return null
+        return Trial(request, exact).also { active = it }
     }
 
     @Synchronized fun cancel() {
@@ -44,14 +54,14 @@ internal class PlannerTrials {
         return result.also { cancel() }
     }
 
-    inner class Trial internal constructor(private val request: String, private val exact: Command.Launch?) {
+    inner class Trial internal constructor(private val request: String, private val exact: Destination?) {
         private val started = AtomicBoolean()
 
         private fun isCancelled() = active !== this
 
         fun run(planner: DestinationPlanner = OfflinePlanner) {
             if (isCancelled() || !started.compareAndSet(false, true)) return
-            val destination = exact?.destination ?: OfflinePlanner.suggest(request, ::isCancelled) ?: return
+            val destination = exact ?: OfflinePlanner.suggest(request, ::isCancelled) ?: return
             // Only a supported paraphrase can opt into a second opinion.
             if (exact == null && planner !== OfflinePlanner) {
                 if (isCancelled() || planner.suggest(request, ::isCancelled) != destination) return

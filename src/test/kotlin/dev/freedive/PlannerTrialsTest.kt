@@ -14,6 +14,16 @@ class PlannerTrialsTest {
     private val unexpected = DestinationPlanner { request, _ -> error("Unexpected inference for $request") }
     private val camera = "Take me to the camera"
 
+    @Test fun theBenchmarkExcludesOtherPhoneTasks() {
+        assertEquals(11, benchmarkDestinations.toSet().size)
+        for (request in listOf("Open Files", "Set a 5 minute timer", "Search maps for Reef", "Open calendar on 2026-05-02")) {
+            assertNull(request, OfflinePlanner.suggest(request) { false })
+            val trial = trials.start(request) ?: continue
+            trial.run(unexpected)
+            assertNull(request, trials.take(trial))
+        }
+    }
+
     @Test fun exactLaunchBypassesTheModelAndNeverCreatesApproval() {
         val trial = requireNotNull(trials.start("打开相机"))
         trial.run(unexpected)
