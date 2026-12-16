@@ -32,11 +32,18 @@ class FreshRequestsTest {
             else assertEquals(Destination.entries.toSet(), sample.map { it.expected }.toSet())
             var exact = 0
             var suggestions = 0
+            val recovered = mutableListOf<String>()
             val misses = mutableListOf<String>()
             for ((id, _, expected, text) in sample) {
                 val parsed = parseCommand(text)
                 val suggestion = suggestCommand(text)
                 if (parsed != null || expected == null) assertNull(id, suggestion)
+                if (parsed is Command.Open) {
+                    suggestCommand(text) { false }?.let {
+                        assertEquals(id, "Open ${requireNotNull(expected).title}", it)
+                        recovered.add(id)
+                    }
+                }
                 when {
                     parsed is Command.Launch -> {
                         assertEquals(id, expected, parsed.destination)
@@ -64,6 +71,7 @@ class FreshRequestsTest {
                 }
             }
             println("$name $family exact $exact suggestions $suggestions misses $misses")
+            if (recovered.isNotEmpty()) println("$name $family absent label $recovered")
             if (minimum != null) assertTrue("$name $family $misses", exact + suggestions >= minimum)
         }
     }
