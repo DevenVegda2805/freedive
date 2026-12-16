@@ -128,6 +128,8 @@ internal class CommandDialogs(
             rows.add(row to "$english $chinese $aliases")
         }
         add("Set a timer for 5 minutes", "倒计时5分钟", "countdown timer 计时器")
+        add("Convert 5 miles to km", "把5英里换成公里", "distance units convert length 换算 长度")
+        add("72 F to C", "72华氏度转摄氏度", "temperature fahrenheit celsius 温度")
         add("Search maps for Tide Park", "在地图上搜索潮汐公园", "place 地点")
         val tomorrow = LocalDate.now().plusDays(1)
         add("Open calendar on $tomorrow", "打开日历 $tomorrow", "date 日期")
