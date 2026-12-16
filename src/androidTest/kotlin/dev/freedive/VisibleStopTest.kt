@@ -9,7 +9,6 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
@@ -25,7 +24,6 @@ class VisibleStopTest {
         val activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         val pinned = By.res(context.packageName, "pinned_stop")
-        val content = By.pkg(context.packageName).clazz(ScrollView::class.java).scrollable(true)
         fun view(id: Int) = activity.findViewById<View>(id)
         fun onMain(block: () -> Unit) {
             instrumentation.runOnMainSync { block() }
@@ -51,11 +49,15 @@ class VisibleStopTest {
                     assertTrue(view(R.id.confirm).isEnabled)
                     if (timer) view(R.id.confirm).performClick()
                 }
-                // Scroll past the controls without relying on fling speed.
-                requireNotNull(device.wait(Until.findObject(content), 5000)).scroll(Direction.DOWN, 3f)
+                // Move focus with the page so Preview cannot pull the list back up.
+                onMain {
+                    scroll.isSmoothScrollingEnabled = false
+                    scroll.fullScroll(View.FOCUS_DOWN)
+                }
                 val button = requireNotNull(device.wait(Until.findObject(pinned), 5000))
                 onMain {
                     val row = view(R.id.stop).parent as View
+                    assertTrue(scroll.scrollY > 0)
                     assertFalse(row.getGlobalVisibleRect(Rect()))
                     val bounds = Rect()
                     assertTrue(view(R.id.pinned_stop).getGlobalVisibleRect(bounds))
