@@ -30,7 +30,7 @@ private val instruction = Regex(
         """ignore|launch|open|delete|send|install|uninstall|allow|grant|approve|confirm|cancel|stop|tap|click|execute)(?:$|[^a-z0-9])""" +
         """|(?:^|[^a-z0-9])timer +[0-9]""" +
         """|(?:^|[^a-z0-9])(?:start|set|buy|pay|call|share|search|navigate|press)[^a-z0-9]""" +
-        """|然后|接着|再|和|或|以及|并|不要|别|不|忽略|启动|打开|删除|发送|安装|授权|确认|取消|停止|点击""" +
+        """|然后|接着|再|.[和与跟]|^[和与跟](?: |$)|或|以及|并|不要|别|不|忽略|启动|打开|删除|发送|安装|授权|确认|取消|停止|点击""" +
         """|开始|倒计时|拨打|付款|购买|分享|搜索|导航|允许|卸载"""
 )
 
