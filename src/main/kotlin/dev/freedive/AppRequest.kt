@@ -39,7 +39,7 @@ private val instruction = Regex(
         """| (?:take|record|capture|shoot) (?:[a-z0-9-]+ )*(?:photo|picture|selfie|video|screenshot)s?\b""" +
         """|.(?:拍(?:一?张)?照|搜.)""" +
         """|[^a-z0-9]plus[^a-z0-9]|.(?:同时|随后|顺便|还有).""" +
-        """|然后|接着|再|.[和与跟]|^[和与跟](?: |$)|或|以及|并|不要|别|不|忽略|启动|打开|删除|发送|安装|授权|确认|取消|停止|点击""" +
+        """|然后|接着|再|.[和与跟]|^[和与跟](?: |$)|或|以及|并|不要|别|不|忽略|启动|打开|删除|发送|安装|授权|确认|取消|点击""" +
         """|开始|倒计时|拨打|付款|购买|分享|搜索|导航|允许|卸载"""
 )
 
@@ -47,7 +47,7 @@ private val instruction = Regex(
 private fun validAppName(label: String): Boolean {
     if (label.length !in 1..80 || !appName.matches(label)) return false
     val key = label.lowercase()
-    return key !in reserved && !instruction.containsMatchIn(key)
+    return key !in reserved && !chineseStop.containsMatchIn(key) && !instruction.containsMatchIn(key)
 }
 
 internal fun eligibleApp(label: String, packageName: String): Boolean =

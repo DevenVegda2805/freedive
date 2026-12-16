@@ -70,6 +70,20 @@ class ControlTreeTest {
         assertNull(screen(field).resolve(type.copy(text = "a\u202eb")))
     }
 
+    @Test fun occupiedFieldsKeepOnlyStaticNamesForDuplicateChecks() {
+        val label = controlName(null, "Search", "Golden Hour", null, editor = true)
+        assertEquals("Search", label)
+        assertEquals("Search", controlName(null, null, "Golden Hour", "Search", editor = true))
+        val other = field.copy(node = node.copy(path = "0.3", source = 13), label = label.orEmpty(), editable = false)
+        val both = screen(field, other)
+        val step = ControlStep.Type("Search", "Sea Glass")
+        assertEquals(Decision.MISSING, both.decision(step, model = false, quick = true))
+        assertEquals(Decision.DIRECT, screen(field).decision(step, model = false, quick = true))
+        assertTrue(both.shareableLabels().isEmpty())
+        assertEquals(listOf(field), both.numberedTargets)
+        assertNull(screen(other).resolve(ControlStep.Point("Search")))
+    }
+
     @Test fun scrollOnlyWhenDirectionHasOneEligibleView() {
         val up = ControlStep.Scroll(ScrollDirection.UP)
         val page = song.copy(label = "", clickable = false, scrollActions = mapOf(ScrollDirection.UP to 5))

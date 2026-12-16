@@ -45,5 +45,7 @@ class ControlNodeTest {
         }
         val empty = emptyEditor(node.text, node.hintText, node.isShowingHintText)
         assertNull(node.controlName(editor = true, empty = empty, associated = null))
+        node.hintText = "Search"
+        assertEquals("Search", node.controlName(editor = true, empty = empty, associated = null))
     }
 }

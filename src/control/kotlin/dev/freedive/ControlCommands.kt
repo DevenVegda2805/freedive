@@ -93,7 +93,7 @@ private val ambiguous = form(
         """abort|wait|espera|attends|warte|plus|rather|well|later|unless|along|together|afterwards|versus|""" +
         """into|in|on|at|y|o|luego|después|nunca|cancela|toca|pulsa|escribe|en|et|ou|puis|pas|""" +
         """annule|appuie|clique|écris|dans|und|oder|dann|nicht|kein|abbrechen|tippe|schreibe)\b""" +
-        """|然后|接着|并|再|之后|之前|和|与|或|同时|顺便|忽略|不要|别|不|停止|取消|算了|撤销|""" +
+        """|然后|接着|并|再|之后|之前|和|与|或|同时|顺便|忽略|不要|别|不|取消|算了|撤销|""" +
         """等待|等到|撤回|改主意|改成|换成|作废|勿|点击|点按|长按|输入|指向|坐标|次に|それから|しない|やめて|タップ|長押し|入力"""
 )
 
@@ -145,7 +145,8 @@ private class ControlRequest(private val inspection: ControlScreen?) {
     private fun value(argument: String, limit: Int): String? {
         val index = slot.matchEntire(argument)?.groupValues?.get(1)?.toInt()
         val result = if (index != null) values[index] else {
-            if (!spoken.matches(argument) || ambiguous.containsMatchIn(argument)) return null
+            if (!spoken.matches(argument) || chineseStop.containsMatchIn(argument) ||
+                ambiguous.containsMatchIn(argument)) return null
             argument
         }
         return result.takeIf { it.length <= limit && it.isNotBlank() }

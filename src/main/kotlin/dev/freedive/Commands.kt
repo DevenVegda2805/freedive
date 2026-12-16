@@ -168,15 +168,17 @@ internal val settingsLabels = setOf(
 )
 
 private val labelShape = Regex("""[\p{L}\p{N}][\p{L}\p{M}\p{N} ’'_-]{0,79}""")
+internal val chineseStop = Regex("""请 *停|停止|停下|停(?=$|[\p{P}\s]|→|然后|接着)""")
+
 private val extraInstruction = Regex(
     """\b(and|or|then|next|after|before|also|don't|don’t|not|no|never|except|without|""" +
         """ignore|open|launch|delete|send|cancel|stop)\b""" +
-        """|然后|接着|再|以及|并|或者|不要|别|不|取消|停止|忽略|打开|删除|发送"""
+        """|然后|接着|再|以及|并|或者|不要|别|不|取消|忽略|打开|删除|发送"""
 )
 
 // Keep the requested label literal across apps.
 private fun requestedLabel(target: String): String? =
-    target.takeIf { labelShape.matches(it) && !extraInstruction.containsMatchIn(it.lowercase()) }
+    target.takeIf { labelShape.matches(it) && !chineseStop.containsMatchIn(it) && !extraInstruction.containsMatchIn(it.lowercase()) }
 
 private val mapForms = listOf(
     Regex("""search maps for (.+)""", RegexOption.IGNORE_CASE),

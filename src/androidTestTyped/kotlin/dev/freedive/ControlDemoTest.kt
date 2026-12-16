@@ -74,6 +74,36 @@ class ControlDemoTest {
         tap("screen_submit")
     }
 
+    private fun openFields() {
+        tap("screen_cancel")
+        visible(view("control_handle"))
+        device.executeShellCommand("am start -S -W -n dev.freedive.test/dev.freedive.GuideLabelsActivity " +
+            "--ez searchEditors true")
+        visible(By.pkg("dev.freedive.test").text("Golden Hour"))
+        tap("control_handle")
+        visible(view("screen_text"))
+    }
+
+    @Test fun aChineseWithdrawalCancelsBeforeTyping() {
+        openFields()
+        enter("在搜索输入海浪 请停")
+        visible(view("screen_progress").textStartsWith("No exact command"))
+        assertFalse(device.hasObject(By.pkg("dev.freedive.test").textContains("海浪")))
+        enter("在搜索输入“海浪 请停”")
+        visible(By.pkg("dev.freedive.test").text("海浪 请停"))
+        visible(view("screen_progress").textStartsWith("1 of 1"))
+    }
+
+    @Test fun aFilledEditorWithTheSameHintStillMakesTheNameAmbiguous() {
+        openFields()
+        tap("screen_inspect")
+        assertFalse(visible(view("screen_readout")).text.orEmpty().contains("Golden Hour"))
+        enter("Type Sea Glass into Search")
+        visible(view("screen_progress").textStartsWith("No unique"))
+        assertFalse(device.hasObject(By.pkg("dev.freedive.test").text("Sea Glass")))
+        visible(By.pkg("dev.freedive.test").text("Golden Hour"))
+    }
+
     @Test fun planSearchesAndVerifiesVisibleResults() {
         enter("Tap Search then type “Sea Glass” into “Song” then tap Find")
         visible(view("screen_approve"))

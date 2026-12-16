@@ -25,6 +25,14 @@ class ControlCommandsTest {
         expect("请点击搜索，接着在歌曲输入周末然后点按查找。", Tap("搜索"), Type("歌曲", "周末"), Tap("查找"))
     }
 
+    @Test fun aShortChineseStopOnlyCountsOutsideQuotes() {
+        expect("请停", Stop)
+        refuse("在搜索输入海浪 请停", "在搜索输入海浪停", "在搜索输入海浪 请 停", "点击查找然后在搜索输入海浪请停",
+            "在搜索输入海浪 停然后点击查找", "点击搜索请停。")
+        expect("在搜索输入“海浪 请停”", Type("搜索", "海浪 请停"))
+        expect("在搜索输入停车场", Type("搜索", "停车场"))
+    }
+
     @Test fun waitsUseTheExactVisibleLabelInAllSixLanguages() {
         val outcome = WaitFor("4:08")
         expect("Please wait for 4:08", outcome)

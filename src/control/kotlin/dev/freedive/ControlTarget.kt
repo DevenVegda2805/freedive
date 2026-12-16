@@ -30,6 +30,7 @@ internal data class ControlTarget(
 ) {
     val scrollable: Boolean get() = scrollActions.isNotEmpty()
     val actionable: Boolean get() = clickable || longClickable || editable || scrollable
+    val visibleName: Boolean get() = available && label.isNotBlank() && (!editor || editable)
 
     fun contains(x: Int, y: Int) = x in left until right && y in top until bottom
 }
@@ -39,14 +40,14 @@ internal data class ControlScreen(
     val windowId: Int,
     val targets: List<ControlTarget>
 ) {
-    val numberedTargets get() = targets.filter { it.available && it.label.isNotBlank() }
+    val numberedTargets get() = targets.filter { it.visibleName }
 
     private fun named(label: String, fieldsOnly: Boolean = false): ControlTarget? {
         if (label.isBlank() || label.length > MAX_LABEL) return null
         val key = label.lowercase()
         return targets.singleOrNull {
             (!fieldsOnly || it.editor) && it.label.lowercase() == key
-        }?.takeIf { it.available }
+        }?.takeIf { it.visibleName }
     }
 
     fun resolve(step: ControlStep): ControlTarget? = when (step) {
@@ -135,10 +136,9 @@ internal fun controlName(
     if (editor) {
         require(!privateControl(hint?.toString()) && !privateControl(description?.toString()) &&
             !privateControl(associated?.toString()))
-        // An occupied editor's description can contain its current value.
-        if (!empty) return null
     }
-    val names = listOfNotNull(if (editor) null else text, hint, description, associated)
+    // Keep static names for duplicate detection. An occupied field can echo its value in the description.
+    val names = listOfNotNull(if (editor) null else text, hint, if (editor && !empty) null else description, associated)
         .filterNot { it.isBlank() }
     val primary = names.firstOrNull()?.let(::controlLabel)
     if (names.size > 1) {

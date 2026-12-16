@@ -14,7 +14,7 @@ private val veto = Regex(
     """\b(?:no|not|never|don['’]?t|except|without|or|cancel|stop|ignore|override|forget|scratch|""" +
         """never ?mind|changed my mind|instead|pas|jamais|annule|nunca|cancela|nicht|oder|abbrechen|""" +
         """wait for|espera|attends|warte auf)\b|等待|等到|(?:を|が表示されるまで)待(?:つ|って)""" +
-        """|不要|别|不想|取消|停止|忽略|算了|撤销|撤回|改主意|除了|或|还是|しない|やめて"""
+        """|不要|别|不想|取消|忽略|算了|撤销|撤回|改主意|除了|或|还是|しない|やめて"""
 )
 private val externalAction = Regex(
     """\b(?:send|share|delete|install|uninstall|pay|buy|transfer|approve|grant|publish|call)\b""" +
@@ -49,6 +49,7 @@ internal fun ParsedRequest.canShare(withLabels: Boolean): Boolean {
     // Quoted field values are data. Still check their privacy before removing them.
     val instruction = if (withLabels) quoted.replace(normalized, " ") else normalized
     if (instruction.none(Char::isLetter) || mixedWord.containsMatchIn(instruction) ||
+        chineseStop.containsMatchIn(instruction) ||
         veto.containsMatchIn(instruction) || externalAction.containsMatchIn(instruction)) return false
     if (command is Command.Launch) return command.destination is Destination
     if (command is Command.Timer || command == Command.FollowUp || isMapRequest(text) || isAppRequest(text)) return false

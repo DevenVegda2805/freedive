@@ -311,6 +311,8 @@ class CommandToolsTest {
                 "Search maps for Tide Park forget it thank you",
                 "Search for Tide Park scratch that thank you on maps",
                 "在地图上搜索潮汐公园算了吧谢谢你",
+                "在地图上搜索潮汐公园 请停",
+                "在地图上搜索潮汐公园停",
                 "Search for Tide Park timer five minutes on maps",
                 "Search maps for Tide Park while launching app Playlists",
                 "Search maps for Tide Park instead of Reef Park"

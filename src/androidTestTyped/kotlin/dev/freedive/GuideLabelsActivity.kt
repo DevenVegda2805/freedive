@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 
@@ -15,6 +16,23 @@ import android.widget.LinearLayout
 class GuideLabelsActivity : Activity(), View.OnClickListener {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        if (intent.getBooleanExtra("searchEditors", false)) {
+            val fields = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                fitsSystemWindows = true
+                isFocusableInTouchMode = true
+                requestFocus()
+            }
+            fields.addView(EditText(this).apply { hint = "搜索" })
+            fields.addView(EditText(this).apply { hint = "Search" })
+            fields.addView(EditText(this).apply {
+                hint = "Search"
+                setText("Golden Hour")
+                contentDescription = "Golden Hour"
+            })
+            setContentView(fields)
+            return
+        }
         val rows = arrayOf(
             arrayOf("Tile 1", "Network & internet", "Tile 3"),
             arrayOf("Tile 4", "Tile 5", "Tile 6"),
