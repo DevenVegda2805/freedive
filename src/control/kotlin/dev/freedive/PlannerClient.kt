@@ -18,7 +18,12 @@ private const val MAX_REPLY_BYTES = 64 * 1024
 private const val TIMEOUT_MS = 30_000
 
 // Keep the bearer token out of generated string representations.
-internal class PlannerConfig(val baseUrl: String, val model: String, val token: String = "") {
+internal class PlannerConfig(
+    val baseUrl: String,
+    val model: String,
+    val token: String = "",
+    val noThinking: Boolean = false
+) {
     internal val endpoint = endpoint()
     val isValid get() = endpoint != null
 
@@ -141,7 +146,7 @@ internal class PlannerClient(private val config: PlannerConfig) {
     }
 
     private fun request(endpoint: URL, goal: String, labels: List<String>): PlannerResult {
-        val body = plannerBody(config.model, goal, labels)
+        val body = plannerBody(config.model, goal, labels, config.noThinking)
         if (body.size > 24 * 1024) return PlannerResult(error = PlannerError.INVALID_INPUT)
         val connection = if (endpoint.protocol == "http") endpoint.openConnection(Proxy.NO_PROXY)
             else endpoint.openConnection()

@@ -86,6 +86,9 @@ class ModelSettings : Activity() {
             val name = field(R.string.model_id_hint, R.id.model_id).apply {
                 setText(previous?.config?.model.orEmpty())
             }
+            val noThinking = check(R.string.model_no_thinking, R.id.model_short).apply {
+                isChecked = previous?.config?.noThinking == true
+            }
             val key = field(R.string.model_key_hint, R.id.model_token).apply {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
                 setText(previous?.config?.token.orEmpty())
@@ -110,22 +113,23 @@ class ModelSettings : Activity() {
                     else -> getString(R.string.model_estimate, rates.price(PlannerUsage(1000, 250)), PLANNER_MAX_TOKENS)
                 }
             }
-            fun resetRates() {
+            fun resetModelOptions() {
+                noThinking.isChecked = false
                 input.text.clear()
                 output.text.clear()
             }
             url.onEdit {
                 key.text.clear()
-                resetRates()
+                resetModelOptions()
             }
-            name.onEdit(::resetRates)
+            name.onEdit(::resetModelOptions)
             input.onEdit(::preview)
             output.onEdit(::preview)
             preview()
             val apply = button(R.string.model_use, R.id.model_apply, mint).apply {
                 setOnClickListener {
                     val config = PlannerConfig(url.text.toString().trim(), name.text.toString().trim(),
-                        key.text.toString())
+                        key.text.toString(), noThinking.isChecked)
                     val rates = rates()
                     if (!config.isValid || listOf(url, name, key).any { it.text.hasAmbiguousFormatting() }) {
                         note.setText(R.string.model_bad_config)
@@ -154,6 +158,7 @@ class ModelSettings : Activity() {
                 line(label(R.string.model_url_local, 14))
                 line(label(R.string.model_identifier, 15, mint), 16)
                 line(name)
+                line(noThinking, 2)
                 line(label(R.string.model_key, 15, mint), 16)
                 line(key)
                 line(label(R.string.model_memory, 14))

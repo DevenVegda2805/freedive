@@ -21,7 +21,8 @@ class PlannerEvaluationTest {
         val port = requireNotNull(args.getString("plannerPort")?.toIntOrNull())
         require(port in 1..65535)
         val model = requireNotNull(args.getString("plannerModel"))
-        val config = PlannerConfig("http://127.0.0.1:$port/v1", model)
+        val noThinking = args.getString("noThinking") == "true"
+        val config = PlannerConfig("http://127.0.0.1:$port/v1", model, noThinking = noThinking)
         require(config.isValid)
         val split = args.getString("split", "dev")
         val files = when (split) {
@@ -43,7 +44,7 @@ class PlannerEvaluationTest {
             }
         }.groupBy { it.language }
         check(groups.keys == setOf("en", "zh"))
-        report("split=$split api=${Build.VERSION.SDK_INT} abi=${Build.SUPPORTED_ABIS.first()} passes=1 warmups=0")
+        report("split=$split api=${Build.VERSION.SDK_INT} abi=${Build.SUPPORTED_ABIS.first()} passes=1 warmups=0 noThinking=$noThinking")
         for ((language, cases) in groups) {
             check(cases.size == when (split) {
                 "independent" -> 30

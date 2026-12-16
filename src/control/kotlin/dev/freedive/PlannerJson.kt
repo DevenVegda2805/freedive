@@ -38,18 +38,57 @@ private val destinationsOnly = """
     "Open the browser and search for a hotel" -> []
 """.trimIndent()
 
-internal fun plannerBody(model: String, goal: String, labels: List<String>): ByteArray {
-    val input = JSONObject().put("goal", goal).put("labels", JSONArray(labels))
+private val guidedDestinations = """
+    Classify the requested Android screen as one of ${Destination.entries.joinToString { "${it.name} (${it.title} ${it.chineseName})" }}.
+    You must reply only in JSON with one exact screen ID like [{"open":"CALENDAR"}]. For an unsupported or negated request reply [].
+    Example input: {"goal":"take me to Wi-Fi settings","labels":[]}
+    Example output: [{"open":"WIFI"}]
+    No code fences, markdown, comments, explanations, or newlines. Begin with [ and end with ].
+""".trimIndent()
+
+internal fun plannerBody(
+    model: String, goal: String, labels: List<String>, noThinking: Boolean = false
+): ByteArray {
     val messages = JSONArray()
-        .put(JSONObject().put("role", "system").put("content", if (labels.isEmpty()) destinationsOnly else instructions))
-        .put(JSONObject().put("role", "user").put("content", input.toString()))
-    return JSONObject()
+    fun message(role: String, content: String) {
+        messages.put(JSONObject().put("role", role).put("content", content))
+    }
+    fun request(text: String, visible: List<String> = emptyList()) {
+        message("user", JSONObject().put("goal", text).put("labels", JSONArray(visible)).toString())
+    }
+    val prompt = when {
+        labels.isNotEmpty() -> instructions
+        noThinking -> guidedDestinations
+        else -> destinationsOnly
+    }
+    message("system", prompt)
+    if (noThinking) {
+        // Small Qwen3 models follow the response format better with complete turns.
+        request("Do not open settings")
+        message("assistant", "[]")
+        if (labels.isEmpty()) {
+            request("Open the files app")
+            message("assistant", """[{"open":"FILES"}]""")
+            request("带我去显示设置")
+            message("assistant", """[{"open":"DISPLAY"}]""")
+        } else {
+            request("Tap Filter", listOf("Filter"))
+            message("assistant", """[{"tap":"Filter"}]""")
+            request("Type “Blue” into “Name” then tap Find", listOf("Name", "Find"))
+            message("assistant", """[{"type":"Name","text":"Blue"},{"tap":"Find"}]""")
+        }
+    }
+    request(goal, labels)
+    val request = JSONObject()
         .put("model", model)
         .put("messages", messages)
         .put("temperature", 0)
         .put("max_tokens", PLANNER_MAX_TOKENS)
         .put("stream", false)
-        .toString().toByteArray()
+    if (noThinking) {
+        request.put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
+    }
+    return request.toString().toByteArray()
 }
 
 // Android's JsonReader accepts unknown escapes even in strict mode.

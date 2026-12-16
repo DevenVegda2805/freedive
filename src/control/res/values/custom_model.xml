@@ -38,6 +38,8 @@
     <item type="id" name="model_url" />
     <item type="id" name="model_id" />
     <item type="id" name="model_token" />
+    <item type="id" name="model_short" />
+    <string name="model_no_thinking">Disable thinking for Qwen3 on compatible SGLang or vLLM servers</string>
     <item type="id" name="model_input_rate" />
     <item type="id" name="model_output_rate" />
     <item type="id" name="model_apply" />

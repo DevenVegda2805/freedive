@@ -37,4 +37,5 @@
     <string name="model_other">如需屏幕操作计划，请在其他应用中显示蝠鲼。</string>
     <string name="model_refused">指令已保留在本机。请用明确的目标，避免敏感信息或互相矛盾的指令。</string>
     <string name="model_with_cost">%1$s\n%2$s</string>
+    <string name="model_no_thinking">在兼容的 SGLang 或 vLLM 服务器上关闭 Qwen3 思考模式</string>
 </resources>

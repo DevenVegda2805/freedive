@@ -2,6 +2,7 @@ package dev.freedive
 
 import android.app.Activity
 import android.content.Intent
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
@@ -14,7 +15,7 @@ class ModelSettingsTest {
     private fun withSettings(block: (Activity) -> Unit) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val before = ModelSession.current
-        ModelSession.current = ModelSession(PlannerConfig("https://first.example/v1", "test", "example-only"),
+        ModelSession.current = ModelSession(PlannerConfig("https://first.example/v1", "test", "example-only", noThinking = true),
             TokenRates.parse("0.50", "2"))
         val activity = instrumentation.startActivitySync(Intent(instrumentation.targetContext, ModelSettings::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
@@ -36,11 +37,15 @@ class ModelSettingsTest {
         val saved = requireNotNull(ModelSession.current)
         assertEquals("https://second.example/v1", saved.config.baseUrl)
         assertTrue(saved.config.token.isEmpty())
+        assertTrue(!saved.config.noThinking)
         assertNull(saved.rates)
     }
 
     @Test fun changeModelKeepsOnlyTheSameServerKey() = withSettings { host ->
+        val mode = host.findViewById<CheckBox>(R.id.model_short)
+        assertTrue(mode.isChecked)
         host.findViewById<EditText>(R.id.model_id).setText("other-model")
+        assertTrue(!mode.isChecked)
         assertTrue(host.findViewById<TextView>(R.id.model_apply).performClick())
         val saved = requireNotNull(ModelSession.current)
         assertEquals("other-model", saved.config.model)
