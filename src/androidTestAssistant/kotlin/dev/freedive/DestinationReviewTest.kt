@@ -33,6 +33,32 @@ class DestinationReviewTest {
             .putExtra("confirm", true)
         assertBlank(launch)
         assertBlank(Intent(context, MainActivity::class.java).putExtra("seconds", 120))
+        assertBlank(Intent(context, MainActivity::class.java).putExtra("appName", "Playlists"))
+    }
+
+    @Test fun appReviewCarriesOnlyTheRequestedName() {
+        for ((text, name) in listOf(
+            "Launch app Playlists" to "Playlists", "启动应用 歌单" to "歌单",
+            "Please launch app Settings!" to "Settings"
+        )) {
+            val request = checkNotNull(DestinationReview.appIntent(context, text))
+            val activity = checkNotNull(request.resolveActivityInfo(context.packageManager, 0))
+            assertFalse(activity.exported)
+            assertEquals(DestinationReview::class.java.name, activity.name)
+            assertNull(request.data)
+            assertNull(request.clipData)
+            assertEquals(setOf("appName"), request.extras?.keySet())
+            assertEquals(name, request.getStringExtra("appName"))
+        }
+        val request = checkNotNull(DestinationReview.appIntent(context, "Launch app Playlists"))
+        assertBlank(request.addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
+    }
+
+    @Test fun appReviewRejectsLabelsAndMalformedOrChainedRequests() {
+        for (text in listOf(
+            "Playlists", "Open Playlists", "启动应用", "Could you launch app Settings?",
+            "Launch app Playlists\n", "Launch app Playlists then open camera", "启动应用歌单然后打开相机"
+        )) assertNull(text, DestinationReview.appIntent(context, text))
     }
 
     @Test fun privateTimerReviewCarriesOnlySecondsAndCannotReplayFromHistory() {

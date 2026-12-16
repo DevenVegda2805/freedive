@@ -12,11 +12,21 @@ class DestinationReview : MainActivity() {
 
         fun intent(context: Context, timer: Command.Timer) =
             Intent(context, DestinationReview::class.java).putExtra("seconds", timer.seconds)
+
+        internal fun appIntent(context: Context, command: String): Intent? =
+            requestedApp(command)?.let { name ->
+                Intent(context, DestinationReview::class.java).putExtra("appName", name)
+            }
     }
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         if (state != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (intent.hasExtra("appName")) {
+            if (intent.hasExtra("destination") || intent.hasExtra("seconds")) return finish()
+            val name = intent.getStringExtra("appName") ?: return finish()
+            return previewInstalledApp(name)
+        }
         if (intent.hasExtra("seconds")) {
             if (intent.hasExtra("destination")) return finish()
             val timer = try {
