@@ -97,6 +97,7 @@ jobs:
           script: |
             adb shell wm density 280
             timeout 150 bash .github/prepare-emulator.sh
+            adb shell settings put secure show_ime_with_hard_keyboard 1
             adb install build/outputs/apk/typed/debug/*.apk
             python3 smoke.py
             adb install build/outputs/apk/assistant/debug/*.apk
@@ -136,6 +137,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           script: |
+            adb shell settings put secure show_ime_with_hard_keyboard 1
             adb install build/outputs/apk/typed/debug/*.apk
             adb install build/outputs/apk/androidTest/typed/debug/*.apk
             adb shell am instrument -w -r -e notClass dev.freedive.InteractionTimingTest,dev.freedive.SuggestionTimingTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner | tee typed-26.log
@@ -158,6 +160,7 @@ jobs:
           script: |
             adb shell wm density 280
             timeout 150 bash .github/prepare-emulator.sh
+            adb shell settings put secure show_ime_with_hard_keyboard 1
             adb install build/outputs/apk/control/debug/*.apk
             adb install build/outputs/apk/androidTest/control/debug/*.apk
             adb install build/outputs/apk/typed/debug/*.apk
