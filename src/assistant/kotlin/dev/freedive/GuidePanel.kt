@@ -165,6 +165,7 @@ internal class GuidePanel(private val context: Context) {
     }
     private val chips = LinearLayout(context)
     private val strip = HorizontalScrollView(context).apply { addView(chips) }
+    private val pages = LinearLayout(context)
     private val query = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
         addView(input, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
@@ -195,6 +196,7 @@ internal class GuidePanel(private val context: Context) {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(54)
             addView(caption, LinearLayout.LayoutParams(0, WRAP_CONTENT, if (compact) 1.6f else 2.5f))
+            addView(pages, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(6) })
         }
         // Open it and Confirm occupy different positions, even during a rapid double tap.
         for (control in listOf(speak, approve, primary, edit, stop, done)) {
@@ -258,8 +260,7 @@ internal class GuidePanel(private val context: Context) {
         status.visible(!marked)
         caption.visible(marked)
         caption.text = if (marked) input.text.toString() else ""
-        if (!browsing) chips.removeAllViews()
-        strip.visible(browsing)
+        if (!browsing) clearChoices()
         labels.visible(hasLabels && !working && !preview && !finished && !marked)
         labels.setText(if (browsing) R.string.guide_back else R.string.guide_labels)
         query.visible(!finished && !marked)
@@ -312,11 +313,50 @@ internal class GuidePanel(private val context: Context) {
         return true
     }
 
-    fun displayChoices(choices: List<GuideChoice>, select: (String) -> Unit) {
+    private fun clearChoices() {
+        pages.removeAllViews()
+        pages.visible(false)
         chips.removeAllViews()
         strip.scrollTo(0, 0)
-        strip.visible(choices.isNotEmpty())
-        for (choice in choices) {
+        strip.visible(false)
+    }
+
+    fun displayChoices(page: GuidePage, navigate: (Int) -> Unit, select: (String) -> Unit) {
+        if (mode != Mode.LABELS) return
+        clearChoices()
+        val paged = page.previous != null || page.next != null
+        val hint = when {
+            page.choices.isEmpty() -> R.string.guide_choices_empty
+            page.choices.all { it.count > 1 } -> R.string.guide_ambiguous
+            paged -> R.string.guide_page_hint
+            else -> R.string.guide_choices
+        }
+        if (paged) {
+            status.text = if (page.choices.size == 1) {
+                context.getString(R.string.guide_last_label, page.total, context.getString(hint))
+            } else context.getString(R.string.guide_page_range,
+                page.offset + 1, page.end, page.total, context.getString(hint))
+            pages.visible(true)
+            fun arrow(description: Int, offset: Int?, backwards: Boolean) {
+                val control = ImageButton(context).apply {
+                    contentDescription = context.getString(description)
+                    setImageResource(R.drawable.guide_page)
+                    if (backwards) rotation = 180f
+                    background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), tile(slate), null)
+                    setPadding(0, 0, 0, 0)
+                    isEnabled = offset != null
+                    if (!isEnabled) alpha = 0.45f
+                    setOnClickListener {
+                        if (offset != null && isAttachedToWindow && mode == Mode.LABELS) navigate(offset)
+                    }
+                }
+                pages.addView(control, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(4) })
+            }
+            arrow(R.string.guide_previous, page.previous, true)
+            arrow(R.string.guide_next, page.next, false)
+        } else status.setText(hint)
+        strip.visible(page.choices.isNotEmpty())
+        for (choice in page.choices) {
             val chip = button(R.string.find, slate, mint).apply {
                 maxWidth = dp(220)
                 setSingleLine()
@@ -324,7 +364,7 @@ internal class GuidePanel(private val context: Context) {
                 isEnabled = choice.count == 1
                 text = if (isEnabled) choice.label else context.getString(R.string.guide_count, choice.label, choice.count)
                 if (!isEnabled) setTextColor(Color.LTGRAY)
-                setOnClickListener { if (isAttachedToWindow && isEnabled) select(choice.label) }
+                setOnClickListener { if (isAttachedToWindow && isEnabled && mode == Mode.LABELS) select(choice.label) }
             }
             chips.addView(chip, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
                 marginEnd = dp(6)
