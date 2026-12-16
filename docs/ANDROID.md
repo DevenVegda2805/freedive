@@ -77,7 +77,7 @@ adb install -r playlist/build/outputs/apk/androidTest/debug/*.apk
 # Select Freedive Assist in Android settings now.
 adb shell am instrument -w -e playlist true -e notClass dev.freedive.InteractionTimingTest,dev.freedive.SuggestionTimingTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner
 adb shell am instrument -w -e notClass dev.freedive.InteractionTimingTest dev.freedive.assistant.test/androidx.test.runner.AndroidJUnitRunner
-adb shell am instrument -w dev.freedive.playlist.test/androidx.test.runner.AndroidJUnitRunner
+adb shell am instrument -w -e playlist true dev.freedive.playlist.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 Restore the previous assistant when finished.
@@ -208,7 +208,7 @@ If the guide covers the part you need, tap the arrow beside the prompt or swipe 
 
 If a label is cut off, tap **Stop**, scroll until you can see the entire label and invoke Assist again. A partially visible duplicate still counts as a second match.
 
-On Android 12 (API 31), an app switch can leave the previous screen's labels visible until you dismiss the guide or its 45 seconds expire. Press **Stop** before switching apps. Playlists signals changes after discovery and rechecks its action before opening a list. Other apps do not provide that check.
+On Android 12L and later the guide checks that the captured app is visible before displaying its labels. On Android 12 (API 31), switching apps can leave a previous mark or labels visible until dismissal or the 45-second timeout. Press **Stop** before switching.
 
 Android may expose app text and layout to the selected assistant. Freedive disables screenshot context and uses a single assist structure in memory. It skips editable, blocked, transformed and known sensitive fields and declines multi-window snapshots. These filters cannot identify all private text. Use the guide on non-sensitive screens. Some apps omit labels. Coordinates can be inaccurate with custom layouts, keyboards or scrolling. The session clears on dismissal, screen lock or after 45 seconds. No screen text becomes an instruction.
 
@@ -233,6 +233,8 @@ The mark stays inside the assistant window. It cannot tap, open or authorize any
 
 ## Verify an action across two apps
 
+On Android 12 (API 31) the guide checks that Playlists still offers the same action for a unique Weekend row before showing the shortcut. Playlists signals changes after discovery and rechecks its action before opening a list.
+
 With Freedive Assist selected, install Playlists and open it. Tap **Ask assistant**. Choose **Find Weekend** or ask “Where is Weekend?” to highlight the row. **Open it** previews the action. Only **Confirm** opens the playlist. Look for **Verified** and tap **Done** to inspect the track list. Return to the library, add a duplicate and repeat. The shortcut disappears and the guide refuses to choose a row.
 
 <p align="center">
@@ -249,7 +251,7 @@ To run just the guide and fixture tests, use the same disposable emulator and ap
 ./gradlew assembleTypedDebugAndroidTest :playlist:assembleDebugAndroidTest
 adb install -r build/outputs/apk/androidTest/typed/debug/*.apk
 adb install -r playlist/build/outputs/apk/androidTest/debug/*.apk
-adb shell am instrument -w dev.freedive.playlist.test/androidx.test.runner.AndroidJUnitRunner
+adb shell am instrument -w -e playlist true dev.freedive.playlist.test/androidx.test.runner.AndroidJUnitRunner
 adb shell am instrument -w -e playlist true -e class dev.freedive.GuideFinderTest,dev.freedive.GuidePagesTest,dev.freedive.GuideMoveTest,dev.freedive.GuideInkTest,dev.freedive.PlaylistGuideTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner
 ```
 

@@ -18,6 +18,7 @@ import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.PowerManager
 import android.os.SystemClock
+import android.service.voice.VisibleActivityInfo
 import android.service.voice.VoiceInteractionService
 import android.service.voice.VoiceInteractionSession
 import android.service.voice.VoiceInteractionSessionService
@@ -113,10 +114,13 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     private var targets = emptyList<Target>()
     private var hint: Target? = null
     private var source: ActivityId? = null
+    private var visibleSource: ActivityId? = null
+    private var awaitingVisibility: List<Target>? = null
     private var stopWatching: (() -> Unit)? = null
     private lateinit var panel: GuidePanel
     private val timeout = Runnable { if (active) closeGuide() }
-    private fun weekend() = targets.singleOrNull { it.label.equals("Weekend", true) }?.playlist
+    private fun weekend(labels: List<Target> = targets) =
+        labels.singleOrNull { it.label.equals("Weekend", true) }?.playlist
 
     private val playlist = PlaylistAction(this, { target ->
         current && panel.layer.isAttachedToWindow && weekend() == target
@@ -221,13 +225,28 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         deadline = SystemClock.elapsedRealtime() + Session.LIFETIME_MS
         active = true
         if (Build.VERSION.SDK_INT >= 32) {
+            var watching = true
             val watcher = object : VisibleActivityCallback {
+                override fun onVisible(activityInfo: VisibleActivityInfo) {
+                    if (!watching || !active) return
+                    val id = activityInfo.activityId
+                    if (source != null && source != id) return closeGuide()
+                    visibleSource = id
+                    val labels = awaitingVisibility ?: return
+                    awaitingVisibility = null
+                    if (!current) return closeGuide()
+                    showTargets(labels)
+                }
+
                 override fun onInvisible(activityId: ActivityId) {
-                    if (active && source == activityId) closeGuide()
+                    if (watching && active && (source == null || source == activityId)) closeGuide()
                 }
             }
             registerVisibleActivityCallback(context.mainExecutor, watcher)
-            stopWatching = { unregisterVisibleActivityCallback(watcher) }
+            stopWatching = {
+                watching = false
+                unregisterVisibleActivityCallback(watcher)
+            }
         }
         panel.status.setText(R.string.guide_intro)
         panel.layer.postDelayed(timeout, Session.LIFETIME_MS)
@@ -237,6 +256,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         if (!active || panel.mode == Mode.DONE) return
         if (!current) return closeGuide()
         if (Build.VERSION.SDK_INT == 31 && stopWatching != null) return closeGuide()
+        if (visibleSource != null && visibleSource != state.activityId) return closeGuide()
         var playlistScreen = false
         val labels = try {
             if (source == null && state.count == 1 && state.isFocused) {
@@ -249,7 +269,11 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         }
         source = state.activityId
         hint = null
-        if (Build.VERSION.SDK_INT == 31 && playlistScreen && labels.isNotEmpty()) {
+        awaitingVisibility = null
+        // Android can deliver the snapshot before the initial visibility callback.
+        if (Build.VERSION.SDK_INT >= 32 && visibleSource == null && labels.isNotEmpty()) {
+            awaitingVisibility = labels
+        } else if (Build.VERSION.SDK_INT == 31 && playlistScreen && labels.isNotEmpty()) {
             watchPlaylist(state.activityId, labels)
         } else showTargets(labels)
     }
@@ -264,11 +288,21 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         }
         panel.layer.postDelayed(expiry, 3000)
         try {
-            requestDirectActions(activity, signal, context.mainExecutor) {
+            requestDirectActions(activity, signal, context.mainExecutor) { actions ->
                 if (signal.isCanceled) return@requestDirectActions
                 panel.layer.removeCallbacks(expiry)
                 stopWatching = null
                 if (!current || source != activity) return@requestDirectActions closeGuide()
+                // Only an executable Weekend row promised an OPEN action at capture.
+                val expected = weekend(labels)
+                if (expected != null) {
+                    val matches = try {
+                        expected.matchingAction(actions) != null
+                    } catch (_: RuntimeException) {
+                        false
+                    }
+                    if (!matches) return@requestDirectActions closeGuide()
+                }
                 showTargets(labels)
             }
         } catch (_: RuntimeException) {
@@ -525,6 +559,8 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         stopWatching?.invoke()
         stopWatching = null
         source = null
+        visibleSource = null
+        awaitingVisibility = null
         targets = emptyList()
         hint = null
         if (::panel.isInitialized) {

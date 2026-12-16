@@ -79,6 +79,29 @@ class GuidePagesTest {
         stop()
     }
 
+    @SdkSuppress(minSdkVersion = 32)
+    @Test fun switchingAfterPointingClearsTheGuide() = switchAfterPointing(stopIfVisible = false)
+
+    @SdkSuppress(maxSdkVersion = 31)
+    @Test fun stopDismissesTheGuideAfterSwitchingOnAndroid12() = switchAfterPointing(stopIfVisible = true)
+
+    private fun switchAfterPointing(stopIfVisible: Boolean) {
+        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        visible(control("Labels"))
+        visible(field).text = "Point to Tile 5"
+        visible(control("Find")).click()
+        visible(By.pkg(assistant).desc("Screen annotation"))
+        device.executeShellCommand("am start -W -a android.settings.SETTINGS")
+        try {
+            if (stopIfVisible) device.findObject(control("Stop"))?.click()
+            assertTrue("Stale guide after switching apps", device.wait(Until.gone(By.pkg(assistant)), 3000))
+            visible(By.pkg("com.android.settings"))
+        } finally {
+            device.findObject(control("Stop"))?.click()
+            if (device.hasObject(By.pkg("com.android.settings"))) device.pressBack()
+        }
+    }
+
     @Test fun pagesReachLastLabelButCanOnlyPointToIt() {
         val camera = visible(By.pkg(fixture).text("Camera")).visibleCenter
         browse()
