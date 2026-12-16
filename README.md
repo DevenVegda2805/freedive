@@ -6,7 +6,7 @@
 
 <p align="center"><strong>Type or speak. Watch the cursor move.</strong></p>
 
-<p align="center">An open-source Android assistant for offline voice and text commands in English and Chinese.</p>
+<p align="center">An open-source Android assistant. Say or type a task, follow the manta and stop at any step.</p>
 
 <p align="center">
   <a href="https://github.com/LarryWg/freedive/actions/workflows/android.yml"><img height="18" src="https://github.com/LarryWg/freedive/actions/workflows/android.yml/badge.svg?branch=main" alt="Android CI on main"></a>
@@ -16,13 +16,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/LarryWg/freedive/releases/latest/download/Freedive-Assist.apk"><strong>Download Assist · Android 12+</strong></a> ·
-  <a href="https://github.com/LarryWg/freedive/releases/latest/download/Freedive.apk"><strong>Download Typed · Android 8+</strong></a>
+  <a href="https://github.com/LarryWg/freedive/releases/download/v0.2.0/Freedive-Control.apk"><strong>Download Control · Android 12+</strong></a> ·
+  <a href="https://github.com/LarryWg/freedive/releases/tag/v0.2.0">Other APKs and checksums</a>
 </p>
 
-<p align="center">
-  Signed release · v0.1.0 · <a href="#try-the-development-build">Try new features from source</a>
-</p>
+<p align="center"><strong>v0.2.0 prerelease · Emulator testing only</strong></p>
 
 <p align="center">
   <a href="#quick-start"><strong>Install</strong></a> ·
@@ -45,7 +43,7 @@ Drag the manta anywhere on your screen. Tap it to type, or tap the microphone to
 
 <p align="center"><strong>On your home screen · Listening · Answering without leaving the app</strong></p>
 
-These screens show the Android 12+ development builds. [Build Freedive Control](docs/control-commands.md) for the floating manta and screen actions. [Freedive Assist](docs/ANDROID.md#optional-assistant) can answer questions over your current app.
+These demos use Android 12+ emulators. [Set up Freedive Control](docs/control-commands.md) for the floating manta and screen actions. [Freedive Assist](docs/ANDROID.md#optional-assistant) can answer questions over your current app.
 
 ### From typing to listening
 
@@ -68,32 +66,42 @@ The typed commands run in the Playlists sample app on an Android 12 emulator. Th
 
 ## Quick start
 
-Ask where to find a setting, preview an action, or start a timer. Freedive runs on your phone without an account or a model download.
+**v0.2.0 is a prerelease tested only on Android emulators.** Physical phones, manufacturer-specific settings and real microphone input still need testing. [Download the latest stable release (v0.1.0)](https://github.com/LarryWg/freedive/releases/tag/v0.1.0) if you prefer the earlier feature set.
 
-Choose **one** APK on your phone.
+Choose an assistant from the [signed v0.2.0 downloads](https://github.com/LarryWg/freedive/releases/tag/v0.2.0). Add Playlists for a practice screen.
 
-- [Freedive Assist](https://github.com/LarryWg/freedive/releases/latest/download/Freedive-Assist.apk) for **Android 12+** includes typing, optional voice input and screen guidance.
-- [Freedive](https://github.com/LarryWg/freedive/releases/latest/download/Freedive.apk) for **Android 8+** is the typed version. It requests no permissions.
+| APK | Android | What to try |
+| --- | --- | --- |
+| [Control](https://github.com/LarryWg/freedive/releases/download/v0.2.0/Freedive-Control.apk) | 12+ | Use the floating manta to inspect a screen, tap, scroll and type. Enable Accessibility only if you want screen control. Includes Assist and an optional model client. |
+| [Assist](https://github.com/LarryWg/freedive/releases/download/v0.2.0/Freedive-Assist.apk) | 12+ | Ask by voice or text. Invoke the digital assistant for one-screen guidance. |
+| [Typed](https://github.com/LarryWg/freedive/releases/download/v0.2.0/Freedive.apk) | 8+ | Type commands without granting any permissions. |
+| [Playlists](https://github.com/LarryWg/freedive/releases/download/v0.2.0/Playlists.apk) | 12+ | Search an invented song library. This separate demo requires no account. |
 
-Open the downloaded APK and tap **Install**. If Android asks, temporarily allow installs from your browser or file manager, then turn that permission off after installation. [Release notes and checksums](https://github.com/LarryWg/freedive/releases/latest) · [Build from source](docs/ANDROID.md#build-or-install)
+Open the APK and tap **Install**. If prompted, temporarily allow your browser or file manager to install apps, then turn that access off. [Check a download](docs/ANDROID.md#build-or-install) · [SHA256SUMS](https://github.com/LarryWg/freedive/releases/download/v0.2.0/SHA256SUMS)
 
-### Try your first command
+### Try a task in Control
+
+1. Open **Screen controls and custom model**. Read what Android Accessibility allows. To try it, enable Freedive Control in Accessibility settings, return and choose **Show the manta**.
+2. Open Playlists and tap the manta. Type `Search this app for “Sea Glass”` and tap the arrow. Check the proposed entry in the Song field. Approve it once, or tap **Stop** to cancel.
+3. After Find runs, ask `Read the row for “Sea Glass”`. Look for the title and duration `4:08`.
+
+[More screen commands](docs/control-commands.md) · [Supported languages](docs/languages.md) · [Custom models and cost](docs/custom-models.md)
+
+### Try a command in Typed or Assist
 
 1. Tap **Where is Tide?** to highlight Tide in the practice list.
 2. Tap **Open it**, check the preview, then tap **Confirm**. You should see *High water at noon*.
 3. Try **Open Reef** and tap **Change list** before confirming. The old approval is cancelled. Ask for Tide again and Freedive refuses to guess between the two Tide cards. Tap **Change list** again to restore a single Tide.
 
-Explore the [command catalog and timer](https://github.com/LarryWg/freedive/blob/v0.1.0/docs/ANDROID.md#quick-tools), [launcher shortcuts](https://github.com/LarryWg/freedive/blob/v0.1.0/docs/ANDROID.md#launch-shortcuts), or [offline suggestions](https://github.com/LarryWg/freedive/blob/v0.1.0/docs/ANDROID.md#offline-suggestions).
+Explore the [command catalog and timer](docs/ANDROID.md#quick-tools), [launcher shortcuts](docs/ANDROID.md#launch-shortcuts), or [offline suggestions](docs/ANDROID.md#offline-suggestions).
 
 ### Freedive Assist · Android 12+
 
-Voice and screen guidance are optional. For screen guidance, tap **Choose digital assistant** in Freedive Assist and follow the [v0.1.0 setup guide](https://github.com/LarryWg/freedive/blob/v0.1.0/docs/ANDROID.md#optional-assistant). Open Android Settings. When **Display** is visible, invoke the assistant, type `Where is Display?` and tap **Find**.
+Voice and screen guidance are optional. For screen guidance, tap **Choose digital assistant** in Freedive Assist and follow the [setup guide](docs/ANDROID.md#optional-assistant). Open Android Settings. When **Display** is visible, invoke the assistant, type `Where is Display?` and tap **Find**.
 
-For a verified action across two apps, install the optional [Playlists demo](https://github.com/LarryWg/freedive/releases/latest/download/Playlists.apk). Tap **Ask assistant**, enter `Where is Weekend?` and tap **Find**. Choose **Open it** and **Confirm**. Freedive checks that the right playlist opened.
+For a verified action across two apps, install the optional [Playlists demo](https://github.com/LarryWg/freedive/releases/download/v0.2.0/Playlists.apk). Tap **Ask assistant**, enter `Where is Weekend?` and tap **Find**. Choose **Open it** and **Confirm**. Freedive checks that the right playlist opened.
 
-### Try the development build
-
-These features are in [source](docs/ANDROID.md#build-from-source) and are newer than the signed v0.1.0 downloads.
+### More to try
 
 - Tap **Circle Tide** in the practice list. Follow the button through all six marks and tap **Stop** to clear them. No assistant setup needed.
 - Type `18 × 4` or `5 miles to km` on the home screen. The answer appears as you type.
@@ -108,9 +116,10 @@ These features are in [source](docs/ANDROID.md#build-from-source) and are newer 
 
 ## What stays in your control
 
-- **Screen access.** When you invoke Assist, Android can share labels and layout. Assist keeps one snapshot in memory and requests no screenshots. Only the separate Control build can tap or scroll other apps.
-- **Local commands.** The [parser](src/main/kotlin/dev/freedive/Commands.kt) and [destination suggestions](benchmarks/README.md) run on your device. Typed, Assist and Playlists use neither Internet access nor an accessibility service. Control uses Android Accessibility for screen actions and requests Internet access for optional model calls.
-- **Approval.** `打开相机` previews a request to open the camera. Only **Confirm** hands it to Android. Editing, leaving the app, or tapping **Stop** cancels a pending preview.
+- **Direct requests.** Control can immediately open apps and settings pages, start new timers and navigate familiar controls. Turn off direct requests in the app and **Quick navigation** in the manta to review those actions. Typed and Assist start with previews. Shared data, replacements and model suggestions need review. A changed target or a lost window stops a pending action.
+- **Screen access.** Only Control offers the optional Android Accessibility service. It reads available Android labels and control states while in use. Some screens are protected or have no usable labels. Freedive takes no screenshots. Assist can guide you from a snapshot Android shares when you invoke it.
+- **Cost and privacy.** Local commands have **$0 model fees**. Typed, Assist and Playlists have no Internet permission. In Control, **Ask model** sends the goal and any labels you explicitly include to your chosen server. It can charge per token. [Check prices and see the tested llama.cpp and SGLang configurations](docs/custom-models.md).
+- **Languages.** The interface is in English or Simplified Chinese. Fixed [command forms](docs/languages.md) cover 32 languages. Save your own exact wording for a destination in [My phrases](docs/languages.md#teach-a-phrase). Voice input needs a compatible installed on-device speech pack. Broader phrasing depends on the model and may fail.
 
 ## Contribute
 

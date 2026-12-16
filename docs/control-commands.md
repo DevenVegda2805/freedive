@@ -1,6 +1,6 @@
 # Screen commands in Freedive Control
 
-Build the Android 12+ APK with `./gradlew assembleControlDebug`. To try the sample search, also build `./gradlew :playlist:assembleDebug`.
+Install **Control** and the optional **Playlists** demo from the [v0.2.0 GitHub prerelease](https://github.com/LarryWg/freedive/releases/tag/v0.2.0). These builds were tested only on emulators. Both need Android 12 or newer. For a debug build use `./gradlew assembleControlDebug :playlist:assembleDebug`.
 
 In the Control build, open **Screen controls and custom model** and review the Android Accessibility disclosure. If you enable Freedive Control, return and tap **Show the manta**. Drag the circle to any free spot on Home or over an app. Only the circle receives touches while idle.
 
@@ -20,15 +20,33 @@ In the [Android 12 typing demo](media/manta-scroll.mp4?raw=true), the user drags
 
 [Watch the Home screen](media/manta-voice.mp4?raw=true) or [follow the pointer to Search](media/floating-manta.mp4?raw=true). These Android 15 emulator recordings use simulated speech callbacks. The [voice tests](../src/androidTestControl/kotlin/dev/freedive/ControlVoiceTest.kt) also check cancellation, late results and changing apps. A phone with a local speech pack is needed to check actual audio capture.
 
-Use the exact label shown by the app. The built-in parser works offline and has no model fee.
+## What runs immediately
+
+**Quick navigation** starts on in the manta. Direct local requests can open supported Android destinations, move to Home or Recents, scroll, use simple navigation buttons such as Search, and fill an eligible empty Search field. To review those actions, hold the microphone or submit arrow and turn off **Quick navigation**. The main app has a separate switch for direct requests.
+
+Other taps, Back, long presses, drags, numbered or coordinate taps, unfamiliar fields and all [model proposals](custom-models.md) require review. Each approval covers one action on the rechecked target. A changed window, expired review, ambiguous match or failed verification stops the plan. Use the red Stop badge while it runs. Stopping does not undo a completed action.
+
+Complete payments, deletions, permission prompts and other sensitive actions yourself. The protection checks cannot recognize every app, label or language. Use test data first. Hide the manta from its options or disable Freedive Control in Android Accessibility settings to disconnect the service.
+
+## Try a screen command
+
+Use the exact label shown by the app. The built-in parser works offline and has no model fee. Inspection reads visible Android accessibility text and controls in one foreground window. It cannot see pixels, hidden content, password fields, every custom view or every app.
 
 | Request | What it asks for |
 | --- | --- |
 | `Point to Search` | Highlight the matching label. |
+| `Inspect screen` | Show numbered labels and their roles. |
+| `Point to #3` or `Tap number 3` | Use a number from that inspection. Check the label. Inspect again after a change. |
 | `Tap Search` | Click a named control. |
 | `Long press Weekend` | Use the control's long-click action. |
 | `Tap at 245, 380` | Find a unique labeled control at the given screen coordinates in pixels. |
 | `Type "Weekend" into "Song"` | Put the literal text in an empty named editor. |
+| `Type “Sea Glass”` or `Type here Sea Glass` | Review the only editor on the screen. It must have a name and be empty. |
+| `Drag “Blue Reef” to “Weekend”` | Review a native drag between two distinct named targets on Android 12L (API 32) or later. The app must expose [drag actions](https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo.AccessibilityAction#ACTION_DRAG_START). |
+| `Search this app for “Sea Glass”` | Locate Search, find one empty editor and use Find or Search. Try it in Playlists. |
+| `Read the row for “Sea Glass”` | Show related visible text on the same row, such as `02 · Sea Glass · 4:08`. |
+| `Scroll down until “Blue Reef”` | Stop at one matching label or after at most six scrolls. |
+| `Wait for “4:08”` | Look for a unique visible result for up to five seconds. |
 | `Scroll down` | Scroll an available region. Also try `Scroll up`, `Scroll left` and `Scroll right`. |
 | `Go back`, `Home`, `Recents` | Ask Android to navigate. |
 | `Open Wi-Fi settings` | Open a built-in destination. This leaves the setting unchanged. |
@@ -44,11 +62,13 @@ Tap "Search" then type "Sea Glass" into "Song" then tap "Find"
 
 [Watch the nine-second search on Android 15](media/manta-plan.mp4?raw=true). The test enters the command and confirms the text entry. Freedive opens Search, fills in Song and taps Find. The matching track runs 4:08.
 
-The parser reads the whole request before returning any steps. If a step is unsupported, the whole request is rejected. Run inspection, pointing, navigation, opening a destination and stopping separately. A valid sequence still depends on the available controls, reviews and result checks at each step.
+Try adding `then wait for “4:08”` to the three-step example. Waiting must be the final step. The whole request has a 45-second lifetime. A tap can change a screen without completing the intended task. Look for the expected result, especially if Android hands control to another app.
+
+The parser checks the whole request before it starts. Use inspection, pointing, numbered actions, reading a row, single-field typing, dragging, searching, scrolling until a label, global navigation and opening a destination as separate requests. Text entered earlier in a sequence must still match before the next action.
 
 ## Other languages
 
-These examples use fixed phrases. The text and label inside quotes can use a different script from the command.
+The [screen language guide](control-languages.md) has examples in 32 languages. These use fixed phrases. The text and label inside quotes can use a different script from the command. For a custom way to open a destination, try [My phrases](languages.md#teach-a-phrase).
 
 | Language | Example |
 | --- | --- |

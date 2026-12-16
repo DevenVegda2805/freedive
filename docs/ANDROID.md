@@ -1,21 +1,23 @@
 # Freedive on Android
 
-This guide covers the current source build. The signed v0.1.0 release predates the widget, installed app picker, selection menu and inline answers. See the [release notes](https://github.com/LarryWg/freedive/releases/tag/v0.1.0) for that version.
-
-Freedive understands English and Chinese commands. It can guide you to a label, open a demo item or cooperating playlist, answer a question offline, or ask Android to open an app or Settings page. The separate Control development build adds a floating prompt for screen commands.
+**The [v0.2.0 GitHub prerelease](https://github.com/LarryWg/freedive/releases/tag/v0.2.0) has emulator testing only.** We have not verified physical phones or real microphone input. The [previous release](https://github.com/LarryWg/freedive/releases/tag/v0.1.0) has no Control APK.
 
 | APK | Device | Capabilities |
 | --- | --- | --- |
-| typed | Android 8+ | No requested permissions. Local list guidance, follow-ups and confirmed Android handoffs. |
-| assistant | Android 12+ | Adds optional microphone access and a user-selected digital assistant for one-screen guidance. Separate application ID ending in .assistant. |
-| playlist | Android 12+ | Playlists offers one local, verifiable action on an invented library. |
-| [control](control-commands.md) | Android 12+ | Adds a draggable manta, optional on-device voice and accessibility actions in eligible apps. Separate application ID ending in .control. |
+| `Freedive.apk` | Android 8+ | Type commands, get guidance and local answers, start timers or open Android destinations. No requested permissions. |
+| `Freedive-Assist.apk` | Android 12+ | Adds an optional microphone and digital assistant for one-screen guidance. |
+| `Freedive-Control.apk` | Android 12+ | Includes Assist. Adds [screen commands](control-commands.md) through an optional Accessibility service and [custom models](custom-models.md) through an optional network client. |
+| `Playlists.apk` | Android 12+ | Practice a search or a verified handoff with a local, invented song library. No requested permissions. |
 
-Only Control requests Internet access for an optional custom model and offers an accessibility service. Voice stays on the device. Android and destination apps control their own network access.
+The apps have separate package IDs. Only Control requests Internet access. Android and other apps handle their own network use. The interface supports English and Simplified Chinese. See [language examples](languages.md) for fixed commands in 32 languages.
 
 ## Build or install
 
-For a phone, download a signed APK from [GitHub Releases](https://github.com/LarryWg/freedive/releases/latest). Choose Freedive Assist for Android 12+ or Freedive for typing on Android 8+. If a debug build with the same package name is installed, switching signatures requires uninstalling that build and losing its local data.
+Download the APKs and `SHA256SUMS` from the [v0.2.0 release page](https://github.com/LarryWg/freedive/releases/tag/v0.2.0). To check one file on a computer, run `shasum -a 256 Freedive-Control.apk` and compare the complete hash with the same filename in `SHA256SUMS`. With all four files present, use `shasum -a 256 -c SHA256SUMS`.
+
+Open the APK in Android's file manager and review the installation prompt. Temporarily allow the installer if necessary, then turn that permission off. A signed release can update the same signed app from v0.1.0. A debug build uses a different signing key. Uninstalling it erases that app's data.
+
+For Control, you can test built-in commands and configure a model without granting Accessibility access. [Read the disclosure and try the floating manta](control-commands.md) before using it with personal apps. Some phones restrict Accessibility for sideloaded applications. Read [Android's restricted settings guidance](https://support.google.com/android/answer/12623953?hl=en) before deciding whether to allow access.
 
 ### Build from source
 
@@ -35,24 +37,26 @@ GitHub Actions also packages the debug builds in the **freedive-debug** artifact
 
 ### Publish an update
 
-1. Increase `freediveVersionCode` and set `freediveVersionName` in [gradle.properties](../gradle.properties). The three apps share these values. Debug builds append `-dev`.
-2. From a clean checkout, run the checks below. The APKs under `build/outputs/apk/{typed,assistant}/release/` and `playlist/build/outputs/apk/release/` are unsigned.
+1. Increase `freediveVersionCode` and set `freediveVersionName` in [gradle.properties](../gradle.properties). All four apps share these values. Debug builds append `-dev`.
+2. From a clean checkout, run the checks below. The APKs under `build/outputs/apk/{typed,assistant,control}/release/` and `playlist/build/outputs/apk/release/` are unsigned.
 3. Sign with the original release key using Android Build Tools `apksigner sign`. Keep the key and its password outside the repository. Use `apksigner verify --print-certs` to compare the certificate with the previous release.
-4. Check permissions with `aapt dump permissions` and test installation over the previous release on a disposable emulator. Run `python3 smoke.py` with the signed typed app installed.
-5. Keep the asset names below so the README links work. Run the checksum command in the folder with the signed APKs. Attach those three APKs and `SHA256SUMS` to the matching GitHub release tag.
+4. Check permissions with `aapt dump permissions` and test installation over the previous release on a disposable emulator. Run `python3 smoke.py` with the signed Typed app installed. Select Assist as the default assistant before running the same command with the option `--check-assistant`. Test Control against a synthetic app and check the refusal paths. Document device coverage in the release notes.
+5. Keep the asset names below so the README links work. Run the checksum command in the folder with the signed APKs. Attach all four signed APKs and `SHA256SUMS` to the matching GitHub release tag.
 
 ```sh
 python3 -m unittest discover -q
-./gradlew testTypedReleaseUnitTest testAssistantReleaseUnitTest :playlist:testReleaseUnitTest assembleRelease :playlist:assembleRelease lintTypedRelease lintAssistantRelease :playlist:lintRelease
+./gradlew testTypedReleaseUnitTest testAssistantReleaseUnitTest testControlReleaseUnitTest :playlist:testReleaseUnitTest assembleRelease :playlist:assembleRelease lintTypedRelease lintAssistantRelease lintControlRelease :playlist:lintRelease
 ```
 
 ```sh
-shasum -a 256 Freedive-Assist.apk Freedive.apk Playlists.apk > SHA256SUMS
+shasum -a 256 Freedive.apk Freedive-Assist.apk Freedive-Control.apk Playlists.apk > SHA256SUMS
 ```
 
 ## Try a command
 
-In either development APK, tap **Circle Tide** in the practice list. The button changes to the next example. Tap through all six, or type **Point to Reef**, **给潮汐画下划线** or **Draw a wave** and press Enter. You can also search for **ink** in Browse commands. This only draws on the practice cards. It works without changing the default assistant. [Watch the practice demo](media/practice.mp4?raw=true).
+These examples use Typed or Assist in the default preview mode. Control starts with **Run direct requests for apps, pages and new timers** enabled. When enabled, an exact request submitted with **Run**, the keyboard or a final voice result can launch a destination or start a new timer immediately. Turn it off to preview first. Follow-ups, data sent to another app and replacing a running timer still need review. The floating manta has a separate **Quick navigation** setting.
+
+Tap **Circle Tide** in the practice list. The button changes to the next example. Tap through all six, or type **Point to Reef**, **给潮汐画下划线** or **Draw a wave** and press Enter. You can also search for **ink** in Browse commands. This only draws on the practice cards. It works without changing the default assistant. [Watch the practice demo](media/practice.mp4?raw=true).
 
 Tap **Stop**, edit the command, scroll or change the list to clear the mark. With duplicate Tide cards, **Circle Tide** must refuse to choose. Drawing never activates **Confirm** or creates a target for **Open it**.
 
@@ -69,23 +73,39 @@ Run `python3 smoke.py` on a disposable English emulator with the typed APK insta
 
 ### Full emulator suite
 
-Use a disposable English API 35 emulator with screen context enabled. After installing all three apps, select Freedive Assist in Android settings before running the tests. CI makes that selection only on its temporary emulator. The runner discovers functional tests in each APK. Timing experiments run separately.
+Use a disposable English API 35 emulator with screen context enabled. After installing all four debug apps, select Freedive Assist in Android settings before running the tests. CI makes that selection only on its temporary emulator. The runner discovers functional tests in each APK. Timing experiments run separately.
 
 The Assist suite includes a [speech interruption test](../src/androidTestAssistant/kotlin/dev/freedive/VoiceStopTest.kt). It feeds synthetic partial and final transcripts into the home screen, presses Stop and delivers a late result. It also checks typing, a second utterance, timeout, going Home and a Mandarin follow-up. It uses no microphone or audio. Test recognition and language packs separately on a phone.
 
 ```sh
-./gradlew installTypedDebug installAssistantDebug :playlist:installDebug
-./gradlew assembleTypedDebugAndroidTest assembleAssistantDebugAndroidTest :playlist:assembleDebugAndroidTest
+./gradlew installTypedDebug installAssistantDebug installControlDebug :playlist:installDebug
+./gradlew assembleTypedDebugAndroidTest assembleAssistantDebugAndroidTest assembleControlDebugAndroidTest :playlist:assembleDebugAndroidTest
 adb install -r build/outputs/apk/androidTest/typed/debug/*.apk
 adb install -r build/outputs/apk/androidTest/assistant/debug/*.apk
+adb install -r build/outputs/apk/androidTest/control/debug/*.apk
 adb install -r playlist/build/outputs/apk/androidTest/debug/*.apk
 # Select Freedive Assist in Android settings now.
-adb shell am instrument -w -e playlist true -e notClass dev.freedive.InteractionTimingTest,dev.freedive.SuggestionTimingTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner
+adb shell am instrument -w -e playlist true -e notClass dev.freedive.InteractionTimingTest,dev.freedive.SuggestionTimingTest,dev.freedive.ControlDemoTest,dev.freedive.ControlModelDemoTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner
 adb shell am instrument -w -e notClass dev.freedive.InteractionTimingTest dev.freedive.assistant.test/androidx.test.runner.AndroidJUnitRunner
 adb shell am instrument -w -e playlist true dev.freedive.playlist.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-Restore the previous assistant when finished.
+Next run the Control tests. Use an isolated test emulator with no other Accessibility services enabled. The cross-app tests operate on synthetic screens. The last test needs the microphone permission to exercise the voice UI and substitutes synthetic recognition events. It does not test audio capture.
+
+```sh
+adb shell am instrument -w -e notClass dev.freedive.InteractionTimingTest,dev.freedive.PlannerEvaluationTest,dev.freedive.ControlVoiceTest dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Launch **Freedive Control** and enable its service in Android Accessibility settings on the test emulator. Enable the software keyboard even when a hardware keyboard is present. Keep Playlists installed.
+
+```sh
+adb shell am instrument -w -e control true -e class dev.freedive.ControlDemoTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner
+adb shell pm grant dev.freedive.control android.permission.RECORD_AUDIO
+adb shell am instrument -w -e controlVoice true -e class dev.freedive.ControlVoiceTest dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner
+adb shell pm revoke dev.freedive.control android.permission.RECORD_AUDIO
+```
+
+Check each test summary for failures. Disable the test service and restore the previous assistant when finished. The [CI workflow](../.github/workflows/android.yml) runs Control on API 31 and 35. The [optional planner tests](../benchmarks/CONTROL.md) need a separately started model server.
 
 CI also runs the typed app on Android 8, its oldest supported version. This catches differences in keyboard focus, scrolling and error messages. To repeat that check on a disposable English API 26 emulator, install only the typed app and its tests.
 
@@ -117,7 +137,7 @@ Editing, opening notifications or pressing Stop revokes approval. Freedive check
 
 ## Quick tools
 
-Choose **Browse commands** to search in either language. A result fills in an editable example. The list includes 22 Android destinations. Files needs Android 10 or later. Availability varies by phone. The app checks approvals again at confirmation and discards them after 45 seconds.
+Choose **Browse commands** to search supported destinations in [32 languages](languages.md). To teach a custom destination request, select [My phrases](languages.md#teach-a-phrase). A result fills in an editable example. The list includes 22 Android destinations. Files needs Android 10 or later. Availability varies by phone. The app checks approvals again at confirmation and discards them after 45 seconds.
 
 | Goal | English | 中文 | What happens |
 | --- | --- | --- | --- |
@@ -211,9 +231,9 @@ If the phone has no on-device recognizer or needs microphone permission, tapping
 
 You can leave Android’s screen context off. Invoke Assist, type **18 times 4** or **5英里转公里** and tap the submit arrow. The answer appears above the app. Labels, marks, timers and app previews stay unavailable in this panel. Tap outside the prompt to return. The Freedive home screen still supports typed commands.
 
-On Android 13 or later, choose English or Simplified Chinese separately for Freedive, Freedive Assist and Playlists in Android’s app language settings. The sample playlist keeps the name Weekend in both languages. On older versions use the device language. The command parser always accepts both languages.
+On Android 13 or later, choose English or Simplified Chinese separately for Freedive, Freedive Assist, Freedive Control and Playlists in Android’s app language settings. The sample playlist keeps the name Weekend in both languages. On older versions use the device language. See [language examples](languages.md) for the supported offline commands.
 
-1. Launch the assistant build. The speech selector offers the device default, US English and Mandarin for the current process. It also reports whether Android provides an on-device engine. Language packs can still be missing. With an engine available, tap **Speak** to request microphone access. After allowing access, tap again and say “Open camera”. If Android stops offering the prompt, long-press the Freedive Assist icon and choose **App info › Permissions › Microphone** to review access. Typing still works with the microphone off. Only a final transcript can produce a preview. Stop cancels listening. Recognition times out after 12 seconds. If your device has no on-device speech engine or language pack, type instead.
+1. Launch the assistant build. In the speech selector, choose a shortcut, search the language list or enter a language tag such as `es-MX`. This choice lasts for the current process. The list of locales does not guarantee an installed speech pack. It also reports whether Android provides an on-device engine. Language packs can still be missing. With an engine available, tap **Speak** to request microphone access. After allowing access, tap again and say “Open camera”. If Android stops offering the prompt, long-press the Freedive Assist icon and choose **App info › Permissions › Microphone** to review access. Typing still works with the microphone off. Only a final transcript can produce a preview. Stop cancels listening. Recognition times out after 12 seconds. If your device has no on-device speech engine or language pack, type instead.
 2. Tap **Choose digital assistant** to open Android settings. Note the current default before selecting Freedive Assist and accepting Android’s prompt. Use the system assistant gesture on a non-sensitive screen with a distinct label, for example Settings. Enable screen context in Android if required.
 3. Type or speak “Where is Display?” using a visible label. An exact, unique match gets a temporary outline while you type or speak. Tap the submit arrow to send a typed question. Speech submits only the final transcript. Editing cancels speech and any pending approval. Tap outside the prompt or use **Stop** in the guide tools to close it. Invoke again after a screen change.
    For a single Settings row such as **Network & internet** or **Sound & vibration**, keep its exact punctuation. Try **Find Network & internet**. A request for two separate controls such as **Find Maps & Camera** gets no highlight.

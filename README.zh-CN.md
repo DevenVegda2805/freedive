@@ -6,7 +6,7 @@
 
 <p align="center"><strong>打字或说出指令，看光标移向目标。</strong></p>
 
-<p align="center">开源 Android 助手，支持中英文语音和文字指令，可离线使用。</p>
+<p align="center">开源 Android 助手。说出或输入任务，跟着蝠鲼查看进度，随时可以停下。</p>
 
 <p align="center">
   <a href="https://github.com/LarryWg/freedive/actions/workflows/android.yml"><img height="18" src="https://github.com/LarryWg/freedive/actions/workflows/android.yml/badge.svg?branch=main" alt="main 分支的 Android 持续集成状态"></a>
@@ -16,13 +16,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/LarryWg/freedive/releases/latest/download/Freedive-Assist.apk"><strong>下载助手版 · Android 12+</strong></a> ·
-  <a href="https://github.com/LarryWg/freedive/releases/latest/download/Freedive.apk"><strong>下载文字版 · Android 8+</strong></a>
+  <a href="https://github.com/LarryWg/freedive/releases/download/v0.2.0/Freedive-Control.apk"><strong>下载控制版 · Android 12+</strong></a> ·
+  <a href="https://github.com/LarryWg/freedive/releases/tag/v0.2.0">其他安装包和校验值</a>
 </p>
 
-<p align="center">
-  签名正式版 · v0.1.0 · <a href="#试试开发版">从源码构建，体验新功能</a>
-</p>
+<p align="center"><strong>v0.2.0 预发布版 · 仅在模拟器上测试</strong></p>
 
 <p align="center">
   <a href="#快速上手"><strong>安装</strong></a> ·
@@ -45,7 +43,7 @@
 
 <p align="center"><strong>主屏幕待命 · 聆听指令 · 在当前应用上方回答问题</strong></p>
 
-以上画面来自 Android 12 及以上版本的开发版。[构建 Freedive Control](docs/control-commands.md) 即可使用悬浮蝠鲼和屏幕操作。[Freedive 助手](docs/ANDROID.md#optional-assistant) 可以在当前应用上方回答问题。
+以上演示使用 Android 12 及以上版本的模拟器。[设置 Freedive Control](docs/control-commands.md) 即可使用悬浮蝠鲼和屏幕操作。[Freedive 助手](docs/ANDROID.md#optional-assistant) 可以在当前应用上方回答问题。
 
 ### 从打字切换到语音
 
@@ -68,31 +66,44 @@
 
 ## 快速上手
 
-Freedive 在手机上运行，无需注册账号或下载模型。你可以问某个设置在哪里，也可以输入 `倒计时 5 分钟`，预览并确认后开始计时。离开应用时，倒计时会停止。
+**v0.2.0 是预发布版，仅在 Android 模拟器上测试过。** 真机兼容性、各厂商的系统设置和实际麦克风录音仍待验证。也可以下载[上一个正式版 v0.1.0](https://github.com/LarryWg/freedive/releases/tag/v0.1.0)。
 
-用手机选择一个版本下载。Android 12 及以上版本推荐[助手版](https://github.com/LarryWg/freedive/releases/latest/download/Freedive-Assist.apk)，支持文字输入，也可使用语音和屏幕指引。Android 8 及以上版本可以安装[文字版](https://github.com/LarryWg/freedive/releases/latest/download/Freedive.apk)，无需任何权限。
+在 [v0.2.0 签名安装包](https://github.com/LarryWg/freedive/releases/tag/v0.2.0)中选择一个助手版本。想试试跨应用操作，还可以安装「歌单」。
 
-打开下载的 APK。如果系统提示，请临时允许浏览器或文件管理器安装应用，点按**安装**，完成后关闭该权限。[发布说明与校验值](https://github.com/LarryWg/freedive/releases/latest) · [从源码构建](docs/ANDROID.md#build-or-install)
+| 安装包 | Android 版本 | 功能 |
+| --- | --- | --- |
+| [控制版](https://github.com/LarryWg/freedive/releases/download/v0.2.0/Freedive-Control.apk) | 12 及以上 | 包含助手版功能，可选用自定义模型。启用无障碍服务后，可以用悬浮蝠鲼查看屏幕标签、点击、滚动和输入文字。 |
+| [助手版](https://github.com/LarryWg/freedive/releases/download/v0.2.0/Freedive-Assist.apk) | 12 及以上 | 支持语音或文字指令。唤起数字助理后，可在当前屏幕上进行指引。 |
+| [文字版](https://github.com/LarryWg/freedive/releases/download/v0.2.0/Freedive.apk) | 8 及以上 | 输入文字指令，无需授予任何权限。 |
+| [歌单](https://github.com/LarryWg/freedive/releases/download/v0.2.0/Playlists.apk) | 12 及以上 | 在虚构的曲库里搜索歌曲，无需账号。 |
 
-### 试试第一条指令
+打开下载的 APK，点按**安装**。如果系统提示，请临时允许浏览器或文件管理器安装应用，完成后关闭该权限。[校验方法](docs/ANDROID.md#build-or-install) · [SHA256SUMS](https://github.com/LarryWg/freedive/releases/download/v0.2.0/SHA256SUMS)
+
+### 用控制版试试跨应用操作
+
+1. 打开**屏幕控制和自定义模型**，阅读无障碍服务说明。如需试用，请在系统的无障碍设置中启用「Freedive 控制」，返回后点按**显示蝠鲼**。
+2. 打开「歌单」，点按悬浮蝠鲼。输入 `在此应用中搜索“Sea Glass”`，再点按箭头。核对即将填入歌曲栏的内容。确认一次即可继续，也可以点按**停止**取消。
+3. 查找完成后，输入 `读取“Sea Glass”所在行`，核对歌名和时长 `4:08`。
+
+[更多屏幕指令](docs/control-commands.md) · [支持的语言](docs/languages.md) · [自定义模型与费用](docs/custom-models.md)
+
+### 在文字版或助手版试试第一条指令
 
 1. 点按 **Tide 在哪？**，练习列表中的 Tide 卡片会高亮显示。
 2. 点按 **打开它**，查看预览，再点按 **确认**。你会看到“Tide · 正午涨潮”。
 3. 点按 **打开 Reef**，在确认前点按 **更改列表**。刚才的预览立即失效。此时列表中有两张 Tide 卡片，再问一次 `Tide 在哪？`，Freedive 会提示有多个匹配项。再点一次 **更改列表**，恢复为一张 Tide 卡片。
 
-还可以试试[指令目录和计时器](https://github.com/LarryWg/freedive/blob/v0.1.0/docs/ANDROID.md#quick-tools)、[桌面快捷方式](https://github.com/LarryWg/freedive/blob/v0.1.0/docs/ANDROID.md#launch-shortcuts)和[离线指令建议](https://github.com/LarryWg/freedive/blob/v0.1.0/docs/ANDROID.md#offline-suggestions)。
+还可以试试[指令目录和计时器](docs/ANDROID.md#quick-tools)、[桌面快捷方式](docs/ANDROID.md#launch-shortcuts)和[离线指令建议](docs/ANDROID.md#offline-suggestions)。
 
 ### Freedive 助手 · Android 12+
 
-语音识别和屏幕指引都可选。要使用屏幕指引，请在 **Freedive 助手** 中点按 **选择数字助理**，按照 [v0.1.0 设置指南](https://github.com/LarryWg/freedive/blob/v0.1.0/docs/ANDROID.md#optional-assistant) 将其设为默认数字助理。使用语音需要设备支持本机识别，并安装相应的语言包。
+语音识别和屏幕指引都可选。要使用屏幕指引，请在 **Freedive 助手** 中点按 **选择数字助理**，按照 [设置指南](docs/ANDROID.md#optional-assistant) 将其设为默认数字助理。使用语音需要设备支持本机识别，并安装相应的语言包。
 
 设置好默认数字助理后，打开 Android 设置。看到“显示”时，唤起助理，输入 `显示在哪里？`，点按 **查找**。提问时请使用屏幕上的原文。如果屏幕上写的是 Display，就问 `Where is Display?`。
 
-要验证跨应用操作，请另外安装[歌单应用 Playlists](https://github.com/LarryWg/freedive/releases/latest/download/Playlists.apk)。打开 **歌单**，点按 **唤起助理**，输入 `Weekend 在哪里？`，点按 **查找**。找到 Weekend 后，依次点按 **打开它** 和 **确认**。Freedive 会核对打开的歌单是否为 Weekend。
+要验证跨应用操作，请另外安装[歌单应用 Playlists](https://github.com/LarryWg/freedive/releases/download/v0.2.0/Playlists.apk)。打开 **歌单**，点按 **唤起助理**，输入 `Weekend 在哪里？`，点按 **查找**。找到 Weekend 后，依次点按 **打开它** 和 **确认**。Freedive 会核对打开的歌单是否为 Weekend。
 
-### 试试开发版
-
-以下功能可通过[源码构建](docs/ANDROID.md#build-from-source)体验，已发布的 v0.1.0 暂未包含这些功能。
+### 更多用法
 
 - 在练习列表点按 **圈出 Tide**，跟着按钮依次体验六种标注，点按**停止**即可清除。无需更换默认助理。
 - 在主界面输入 `18 × 4` 或 `5英里转公里`，结果会随输入更新。
@@ -107,9 +118,10 @@ Freedive 在手机上运行，无需注册账号或下载模型。你可以问�
 
 ## 你能控制什么
 
-- **屏幕访问。** 唤起助理时，Android 可以向助手版提供当前界面的文字和布局。助手版只在内存中保留这一份界面信息，不请求屏幕截图。只有单独安装的控制版可以在其他应用中点击或滚动。
-- **本机处理。** [指令解析](src/main/kotlin/dev/freedive/Commands.kt)和[指令建议](benchmarks/README.md)都在手机上完成。文字版、助手和歌单都不申请联网权限，也不使用无障碍服务。控制版通过无障碍服务操作屏幕，并为可选的模型请求申请联网权限。接收请求的其他应用可能会联网。
-- **操作确认。** 输入 `打开相机` 后，点按 **预览** 查看操作。只有点按 **确认**，Freedive 才会把请求交给 Android。修改指令、离开应用或点按 **停止** 都会取消待确认的操作。
+- **直接执行。** 控制版可以立即打开应用和设置页面、启动新计时器或操作常见的导航控件。想逐步确认，可以关闭主界面的直接执行和悬浮蝠鲼的快速导航。文字版和助手版默认先预览。共享数据、替换计时器和模型建议仍需确认。目标或窗口发生变化时，待执行的操作会取消。
+- **屏幕访问。** 只有控制版提供可选的无障碍服务，使用时会读取 Android 提供的控件标签和状态。受保护的界面或没有可读标签的页面可能无法操作。Freedive 不截屏。唤起助手时，Android 可以提供一次性的界面信息用于指引。
+- **费用与隐私。** 本地指令**不收取模型费**。文字版、助手版和歌单都不申请联网权限。控制版只有在你主动请求模型时，才会把指令和你明确选择的标签发给指定服务器。服务商可能按用量收费。[了解估价和 llama.cpp、SGLang 配置](docs/custom-models.md)。
+- **语言。** 界面支持英文和简体中文。可用 32 种语言的[固定句式](docs/languages.md)执行部分指令。也可以在[我的短语](docs/languages.md#teach-a-phrase)中为目标应用或设置页面保存自己的说法。语音输入需要手机支持相应的本地语音包。模型能否听懂其他说法取决于模型本身。
 
 ## 参与贡献
 

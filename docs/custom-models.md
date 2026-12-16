@@ -44,7 +44,7 @@ Multiply each token count by its rate, add the two amounts and divide by one mil
 
 ## Plan an action in another app
 
-Open the manta over the [Playlists demo](control-commands.md). Type `Tap Search` and select **Include these visible labels once**. Review the exact list and tap **Ask model**. Each proposed step needs a fresh confirmation, even with quick navigation on. A changed screen, expired review or unrecognized reply stops the plan. You can always run the same explicit request locally.
+Open the manta over the [Playlists demo](control-commands.md). Type `Tap Search`, hold the submit arrow for more options and select **Include these visible labels once**. Review the exact list and tap **Ask model**. Each proposed step needs a fresh confirmation, even with quick navigation on. A changed screen, expired review or unrecognized reply stops the plan. You can always run the same explicit request locally.
 
 - The server receives fixed instructions and examples, your submitted goal, the model ID and only the eligible labels you selected for this request. Without labels it can propose a single Android destination. The server may retain requests. A label or goal can still reveal personal information. Keep private screens and credentials out of prompts.
 - The client sends no screenshots, raw audio, editor contents from other apps or conversation history. A quoted value you type into your goal is part of that goal. Editing the goal clears label sharing. The client can reject sensitive, ambiguous or withdrawn requests before contacting the server.

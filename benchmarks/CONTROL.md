@@ -183,4 +183,18 @@ do
 done
 ```
 
-Check for `OK (1 test)` after every split. A successful test only means the evaluation completed. Inspect the counts. Stop the server with Ctrl+C and remove only the reverse mapping created for SGLang with `adb reverse --remove tcp:18792`. Clean up the disposable Android model directory following the [GGUF instructions](GGUF.md). No model or server binary ships in an APK.
+Check for `OK (1 test)` after every split. A successful test only means the evaluation completed. Inspect the counts.
+
+### Check the model UI with a live server
+
+For a separate end-to-end test, leave that server running. Use the same disposable English emulator with the debug Typed app, its test APK, Control and Playlists from the [Android suite](../docs/ANDROID.md#full-emulator-suite). Enable the Control service in Android Accessibility settings after the previous tests finish. Start with the manta hidden and no existing model session.
+
+```sh
+adb shell am instrument -w -e class dev.freedive.ControlModelDemoTest \
+  -e modelDemo true -e plannerPort "$port" -e plannerModel "$name" \
+  -e noThinking "$noThinking" dev.freedive.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+This test enters illustrative prices, asks about Calendar, cancels the proposal and checks local refusals. It then shares eligible synthetic Playlists labels once. Only a separate approval may open Search. A different model can refuse either goal or return an invalid reply.
+
+Choose **Forget model**, hide the manta and disable the test service. Stop the server with Ctrl+C and remove only the reverse mapping created for SGLang with `adb reverse --remove tcp:18792`. Clean up the disposable Android model directory following the [GGUF instructions](GGUF.md). No model or server binary ships in an APK.
