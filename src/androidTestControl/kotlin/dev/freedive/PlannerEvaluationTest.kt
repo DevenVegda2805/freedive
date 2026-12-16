@@ -29,6 +29,7 @@ class PlannerEvaluationTest {
             "extended" -> listOf("suggestions-android", "fresh-english", "fresh-chinese",
                 "validation-en", "validation-zh")
             "independent" -> listOf("planner-independent")
+            "languages" -> listOf("planner-languages")
             "dev", "heldout" -> listOf("suggestions-$split")
             else -> error("Unknown split")
         }
@@ -43,10 +44,14 @@ class PlannerEvaluationTest {
                 }.toList()
             }
         }.groupBy { it.language }
-        check(groups.keys == setOf("en", "zh"))
+        val languages = if (split == "languages") {
+            setOf("es", "fr", "de", "ja", "pt", "ru", "it", "tr", "ar", "hi", "ko", "id")
+        } else setOf("en", "zh")
+        check(groups.keys == languages)
         report("split=$split api=${Build.VERSION.SDK_INT} abi=${Build.SUPPORTED_ABIS.first()} passes=1 warmups=0 noThinking=$noThinking")
         for ((language, cases) in groups) {
             check(cases.size == when (split) {
+                "languages" -> 8
                 "independent" -> 30
                 "dev" -> 36
                 "heldout" -> 65
