@@ -12,14 +12,14 @@ None of the three apps requests Internet or accessibility access. Android and de
 
 ## Build or install
 
-Use JDK 17, Gradle 8.11.1 and Android SDK Platform 35 with Build Tools 35.0.0. Set ANDROID_HOME or use an untracked local.properties file. The first build downloads dependencies. No Gradle wrapper is bundled.
+Use JDK 17 and Android SDK Platform 35 with Build Tools 35.0.0. Set ANDROID_HOME or use an untracked local.properties file. The first build downloads dependencies and checks the Gradle 8.11.1 distribution against its pinned SHA-256. On Windows, use `gradlew.bat` in place of `./gradlew`.
 
 ```sh
 python3 -m unittest -q test_smoke
-gradle testTypedDebugUnitTest testAssistantDebugUnitTest :playlist:testDebugUnitTest assembleDebug lintTypedDebug lintAssistantDebug :playlist:lintDebug
-gradle installTypedDebug
+./gradlew testTypedDebugUnitTest testAssistantDebugUnitTest :playlist:testDebugUnitTest assembleDebug lintTypedDebug lintAssistantDebug :playlist:lintDebug
+./gradlew installTypedDebug
 # Alternatively
-gradle installAssistantDebug
+./gradlew installAssistantDebug
 ```
 
 GitHub Actions also packages all three apps in the **freedive-debug** artifact after the host tests and permission checks pass. Debug keys can differ across builds.
@@ -52,7 +52,7 @@ Only the cooperating Playlists activity offers this action. The assistant rechec
 For automated tests, use an English disposable API 35 emulator with all three apps installed, screen context enabled and Freedive Assist selected. Install the test packages too.
 
 ```sh
-gradle assembleTypedDebugAndroidTest :playlist:assembleDebugAndroidTest
+./gradlew assembleTypedDebugAndroidTest :playlist:assembleDebugAndroidTest
 adb install -r build/outputs/apk/androidTest/typed/debug/*.apk
 adb install -r playlist/build/outputs/apk/androidTest/debug/*.apk
 adb shell am instrument -w dev.freedive.playlist.test/androidx.test.runner.AndroidJUnitRunner
