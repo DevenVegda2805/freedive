@@ -183,9 +183,12 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
                 else if (mode == Mode.PREVIEW) playlist.confirm(input.text.toString())
             }
             edit.setOnClickListener {
+                if (!current) return@setOnClickListener closeGuide()
+                val replaceMark = mode == Mode.MARK
                 resetAction()
                 status.setText(R.string.guide_ready)
                 input.requestFocus()
+                if (replaceMark) input.selectAll()
                 keyboard.showSoftInput(input, 0)
             }
             stop.setOnClickListener { closeGuide() }
@@ -393,13 +396,19 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         val command = guideCommand(input)
         if (command == Command.Stop) return closeGuide()
         if (panel.mode == Mode.LABELS) return highlightLabel(input.trim())
-        if (panel.mode == Mode.DONE || panel.mode == Mode.CHECKING || panel.mode == Mode.PREVIEW) return
+        if (panel.mode == Mode.DONE || panel.mode == Mode.CHECKING ||
+            panel.mode == Mode.PREVIEW || panel.mode == Mode.MARK) return
         resetAction()
         val previous = hint
         hint = null
+        if (command == null) guideMark(input)?.let { mark ->
+            if (targets.isEmpty()) return panel.status.setText(R.string.guide_empty)
+            val target = mark.label?.let { unique(it, R.string.guide_missing) ?: return }
+            dismissKeyboard()
+            return panel.annotate(mark.shape, target?.box)
+        }
         if (command == null) offlineAnswer(ui, input)?.let { answer ->
-            keyboard.hideSoftInputFromWindow(panel.input.windowToken, 0)
-            panel.input.clearFocus()
+            dismissKeyboard()
             show(Mode.ANSWER)
             return panel.showAnswer(answer)
         }
@@ -458,9 +467,13 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         return target
     }
 
-    private fun mark(target: Target): Boolean {
+    private fun dismissKeyboard() {
         keyboard.hideSoftInputFromWindow(panel.input.windowToken, 0)
         panel.input.clearFocus()
+    }
+
+    private fun mark(target: Target): Boolean {
+        dismissKeyboard()
         if (panel.highlight(target.box)) return true
         panel.status.setText(R.string.guide_clipped)
         return false

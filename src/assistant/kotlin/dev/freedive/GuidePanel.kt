@@ -28,7 +28,7 @@ import android.widget.TextView
 import kotlin.math.roundToInt
 
 internal class GuidePanel(private val context: Context) {
-    enum class Mode { ASK, ANSWER, SHORTCUT, LABELS, HINT, CHECKING, PREVIEW, DONE }
+    enum class Mode { ASK, ANSWER, MARK, SHORTCUT, LABELS, HINT, CHECKING, PREVIEW, DONE }
 
     private val mint = Color.rgb(119, 235, 208)
     private val ink = Color.rgb(6, 22, 32)
@@ -58,6 +58,10 @@ internal class GuidePanel(private val context: Context) {
         importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
     }
+    private val annotation = GuideInk(context).apply {
+        contentDescription = context.getString(R.string.guide_annotation)
+    }
+    private var pendingInk: (() -> Unit)? = null
     private val box = View(context).apply {
         val border = tile(Color.TRANSPARENT, 10).apply { setStroke(dp(5), ink) }
         val ring = tile(Color.TRANSPARENT, 8).apply { setStroke(dp(2), mint) }
@@ -99,6 +103,17 @@ internal class GuidePanel(private val context: Context) {
     val edit = button(R.string.edit)
     val stop = button(R.string.stop, Color.rgb(66, 38, 48), Color.rgb(255, 178, 179))
     val done = button(R.string.done, mint, ink)
+    private val caption = TextView(context).apply {
+        setTextColor(Color.WHITE)
+        textSize = 16f
+        gravity = Gravity.CENTER_VERTICAL
+        minHeight = dp(48)
+        setSingleLine()
+        ellipsize = TextUtils.TruncateAt.END
+        setPadding(dp(6), 0, dp(4), 0)
+        isSaveEnabled = false
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
     private val chips = LinearLayout(context)
     private val strip = HorizontalScrollView(context).apply { addView(chips) }
     private val query = LinearLayout(context).apply {
@@ -122,7 +137,11 @@ internal class GuidePanel(private val context: Context) {
         // Keep the exit row pinned above the keyboard on short screens.
         bar.addView(ScrollView(context).apply { addView(body) },
             LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1f))
-        val controls = LinearLayout(context)
+        val controls = LinearLayout(context).apply {
+            isBaselineAligned = false
+            gravity = Gravity.CENTER_VERTICAL
+            addView(caption, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2.5f))
+        }
         // Open it and Confirm occupy different positions, even during a rapid double tap.
         for (control in listOf(speak, approve, primary, edit, stop, done)) {
             val weight = if (control == primary) 1.4f else 1f
@@ -131,11 +150,21 @@ internal class GuidePanel(private val context: Context) {
             })
         }
         bar.addView(controls)
+        layer.addView(annotation, MATCH_PARENT, MATCH_PARENT)
         layer.addView(box)
         layer.addView(bar)
         layer.setOnApplyWindowInsetsListener { _, insets ->
             position(placement, insets)
             insets
+        }
+        // Wait for the keyboard to close and the bar to take its final position.
+        layer.viewTreeObserver.addOnPreDrawListener {
+            val draw = pendingInk
+            if (draw != null && layer.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) != true) {
+                pendingInk = null
+                draw()
+            }
+            true
         }
         show(Mode.ASK, false)
         position(Gravity.BOTTOM)
@@ -143,22 +172,26 @@ internal class GuidePanel(private val context: Context) {
 
     fun show(next: Mode, hasLabels: Boolean) {
         mode = next
+        val marked = next == Mode.MARK
         val browsing = next == Mode.LABELS
         val preview = next == Mode.PREVIEW
         val finished = next == Mode.DONE
         val working = next == Mode.CHECKING
         if (next == Mode.ASK || next == Mode.SHORTCUT || browsing || finished) clearHighlight()
         if (finished || !hasLabels) position(Gravity.BOTTOM)
+        status.visible(!marked)
+        caption.visible(marked)
+        caption.text = if (marked) input.text.toString() else ""
         if (!browsing) chips.removeAllViews()
         strip.visible(browsing)
-        labels.visible(hasLabels && !working && !preview && !finished)
+        labels.visible(hasLabels && !working && !preview && !finished && !marked)
         labels.setText(if (browsing) R.string.guide_back else R.string.guide_labels)
-        query.visible(!finished)
-        speak.visible(!preview && !finished && !browsing)
+        query.visible(!finished && !marked)
+        speak.visible(!preview && !finished && !browsing && !marked)
         speak.isEnabled = !working
         approve.visible(preview)
-        edit.visible(preview)
-        primary.visible(!preview && !finished)
+        edit.visible(preview || marked)
+        primary.visible(!preview && !finished && !marked)
         primary.isEnabled = !working
         primary.setText(when (next) {
             Mode.SHORTCUT -> R.string.find_weekend
@@ -215,14 +248,37 @@ internal class GuidePanel(private val context: Context) {
     }
 
     fun clearHighlight() {
+        pendingInk = null
+        annotation.clear()
         box.visibility = View.GONE
     }
 
-    fun highlight(screenBounds: Rect, draft: Boolean = false): Boolean {
+    private fun localBounds(screenBounds: Rect): Rect {
         val origin = IntArray(2)
         layer.getLocationOnScreen(origin)
-        val bounds = Rect(screenBounds)
-        bounds.offset(-origin[0], -origin[1])
+        return Rect(screenBounds).apply { offset(-origin[0], -origin[1]) }
+    }
+
+    fun annotate(shape: InkShape, screenBounds: Rect?) {
+        val target = screenBounds?.let(::localBounds)
+        show(Mode.MARK, true)
+        position(if (target != null && target.bottom > layer.height - dp(138)) Gravity.TOP else Gravity.BOTTOM)
+        pendingInk = {
+            val edges = layer.rootWindowInsets?.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            val safe = Rect(edges?.left ?: 0, edges?.top ?: 0, layer.width - (edges?.right ?: 0),
+                layer.height - (edges?.bottom ?: 0))
+            if (placement == Gravity.TOP) safe.top = bar.bottom else safe.bottom = bar.top
+            safe.inset(dp(5), dp(5))
+            if (safe.isEmpty || (target != null && !safe.contains(target)) ||
+                !annotation.drawMark(shape, target, safe)) {
+                show(Mode.ASK, true)
+                status.setText(R.string.guide_clipped)
+            }
+        }
+    }
+
+    fun highlight(screenBounds: Rect, draft: Boolean = false): Boolean {
+        val bounds = localBounds(screenBounds)
         if (!bounds.intersect(0, 0, layer.width, layer.height)) return false
         // A draft must leave the keyboard and Stop button in place.
         if (!draft) position(if (bounds.centerY() > layer.height / 2) Gravity.TOP else Gravity.BOTTOM)
