@@ -232,7 +232,8 @@ internal class CommandDialogs(
         })
         val units = Spinner(activity)
         if (timer) {
-            input.inputType = InputType.TYPE_CLASS_NUMBER
+            // Request a keypad without stripping punctuation from pasted text.
+            input.setRawInputType(InputType.TYPE_CLASS_NUMBER)
             val labels = listOf(R.string.seconds, R.string.minutes, R.string.hours).map(activity::getString)
             units.adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_dropdown_item, labels)
             units.setSelection(1)
@@ -252,7 +253,7 @@ internal class CommandDialogs(
                 else "Set a timer for $value " + listOf("seconds", "minutes", "hours")[unit]
             } else if (zh) "在地图上搜索$value" else "Search maps for $value"
             val parsed = if (input.text.hasAmbiguousFormatting()) null else parseCommand(text)
-            val valid = if (timer) parsed is Command.Timer else
+            val valid = if (timer) value.all { it in '0'..'9' } && parsed is Command.Timer else
                 parsed is Command.Launch && (parsed.destination as? MapSearch)?.place == value
             if (valid) {
                 dismiss()
