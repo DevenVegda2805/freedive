@@ -9,9 +9,11 @@ private val chineseRequest = Regex(
     """(?:请|帮我|请帮我)?(?:进入|带我去|调出|切到|切换到|前往|跳到|我想看|我想用)([\u4e00-\u9fff]{2,9})[。！？]?"""
 )
 
+internal fun suggestCommand(text: String): String? = ParsedRequest(text).suggestCommand()
+
 // Only a user request can reach this fallback. The result still needs Preview and Confirm.
-internal fun suggestCommand(text: String): String? {
-    if (text.length !in 2..80 || parseCommand(text) != null) return null
+internal fun ParsedRequest.suggestCommand(): String? {
+    if (text.length !in 2..80 || command != null) return null
     val request = text.trim(' ')
     val match = if (request.all { it.code < 128 }) {
         englishRequest.matchEntire(request.lowercase())

@@ -244,8 +244,8 @@ class MainActivity : Activity() {
             getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0)
         }
         home.root.scrollTo(0, 0)
-        val command = field.text.toString()
-        val action = session.preview(command, screen)
+        val request = ParsedRequest(field.text.toString())
+        val action = session.preview(request, screen)
         home.ready(action is Action.Open || action is Action.Handoff || action is Action.Timer)
         if (action != null) home.root.postDelayed(expire, Session.LIFETIME_MS)
         clearDetail((action as? Action.Point)?.item ?: (action as? Action.Open)?.item)
@@ -260,14 +260,14 @@ class MainActivity : Activity() {
                 else R.string.timer_replace, durationLabel(action.seconds))
             is Action.Open -> getString(R.string.open_question, action.item.label)
             null -> {
-                val parsed = parseCommand(command)
+                val parsed = request.command
                 if (parsed == Command.Stop) return stop(R.string.stopped)
                 if (parsed == null) {
-                    convertUnits(command)?.let {
+                    convertUnits(request.text)?.let {
                         home.status.text = it
                         return
                     }
-                    val suggested = suggestCommand(command)
+                    val suggested = request.suggestCommand()
                     if (suggested != null) return showSuggestion(suggested)
                 }
                 val name = ((parsed as? Command.Guide)?.name ?: (parsed as? Command.Open)?.name)

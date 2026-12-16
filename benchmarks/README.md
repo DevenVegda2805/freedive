@@ -29,7 +29,7 @@ The lookup lists those 65 accepted names explicitly. This removes the cost of bu
 
 ## Host timing pilot
 
-Both variants used [the same parser](https://github.com/LarryWg/freedive/blob/dfcf1278894e5d9962fa8e7fe50253a6cab2bda6/src/main/kotlin/dev/freedive/Commands.kt) and [timing driver](SuggestionsBenchmark.kt) on an Apple M5 with 16 GB RAM, macOS 26.5.1, Temurin 17.0.21.1 and Kotlin 2.1.20. The table reports p50 / p95 for the parser plus fallback, including abstentions.
+Both variants used [the same parser](https://github.com/LarryWg/freedive/blob/dfcf1278894e5d9962fa8e7fe50253a6cab2bda6/src/main/kotlin/dev/freedive/Commands.kt) and [timing driver](https://github.com/LarryWg/freedive/blob/dfcf1278894e5d9962fa8e7fe50253a6cab2bda6/benchmarks/SuggestionsBenchmark.kt) on an Apple M5 with 16 GB RAM, macOS 26.5.1, Temurin 17.0.21.1 and Kotlin 2.1.20. The table reports p50 / p95 for the parser plus fallback, including abstentions.
 
 | Condition | Samples per variant | TF-IDF | Lookup |
 | --- | ---: | ---: | ---: |
@@ -45,7 +45,7 @@ The [earlier timing pilot and its reproduction steps](https://github.com/LarryWg
 
 ## Reproduce
 
-Use a checkout containing `dfcf127`, the Android SDK, JDK 17 and Kotlin CLI 2.1.20. Run from the repository root. Extract the baseline to a temporary directory and copy in the vocabulary test to check both implementations.
+The [current driver](SuggestionsBenchmark.kt) parses each request once. To reproduce the table, use a checkout containing `dfcf127` and `e97fdd7`, the Android SDK, JDK 17 and Kotlin CLI 2.1.20. Run from the repository root. Extract the baseline to a temporary directory and copy in the vocabulary test to check both implementations.
 
 ```sh
 out=$(mktemp -d)
@@ -56,9 +56,10 @@ cp "$testfile" "$out/$testfile"
 ./gradlew testTypedDebugUnitTest --tests 'dev.freedive.Suggestion*Test' --info
 
 src=src/main/kotlin/dev/freedive
+git show e97fdd7923c97436b1926525f6b0909525ad9236:"$src/Suggestions.kt" > "$out/Suggestions.kt"
 kotlinc "$out/$src/Commands.kt" "$out/$src/Suggestions.kt" "$out/benchmarks/SuggestionsBenchmark.kt" \
   -jvm-target 17 -include-runtime -d "$out/original.jar"
-kotlinc "$out/$src/Commands.kt" "$src/Suggestions.kt" "$out/benchmarks/SuggestionsBenchmark.kt" \
+kotlinc "$out/$src/Commands.kt" "$out/Suggestions.kt" "$out/benchmarks/SuggestionsBenchmark.kt" \
   -jvm-target 17 -include-runtime -d "$out/lookup.jar"
 cd "$out"
 java -jar original.jar

@@ -67,6 +67,10 @@ sealed interface Command {
     data object Stop : Command
 }
 
+internal class ParsedRequest(val text: String) {
+    val command = parseCommand(text)
+}
+
 private val destinations = buildMap {
     for (destination in Destination.entries) {
         put(destination.title.lowercase(), destination)
