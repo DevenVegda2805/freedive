@@ -1,0 +1,26 @@
+name: Android
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: gradle testDebugUnitTest assembleDebug
+      - name: Check packaged permissions
+        run: |
+          apk=$(find build/outputs/apk/debug -name '*.apk' -print -quit)
+          test -n "$apk"
+          permissions=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk")
+          echo "$permissions"
+          if grep -q 'uses-permission' <<< "$permissions"; then exit 1; fi
