@@ -54,6 +54,10 @@ class SuggestionUiTest {
                     assertFalse(confirm.isEnabled)
                     for ((request, target) in listOf(
                         "Go to date and time settings" to Destination.DATE_TIME,
+                        "Get me into my Bluetooth preferences" to Destination.BLUETOOTH,
+                        "Go to sound options" to Destination.SOUND,
+                        "带我进入无线网络页面" to Destination.WIFI,
+                        "能带我进网络设置页面吗？" to Destination.NETWORK,
                         "我想看看日历" to Destination.CALENDAR,
                         "能带我去辅助功能设置吗？" to Destination.ACCESSIBILITY
                     )) {
