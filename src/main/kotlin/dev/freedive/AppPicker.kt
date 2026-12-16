@@ -2,7 +2,6 @@ package dev.freedive
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.app.Dialog
 import android.graphics.Color
 import android.os.Build
 import android.text.Editable
@@ -31,7 +30,7 @@ internal fun appPicker(
     activity: Activity,
     entries: List<LaunchableApp>,
     selected: (LaunchableApp) -> Unit
-): Dialog {
+): AlertDialog {
     fun dp(n: Int) = (n * activity.resources.displayMetrics.density).roundToInt()
     val muted = Color.rgb(171, 197, 209)
     val query = EditText(activity).apply {

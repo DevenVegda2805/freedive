@@ -25,7 +25,9 @@ import java.util.concurrent.Future
 class MainActivity : Activity() {
     private val session = Session(SystemClock::elapsedRealtime)
     private val voice by lazy { LocalVoice(this) }
-    private val dialogs by lazy { CommandDialogs(this, ::submit) }
+    private val dialogs by lazy {
+        CommandDialogs(this, ::submit, { countdown != null }) { stop(R.string.stopped) }
+    }
     private val directory by lazy { AppDirectory(applicationContext) }
     private val reader = Executors.newSingleThreadExecutor()
     private var lookup: Future<*>? = null
@@ -71,7 +73,7 @@ class MainActivity : Activity() {
                     if (filling) return
                     voice.cancel()
                     session.edit()
-                    clearPendingControls()
+                    clearPendingControls(keepHintDeadline = session.hasPendingWork)
                     ready(false)
                     clearDetail()
                     status.setText(R.string.preview_first)
@@ -175,13 +177,13 @@ class MainActivity : Activity() {
         home.root.viewTreeObserver.addOnPreDrawListener(check)
     }
 
-    private fun clearPendingControls() {
+    private fun clearPendingControls(keepHintDeadline: Boolean = false) {
         requestId++
         lookup?.cancel(true)
         lookup = null
         home.suggestion.visibility = View.GONE
         home.suggestion.setOnClickListener(null)
-        home.root.removeCallbacks(expire)
+        if (!keepHintDeadline) home.root.removeCallbacks(expire)
     }
 
     private fun clearPreview(reason: Int) {
@@ -207,6 +209,7 @@ class MainActivity : Activity() {
         val left = timer.milliseconds(SystemClock.elapsedRealtime())
         if (left == 0L) {
             countdown = null
+            dialogs.timerFinished()
             if (session.isTimerPreview) clearPreview(R.string.preview_expired)
             home.timerStatus.setText(R.string.timer_done)
             home.timerControl.setText(R.string.close)
