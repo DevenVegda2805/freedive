@@ -285,10 +285,9 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             return panel.status.setText(R.string.guide_help)
         }
         val input = text.toString()
-        val appRequest = isAppRequest(input)
-        val draft = if (appRequest) null else guideCommand(input)
+        val draft = guideCommand(input)
         val review = when {
-            appRequest -> {
+            isAppRequest(input) -> {
                 hint = null
                 requestedApp(input)?.let { ui.getString(R.string.guide_review_app, it) }
             }
@@ -376,7 +375,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         panel.status.setText(R.string.voice_listening)
         voice.start({
             if (!current) return@start closeGuide()
-            highlightDraft(if (isAppRequest(it)) null else guideCommand(it))
+            highlightDraft(guideCommand(it))
             panel.status.text = it
         }, {
             if (!current) return@start closeGuide()
@@ -401,8 +400,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             return panel.status.setText(R.string.guide_help)
         }
         val input = panel.input.text.toString()
-        val appRequest = isAppRequest(input)
-        val command = if (appRequest) null else guideCommand(input)
+        val command = guideCommand(input)
         if (command == Command.Stop) return closeGuide()
         if (panel.mode == Mode.LABELS) return highlightLabel(input.trim())
         if (panel.mode == Mode.DONE || panel.mode == Mode.CHECKING ||
@@ -410,7 +408,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         resetAction()
         val previous = hint
         hint = null
-        if (appRequest) {
+        if (isAppRequest(input)) {
             val request = DestinationReview.appIntent(context, input)
                 ?: return panel.status.setText(R.string.guide_help)
             return review(request)
