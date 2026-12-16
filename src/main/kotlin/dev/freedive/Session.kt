@@ -6,7 +6,8 @@ data class Screen(val revision: Long, val visible: List<Item>)
 sealed interface Action {
     data class Open(val item: Item) : Action
     data class Point(val item: Item) : Action
-    data class Handoff(val destination: Destination) : Action
+    data class Handoff(val destination: PhoneTask) : Action
+    data class Timer(val seconds: Int) : Action
 }
 
 internal fun demoLabel(name: String): String = when (name) {
@@ -20,11 +21,17 @@ fun Screen.unique(name: String): Item? {
     return item.takeIf { it.enabled && visible.count { row -> row.id == it.id } == 1 }
 }
 
-class Session {
+class Session(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
+    companion object {
+        const val LIFETIME_MS = 45_000L
+    }
+
     private data class Preview(val command: String, val screen: Screen, val action: Action)
     private var pending: Preview? = null
     private var hint: Pair<Screen, Item>? = null
+    private var createdAt = 0L
     val hasPendingWork: Boolean get() = pending != null || hint != null
+    val isTimerPreview: Boolean get() = pending?.action is Action.Timer
 
     fun edit() { pending = null }
 
@@ -34,8 +41,10 @@ class Session {
     }
 
     fun preview(command: String, screen: Screen): Action? {
-        val previous = hint
+        val time = now()
+        val previous = hint?.takeIf { time - createdAt in 0 until LIFETIME_MS }
         cancel()
+        createdAt = time
         val snapshot = screen.copy(visible = screen.visible.toList())
         val action = when (val parsed = parseCommand(command)) {
             is Command.Guide -> {
@@ -48,6 +57,7 @@ class Session {
                 Action.Open(previous.second)
             }
             is Command.Launch -> Action.Handoff(parsed.destination)
+            is Command.Timer -> Action.Timer(parsed.seconds)
             is Command.Open -> Action.Open(snapshot.unique(demoLabel(parsed.name)) ?: return null)
             else -> return null
         }
@@ -58,6 +68,7 @@ class Session {
     fun confirm(command: String, screen: Screen): Action? {
         val approval = pending
         cancel()
+        if (now() - createdAt !in 0 until LIFETIME_MS) return null
         if (approval == null || approval.command != command || approval.screen != screen) return null
         val action = approval.action
         if (action is Action.Open && screen.unique(action.item.label) != action.item) return null

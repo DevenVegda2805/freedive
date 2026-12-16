@@ -34,6 +34,25 @@ GitHub Actions also packages all three apps in the **freedive-debug** artifact a
 
 On a disposable English API 35 emulator with the typed APK installed, run `python3 smoke.py`. With multiple emulators, select one with `ANDROID_SERIAL=emulator-5554 python3 smoke.py`, substituting its serial from `adb devices`. The test cold-starts Freedive, checks the rendered detail and Confirm button, edits a preview, backgrounds the app, rotates the display and opens Wi-Fi settings without toggling Wi-Fi. It restores the rotation policy and removes temporary UI dumps. Normal use requires no adb connection.
 
+## Launch shortcuts
+
+Long-press the Freedive or Freedive Assist icon and choose the timer, command catalog or place search. For a blank command, edit Android’s Quick Settings tiles and add **New command**. Unlock the phone when asked.
+
+Each shortcut opens a screen. It clears any previous approval, ignores supplied command text and leaves confirmation to you.
+
+## Quick tools
+
+Choose **Browse commands** to search in either language. A result fills in an editable example. The list includes 22 Android destinations. Files needs Android 10 or later. Availability varies by phone. The app checks approvals again at confirmation and discards them after 45 seconds.
+
+| Goal | English | 中文 | What happens |
+| --- | --- | --- | --- |
+| Countdown | Set a timer for 5 minutes | 倒计时5分钟 | Confirm to start. Pause, resume or stop it here. Leaving Freedive ends the countdown. |
+| Map search | Search maps for Tide Park | 在地图上搜索潮汐公园 | Confirm to share that query with a map app. The receiving app may use the Internet. |
+| Calendar | Open calendar on 2027-05-18 | 打开日历 2027-05-18 | Show the chosen day in the calendar. No event is created. |
+| Settings | Open storage settings | 打开存储设置 | Open Android storage settings. No files are modified. |
+
+Timers accept a positive whole number of seconds, minutes or hours, up to 24 hours. If an active timer ends or is paused while replacing it, preview again. Calendar dates must exist. Map searches accept one plain place name. To test refusal, try `Search maps for Tide then open camera`.
+
 ## Offline suggestions
 
 Try **Take me to the camera** or **带我去相机**. If there is one supported suggestion, tap it to see a new preview. Only Confirm can hand off to Android. Editing, leaving the app or tapping Stop clears the suggestion. Try **Take me to camera and settings** to see a refusal.
@@ -42,7 +61,9 @@ See the [synthetic evaluation](benchmarks/README.md) for per-language results, m
 
 ## Optional assistant
 
-1. Launch the assistant build. Tap **Speak** to request microphone access. Tap again and say “Open camera”. Only a final transcript can produce a preview. Stop cancels listening. Recognition times out after 12 seconds. If your device has no on-device speech engine or language pack, type instead.
+Choose English or Simplified Chinese in the Android app language settings on Android 13 or later. On older versions use the device language. The command parser always accepts both languages.
+
+1. Launch the assistant build. The speech selector offers the device default, US English and Mandarin for the current process. It also reports whether Android provides an on-device engine. Language packs can still be missing. With an engine available, tap **Speak** to request microphone access. Tap again and say “Open camera”. Only a final transcript can produce a preview. Stop cancels listening. Recognition times out after 12 seconds. If your device has no on-device speech engine or language pack, type instead.
 2. Tap **Choose digital assistant** to open Android settings. Note the current default before selecting Freedive Assist and accepting Android’s prompt. Use the system assistant gesture on a non-sensitive screen with a distinct label, for example Settings. Enable screen context in Android if required.
 3. Type or speak “Where is Display?” using a label visible on your device. The guide marks an approximate rectangle on the snapshot. Editing the query clears the rectangle and cancels pending speech. Stop closes the guide. Interact with the underlying app yourself. Invoke again after any screen change.
 4. Restore the previous assistant under Android’s default apps settings. Microphone access can be revoked independently.

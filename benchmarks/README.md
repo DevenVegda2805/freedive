@@ -41,6 +41,8 @@ Cold timing started inside each JVM before resolving “Take me to the camera”
 
 Other processes shared this host. Cold samples ranged from 31.90 to 286.67 ms for TF-IDF and 11.06 to 81.79 ms for lookup. Treat the 30-sample tails as provisional. Android latency, rendering, memory, battery and thermals remain unmeasured.
 
+The [earlier timing pilot and its reproduction steps](https://github.com/LarryWg/freedive/blob/0b9e346b3c13251ddbac15b5b455f3de4fe263f1/benchmarks/README.md) used the [expanded parser](https://github.com/LarryWg/freedive/blob/25bfb9b9b2acf5f6b299c17c16a5a97333e03258/src/main/kotlin/dev/freedive/Commands.kt) with SHA-256 `85cf3660b0b05278d3570e394cb612ba704be12ae3af60a3178e9c8fb154b4f0`. Both parsers gave the same accuracy counts. The comparison above holds the original parser fixed for both fallback implementations.
+
 ## Reproduce
 
 Use a checkout containing `dfcf127`, the Android SDK, JDK 17 and Kotlin CLI 2.1.20. Run from the repository root. Extract the baseline to a temporary directory and copy in the vocabulary test to check both implementations.

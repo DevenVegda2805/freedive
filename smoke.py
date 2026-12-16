@@ -4,52 +4,83 @@ import re
 import subprocess
 import time
 import xml.etree.ElementTree as ET
+from collections import Counter
 
 
-def shell(*args):
+def shell(*args, timeout=20):
     serial = os.environ.get("ANDROID_SERIAL")
     device = ["-s", serial] if serial else ["-e"]
     return subprocess.check_output(
-        ["adb", *device, "shell", *map(str, args)], timeout=20, text=True
+        ["adb", *device, "shell", *map(str, args)], timeout=timeout, text=True
     ).strip()
 
 
-def snapshot(package="dev.freedive", rotation=None):
+def snapshot(package="dev.freedive", rotation=None, *, check=None):
     # Keep transient XML on the disposable emulator. Never print a UI dump.
-    deadline = time.monotonic() + 15
-    while time.monotonic() < deadline:
-        xml = shell("""
-            f=/data/local/tmp/freedive-$$.xml
-            trap 'rm -f "$f"' EXIT
-            uiautomator dump "$f" >/dev/null 2>&1 && test -s "$f" && cat "$f" || true
-        """)
+    failures = Counter()
+    deadline = time.monotonic() + 30
+    # API 35's uiautomator dump waits for one second of idle time.
+    while (remaining := deadline - time.monotonic()) > 1:
+        xml = None
         try:
+            xml = shell("""
+                f=/data/local/tmp/freedive-$$.xml
+                trap 'rm -f "$f"' EXIT
+                uiautomator dump "$f" >/dev/null 2>&1 && test -s "$f" && cat "$f" || true
+            """, timeout=min(15, remaining))
             tree = ET.fromstring(xml)
-        except ET.ParseError:
+            current = int(tree.attrib["rotation"])
+        except subprocess.TimeoutExpired:
+            failures["UI read timed out"] += 1
+            continue
+        except (ET.ParseError, KeyError, ValueError):
+            failures["no UI snapshot" if xml == "" else "invalid UI snapshot"] += 1
             time.sleep(.3)
             continue
-        current = int(tree.attrib["rotation"])
-        nodes = [n for n in tree.iter("node") if n.get("package") == package]
-        if nodes and (rotation is None or current == rotation):
-            return current, nodes
-    raise AssertionError(f"Screen unavailable for {package} at rotation {rotation}")
+        window = tree.find("node")
+        if tree.tag != "hierarchy" or current not in range(4) or window is None:
+            reason = "invalid UI snapshot"
+        elif window.get("package") != package:
+            reason = "app window unavailable"
+        elif rotation is not None and current != rotation:
+            reason = "rotation did not settle"
+        else:
+            nodes = [n for n in tree.iter("node") if n.get("package") == package]
+            reason = check(nodes) if check else None
+            if reason is None:
+                return current, nodes
+        failures[reason] += 1
+    summary = ", ".join(f"{reason} x{n}" for reason, n in failures.items())
+    raise AssertionError(f"Screen unavailable for {package} ({summary or 'read budget exhausted'})")
 
 
 def bounds(node):
-    return tuple(map(int, re.findall(r"-?\d+", node.get("bounds"))))
+    match = re.fullmatch(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", node.get("bounds", ""))
+    if not match:
+        raise AssertionError("Invalid UI snapshot bounds")
+    return tuple(map(int, match.groups()))
 
 
-def find(kind, text=None):
+def visible(nodes, kind, text=None):
+    matches = [n for n in nodes if n.get("class") == f"android.widget.{kind}"
+               and (text is None or n.get("text") == text)]
+    if len(matches) > 1:
+        raise AssertionError(f"Ambiguous {kind}")
+    if matches:
+        left, top, right, bottom = bounds(matches[0])
+        if left < right and top < bottom and matches[0].get("visible-to-user") != "false":
+            return matches[0]
+    return None
+
+
+def find(kind, text=None, nodes=None):
+    # Share a page between adjacent checks, never across an input or scroll.
     for direction in (0, 1, 1, -1, -1, -1, None):
-        _, nodes = snapshot()
-        matches = [n for n in nodes if n.get("class") == f"android.widget.{kind}"
-                   and (text is None or n.get("text") == text)]
-        if len(matches) > 1:
-            raise AssertionError(f"Ambiguous {kind} {text}")
-        if matches:
-            left, top, right, bottom = bounds(matches[0])
-            if left < right and top < bottom and matches[0].get("visible-to-user") != "false":
-                return matches[0]
+        if nodes is None:
+            _, nodes = snapshot()
+        node = visible(nodes, kind, text)
+        if node is not None:
+            return node, nodes
         if direction is None:
             break
         scroll = next((n for n in nodes if n.get("scrollable") == "true"
@@ -61,6 +92,7 @@ def find(kind, text=None):
             x, y = (left + right) // 2, (top + bottom) // 2
             delta = direction * ((bottom - top) // 4)
             shell("input", "swipe", x, y + delta, x, y - delta, 300)
+        nodes = None
         time.sleep(.3)
     raise AssertionError(f"Missing visible {kind} {text}")
 
@@ -70,8 +102,8 @@ def touch(node):
     shell("input", "tap", (left + right) // 2, (top + bottom) // 2)
 
 
-def button(label, enabled=True):
-    node = find("Button", label)
+def button(label, enabled=True, nodes=None):
+    node, _ = find("Button", label, nodes)
     if node.get("enabled") != str(enabled).lower():
         raise AssertionError(f"Expected {label} enabled={enabled}")
     if enabled and node.get("clickable") != "true":
@@ -83,27 +115,56 @@ def tap(label):
     touch(button(label))
 
 
-def expect(status, ready=False):
-    find("TextView", status)
-    button("Confirm", enabled=ready)
+def expect(status, ready=False, nodes=None):
+    _, nodes = find("TextView", status, nodes)
+    return button("Confirm", enabled=ready, nodes=nodes)
 
 
-def type_command(command, preview=True):
-    field = find("EditText")
+def command_field(node):
+    return (node is not None and node.get("resource-id") == "dev.freedive:id/command"
+            and node.get("enabled") == "true" and node.get("focusable") == "true")
+
+
+def input_text(node):
+    # UI Automator can expose the empty field's hint as its text.
+    text = node.get("text", "")
+    return "" if text == "Try “Open Reef”" else text
+
+
+def input_page(expected, stage, *, focused=True):
+    def check(nodes):
+        field = visible(nodes, "EditText")
+        if not command_field(field):
+            return f"command input unavailable {stage}"
+        if focused and field.get("focused") != "true":
+            return f"command input unfocused {stage}"
+        if input_text(field) != expected:
+            return f"command text mismatch {stage}"
+
+    return snapshot(check=check)[1]
+
+
+def type_command(command, preview=True, *, first=False):
+    nodes = input_page("", "at startup", focused=False) if first else None
+    field, _ = find("EditText", nodes=nodes)
+    if not command_field(field):
+        raise AssertionError("Command input unavailable before tap")
+    previous = input_text(field)
     touch(field)
-    deletes = ["KEYCODE_DEL"] * len(field.get("text", ""))
-    shell("input", "keyevent", "KEYCODE_MOVE_END", *deletes)
+    input_page(previous, "before typing")
+    if previous:
+        shell("input", "keyevent", "KEYCODE_MOVE_END", *(["KEYCODE_DEL"] * len(previous)))
     shell("input", "text", command.replace(" ", "%s"))
-    find("EditText", command)
-    if preview:
-        shell("input", "keyevent", "KEYCODE_ENTER")
+    nodes = input_page(command, "after typing")
+    if not preview:
+        return nodes
+    shell("input", "keyevent", "KEYCODE_ENTER")
 
 
 def confirm_tide():
-    find("TextView", "Open Tide in this list?")
-    tap("Confirm")
-    find("TextView", "Tide · High water at noon")
-    expect("Verified in demo · Tide")
+    touch(expect("Open Tide in this list?", ready=True))
+    _, nodes = find("TextView", "Tide · High water at noon")
+    expect("Verified in demo · Tide", nodes=nodes)
 
 
 def preview_reef():
@@ -119,8 +180,8 @@ def check_rotation():
     rotated = (current + 1) % 4
     try:
         shell("wm", "user-rotation", "lock", rotated)
-        snapshot(rotation=rotated)
-        button("Confirm", enabled=False)
+        _, nodes = snapshot(rotation=rotated)
+        button("Confirm", enabled=False, nodes=nodes)
     finally:
         try:
             if previous == "free":
@@ -128,17 +189,16 @@ def check_rotation():
                 snapshot(rotation=current)
         finally:
             shell("wm", "user-rotation", *previous.split())
-    snapshot(rotation=current)
+    _, nodes = snapshot(rotation=current)
     if shell("wm", "user-rotation") != previous:
         raise AssertionError("Rotation policy was not restored")
-    button("Confirm", enabled=False)
+    button("Confirm", enabled=False, nodes=nodes)
 
 
 def check_handoff():
     before = shell("settings", "get", "global", "wifi_on")
     tap("Wi-Fi")
-    find("TextView", "Open Wi-Fi settings in Android?")
-    tap("Confirm")
+    touch(expect("Open Wi-Fi settings in Android?", ready=True))
     _, settings = snapshot("com.android.settings")
     if not any(n.get("text") in ("Internet", "Wi-Fi", "Wi‑Fi") for n in settings):
         raise AssertionError("Expected the Internet or Wi-Fi settings page")
@@ -154,14 +214,15 @@ def main():
     print("Typed demo on emulator API", shell("getprop", "ro.build.version.sdk"), flush=True)
     activity = "dev.freedive/.MainActivity"
     shell("am", "start", "-W", "-S", "-n", activity)
-    for command in ("open Tide", "Please open Tide"):
-        type_command(command)
+    for i, command in enumerate(("open Tide", "Please open Tide")):
+        type_command(command, first=i == 0)
         confirm_tide()
 
     tap("Where is Tide?")
-    if find("TextView", "Tide").get("selected") != "true":
+    tide, nodes = find("TextView", "Tide")
+    if tide.get("selected") != "true":
         raise AssertionError("Tide was not highlighted")
-    expect("Found Tide. Use “Open it” to preview.")
+    expect("Found Tide. Use “Open it” to preview.", nodes=nodes)
     tap("Open it")
     confirm_tide()
     print("Typed commands, guidance, follow-up and detail checks passed.", flush=True)
@@ -170,14 +231,14 @@ def main():
     tap("Stop")
     expect("Stopped. No action pending.")
     preview_reef()
-    type_command("Open Reef", preview=False)
-    expect("Preview before confirming.")
+    nodes = type_command("Open Reef", preview=False)
+    expect("Preview before confirming.", nodes=nodes)
     tap("Preview")
     expect("Open Reef in this list?", ready=True)
     shell("input", "keyevent", "KEYCODE_HOME")
     shell("am", "start", "-W", "--activity-single-top", "-n", activity)
-    find("EditText", "Open Reef")
-    expect("Session paused. Preview again.")
+    _, nodes = find("EditText", "Open Reef")
+    expect("Session paused. Preview again.", nodes=nodes)
     preview_reef()
     check_rotation()
     print("Stop, edit, background and rotation checks passed.", flush=True)

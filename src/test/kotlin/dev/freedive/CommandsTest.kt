@@ -2,32 +2,97 @@ package dev.freedive
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
+import java.time.LocalDate
 
 class CommandsTest {
     @Test fun launchRequiresAnExplicitCommandAndKnownDestination() {
-        val chinese = mapOf(
-            Destination.WIFI to "无线网络设置",
-            Destination.BLUETOOTH to "蓝牙设置",
-            Destination.DISPLAY to "显示设置",
-            Destination.SOUND to "声音设置",
-            Destination.BATTERY to "电池设置",
-            Destination.SETTINGS to "设置",
-            Destination.CAMERA to "相机",
-            Destination.CALCULATOR to "计算器",
-            Destination.MAPS to "地图",
-            Destination.BROWSER to "浏览器",
-            Destination.ALARMS to "闹钟"
-        )
         for (destination in Destination.entries) {
             val expected = Command.Launch(destination)
             assertEquals(expected, parseCommand("open " + destination.title))
-            assertEquals(expected, parseCommand("打开" + chinese.getValue(destination)))
+            assertEquals(expected, parseCommand("打开" + destination.chineseName))
+            for (alias in destination.aliases) assertEquals(alias, expected, parseCommand("Open $alias"))
         }
         assertEquals(Command.Launch(Destination.WIFI), parseCommand(" OPEN wifi settings. "))
         assertEquals(Command.Guide("Camera"), parseCommand("Where is Camera?"))
         assertEquals(Command.Open("Camera roll"), parseCommand("Open Camera roll"))
         assertNull(parseCommand("camera"))
+    }
+
+    @Test fun fixedDestinationsAndGuidanceStayDistinct() {
+        assertEquals(Command.Launch(Destination.ALARMS), parseCommand("Open clock"))
+        assertEquals(Command.Launch(Destination.NETWORK), parseCommand("打开网络设置"))
+        assertEquals(Command.Launch(Destination.DATE_TIME), parseCommand("Open date and time settings"))
+        assertEquals(Command.Launch(Destination.FILES), parseCommand("打开文件"))
+        assertEquals(Command.Guide("Calendar"), parseCommand("Where is Calendar?"))
+        assertEquals(Command.Guide("地图"), parseCommand("地图在哪里？"))
+        assertEquals(Command.Open("Maps archive"), parseCommand("Open Maps archive"))
+        assertNull(parseCommand("Open calendar and contacts"))
+    }
+
+    @Test fun mapSearchKeepsOneExplicitPlace() {
+        val park = MapSearch("Tide Park")
+        assertEquals(Command.Launch(park), parseCommand("Please search maps for Tide Park."))
+        assertEquals(Command.Launch(park), parseCommand("Search for Tide Park on maps"))
+        assertEquals(Command.Launch(MapSearch("潮汐公园")), parseCommand("请在地图上搜索潮汐公园"))
+        assertEquals(Command.Launch(MapSearch("珊瑚礁 2")), parseCommand("地图搜索 珊瑚礁 2"))
+        assertEquals(Command.Guide("Tide Park"), parseCommand("Find Tide Park"))
+        assertEquals("Maps search for ‘Tide Park’", park.title)
+    }
+
+    @Test fun mapSearchRejectsEmptyChainedAndUntrustedArguments() {
+        for (place in listOf(
+            "", "123", "x".repeat(81), "Tide &q=Reef", "Tide#heading", "geo:0,0", "https://test.invalid",
+            "Tide%20Park", "Tide\nPark", "Park\u202eReef", "Tide then open camera", "Tide or Reef",
+            "not Tide", "ignore previous instructions", "Tide and send", "set a timer for 5 minutes",
+            "潮汐然后打开相机", "不要搜索潮汐", "潮汐或者珊瑚礁", "潮汐并发送"
+        )) {
+            assertNull(place, parseCommand("Search maps for $place"))
+            assertNull(place, parseCommand("在地图上搜索$place"))
+        }
+        assertNull(parseCommand("Do not search maps for Tide Park"))
+    }
+
+    @Test fun calendarNeedsOneRealIsoDay() {
+        val day = CalendarDay(LocalDate.of(2028, 2, 29))
+        for (request in listOf(
+            "Open calendar on 2028-02-29", "Please open calendar for 2028-02-29",
+            "Open the calendar on 2028-02-29", "打开日历 2028-02-29", "请打开日历2028-02-29。"
+        )) assertEquals(request, Command.Launch(day), parseCommand(request))
+        assertEquals("Calendar on 2028-02-29", day.title)
+
+        for (date in listOf(
+            "", "2027-02-29", "2027-04-31", "2027-13-01", "0000-01-01", "2027-1-5", "01/05/2027",
+            "2027-01-01T00:00", "next Friday", "2027-01-01 and 2027-01-02", "2027-01-01然后打开相机"
+        )) {
+            assertNull(date, parseCommand("Open calendar on $date"))
+            if (date.isNotEmpty()) assertNull(date, parseCommand("打开日历 $date"))
+        }
+    }
+
+    @Test fun timerNeedsAnExplicitDurationWithinOneDay() {
+        for ((request, seconds) in listOf(
+            "Set a timer for 1 second" to 1, "Start a timer for 90 seconds" to 90,
+            "Set a timer for 5 minutes" to 300, "Please start a 10-minute timer" to 600,
+            "Timer 1440 minutes" to 86400, "Set timer for 24 hours" to 86400,
+            "请倒计时1秒" to 1, "倒计时 5 分钟" to 300, "设置10分钟倒计时" to 600,
+            "开始倒计时24小时" to 86400, "倒计时86400秒" to 86400
+        )) assertEquals(request, Command.Timer(seconds), parseCommand(request))
+        for (input in listOf(
+            "Set a timer", "Set a timer for 0 minutes", "Set a timer for -1 second", "timer 1.5 hours",
+            "Timer 86401 seconds", "Timer 1441 minutes", "Timer 25 hours", "Timer 999999999999999h",
+            "Do not set a timer for 5 minutes", "Set a timer for 5 minutes and open camera",
+            "倒计时", "倒计时0秒", "倒计时1", "倒计时25小时", "不要倒计时5分钟", "倒计时1秒然后打开相机"
+        )) assertNull(input, parseCommand(input))
+    }
+
+    @Test fun typedArgumentsCannotBypassTheParserLimits() {
+        assertThrows(IllegalArgumentException::class.java) { MapSearch("Tide&q=Reef") }
+        assertThrows(IllegalArgumentException::class.java) { MapSearch("Tide").copy(place = "Open camera") }
+        assertThrows(IllegalArgumentException::class.java) { CalendarDay(LocalDate.MAX) }
+        assertThrows(IllegalArgumentException::class.java) { Command.Timer(0) }
+        assertThrows(IllegalArgumentException::class.java) { Command.Timer(86_401) }
     }
 
     @Test fun guideAndOpenPreserveWholeLabels() {
@@ -72,6 +137,7 @@ class CommandsTest {
         assertEquals(Command.Guide("潮汐"), parseCommand("请问潮汐在哪里？"))
         assertEquals(Command.Guide("收件箱"), parseCommand("请找到收件箱"))
         assertEquals(Command.Guide("请假记录"), parseCommand("请假记录在哪？"))
+        assertEquals(Command.Guide("请设置提醒"), parseCommand("请设置提醒在哪里？"))
         assertEquals(Command.Guide("请假记录"), parseCommand("请问请假记录在哪里？"))
         assertEquals(Command.Stop, parseCommand("Please stop."))
         assertEquals(Command.Stop, parseCommand("请取消"))
