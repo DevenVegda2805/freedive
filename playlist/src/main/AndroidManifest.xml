@@ -5,7 +5,7 @@
         android:enableOnBackInvokedCallback="true"
         android:dataExtractionRules="@xml/backup_rules"
         tools:targetApi="33"
-        android:label="Playlists"
+        android:label="@string/playlists"
         android:icon="@mipmap/ic_playlists"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".PlaylistActivity" android:exported="true">

@@ -3,18 +3,41 @@ package dev.freedive
 import android.speech.SpeechRecognizer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.w3c.dom.Element
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 
 class LocalVoiceTest {
+    private companion object {
+        // Resolve real translations without an Android device.
+        fun messages(directory: String): (Int) -> String {
+            val source = File("src/main/res/$directory/voice_errors.xml")
+            val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(source)
+            val nodes = document.getElementsByTagName("string")
+            val strings = (0 until nodes.length).associate {
+                val node = nodes.item(it) as Element
+                R.string::class.java.getField(node.getAttribute("name")).getInt(null) to node.textContent
+            }
+            return strings::getValue
+        }
+
+        val english = messages("values")
+        val chinese = messages("values-zh-rCN")
+    }
+
     private class FakeInput : VoiceInput {
         lateinit var events: VoiceInput.Listener
+        var languageTag: String? = null
         var cancelled = 0
         var destroyed = 0
         var failStart = false
         var onCancel: () -> Unit = {}
 
-        override fun listen(listener: VoiceInput.Listener) {
+        override fun listen(listener: VoiceInput.Listener, languageTag: String?) {
+            this.languageTag = languageTag
             events = listener
             if (failStart) throw SecurityException()
         }
@@ -36,12 +59,84 @@ class LocalVoiceTest {
 
     private val first = FakeInput()
     private var input: FakeInput? = first
-    private val voice = LocalVoice { input }
+    private val voice = LocalVoice(english, { input != null }) { input }
     private val partials = mutableListOf<String>()
     private val finals = mutableListOf<String>()
     private val errors = mutableListOf<String>()
 
     private fun start() = voice.start(partials::add, finals::add, errors::add)
+
+    @Test fun chineseUiExplainsMissingOfflineSpeech() {
+        val localized = LocalVoice(chinese) { first }
+        localized.language = SpeechLanguage.MANDARIN
+        localized.start(partials::add, finals::add, errors::add)
+        first.events.error(SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)
+        first.events.result("打开相机")
+        assertTrue(finals.isEmpty())
+        first.assertReleased()
+        assertEquals(listOf("此语言暂时无法离线识别。请切换语言或直接输入。"), errors)
+    }
+
+    @Test fun uiLanguageIsIndependentOfSpeechLanguage() {
+        val localized = LocalVoice(chinese) { first }
+        localized.language = SpeechLanguage.ENGLISH
+        localized.start(partials::add, finals::add, errors::add)
+        assertEquals("en-US", first.languageTag)
+        first.events.timeout()
+        assertEquals(listOf("语音输入超时。请重试或直接输入。"), errors)
+    }
+
+    @Test fun languageSelectionIsLocalToTheSession() {
+        assertEquals(SpeechLanguage.DEVICE, voice.language)
+        start()
+        assertNull(first.languageTag)
+        assertTrue(voice.isAvailable())
+        voice.language = SpeechLanguage.DEVICE
+        assertTrue(voice.isListening)
+        first.events.result("Open Tide")
+        voice.language = SpeechLanguage.ENGLISH
+        val second = FakeInput()
+        input = second
+        start()
+        assertEquals("en-US", second.languageTag)
+        second.events.result("Open Reef")
+        assertEquals(listOf("Open Tide", "Open Reef"), finals)
+        assertEquals(SpeechLanguage.DEVICE, LocalVoice(english) { FakeInput() }.language)
+    }
+
+    @Test fun languageChangeCancelsAndIgnoresOldCallbacks() {
+        voice.language = SpeechLanguage.ENGLISH
+        start()
+        first.onCancel = { first.events.result("Open camera") }
+        voice.language = SpeechLanguage.MANDARIN
+        first.assertReleased()
+        assertFalse(voice.isListening)
+        val second = FakeInput()
+        input = second
+        start()
+        assertEquals("zh-CN", second.languageTag)
+        first.events.partial("Open")
+        first.events.result("Open camera")
+        first.events.error(SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)
+        first.events.timeout()
+        second.events.result("打开珊瑚礁")
+        assertEquals(listOf("打开珊瑚礁"), finals)
+        assertTrue(partials.isEmpty() && errors.isEmpty())
+        second.assertReleased()
+    }
+
+    @Test fun unavailableOrFailingEngineCheckNeverOpensTheMicrophone() {
+        var available = true
+        val guarded = LocalVoice(english, {
+            if (available) true else throw IllegalStateException()
+        }) { error("Recognizer must stay closed") }
+        assertTrue(guarded.isAvailable())
+        available = false
+        assertFalse(guarded.isAvailable())
+        guarded.start(partials::add, finals::add, errors::add)
+        assertEquals(listOf("On-device voice is unavailable. Type a command instead."), errors)
+        assertFalse(guarded.isListening)
+    }
 
     @Test fun partialsAreFeedbackAndOnlyOneFinalIsDelivered() {
         start()
@@ -118,12 +213,13 @@ class LocalVoiceTest {
         second.events.result("Open Tide")
         second.assertReleased()
         assertTrue(finals.isEmpty())
-        assertEquals(listOf("Voice input timed out. Try again.", "No speech detected. Try again."), errors)
+        assertEquals(listOf("Voice input timed out. Try again or type.", "No speech detected. Try again."), errors)
     }
 
     @Test fun unavailableInputRevokesPreviousUtterance() {
         start()
         input = null
+        assertFalse(voice.isAvailable())
         start()
         first.events.result("Open Reef")
         first.assertReleased()
@@ -133,7 +229,7 @@ class LocalVoiceTest {
 
     @Test fun unavailableServiceReportsOneErrorWithoutRetry() {
         var attempts = 0
-        val unavailable = LocalVoice {
+        val unavailable = LocalVoice(english) {
             attempts++
             throw IllegalStateException()
         }
@@ -143,11 +239,12 @@ class LocalVoiceTest {
         assertEquals(listOf("Could not open on-device voice. Type a command instead."), errors)
     }
 
-    @Test fun permissionAndLanguageErrorsDiscardLateResults() {
+    @Test fun recognizerErrorsDiscardLateResults() {
         for ((code, message) in mapOf(
-            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS to "Microphone permission is required.",
-            SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE to "No offline speech model for this language.",
-            SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED to "No offline speech model for this language."
+            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS to "Microphone access is off. Type a command instead.",
+            SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE to "This language is unavailable offline. Choose another or type.",
+            SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED to "This language is unsupported. Choose another or type.",
+            SpeechRecognizer.ERROR_SPEECH_TIMEOUT to "Voice input timed out. Try again or type."
         )) {
             val current = FakeInput()
             input = current
@@ -157,7 +254,7 @@ class LocalVoiceTest {
             current.assertReleased()
             assertEquals(message, errors.last())
         }
-        assertEquals(3, errors.size)
+        assertEquals(4, errors.size)
         assertTrue(finals.isEmpty())
     }
 
@@ -167,7 +264,7 @@ class LocalVoiceTest {
         start()
         first.events.result("Open Tide")
         assertTrue(finals.isEmpty())
-        assertEquals(listOf("Could not start voice input. Check microphone access."), errors)
+        assertEquals(listOf("Microphone access is off. Type a command instead."), errors)
         first.assertReleased()
     }
 }

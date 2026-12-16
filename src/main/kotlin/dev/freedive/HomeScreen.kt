@@ -143,7 +143,8 @@ internal class HomeScreen(
     val stop = button(R.string.stop, Color.rgb(66, 38, 48), Color.rgb(255, 178, 179))
         .apply { id = R.id.stop }
     val change = button(R.string.change_list, ink, mint)
-    val speak = if (assistant) button(R.string.speak, panel, mint) else null
+    val speak = if (assistant) button(R.string.speak, panel, mint).apply { id = R.id.speak } else null
+    val language = if (assistant) button(R.string.voice_language, panel, mint).apply { id = R.id.language } else null
     val choose = if (assistant) button(R.string.choose_assistant, panel, mint) else null
     val suggestion = button(R.string.suggestion_help, panel, mint).apply {
         id = R.id.suggestion
@@ -201,6 +202,7 @@ internal class HomeScreen(
             }
             line(suggestion, 8)
             line(detail)
+            if (language != null) line(language, 8)
         }
         with(demo) {
             with(row(if (wide) 0 else 22)) {
