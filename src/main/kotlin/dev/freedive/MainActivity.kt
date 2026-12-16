@@ -272,8 +272,8 @@ open class MainActivity : Activity() {
                 field.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true)) {
             getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0)
         }
-        // A focused editor scrolls itself back into view when the Stop bar appears.
-        if (field.hasFocus() && !home.preview.requestFocus()) field.clearFocus()
+        // On Android 8, clearFocus can immediately focus the editor again.
+        if (field.hasFocus() && !home.preview.requestFocus()) home.surface.requestFocus()
         home.root.scrollTo(0, 0)
         val command = field.text.toString()
         if (isAppRequest(command)) return previewApp(command, selected)

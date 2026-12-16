@@ -51,11 +51,13 @@ class VisibleStopTest {
                 }
                 // Move focus with the page so Preview cannot pull the list back up.
                 onMain {
+                    assertFalse(view(R.id.command).hasFocus())
                     scroll.isSmoothScrollingEnabled = false
                     scroll.fullScroll(View.FOCUS_DOWN)
                 }
                 val button = requireNotNull(device.wait(Until.findObject(pinned), 5000))
                 onMain {
+                    assertFalse(view(R.id.command).hasFocus())
                     val row = view(R.id.stop).parent as View
                     assertTrue(scroll.scrollY > 0)
                     assertFalse(row.getGlobalVisibleRect(Rect()))
