@@ -45,9 +45,11 @@ class PlaylistGuideTest {
         guide()
         visible(By.textStartsWith("Found Weekend"))
         assertFalse(device.hasObject(approve))
-        visible(By.pkg(assistant).text("Open it")).click()
+        val open = visible(By.pkg(assistant).text("Open it"))
+        val previous = open.visibleCenter
+        open.click()
         visible(By.text("Open Weekend in Playlists?"))
-        visible(approve)
+        assertFalse(visible(approve).visibleBounds.contains(previous.x, previous.y))
         assertFalse(device.hasObject(detail))
     }
 
@@ -56,12 +58,20 @@ class PlaylistGuideTest {
         assertTrue(device.wait(Until.gone(field), 3000))
     }
 
+    private fun done() {
+        val finish = By.pkg(assistant).text("Done")
+        visible(finish)
+        assertFalse(device.hasObject(field))
+        assertFalse(device.hasObject(approve))
+        visible(finish).click()
+        assertTrue(device.wait(Until.gone(finish), 3000))
+    }
+
     @Test fun opensOnePlaylistAfterApproval() {
         preview()
         visible(approve).click()
         visible(By.textStartsWith("Verified · Weekend"))
-        assertFalse(device.hasObject(approve))
-        stop()
+        done()
         visible(detail)
         visible(By.pkg(fixture).text("Golden Hour"))
         visible(By.pkg(fixture).text("Back")).click()
@@ -114,6 +124,15 @@ class PlaylistGuideTest {
         assertFalse(device.hasObject(detail))
     }
 
+    @Test fun editButtonRevokesApprovalWithoutChangingText() {
+        preview()
+        visible(By.pkg(assistant).text("Edit")).click()
+        visible(By.pkg(assistant).text("Find"))
+        assertFalse(device.hasObject(approve))
+        assertFalse(device.hasObject(detail))
+        stop()
+    }
+
     @Test fun stopBeforeConfirmDoesNotOpen() {
         preview()
         stop()
@@ -148,7 +167,7 @@ class PlaylistGuideTest {
         preview()
         assertTrue(device.wait(Until.gone(approve), 18000))
         visible(By.textStartsWith("Playlist changed"))
-        stop()
+        done()
         visible(By.textStartsWith("New mix"))
         assertFalse(device.hasObject(detail))
     }

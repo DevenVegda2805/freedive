@@ -1,11 +1,15 @@
 <resources>
+    <string name="done">Done</string>
+    <string name="edit">Edit</string>
+    <string name="guide_hint">Where is Search?</string>
+    <string name="guide_weekend_hint">Where is Weekend?</string>
     <string name="app_name">Freedive Assist</string>
     <string name="initial_hint">Type, speak or try an example below.</string>
     <string name="guide_ready">Freedive · Ready</string>
     <string name="guide_intro">Freedive · Ask about a visible label.</string>
     <string name="guide_empty">No readable labels. Check screen context or try another app.</string>
     <string name="guide_playlist">Freedive · Try “Where is Weekend?”</string>
-    <string name="playlist_changed">Playlist changed. Ask again.</string>
+    <string name="playlist_changed">Playlist changed. Reopen Freedive to try again.</string>
     <string name="voice_disabled">Enable Speak in Freedive first, or type here.</string>
     <string name="guide_help">Try “Where is Search?” first.</string>
     <string name="guide_missing">No exact match in this snapshot.</string>
@@ -17,7 +21,7 @@
     <string name="checking">Checking</string>
     <string name="find">Find</string>
     <string name="playlist_unverified">Could not verify. Check Playlists before trying again.</string>
-    <string name="playlist_unavailable">Playlist unavailable or changed. Ask again.</string>
+    <string name="playlist_unavailable">Playlist unavailable or changed. Reopen Freedive to try again.</string>
     <string name="playlist_checking">Checking Playlists…</string>
     <string name="playlist_approval">Open Weekend in Playlists?</string>
     <string name="playlist_expired">Preview expired. Ask again.</string>

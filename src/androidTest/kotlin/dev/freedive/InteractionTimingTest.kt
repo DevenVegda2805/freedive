@@ -77,7 +77,12 @@ class InteractionTimingTest {
                 val handler = results.map { it.first }.sorted()
                 val frame = results.map { it.second }.sorted()
                 val report = "$name n=30 p50/p95 in us handler=${handler[14]}/${handler[28]} frame=${frame[14]}/${frame[28]}"
-                instrumentation.sendStatus(0, android.os.Bundle().apply { putString("stream", "$report\n") })
+                instrumentation.sendStatus(0, android.os.Bundle().apply {
+                    val raw = if (InstrumentationRegistry.getArguments().getString("raw") == "true") {
+                        results.joinToString(" ", prefix = "samples ") { (handlerUs, frameUs) -> "$handlerUs/$frameUs" } + "\n"
+                    } else ""
+                    putString("stream", "$report\n$raw")
+                })
             }
         } finally {
             instrumentation.runOnMainSync { activity.finish() }

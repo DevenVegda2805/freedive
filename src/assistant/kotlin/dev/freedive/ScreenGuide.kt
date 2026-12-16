@@ -84,7 +84,12 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     private lateinit var status: TextView
     private lateinit var field: EditText
     private lateinit var bar: LinearLayout
+    private lateinit var speak: Button
+    private lateinit var approve: Button
     private lateinit var primary: Button
+    private lateinit var edit: Button
+    private lateinit var close: Button
+    private lateinit var done: Button
     private val timeout = Runnable { if (active) closeGuide() }
     private val playlist = PlaylistAction(this, { target ->
         active && !lock.isKeyguardLocked && layer.isAttachedToWindow &&
@@ -96,17 +101,31 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         status.setText(message)
         when (stage) {
             PlaylistAction.Stage.PREVIEW -> {
-                primary.setText(R.string.confirm)
-                primary.isEnabled = true
-                primary.setOnClickListener { if (active) playlist.confirm(field.text.toString()) }
+                // A second tap on Open it must never hit Confirm.
+                speak.visibility = View.GONE
+                primary.visibility = View.GONE
+                approve.visibility = View.VISIBLE
+                edit.visibility = View.VISIBLE
             }
             PlaylistAction.Stage.WORKING -> {
+                approve.visibility = View.GONE
+                edit.visibility = View.GONE
+                speak.visibility = View.VISIBLE
+                speak.isEnabled = false
+                primary.visibility = View.VISIBLE
                 primary.isEnabled = false
                 primary.setText(R.string.checking)
             }
             PlaylistAction.Stage.FINISHED -> {
                 resetAction()
                 targets = emptyList()
+                hint = null
+                field.visibility = View.GONE
+                speak.visibility = View.GONE
+                primary.visibility = View.GONE
+                close.visibility = View.GONE
+                done.visibility = View.VISIBLE
+                positionBar(Gravity.BOTTOM)
             }
         }
     }
@@ -149,7 +168,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             textSize = 17f
             setTextColor(Color.WHITE)
             setHintTextColor(Color.rgb(171, 197, 209))
-            hint = "Where is Search?"
+            setHint(R.string.guide_hint)
             isSaveEnabled = false
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
@@ -172,14 +191,23 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         bar.addView(status)
         bar.addView(field)
         val controls = LinearLayout(context)
-        fun control(title: String, accent: Boolean = false, run: () -> Unit): Button {
+        fun control(title: Int, accent: Boolean = false, run: () -> Unit): Button {
             val button = Button(context).apply {
-                text = title
+                setText(title)
                 isAllCaps = false
                 textSize = 15f
                 minHeight = dp(48)
-                background = panel(if (accent) mint else Color.rgb(20, 47, 60))
-                setTextColor(if (accent) ink else Color.WHITE)
+                setPadding(dp(4), dp(8), dp(4), dp(8))
+                background = panel(when {
+                    accent -> mint
+                    title == R.string.stop -> Color.rgb(66, 38, 48)
+                    else -> Color.rgb(20, 47, 60)
+                })
+                setTextColor(when {
+                    accent -> ink
+                    title == R.string.stop -> Color.rgb(255, 178, 179)
+                    else -> Color.WHITE
+                })
                 setOnClickListener { run() }
             }
             controls.addView(button, LinearLayout.LayoutParams(0, -2, 1f).apply {
@@ -187,9 +215,19 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             })
             return button
         }
-        control("Speak") { listen() }
-        primary = control("Find", true) { submit() }
-        control("Stop") { closeGuide() }
+        speak = control(R.string.speak) { listen() }
+        approve = control(R.string.confirm, true) {
+            if (active && approve.visibility == View.VISIBLE) playlist.confirm(field.text.toString())
+        }
+        primary = control(R.string.find, true) { submit() }
+        edit = control(R.string.edit) {
+            resetAction()
+            status.setText(R.string.guide_ready)
+            field.requestFocus()
+            context.getSystemService(InputMethodManager::class.java).showSoftInput(field, 0)
+        }
+        close = control(R.string.stop) { closeGuide() }
+        done = control(R.string.done, true) { closeGuide() }
         bar.addView(controls)
         positionBar(Gravity.BOTTOM)
         layer.addView(bar)
@@ -244,17 +282,14 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             resetAction()
             status.setText(R.string.guide_empty)
         } else if (targets.any { it.playlist != null } && field.text.isEmpty()) {
-            field.hint = "Where is Weekend?"
+            field.setHint(R.string.guide_weekend_hint)
             status.setText(R.string.guide_playlist)
         }
     }
 
     override fun onDirectActionsInvalidated(activityId: ActivityId) {
         if (!active || playlist.dispatched || targets.none { it.playlist?.activity == activityId }) return
-        targets = emptyList()
-        hint = null
-        resetAction()
-        status.setText(R.string.playlist_changed)
+        showProgress(R.string.playlist_changed, PlaylistAction.Stage.FINISHED)
     }
 
     private fun listen() {
@@ -339,6 +374,14 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         voice.cancel()
         playlist.cancel()
         box.visibility = View.GONE
+        speak.visibility = View.VISIBLE
+        speak.isEnabled = true
+        field.visibility = View.VISIBLE
+        approve.visibility = View.GONE
+        edit.visibility = View.GONE
+        close.visibility = View.VISIBLE
+        done.visibility = View.GONE
+        primary.visibility = View.VISIBLE
         primary.isEnabled = true
         primary.setText(R.string.find)
         primary.setOnClickListener { submit() }
@@ -355,7 +398,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             resetAction()
             layer.removeCallbacks(timeout)
             field.setText("")
-            field.hint = "Where is Search?"
+            field.setHint(R.string.guide_hint)
             status.text = ""
         }
     }
