@@ -3,6 +3,7 @@ package dev.freedive
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Insets
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
@@ -57,6 +58,8 @@ internal class GuidePanel(private val context: Context) {
             setTextColor(textColor)
         }
 
+    private var edges = Insets.NONE
+    private var keyboard = 0
     val layer = FrameLayout(context).apply {
         isSaveFromParentEnabled = false
         importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
@@ -224,10 +227,14 @@ internal class GuidePanel(private val context: Context) {
             override fun onViewDetachedFromWindow(view: View) {
                 preferred = Gravity.BOTTOM
                 grip.isPressed = false
+                edges = Insets.NONE
+                keyboard = 0
             }
         })
         layer.setOnApplyWindowInsetsListener { _, insets ->
-            position(placement, insets)
+            edges = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
+            position(placement)
             insets
         }
         // Wait for the keyboard to close and the bar to take its final position.
@@ -372,17 +379,15 @@ internal class GuidePanel(private val context: Context) {
         }
     }
 
-    private fun position(gravity: Int, insets: WindowInsets? = layer.rootWindowInsets) {
+    private fun position(gravity: Int) {
         placement = gravity
         grip.rotation = if (gravity == Gravity.BOTTOM) 0f else 180f
         grip.contentDescription = context.getString(
             if (gravity == Gravity.BOTTOM) R.string.guide_move_top else R.string.guide_move_bottom)
-        val edges = insets?.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-        val keyboard = insets?.getInsets(WindowInsets.Type.ime())?.bottom ?: 0
         val gutter = maxOf(dp(10), (layer.width - dp(540)) / 2)
         bar.layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, gravity).apply {
-            setMargins(gutter + (edges?.left ?: 0), dp(6) + (edges?.top ?: 0),
-                gutter + (edges?.right ?: 0), dp(6) + maxOf(edges?.bottom ?: 0, keyboard))
+            setMargins(gutter + edges.left, dp(6) + edges.top,
+                gutter + edges.right, dp(6) + maxOf(edges.bottom, keyboard))
         }
     }
 
@@ -405,31 +410,35 @@ internal class GuidePanel(private val context: Context) {
         return Rect(screenBounds).apply { offset(-origin[0], -origin[1]) }
     }
 
+    private fun visibleArea(draft: Boolean = false): Rect {
+        val bottom = if (draft) maxOf(edges.bottom, keyboard) else edges.bottom
+        return Rect(edges.left, edges.top, layer.width - edges.right, layer.height - bottom)
+    }
+
     fun annotate(shape: InkShape, screenBounds: Rect?) {
         val target = screenBounds?.let(::localBounds)
         show(Mode.MARK, true)
         position(if (target != null && target.bottom > layer.height - dp(138)) Gravity.TOP else Gravity.BOTTOM)
         pendingInk = {
-            val edges = layer.rootWindowInsets?.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-            val safe = Rect(edges?.left ?: 0, edges?.top ?: 0, layer.width - (edges?.right ?: 0),
-                layer.height - (edges?.bottom ?: 0))
+            val safe = visibleArea()
             if (placement == Gravity.TOP) safe.top = bar.bottom else safe.bottom = bar.top
             safe.inset(dp(5), dp(5))
             if (safe.isEmpty || (target != null && !safe.contains(target)) ||
                 !annotation.drawMark(shape, target, safe)) {
                 show(Mode.ASK, true)
-                status.setText(R.string.guide_clipped)
+                status.setText(if (target == null) R.string.guide_no_space else R.string.guide_clipped)
             }
         }
     }
 
     fun highlight(screenBounds: Rect, draft: Boolean = false): Boolean {
         val bounds = localBounds(screenBounds)
-        if (!bounds.intersect(0, 0, layer.width, layer.height)) return false
+        val safe = visibleArea(draft)
+        if (bounds.isEmpty || !safe.contains(bounds)) return false
         // Prefer the chosen edge while editing unless it obscures the label.
         if (!draft) position(if (bounds.centerY() > layer.height / 2) Gravity.TOP else Gravity.BOTTOM)
         bounds.inset(-dp(6), -dp(6))
-        if (!bounds.intersect(0, 0, layer.width, layer.height)) return false
+        if (!bounds.intersect(safe)) return false
         box.layoutParams = FrameLayout.LayoutParams(bounds.width(), bounds.height()).apply {
             leftMargin = bounds.left
             topMargin = bounds.top

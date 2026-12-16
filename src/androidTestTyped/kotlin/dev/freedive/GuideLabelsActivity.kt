@@ -6,6 +6,7 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 
 // The test APK runs this screen without the target app's Kotlin runtime.
@@ -36,7 +37,15 @@ class GuideLabelsActivity : Activity(), View.OnClickListener {
                     setPadding(0, 0, 0, 0)
                     setOnClickListener(this@GuideLabelsActivity)
                 }
-                line.addView(button, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                // A scrolled row can leave only the bottom of a control on screen.
+                val cell = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+                if (label.equals("Tile 14") || label.equals("WEEKEND")) {
+                    val crop = FrameLayout(this)
+                    val params = FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
+                    params.topMargin = -(resources.displayMetrics.density * 24).toInt()
+                    crop.addView(button, params)
+                    line.addView(crop, cell)
+                } else line.addView(button, cell)
             }
             grid.addView(line, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         }

@@ -24,6 +24,7 @@ import android.service.voice.VoiceInteractionSessionService
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -40,7 +41,7 @@ class DiveSessions : VoiceInteractionSessionService() {
     override fun onNewSession(args: Bundle?): VoiceInteractionSession = ScreenGuide(this)
 }
 
-private data class Target(val label: String, val box: Rect, val playlist: PlaylistTarget?)
+private data class Target(val label: String, val box: Rect?, val playlist: PlaylistTarget?)
 private val playlistActivity = ComponentName(PLAYLIST_PACKAGE, "$PLAYLIST_PACKAGE.PlaylistActivity")
 
 private fun AssistStructure.targets(activity: VoiceInteractionSession.ActivityId, display: Int?): List<Target> {
@@ -61,6 +62,7 @@ private fun AssistStructure.targets(activity: VoiceInteractionSession.ActivityId
         val left = x + node.left
         val top = y + node.top
         val bounds = Rect(left, top, left + node.width, top + node.height)
+        val complete = clip.contains(bounds)
         if (bounds.isEmpty || !bounds.intersect(clip)) return
         val named = playlist || node.textIdEntry != null || node.isCheckable ||
             (node.isClickable && node.className == "android.widget.Button") ||
@@ -69,10 +71,11 @@ private fun AssistStructure.targets(activity: VoiceInteractionSession.ActivityId
             val label = guideLabel(node.text ?: node.contentDescription)
             if (label != null) {
                 require(out.size < 128)
-                val revision = if (playlist && label == "Weekend" && node.idEntry == "weekend_title" &&
+                val revision = if (complete && playlist && label == "Weekend" && node.idEntry == "weekend_title" &&
                     node.idPackage == PLAYLIST_PACKAGE && node.extras?.getString("item") == "weekend")
                     node.extras?.getString("revision")?.takeIf { it.length == 36 } else null
-                out.add(Target(label, bounds, revision?.let { PlaylistTarget(activity, it) }))
+                // Count a clipped duplicate without using its partial rectangle as a target.
+                out.add(Target(label, bounds.takeIf { complete }, revision?.let { PlaylistTarget(activity, it) }))
             }
         }
         for (i in 0 until node.childCount) {
@@ -151,6 +154,10 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         window?.window?.apply {
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
             addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            attributes = attributes.apply {
+                fitInsetsTypes = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+                fitInsetsSides = WindowInsets.Side.all()
+            }
         }
         panel = GuidePanel(ui)
         with(panel) {
@@ -317,7 +324,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         val target = targets.singleOrNull { it.label.equals(name, true) } ?: return false
         // A draft may invalidate an earlier hint but never creates one.
         if (hint !== target) hint = null
-        return panel.highlight(target.box, draft = true)
+        return target.box != null && panel.highlight(target.box, draft = true)
     }
 
     override fun onDirectActionsInvalidated(activityId: ActivityId) {
@@ -413,6 +420,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             if (targets.isEmpty()) return panel.status.setText(R.string.guide_empty)
             val target = mark.label?.let { unique(it, R.string.guide_missing) ?: return }
             dismissKeyboard()
+            if (target != null && target.box == null) return panel.status.setText(R.string.guide_clipped)
             return panel.annotate(mark.shape, target?.box)
         }
         if (command == null) offlineAnswer(ui, input)?.let { answer ->
@@ -482,7 +490,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
 
     private fun mark(target: Target): Boolean {
         dismissKeyboard()
-        if (panel.highlight(target.box)) return true
+        if (target.box != null && panel.highlight(target.box)) return true
         panel.status.setText(R.string.guide_clipped)
         return false
     }
