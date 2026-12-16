@@ -17,4 +17,5 @@
     <string name="setup_type">Type “Open Reef” and tap Preview. No setup needed.</string>
     <string name="setup_voice_try">To try voice, tap Speak and say “Open Reef”.</string>
     <string name="setup_voice_permission">For voice, tap Speak. If you allow microphone access, tap Speak again.</string>
+    <string name="setup_voice_review">To review access, long-press the Freedive Assist icon and tap App info › Permissions › Microphone.</string>
 </resources>

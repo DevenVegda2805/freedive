@@ -372,7 +372,7 @@ internal class HomeScreen(
         }, 5)
     }
 
-    fun showSetup(assigned: Boolean?, speech: Boolean, microphone: Boolean) {
+    fun showSetup(assigned: Boolean?, speech: Boolean, microphone: Boolean, microphoneNeedsReview: Boolean = false) {
         val card = setup ?: return
         fun status(id: Int, enabled: Boolean?, yes: Int, no: Int) {
             val value = card.findViewById<TextView>(id)
@@ -388,7 +388,11 @@ internal class HomeScreen(
         status(R.id.setup_mic, microphone, R.string.setup_granted, R.string.setup_denied)
         card.findViewById<TextView>(R.id.setup_voice_tip).apply {
             visibility = if (speech) View.VISIBLE else View.GONE
-            setText(if (microphone) R.string.setup_voice_try else R.string.setup_voice_permission)
+            setText(when {
+                microphone -> R.string.setup_voice_try
+                microphoneNeedsReview -> R.string.setup_voice_review
+                else -> R.string.setup_voice_permission
+            })
         }
     }
 
