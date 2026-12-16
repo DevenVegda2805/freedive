@@ -2,6 +2,8 @@
 
 Use these gates to decide what to build next. A proposal is not a shipped feature. Mark a gate complete only with a merged change and evidence.
 
+The typed APK owns the M0 gate. A parallel [assistant experiment](https://github.com/LarryWg/freedive/pull/3) brings forward a limited M1/M2 test of screen labels and speech. Its microphone permission and user-selected role stay separate from the typed APK. It does not complete the physical-device or learned-planner milestones.
+
 ## M0 · Prove the loop offline
 
 Build a native Android screen with a small synthetic list. A developer should be able to demonstrate a successful action and a prevented mistake in under a minute, in airplane mode.

@@ -8,11 +8,14 @@ These are upstream descriptions, not results from running the projects. No upstr
 
 | Reference | Useful idea | Freedive experiment |
 | --- | --- | --- |
+| [Skydive](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac) | Ask by voice or text and switch from guidance to action | Ground a short follow-up in a single highlighted target. Test a spoken interruption during preview. |
 | [Freefall for macOS](https://github.com/walidboulanouar/freefall) and its [benchmarks](https://github.com/walidboulanouar/freefall/blob/main/BENCHMARKS.md) | Immediate visual feedback and separate timing for observation, inference, dispatch and response | Show the target before acting. Measure feedback and verified completion independently. |
 | [Freefall for Android and Linux](https://github.com/colonelpanic8/freefall) | Visible controls and target hints over a live session, with Android control via Shizuku or Portal | Try the interaction on synthetic screens without a helper, account or stream. |
 | [TouchPilot](https://github.com/touchpilot/touchpilot) | Local command routing and risk-aware execution | Compare exact matching and learned ranking on the same ambiguous labels. |
 | [PokeClaw](https://github.com/agents-io/PokeClaw) | Local inference and device-specific measurements | Include cold starts, memory and a mid-range device. |
 | [Open-AutoGLM](https://github.com/zai-org/Open-AutoGLM) | Vision-driven control through a device bridge and human handoff | Use a bridge only in lab comparisons. Track what requires human intervention. |
+| [ByteDance UI-TARS](https://github.com/bytedance/UI-TARS) | Separate grounding and mobile action tasks | Score pointing accuracy independently from permission to dispatch. |
+| [Alibaba Mobile-Agent](https://github.com/X-PLUG/MobileAgent) | Separate planning and progress checks | Compare step-level verification to end-of-task evaluation before introducing multi-step plans. |
 | [REA](https://github.com/morluto/rea) | CLI and MCP tooling for software inspection | Optional for investigating our own builds. Public source and platform documentation answer the current design questions. |
 
 ## Android boundaries

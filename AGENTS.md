@@ -6,6 +6,13 @@ Read this file first. It is the shared handoff for humans and agents. Keep it sh
 
 **Current stage.** M0, the offline demo. Check the tree and [milestone gates](ROADMAP.md) for what actually runs. The [research notes](RESEARCH.md) describe candidates, not dependencies. Do not infer merged work from open PRs or previous chats.
 
+## Integration map
+
+- [PR 1](https://github.com/LarryWg/freedive/pull/1) holds these docs. [PR 2](https://github.com/LarryWg/freedive/pull/2) establishes the offline APK. [PR 3](https://github.com/LarryWg/freedive/pull/3) builds on PR 2. Check the actual base and diff before updating a stacked PR.
+- On the assistant branch, read ANDROID.md. Commands.kt parses English and Chinese. Session.kt separates a hint from an approval. MainActivity.kt owns in-app execution. ScreenGuide.kt receives a single AssistStructure and has no tap executor. LocalVoice.kt accepts only the on-device recognizer.
+- Run `gradle testTypedDebugUnitTest testAssistantDebugUnitTest assembleDebug` and inspect both APK manifests. Run `python3 smoke.py` on a disposable API 35 emulator with the typed APK installed. Keep real-device results separate.
+- Next validate the optional assistant on physical hardware. Record the Android version, speech language pack, gesture, empty-context behavior and label alignment using synthetic screens. Verify Stop while speech is pending.
+
 ## Before editing
 
 1. Read the issue, the relevant milestone and the closest tests. Check `git status -sb`, `git log -5 --oneline` and the diff. Preserve unrelated changes.
