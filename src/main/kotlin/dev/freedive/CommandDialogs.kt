@@ -141,6 +141,7 @@ internal class CommandDialogs(
         add("How long since boot?", "开机多久了？", "uptime 开机时长")
         add("What Android version am I running?", "安卓版本是多少？")
         add("What time is it?", "现在几点？", "local time 当前时间")
+        add("What time is it in Tokyo?", "东京现在几点？", "world clock time zone UTC 世界时钟 时区")
         add("What day is it today?", "今天星期几？", "today date 日期")
         for (destination in Destination.entries) {
             add("Open ${destination.title}", "打开${destination.chineseName}", destination.aliases.joinToString(" "))
