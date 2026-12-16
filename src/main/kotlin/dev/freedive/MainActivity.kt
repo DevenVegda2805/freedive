@@ -49,6 +49,7 @@ class MainActivity : Activity() {
                 override fun afterTextChanged(s: Editable?) {
                     if (filling) return
                     voice.cancel()
+                    hideSuggestion()
                     session.edit()
                     ready(false)
                     clearDetail()
@@ -98,7 +99,26 @@ class MainActivity : Activity() {
         home.root.viewTreeObserver.addOnPreDrawListener(check)
     }
 
+    private val expireSuggestion = Runnable {
+        if (home.suggestion.isShown) stop(R.string.preview_expired)
+    }
+
+    private fun hideSuggestion() {
+        home.root.removeCallbacks(expireSuggestion)
+        home.suggestion.visibility = View.GONE
+        home.suggestion.setOnClickListener(null)
+    }
+
+    private fun showSuggestion(suggestion: String) {
+        home.status.setText(R.string.suggestion_help)
+        home.suggestion.text = getString(R.string.suggestion, suggestion)
+        home.suggestion.setOnClickListener { submit(suggestion) }
+        home.suggestion.visibility = View.VISIBLE
+        home.root.postDelayed(expireSuggestion, 45_000L)
+    }
+
     private fun stop(reason: Int) {
+        hideSuggestion()
         voice.cancel()
         session.cancel()
         home.ready(false)
@@ -107,7 +127,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
-        if (session.hasPendingWork || voice.isListening || verifying != null) stop(R.string.paused)
+        if (session.hasPendingWork || voice.isListening || verifying != null || home.suggestion.isShown) stop(R.string.paused)
         super.onPause()
     }
 
@@ -125,6 +145,7 @@ class MainActivity : Activity() {
     }
 
     private fun preview() {
+        hideSuggestion()
         voice.cancel()
         val field = home.input
         if (field.hasFocus() && (Build.VERSION.SDK_INT < 30 ||
@@ -142,6 +163,7 @@ class MainActivity : Activity() {
             is Action.Open -> getString(R.string.open_question, action.item.label)
             null -> {
                 val parsed = parseCommand(command)
+                if (parsed == null) suggestCommand(command)?.let { return showSuggestion(it) }
                 val name = ((parsed as? Command.Guide)?.name ?: (parsed as? Command.Open)?.name)
                     ?.let(::demoLabel)
                 getString(when {
@@ -202,6 +224,7 @@ class MainActivity : Activity() {
     }
 
     private fun listen() {
+        hideSuggestion()
         session.edit()
         home.ready(false)
         clearDetail()

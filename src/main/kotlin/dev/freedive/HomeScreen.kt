@@ -145,6 +145,10 @@ internal class HomeScreen(
     val change = button(R.string.change_list, ink, mint)
     val speak = if (assistant) button(R.string.speak, panel, mint) else null
     val choose = if (assistant) button(R.string.choose_assistant, panel, mint) else null
+    val suggestion = button(R.string.suggestion_help, panel, mint).apply {
+        id = R.id.suggestion
+        visibility = View.GONE
+    }
     private val cards = items.associateWith(::card)
 
     init {
@@ -195,6 +199,7 @@ internal class HomeScreen(
                 cell(confirm)
                 cell(stop, 0.8f)
             }
+            line(suggestion, 8)
             line(detail)
         }
         with(demo) {

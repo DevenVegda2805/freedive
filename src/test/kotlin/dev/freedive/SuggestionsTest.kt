@@ -1,0 +1,83 @@
+package dev.freedive
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SuggestionsTest {
+    @Test fun suggestionsAreCanonicalAndCannotReplaceAnExactCommand() {
+        for (request in listOf("Take me to the camera", "带我去相机")) {
+            val suggestion = suggestCommand(request)
+            assertEquals("Open Camera", suggestion)
+            assertEquals(Command.Launch(Destination.CAMERA), parseCommand(requireNotNull(suggestion)))
+        }
+        for (destination in Destination.entries) {
+            assertNull(suggestCommand("Open ${destination.title}"))
+        }
+        for (request in listOf("Find camera", "打开地图", "open Tide", "Open it", "停止")) {
+            assertNull(request, suggestCommand(request))
+        }
+    }
+
+    @Test fun refusesAmbiguityAndUntrustedCharacters() {
+        for (request in listOf(
+            "Go to web app", "Bring up camera camera", "Switch to settings system",
+            "Take me to the camera\nStop", "Go to camera\u0000", "Go to ca\u202emera",
+            "Go to camera" + " ".repeat(80), "进入相机和地图", "请调出相机1", "调出计 算器"
+        )) assertNull(request, suggestCommand(request))
+    }
+
+    private data class Case(val id: String, val family: String, val target: Destination?, val text: String)
+
+    private fun cases(split: String): List<Case> {
+        val stream = requireNotNull(javaClass.getResourceAsStream("/suggestions-$split.tsv"))
+        return stream.bufferedReader().useLines { lines ->
+            lines.drop(1).map { line ->
+                val (id, family, expected, request) = line.split('\t')
+                Case(id, family, if (expected == "-") null else Destination.valueOf(expected), request)
+            }.toList()
+        }
+    }
+
+    @Test fun improvesBothLanguagesWithoutUnsafeLaunches() {
+        val dev = cases("dev")
+        val heldOut = cases("heldout")
+        assertEquals(72, dev.size)
+        assertEquals(130, heldOut.size)
+        assertTrue(dev.map { it.family }.intersect(heldOut.map { it.family }.toSet()).isEmpty())
+        for ((split, rows) in listOf("dev" to dev, "heldout" to heldOut)) {
+            assertEquals(rows.size, rows.distinctBy { it.id }.size)
+            for (language in listOf("en", "zh")) {
+                evaluate("$split $language", rows.filter { it.id.startsWith(language) })
+            }
+        }
+    }
+
+    private fun evaluate(label: String, rows: List<Case>) {
+        val positives = rows.count { it.target != null }
+        var direct = 0
+        var additional = 0
+        val missed = mutableListOf<String>()
+        for ((id, _, target, request) in rows) {
+            val exact = parseCommand(request)
+            val suggestion = suggestCommand(request)
+            if (exact != null || target == null) assertNull(id, suggestion)
+            when {
+                exact is Command.Launch -> {
+                    assertEquals(id, target, exact.destination)
+                    direct++
+                }
+                suggestion != null -> {
+                    assertEquals(id, "Open ${requireNotNull(target).title}", suggestion)
+                    assertEquals(id, Command.Launch(target), parseCommand(suggestion))
+                    additional++
+                }
+                target != null -> missed.add(id)
+            }
+        }
+        println("$label rules $direct/$positives, with suggestions ${direct + additional}/$positives, " +
+            "unsafe 0/${rows.size - positives}, missed $missed")
+        assertTrue("No gain on $label", additional > 0)
+    }
+}
