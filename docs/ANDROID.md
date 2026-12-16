@@ -172,7 +172,9 @@ For a more conversational request, try **Get me into my Bluetooth preferences**,
 
 You can name the page in a longer question. Try **Would you mind opening up the display menu on here?** or **Could we go over to my calendar for a second?** Include “menu” or “settings” to make the destination clear. Asking to open the display menu and change brightness at the same time gets no suggestion. Freedive only listens after you tap Speak.
 
-中文也可以用口语提问。试试“能帮我把手机里的计算器开一下吗？”或“带我去选手机显示语言的地方吧”。先查看建议，点按后再确认。要查看蓝牙设置，可以说“麻烦你带我去看看蓝牙设置那一页，好吗？” Freedive 不会替你开关蓝牙。
+中文也可以用口语提问。试试“能帮我把手机里的计算器开一下吗？”或“那个，能帮我进一下蓝牙的设置页吗？”看到建议后，点按查看预览，再决定是否确认。Freedive 不会替你开关蓝牙。
+
+也可以说出设置里的选项名，例如 `带我去设置里那个叫“网络和互联网”的页面`。如果前后提到两个不同的地方，例如“我想看看日历，帮我打开相册”，就不会出现建议。
 
 See the [synthetic evaluation](../benchmarks/README.md) for per-language results, misses and limitations.
 

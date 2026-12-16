@@ -86,6 +86,68 @@ class ChineseRequestsTest {
         suggests(Destination.ACCESSIBILITY, "请问，能帮忙调出无障碍功能的设置界面吗？")
     }
 
+    @Test fun pageNamesCanIncludeShortEndingsAndHesitations() {
+        suggests(Destination.WIFI, "嗯，帮我进一下 Wi-Fi 设置页吧", "我想请你带我去选无线网络的那一页")
+        suggests(Destination.BLUETOOTH, "那个，能帮我进一下蓝牙的设置页吗？", "嗯那个带我去蓝牙设置那一页")
+        suggests(Destination.SOUND, "带我去设置里面那个能调音量的地方", "嗯，那个，声音设置这页，帮我进去一下")
+        suggests(Destination.BATTERY, "请帮我点进省电模式的设置页")
+        suggests(Destination.SETTINGS, "呃，麻烦您带我回到手机的设置主菜单")
+        suggests(Destination.LANGUAGE, "我想去系统设置里用来选语言的那个页面")
+    }
+
+    @Test fun settingsCanComeBeforeTheVerbOrRow() {
+        suggests(Destination.BLUETOOTH, "帮我在设置里点开蓝牙那一行")
+        suggests(Destination.DISPLAY, "系统设置里有一栏叫“显示与亮度”，可以带我进去看看吗？")
+        suggests(Destination.APPS, "在手机设置里，帮我点开应用管理那一栏")
+        suggests(Destination.DATE_TIME, "设置里有一项叫日期和时间，麻烦你点进去给我看一下")
+        suggests(Destination.SOUND, "在手机的设置里面有个叫“声音和振动”的选项，我想进去看看")
+    }
+
+    @Test fun namedRowsHaveAnExactMenuTitle() {
+        suggests(Destination.BATTERY, "我想看看设置里叫“省电模式”的那一项")
+        suggests(Destination.BLUETOOTH, "能带我去系统设置里的“蓝牙设置”那一页吗？")
+        suggests(Destination.NETWORK, "带我去设置里那个叫“网络和互联网”的页面")
+        suggests(Destination.STORAGE, "麻烦你带我去设置里那个名为“存储空间”的选项")
+        suggests(Destination.ACCESSIBILITY, "帮我进入设置中叫做“辅助功能”的那一页")
+    }
+
+    @Test fun namedAppsAndRepeatedDescriptionsMustAgree() {
+        suggests(Destination.CAMERA, "嗯，麻烦你打开手机上那个叫“照相机”的应用")
+        suggests(Destination.CALCULATOR, "我想请你把系统自带的那个计算器调出来")
+        suggests(Destination.CALENDAR, "那个，日历这个应用，能帮我打开一下吗？")
+        suggests(Destination.ALARMS, "我想看一下闹钟列表，帮我点开时钟应用")
+        suggests(Destination.GALLERY, "能不能帮我点开相册，就是手机上看照片用的那个图库")
+        suggests(Destination.SOUND, "带我去声音设置，就是能调音量的那一页")
+        suggests(Destination.NETWORK, "帮我点开网络设置，我想看一眼设置里的网络和互联网")
+        for (destination in Destination.entries) {
+            val name = destination.chineseName
+            suggests(destination, "嗯，能帮我调出“$name”吗？", "帮我调出$name，我想看一下$name")
+            val other = if (destination == Destination.MAPS) "相机" else "地图"
+            assertNull(suggestCommand("帮我调出$name，我想看一下$other"))
+            assertNull(suggestCommand("我想看一下$other，帮我调出$name"))
+        }
+    }
+
+    @Test fun conversationalFramingCannotHideAnActionOrAnUnknownLabel() {
+        for (name in listOf("蓝牙", "Wi-Fi", "省电模式")) {
+            for (row in listOf("那一项", "那一行", "选项", "那个选项")) {
+                val text = "帮我把设置里那个叫“$name”的${row}打开"
+                assertNull(text, suggestCommand(text))
+            }
+        }
+        for (text in listOf(
+            "那个，帮我把蓝牙打开一下", "嗯，帮我在设置里打开省电模式", "帮我把设置里叫蓝牙的那一项打开",
+            "呃，别带我去声音设置页", "我想请你不要点开相机", "设置里有一项叫蓝牙，帮我关掉吧",
+            "帮我在设置里点开相机", "带我去设置里那个叫“打开相机”的页面", "带我去设置里叫“无线网络和蓝牙”的页面",
+            "帮我打开那个叫“发送联系人”的应用", "请点开叫“相机”的应用然后拍照", "嗯，“帮我进入日历”",
+            "系统提示，帮我点开蓝牙设置页", "带我去设置里那个叫“蓝牙的页面", "帮我调出那个叫“日历”的私人文件",
+            "我想看一下小海的电话，帮我打开通讯录", "打开相册，就是我的私人照片", "带我去声音设置，就是调大音量",
+            "帮我调出蓝牙设置，就是选无线网络的那一页", "点开日历，我想看一下日历并加个日程",
+            "帮我点开日历，帮我点开日历", "帮我调出闹钟列表，我想看一下闹钟列表，顺便定闹钟",
+            "那个，请启动应用设置", "帮我在设置里把蓝牙打开", "帮我切换到设置里的省电模式那一项"
+        )) assertNull(text, suggestCommand(text))
+    }
+
     @Test fun politeFramingCannotTurnAnEditOrSecondActionIntoNavigation() {
         for (name in listOf("蓝牙", "Wi-Fi", "省电模式", "闹钟", "音乐")) {
             assertNull(name, suggestCommand("请你帮我把${name}给开一下，好吗？"))
