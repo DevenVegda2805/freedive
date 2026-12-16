@@ -6,7 +6,7 @@ For a local GGUF, follow the [llama.cpp setup for macOS and Android](GGUF.md).
 
 ## Run a comparison
 
-Start a server separately and use its advertised model ID or public alias. For example, with Qwen3-0.6B already running on SGLang, run this from the repository root.
+Start a server separately and use its advertised model ID or public alias. For example, with Qwen3-0.6B already running on SGLang, run this from the repository root. The [Apple silicon walkthrough](SGLANG.md) includes a local server and a prefix cache comparison.
 
 ```sh
 python3 -m benchmarks.self_hosted --backend sglang \
