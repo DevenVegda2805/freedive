@@ -122,40 +122,52 @@ def expect(status, ready=False, nodes=None):
 
 def command_field(node):
     return (node is not None and node.get("resource-id") == "dev.freedive:id/command"
-            and node.get("enabled") == "true" and node.get("focusable") == "true")
+            and node.get("enabled") == "true" and node.get("focusable") == "true"
+            and "text" in node.attrib)
 
 
 def input_text(node):
     # UI Automator can expose the empty field's hint as its text.
-    text = node.get("text", "")
+    text = node.attrib["text"]
     return "" if text == "Try “Open Reef”" else text
 
 
-def input_page(expected, stage, *, focused=True):
+def input_page(expected, stage, *, focused=True, previous=""):
     def check(nodes):
         field = visible(nodes, "EditText")
         if not command_field(field):
             return f"command input unavailable {stage}"
         if focused and field.get("focused") != "true":
             return f"command input unfocused {stage}"
-        if input_text(field) != expected:
-            return f"command text mismatch {stage}"
+        actual = input_text(field)
+        if actual != expected:
+            if not actual:
+                state = "empty"
+            elif previous and actual.startswith(previous):
+                state = "stale"
+            elif (expected or previous).startswith(actual):
+                state = "partial"
+            else:
+                state = "changed"
+            return f"command text mismatch {stage} ({state})"
 
     return snapshot(check=check)[1]
 
 
 def type_command(command, preview=True, *, first=False):
+    entry = "first entry" if first else "replacement"
     nodes = input_page("", "at startup", focused=False) if first else None
     field, _ = find("EditText", nodes=nodes)
     if not command_field(field):
         raise AssertionError("Command input unavailable before tap")
     previous = input_text(field)
     touch(field)
-    input_page(previous, "before typing")
+    input_page(previous, f"before typing {entry}")
     if previous:
         shell("input", "keyevent", "KEYCODE_MOVE_END", *(["KEYCODE_DEL"] * len(previous)))
+        input_page("", "after clearing for replacement", previous=previous)
     shell("input", "text", command.replace(" ", "%s"))
-    nodes = input_page(command, "after typing")
+    nodes = input_page(command, f"after typing {entry}", previous=previous)
     if not preview:
         return nodes
     shell("input", "keyevent", "KEYCODE_ENTER")
