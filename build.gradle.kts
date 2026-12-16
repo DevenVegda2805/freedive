@@ -25,6 +25,7 @@ android {
     sourceSets {
         getByName("test").java.srcDir("src/planner/kotlin")
         getByName("androidTest").java.srcDir("src/planner/kotlin")
+        getByName("androidTestTyped").assets.srcDir("src/test/resources")
     }
 
     buildFeatures { buildConfig = true }
