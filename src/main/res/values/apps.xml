@@ -4,6 +4,8 @@
     <item type="id" name="app_row" />
     <string name="apps">My apps</string>
     <string name="app_search">Search apps or packages</string>
+    <string name="app_lookup">Look up “%1$s”</string>
+    <string name="app_lookup_help">Check for an exact app name on this device?</string>
     <string name="app_help">App names stay on this device. Choose one to preview, then confirm to open it.</string>
     <string name="app_empty">No matches. Try another name.</string>
     <string name="app_duplicate">Duplicate name · %1$s</string>

@@ -101,13 +101,7 @@ class AppLaunchTest {
         }
     }
 
-    @Test fun openingNotificationsRevokesApprovalEvenIfTheActivityStaysResumed() {
-        val target = AppDirectory(context).entries().single { it.packageName == fixture }
-        onMain {
-            command.setText(activity.getString(R.string.launch_app, target.label))
-            tap(R.id.preview)
-        }
-        visible(By.res(app, "confirm").enabled(true))
+    private fun openAndCloseNotifications() {
         fun focus(value: Boolean) = Condition<UiDevice, Boolean> {
             var focused = false
             onMain { focused = activity.hasWindowFocus() }
@@ -120,7 +114,73 @@ class AppLaunchTest {
             device.executeShellCommand("cmd statusbar collapse")
         }
         assertTrue(device.wait(focus(true), 5000))
+    }
+
+    @Test fun openingNotificationsRevokesApprovalEvenIfTheActivityStaysResumed() {
+        val target = AppDirectory(context).entries().single { it.packageName == fixture }
+        onMain {
+            command.setText(activity.getString(R.string.launch_app, target.label))
+            tap(R.id.preview)
+        }
+        visible(By.res(app, "confirm").enabled(true))
+        openAndCloseNotifications()
         onMain { assertFalse(confirm.isEnabled) }
+        assertFalse(device.hasObject(By.pkg(fixture)))
+    }
+
+    @Test fun losingFocusRevokesALookupOffer() {
+        val target = AppDirectory(context).entries().single { it.packageName == fixture }
+        val suggestion = By.res(app, "suggestion")
+        onMain {
+            command.setText("Open ${target.label}")
+            tap(R.id.preview)
+        }
+        visible(suggestion)
+        openAndCloseNotifications()
+        onMain {
+            val lookup = activity.findViewById<TextView>(R.id.suggestion)
+            assertFalse(lookup.isShown)
+            assertFalse(lookup.performClick())
+            assertFalse(confirm.isEnabled)
+        }
+    }
+
+    @Test fun ordinaryNamesOfferLookupWithoutAuthorizingAnApp() {
+        val target = AppDirectory(context).entries().single { it.packageName == fixture }
+        val lookup = activity.findViewById<TextView>(R.id.suggestion)
+        onMain {
+            for (text in listOf("Open Ti", "Open Playlists then camera", "打开歌单和相机",
+                    "Open Playlists\n", "Where is Playlists?", "Open Weekend")) {
+                command.setText(text)
+                tap(R.id.preview)
+                assertFalse(text, lookup.isShown)
+                assertFalse(text, confirm.isEnabled)
+            }
+            command.setText("Open ${target.label}")
+            tap(R.id.preview)
+            assertEquals(activity.getString(R.string.app_lookup, target.label), lookup.text.toString())
+            assertTrue(lookup.isShown)
+            assertFalse(confirm.isEnabled)
+            command.append(" edited")
+            assertFalse(lookup.isShown)
+            assertFalse(confirm.isEnabled)
+            command.setText("请打开${target.label}")
+            tap(R.id.preview)
+            tap(R.id.stop)
+            assertFalse(lookup.isShown)
+            assertFalse(confirm.isEnabled)
+            tap(R.id.preview)
+            tap(R.id.suggestion)
+        }
+        visible(By.res(app, "confirm").enabled(true))
+        onMain {
+            assertEquals(activity.getString(R.string.launch_app, target.label), command.text.toString())
+            assertEquals(activity.getString(R.string.app_question, target.label, fixture),
+                activity.findViewById<TextView>(R.id.status).text.toString())
+            assertFalse(lookup.isShown)
+            tap(R.id.stop)
+            assertFalse(confirm.isEnabled)
+        }
         assertFalse(device.hasObject(By.pkg(fixture)))
     }
 

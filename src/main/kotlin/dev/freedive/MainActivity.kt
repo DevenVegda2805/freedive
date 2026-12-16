@@ -293,6 +293,13 @@ class MainActivity : Activity() {
             null -> {
                 val parsed = parseCommand(command)
                 if (parsed == Command.Stop) return stop(R.string.stopped)
+                if (parsed is Command.Open && command.none { it.isISOControl() }) {
+                    val app = lookupSuggestion(parsed)
+                    if (app != null && screen.visible.none { it.label.equals(app, true) }) {
+                        return offerPreview(getString(R.string.launch_app, app),
+                            getString(R.string.app_lookup, app), R.string.app_lookup_help)
+                    }
+                }
                 if (parsed == null) {
                     convertUnits(command)?.let {
                         home.status.text = it
@@ -364,9 +371,20 @@ class MainActivity : Activity() {
         val target = (parseCommand(suggestion) as? Command.Launch)?.destination as? Destination
             ?: return clearPreview(R.string.no_match)
         val example = target.example(this)
-        home.status.setText(R.string.suggestion_help)
-        home.suggestion.text = getString(R.string.suggestion, example)
-        home.suggestion.setOnClickListener { submit(example) }
+        offerPreview(example, getString(R.string.suggestion, example), R.string.suggestion_help)
+    }
+
+    private fun offerPreview(example: String, label: String, explanation: Int) {
+        val offeredAt = SystemClock.elapsedRealtime()
+        val owner = requestId
+        home.status.setText(explanation)
+        home.suggestion.text = label
+        home.suggestion.setOnClickListener {
+            if (owner != requestId) return@setOnClickListener
+            if (SystemClock.elapsedRealtime() - offeredAt >= Session.LIFETIME_MS) {
+                clearPreview(R.string.preview_expired)
+            } else submit(example)
+        }
         home.suggestion.visibility = View.VISIBLE
         home.root.postDelayed(expire, Session.LIFETIME_MS)
     }
