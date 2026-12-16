@@ -8,8 +8,8 @@ import org.junit.Test
 class FreshRequestsTest {
     private data class Request(val id: String, val family: String, val expected: Destination?, val text: String)
 
-    @Test fun english() = checkRequests("english", 13, 2)
-    @Test fun chinese() = checkRequests("chinese", 13, 0)
+    @Test fun english() = checkRequests("english", 21, 2)
+    @Test fun chinese() = checkRequests("chinese", 21, 0)
 
     private fun checkRequests(language: String, directMinimum: Int, everydayMinimum: Int) {
         val file = requireNotNull(javaClass.getResourceAsStream("/fresh-$language.tsv"))

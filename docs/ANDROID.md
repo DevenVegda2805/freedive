@@ -100,6 +100,8 @@ Each shortcut opens a screen. It clears any previous approval, ignores supplied 
 
 ## Open an installed app
 
+For common Android destinations, try **Open my alarms**, **Open the Contacts app**, **打开 Wi-Fi 设置** or **启动计算器**. Check the named destination and tap **Confirm** or **Stop**. You can also ask for a Settings page by name, such as **Open the sound section in Settings** or **打开系统设置里的应用管理**.
+
 Try **Open Playlists** or **打开歌单** using the app name shown on your phone. For an unfamiliar label, tap **Look up** to check for an exact match on this device. The suggestion itself never reads the list of apps. Check the package in the preview before confirming.
 
 Tap **My apps** and search for a name or package. Selecting one opens a preview with its name and package ID. Or type **Launch app Playlists** or **启动应用 歌单** with the exact launcher name on this phone and press Preview. Check the package before tapping Confirm.

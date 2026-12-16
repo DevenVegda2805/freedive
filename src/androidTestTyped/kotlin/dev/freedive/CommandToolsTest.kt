@@ -57,6 +57,28 @@ class CommandToolsTest {
         assertEquals(activity.getString(id, *args), label(R.id.status).text.toString())
     }
 
+    @Test fun commonDestinationNamesPreviewTheFixedPageAndStopRevokesIt() = onMain {
+        for ((request, target) in listOf(
+            "Open my alarms" to Destination.ALARMS,
+            "Open the Contacts app" to Destination.CONTACTS,
+            "Open my web browser" to Destination.BROWSER,
+            "Open the battery saver settings" to Destination.BATTERY,
+            "打开 Wi-Fi 设置。" to Destination.WIFI,
+            "打开手机设置" to Destination.SETTINGS,
+            "打开系统设置里的应用管理" to Destination.APPS,
+            "打开系统语言设置" to Destination.LANGUAGE,
+            "启动计算器" to Destination.CALCULATOR
+        )) {
+            command.setText(request)
+            tap(R.id.preview)
+            status(R.string.handoff_question, target.displayName(activity))
+            assertTrue(confirm.isEnabled)
+            assertFalse(label(R.id.suggestion).isShown)
+            tap(R.id.stop)
+            assertFalse(confirm.isEnabled)
+        }
+    }
+
     private fun visible(selector: BySelector) =
         checkNotNull(device.wait(Until.findObject(selector), 5000)) { "Missing $selector" }
 
