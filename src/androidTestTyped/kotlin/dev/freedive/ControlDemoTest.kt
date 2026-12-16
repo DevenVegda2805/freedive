@@ -337,18 +337,22 @@ class ControlDemoTest {
     }
 
     private fun showKeyboard(field: UiObject2) {
+        val height = field.visibleBounds.height()
         field.click()
         val automation = instrumentation.getUiAutomation(configurator.uiAutomationFlags)
         val keyboard = Rect()
         val deadline = SystemClock.uptimeMillis() + 5000L
         do {
+            keyboard.setEmpty()
             automation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
                 ?.getBoundsInScreen(keyboard)
-            if (!keyboard.isEmpty && field.visibleBounds.bottom <= keyboard.top) break
+            val bounds = field.visibleBounds
+            if (!keyboard.isEmpty && bounds.height() == height && bounds.bottom <= keyboard.top) return
             SystemClock.sleep(80L)
         } while (SystemClock.uptimeMillis() < deadline)
-        assertFalse("Keyboard never appeared", keyboard.isEmpty)
-        assertTrue(field.visibleBounds.bottom <= keyboard.top)
+        val bounds = field.visibleBounds
+        if (!keyboard.isEmpty) device.pressBack()
+        error("Expected a $height px field above the keyboard. Got $bounds with keyboard $keyboard")
     }
 
     @Test fun submitWithKeyboardOpenWaitsForTheAppToRegainFocus() {
@@ -360,6 +364,13 @@ class ControlDemoTest {
     }
 
     @Test fun typingStaysAboveTheKeyboardAndRestoresTheAnchor() {
+        dismissEntry()
+        val handle = visible(view("control_handle")).visibleBounds
+        val x = device.displayWidth / 2
+        val y = device.displayHeight - 2 * handle.height()
+        device.swipe(handle.centerX(), handle.centerY(), x, y, 35)
+        assertTrue(visible(view("control_handle")).visibleBounds.contains(x, y))
+        reopen()
         val field = visible(view("screen_text"))
         val original = field.visibleBounds
         showKeyboard(field)

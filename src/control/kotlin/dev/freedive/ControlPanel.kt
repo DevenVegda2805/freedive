@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -111,6 +110,7 @@ internal class ControlPanel(
         softInputMode = LayoutParams.SOFT_INPUT_ADJUST_NOTHING
     }
     private var keyboardShown = false
+    private var availableHeight = service.area.height()
     private val collapse = Runnable { service.showHandle() }
     private var writing = false
     private var active = false
@@ -176,11 +176,10 @@ internal class ControlPanel(
             }
         }
         position.gravity = service.horizontalGravity or Gravity.TOP
-        val maxHeight = service.area.height()
         root.measure(View.MeasureSpec.makeMeasureSpec(position.width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(maxHeight, View.MeasureSpec.AT_MOST))
+            View.MeasureSpec.makeMeasureSpec(availableHeight, View.MeasureSpec.AT_MOST))
         val offset = if (above || speaking) service.size - root.measuredHeight else 0
-        position.y = (service.anchorY + offset).coerceIn(0, maxHeight - root.measuredHeight)
+        position.y = (service.anchorY + offset).coerceIn(0, availableHeight - root.measuredHeight)
         if (active) manager.updateViewLayout(root, position)
     }
 
@@ -264,9 +263,11 @@ internal class ControlPanel(
             }
         }
         root.setOnApplyWindowInsetsListener { _, insets ->
-            val visible = insets.isVisible(WindowInsets.Type.ime())
+            val ime = WindowInsets.Type.ime()
+            val visible = insets.isVisible(ime)
             if (active && editing && keyboardShown && !visible) keyboard(false)
             keyboardShown = editing && visible
+            if (active && keyboardShown && insets.getInsets(ime).bottom > 0) fitAboveKeyboard()
             insets
         }
         entry.speak.isEnabled = false
@@ -284,16 +285,12 @@ internal class ControlPanel(
     }
 
     private fun sameWindow(id: Int): Boolean = try {
-        val windows = service.windows
-        try {
+        service.withWindows { windows ->
             windows.any { it.id == id } && windows.none {
                 it.id != id && (it.isActive || it.isFocused) &&
                     it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
                     it.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD
             }
-        } finally {
-            @Suppress("DEPRECATION")
-            if (Build.VERSION.SDK_INT < 33) windows.forEach { it.recycle() }
         }
     } catch (_: RuntimeException) {
         false
@@ -310,6 +307,17 @@ internal class ControlPanel(
             keyboard(false)
             manager.removeViewImmediate(root)
         }
+    }
+
+    // Some overlays still overlap the keyboard after Android fits the window.
+    private fun fitAboveKeyboard() {
+        val metrics = manager.currentWindowMetrics
+        val top = metrics.bounds.bottom - metrics.windowInsets.getInsets(WindowInsets.Type.ime()).bottom
+        val space = (top - service.area.top - ui.dp(8)).coerceAtLeast(service.size)
+        val limit = minOf(space, service.area.height())
+        if (availableHeight == limit) return
+        availableHeight = limit
+        root.post { if (active && keyboardShown) place() }
     }
 
     private fun keyboard(open: Boolean) {
@@ -330,6 +338,7 @@ internal class ControlPanel(
             ime.hideSoftInputFromWindow(input.windowToken, 0)
             root.requestFocus()
             keyboardShown = false
+            availableHeight = service.area.height()
             position.fitInsetsTypes = position.fitInsetsTypes and WindowInsets.Type.ime().inv()
             position.flags = position.flags or LayoutParams.FLAG_NOT_FOCUSABLE
             if (active) place()

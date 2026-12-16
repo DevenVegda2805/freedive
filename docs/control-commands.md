@@ -4,7 +4,7 @@ Install **Control** and the optional **Playlists** demo from the [v0.2.0 GitHub 
 
 In the Control build, open **Screen controls and custom model** and review the Android Accessibility disclosure. If you enable Freedive Control, return and tap **Show the manta**. Drag the circle to any free spot on [Home](media/manta-home.png) or over an app. Only the circle receives touches while idle.
 
-Tap the manta to open [**Control phone**](media/manta-type.png). Tap the field to type, then use the arrow or the keyboard’s Go key to run the command. Tapping outside the prompt folds it away.
+Tap the manta to open [**Control phone**](media/manta-type.png). Tap the field to type, then use the arrow or the keyboard’s Go key to run the command. If the keyboard would cover the prompt, the prompt moves up until you dismiss the keyboard. Tapping outside the prompt folds it away.
 
 Tap the microphone to speak. **Starting voice…** lasts until Android reports that on-device speech is ready. The manta appears above **Talk or type** and the meter responds to your voice. After a moment of silence, the prompt shrinks to [**Listening**](media/manta-listening.png). Tap the white stop button to cancel, or tap the words or the manta to switch to typing. Only a final transcript can run a command. Voice needs an on-device speech engine and microphone access through **Speak** in Freedive Control.
 

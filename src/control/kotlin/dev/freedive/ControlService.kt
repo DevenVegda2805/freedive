@@ -11,12 +11,14 @@ import android.graphics.PixelFormat
 import android.graphics.PointF
 import android.graphics.Rect
 import android.os.Build
+import android.view.Display
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
 
@@ -123,7 +125,16 @@ class ControlService : AccessibilityService() {
         }
     }
 
-    internal fun keyboardVisible() = manager.currentWindowMetrics.windowInsets.isVisible(WindowInsets.Type.ime())
+    internal fun keyboardVisible(): Boolean = try {
+        // The IME window can still cover controls during its exit animation.
+        manager.currentWindowMetrics.windowInsets.isVisible(WindowInsets.Type.ime()) || withWindows { windows ->
+            windows.any {
+                it.displayId == Display.DEFAULT_DISPLAY && it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
+            }
+        }
+    } catch (_: RuntimeException) {
+        true
+    }
 
     internal fun fly(target: ControlTarget, step: ControlStep, drop: ControlTarget? = null, arrived: () -> Unit) {
         val bounds = area

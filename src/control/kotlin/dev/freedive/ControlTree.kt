@@ -12,6 +12,16 @@ import android.view.accessibility.AccessibilityNodeInfo as Node
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction as Action
 import android.view.accessibility.AccessibilityWindowInfo as Window
 
+internal inline fun <T> AccessibilityService.withWindows(read: (List<Window>) -> T): T {
+    val current = windows
+    return try {
+        read(current)
+    } finally {
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT < 33) current.forEach { it.recycle() }
+    }
+}
+
 internal class ControlTree(private val service: AccessibilityService) {
     private val lock = service.getSystemService(KeyguardManager::class.java)
     private val power = service.getSystemService(PowerManager::class.java)
@@ -110,17 +120,13 @@ internal class ControlTree(private val service: AccessibilityService) {
 
     private fun <T> active(read: (Window) -> T): T? {
         if (!power.isInteractive || lock.isKeyguardLocked || lock.isDeviceLocked) return null
-        val windows = service.windows
-        return try {
+        return service.withWindows { windows ->
             val window = windows.singleOrNull {
                 it.displayId == Display.DEFAULT_DISPLAY && (it.isActive || it.isFocused) &&
                     it.type != Window.TYPE_ACCESSIBILITY_OVERLAY && it.type != Window.TYPE_INPUT_METHOD
             } ?: return null
             if (window.type != Window.TYPE_APPLICATION || window.isInPictureInPictureMode) return null
             read(window)
-        } finally {
-            @Suppress("DEPRECATION")
-            if (Build.VERSION.SDK_INT < 33) windows.forEach { it.recycle() }
         }
     }
 }
