@@ -80,6 +80,17 @@ class ControlCommandsTest {
             "Open Calendar on 2030-01-01", "Timer 10 seconds", "Find Song", "What's the time?")
     }
 
+    @Test fun stopScrollingAtOneNamedLabel() {
+        for (command in listOf("Scroll down until “Blue Reef”", "Scroll until Blue Reef", "向下滚动直到“Blue Reef”",
+            "Desplázate hacia abajo hasta “Blue Reef”", "Défile vers le bas jusqu’à “Blue Reef”",
+            "Scrolle nach unten bis “Blue Reef”", "「Blue Reef」まで下にスクロール")) {
+            expect(command, ScrollUntil(DOWN, "Blue Reef"))
+        }
+        expect("Scroll up until Start", ScrollUntil(UP, "Start"))
+        refuse("Scroll down until", "Scroll down until Search and Find", "Scroll down until Password",
+            "Scroll down until Song then tap Play", "Scroll down twice times", "Scroll up until #2")
+    }
+
     @Test fun countedScrollChecksTheOverallStepLimitAndKeepsLiterals() {
         expect("Scroll down 3", Scroll(DOWN), Scroll(DOWN), Scroll(DOWN))
         expect("Scroll up twice", Scroll(UP), Scroll(UP))

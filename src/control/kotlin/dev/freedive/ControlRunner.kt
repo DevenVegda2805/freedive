@@ -130,16 +130,18 @@ internal class ControlRunner(private val service: ControlService, private val pa
     private fun advance(screen: ControlScreen, plan: ControlPlan) {
         if (!plan.valid(elapsedRealtime())) return fail(R.string.preview_expired, true)
         if (!plan.prepareSearch(screen)) return fail(R.string.screen_no_search)
+        if (plan.until != null && seekFinished(screen, plan.until, exhausted = false)) return
         val step = plan.current
         val position = service.getString(R.string.screen_progress, plan.position + 1, plan.steps.size,
-            panel.describe(step, screen))
+            panel.describe(plan.until ?: step, screen))
         when (screen.decision(step, plan.model, plan.quick)) {
             Decision.MISSING -> fail(R.string.screen_missing)
             Decision.MANUAL -> fail(R.string.screen_manual)
             Decision.DIRECT -> act(screen, plan, position)
             Decision.REVIEW -> {
                 val description = if (plan.model) service.getString(R.string.screen_suggested, position) else position
-                val remaining = plan.steps.drop(plan.position + 1).joinToString(" → ") { panel.describe(it, screen) }
+                val remaining = if (plan.until != null) "" else plan.steps.drop(plan.position + 1)
+                    .joinToString(" → ") { panel.describe(it, screen) }
                 val next = if (remaining.isEmpty()) "" else "\n" + service.getString(R.string.screen_remaining, remaining)
                 panel.review(service.getString(R.string.screen_approval, screen.packageName, description) + next + bill)
                 approval = {
@@ -151,6 +153,22 @@ internal class ControlRunner(private val service: ControlService, private val pa
                 }
             }
         }
+    }
+
+    private fun seekFinished(screen: ControlScreen, seek: ScrollUntil, exhausted: Boolean): Boolean {
+        when (screen.match(WaitFor(seek.label))) {
+            LabelMatch.FOUND -> {
+                val target = screen.resolve(Point(seek.label)) ?: return false
+                finish(service.getString(R.string.screen_found, target.label))
+                panel.mark(target)
+            }
+            LabelMatch.UNAVAILABLE -> fail(R.string.screen_missing)
+            LabelMatch.ABSENT -> {
+                if (!exhausted && screen.resolve(Scroll(seek.direction)) != null) return false
+                finish(service.getString(R.string.screen_seek_end, seek.label))
+            }
+        }
+        return true
     }
 
     private fun act(screen: ControlScreen, plan: ControlPlan, position: String) {
@@ -200,6 +218,10 @@ internal class ControlRunner(private val service: ControlService, private val pa
                 origin = current
                 panel.changed(current, clearNumber = step is Numbered)
                 if (plan.last) {
+                    if (plan.until != null) {
+                        seekFinished(current, plan.until, exhausted = true)
+                        return@read
+                    }
                     val message = if (step is Type) R.string.screen_verified else R.string.screen_finished
                     finish(service.getString(message, plan.position + 1, plan.steps.size))
                 } else {
@@ -214,7 +236,7 @@ internal class ControlRunner(private val service: ControlService, private val pa
                     }, 180)
                 }
             }
-        }, 200)
+        }, if (plan.current is Scroll) 400L else 200L)
     }
 
     private fun observe(before: ControlScreen, plan: ControlPlan, step: WaitFor, position: String) {

@@ -57,7 +57,7 @@ internal fun ParsedRequest.canShare(withLabels: Boolean): Boolean {
     if (command is Command.Launch) return command.destination is Destination
     if (command is Command.Timer || command == Command.FollowUp || isMapRequest(text) || isAppRequest(text)) return false
     val local = controlSteps(text)
-    if (local?.any { it is WaitFor || it is ReadRow || it is Search } == true) return false
+    if (local?.any { it is WaitFor || it is ReadRow || it is Search || it is ScrollUntil } == true) return false
     if (local != null) return withLabels
     // In “Role para baixo”, para is a preposition.
     if (containsTranslatedStop(instruction)) return false
@@ -87,7 +87,7 @@ private fun ControlStep.matches(step: ControlStep): Boolean = when {
 internal fun PlannerResult.checkedFor(goal: String, labels: List<String>): PlannerResult {
     if (error != null || steps.isEmpty()) return this
     val invalid = PlannerResult(error = PlannerError.INVALID_REPLY, usage = usage)
-    if (steps.any { it is WaitFor || it is Numbered || it is ReadRow || it is Search }) return invalid
+    if (steps.any { it is WaitFor || it is Numbered || it is ReadRow || it is Search || it is ScrollUntil }) return invalid
     if (labels.isEmpty() && steps.singleOrNull() !is Open) return invalid
     val parsed = ParsedRequest(goal)
     if (labels.isNotEmpty() && steps.any { it is Open } && !parsed.canShare(false)) return invalid

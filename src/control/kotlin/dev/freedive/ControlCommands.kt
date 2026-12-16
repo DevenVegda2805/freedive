@@ -69,8 +69,10 @@ private val visibleTime = Regex("""[0-9]{1,2}:[0-5][0-9]""")
 private val englishNumbers = listOf("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 private const val CHINESE_NUMBERS = "一二三四五六七八九十"
 private const val CHINESE_NUMBER = "([0-9]+|[$CHINESE_NUMBERS])"
+private val untilLabel = form("""(.+?)(?: +(?:until|hasta|bis|jusqu['’]à) +| *直到 *)(.+)""")
+private val untilJapanese = Regex("""(.+)まで(上にスクロール|下にスクロール)""")
 private val countedScroll = form(
-    """(.+?)(?: +(twice|one|two|three|four|five|six|[1-6])(?: times?)?| *[×x] *([1-6])|""" +
+    """(.+?)(?: +(?:(twice)|(one|two|three|four|five|six|[1-6])(?: times?)?)| *[×x] *([1-6])|""" +
         """ *([1-6一二两三四五六]) *(?:次|回))"""
 )
 private val numbered = form(
@@ -207,6 +209,16 @@ private class ControlRequest(private val inspection: ControlScreen?) {
         tap.matchEntire(body)?.let { return select(it.groupValues[1], point = false) }
         hold.matchEntire(body)?.let { return Tap(label(it.groupValues[1]) ?: return null, hold = true) }
         point.matchEntire(body)?.let { return select(it.groupValues[1], point = true) }
+        untilLabel.matchEntire(body)?.let { match ->
+            val (action, argument) = match.destructured
+            val scroll = if (action.equals("scroll", true)) Scroll(DOWN) else actions[action.lowercase()] as? Scroll
+            return ScrollUntil(scroll?.direction ?: return null, label(argument) ?: return null)
+        }
+        untilJapanese.matchEntire(body)?.let { match ->
+            val (argument, action) = match.destructured
+            val scroll = actions[action] as? Scroll ?: return null
+            return ScrollUntil(scroll.direction, label(argument) ?: return null)
+        }
         for (pattern in rowForms) {
             val argument = pattern.matchEntire(body)?.groupValues?.get(1) ?: continue
             return ReadRow(label(argument) ?: return null)

@@ -11,12 +11,31 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 
 // The test APK runs this screen without the target app's Kotlin runtime.
 class GuideLabelsActivity : Activity(), View.OnClickListener {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        if (intent.getBooleanExtra("longList", false)) {
+            val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            for (index in 1..14) {
+                val row = TextView(this).apply {
+                    text = when (index) {
+                        1 -> "Start"
+                        10 -> "Blue Reef"
+                        else -> "Row $index"
+                    }
+                }
+                list.addView(row, MATCH_PARENT, resources.displayMetrics.heightPixels / 4)
+            }
+            setContentView(ScrollView(this).apply {
+                fitsSystemWindows = true
+                addView(list)
+            })
+            return
+        }
         if (intent.getBooleanExtra("privateEditor", false)) {
             setContentView(EditText(this).apply {
                 hint = "Senha"

@@ -71,6 +71,18 @@ class ControlPlanTest {
         assertTrue(before.canContinue(tap, ControlStep.WaitFor("Result"), after))
     }
 
+    @Test fun scrollUntilHasOneBoundedLocalPlan() {
+        val seek = ControlStep.ScrollUntil(ScrollDirection.DOWN, "Blue Reef")
+        val plan = ControlPlan(listOf(seek), false, false, 500)
+        assertEquals(seek, plan.until)
+        assertEquals(List(MAX_STEPS) { ControlStep.Scroll(ScrollDirection.DOWN) }, plan.steps)
+        assertFalse(validPlannerInput("Scroll down until Blue Reef", listOf("Find")))
+        assertThrows(IllegalArgumentException::class.java) { ControlPlan(listOf(seek), true, true, 0) }
+        assertThrows(IllegalArgumentException::class.java) {
+            ControlPlan(listOf(seek, ControlStep.Tap("Find")), false, true, 0)
+        }
+    }
+
     @Test fun repeatedScrollNeedsAMovingViewport() {
         val scroll = ControlStep.Scroll(ScrollDirection.DOWN)
         val region = button("List").copy(clickable = false, scrollActions = mapOf(scroll.direction to 1))

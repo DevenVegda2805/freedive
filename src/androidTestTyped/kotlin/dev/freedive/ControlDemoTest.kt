@@ -84,6 +84,22 @@ class ControlDemoTest {
         if (extra != "privateEditor") visible(view("screen_text"))
     }
 
+    @Test fun scrollUntilStopsAtTheFirstVisibleMatchAndRespectsReview() {
+        openFields("longList", "Start")
+        enter("Scroll down until Start")
+        visible(view("screen_progress").text("Found “Start”."))
+        assertFalse(device.hasObject(By.pkg("dev.freedive.test").text("Blue Reef")))
+        enter("Scroll down until “Blue Reef”")
+        visible(view("screen_progress").text("Found “Blue Reef”."))
+        visible(By.pkg("dev.freedive.test").text("Blue Reef"))
+        tap("screen_quick")
+        enter("Scroll up until Start")
+        visible(view("screen_approve"))
+        tap("screen_cancel")
+        visible(By.pkg("dev.freedive.test").text("Blue Reef"))
+        assertFalse(device.hasObject(By.pkg("dev.freedive.test").text("Start")))
+    }
+
     @Test fun aChineseWithdrawalCancelsBeforeTyping() {
         openFields()
         enter("在搜索输入海浪 请停")

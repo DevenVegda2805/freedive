@@ -30,7 +30,7 @@ internal fun ControlScreen.decision(step: ControlStep, model: Boolean, quick: Bo
     when (step) {
         ControlStep.Stop, ControlStep.Inspect -> return Decision.DIRECT
         is ControlStep.ReadRow -> return if (model) Decision.MANUAL else Decision.DIRECT
-        is ControlStep.Search -> return Decision.MISSING
+        is ControlStep.Search, is ControlStep.ScrollUntil -> return Decision.MISSING
         is ControlStep.WaitFor -> return if (model) Decision.MANUAL else Decision.DIRECT
         ControlStep.Home, ControlStep.Recents, is ControlStep.Open -> return allow
         ControlStep.Back -> return Decision.REVIEW
@@ -105,6 +105,7 @@ internal class ControlPlan(
     val quick: Boolean,
     val started: Long
 ) {
+    val until = steps.singleOrNull() as? ControlStep.ScrollUntil
     var steps = steps.toList()
         private set
     var entries = emptyList<VerifiedEntry>()
@@ -116,6 +117,7 @@ internal class ControlPlan(
 
     init {
         require(steps.validSequence(model))
+        if (until != null) this.steps = List(MAX_STEPS) { ControlStep.Scroll(until.direction) }
     }
 
     fun prepareSearch(screen: ControlScreen): Boolean {
