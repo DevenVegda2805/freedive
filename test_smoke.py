@@ -87,9 +87,32 @@ class SnapshotTest(unittest.TestCase):
     def test_caps_each_read_by_the_remaining_budget(self, run):
         run.side_effect = subprocess.TimeoutExpired("adb", 15)
         with patch("smoke.time.monotonic", side_effect=[0, 0, 18, 30]):
-            with self.assertRaisesRegex(AssertionError, "Screen unavailable"):
+            with self.assertRaisesRegex(AssertionError, "UI read timed out x2"):
                 smoke.snapshot(rotation=1)
         self.assertEqual([call.kwargs["timeout"] for call in run.call_args_list], [15, 12])
+
+    def test_keeps_completed_read_failures_when_a_later_read_times_out(self, run):
+        run.side_effect = [
+            input_page(package="private-screen"),
+            input_page("private-text"),
+            subprocess.TimeoutExpired("adb", 15, output=b"private-dump"),
+        ]
+        with patch("smoke.time.monotonic", side_effect=[0, 0, 5, 15, 30]):
+            with self.assertRaises(AssertionError) as error:
+                smoke.type_command("open Tide", first=True)
+        summary = str(error.exception)
+        self.assertIn("app window unavailable", summary)
+        self.assertIn("command text mismatch at startup", summary)
+        self.assertIn("UI read timed out", summary)
+        self.assertNotIn("private", summary)
+        self.assertEqual(run.call_count, 3)
+
+    def test_does_not_start_a_dump_without_time_for_the_idle_check(self, run):
+        run.return_value = input_page(package="private-screen")
+        with patch("smoke.time.monotonic", side_effect=[0, 0, 29.95, 30]):
+            with self.assertRaisesRegex(AssertionError, "app window unavailable"):
+                smoke.type_command("open Tide", first=True)
+        run.assert_called_once()
 
     def test_never_retries_a_timed_out_tap(self, run):
         run.side_effect = subprocess.TimeoutExpired("adb", 20)
@@ -125,6 +148,7 @@ class StartupTest(unittest.TestCase):
 
     def test_window_input_and_dump_failures_are_distinct_and_redacted(self):
         for reason, page in (
+            ("no UI snapshot", ""),
             ("invalid UI snapshot", "<private-screen"),
             ("invalid UI snapshot", '<hierarchy rotation="private-screen"/>'),
             ("app window unavailable", input_page(package="private-screen")),

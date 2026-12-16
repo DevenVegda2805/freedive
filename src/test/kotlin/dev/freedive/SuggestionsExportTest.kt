@@ -31,16 +31,20 @@ class SuggestionsExportTest {
                     val suggestion = if (combined && command == null) suggestCommand(text) else null
                     val elapsed = System.nanoTime() - start
                     if (pass < warmups) continue
-                    val destination = when {
-                        command is Command.Launch -> command.destination
+                    val launch = when {
+                        command is Command.Launch -> command
                         suggestion != null -> {
-                            val launch = parseCommand(suggestion) as Command.Launch
-                            check(suggestion == "Open ${launch.destination.title}")
-                            launch.destination
+                            val parsed = parseCommand(suggestion) as Command.Launch
+                            check(suggestion == "Open ${parsed.destination.title}")
+                            parsed
                         }
                         else -> null
                     }
-                    writer?.appendLine("$id\t${destination?.name ?: "-"}\t$elapsed")
+                    // Fail the export if a non-destination action ever reaches this benchmark.
+                    val name = launch?.let { action ->
+                        Destination.entries.single { it == action.destination }.name
+                    }
+                    writer?.appendLine("$id\t${name ?: "-"}\t$elapsed")
                 }
             }
         }

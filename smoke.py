@@ -4,6 +4,7 @@ import re
 import subprocess
 import time
 import xml.etree.ElementTree as ET
+from collections import Counter
 
 
 def shell(*args, timeout=20):
@@ -16,9 +17,11 @@ def shell(*args, timeout=20):
 
 def snapshot(package="dev.freedive", rotation=None, *, check=None):
     # Keep transient XML on the disposable emulator. Never print a UI dump.
-    reason = "UI read timed out"
+    failures = Counter()
     deadline = time.monotonic() + 30
-    while (remaining := deadline - time.monotonic()) > 0:
+    # API 35's uiautomator dump waits for one second of idle time.
+    while (remaining := deadline - time.monotonic()) > 1:
+        xml = None
         try:
             xml = shell("""
                 f=/data/local/tmp/freedive-$$.xml
@@ -28,10 +31,10 @@ def snapshot(package="dev.freedive", rotation=None, *, check=None):
             tree = ET.fromstring(xml)
             current = int(tree.attrib["rotation"])
         except subprocess.TimeoutExpired:
-            reason = "UI read timed out"
+            failures["UI read timed out"] += 1
             continue
         except (ET.ParseError, KeyError, ValueError):
-            reason = "invalid UI snapshot"
+            failures["no UI snapshot" if xml == "" else "invalid UI snapshot"] += 1
             time.sleep(.3)
             continue
         window = tree.find("node")
@@ -46,7 +49,9 @@ def snapshot(package="dev.freedive", rotation=None, *, check=None):
             reason = check(nodes) if check else None
             if reason is None:
                 return current, nodes
-    raise AssertionError(f"Screen unavailable for {package} ({reason})")
+        failures[reason] += 1
+    summary = ", ".join(f"{reason} x{n}" for reason, n in failures.items())
+    raise AssertionError(f"Screen unavailable for {package} ({summary or 'read budget exhausted'})")
 
 
 def bounds(node):
