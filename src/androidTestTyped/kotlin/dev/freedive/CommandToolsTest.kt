@@ -193,6 +193,20 @@ class CommandToolsTest {
         visible(argument.hint(activity.getString(R.string.place)))
     }
 
+    @Test fun addingCityOrEntranceToANameKeepsTheExactPlace() {
+        onMain {
+            for (name in listOf("颐和园", "北京颐和园东门", "呼和浩特", "内蒙古呼和浩特")) {
+                command.setText("在地图上搜索$name")
+                tap(R.id.preview)
+                status(R.string.map_question, name)
+                assertTrue(name, confirm.isEnabled)
+            }
+            command.setText("在地图上搜索颐和园和雍和宫")
+            tap(R.id.preview)
+            assertFalse(confirm.isEnabled)
+        }
+    }
+
     @Test fun aMultiplePlaceRequestRevokesThePreviousApproval() {
         onMain {
             for (text in listOf(
@@ -207,7 +221,7 @@ class CommandToolsTest {
                 command.setText(text)
                 tap(R.id.preview)
                 assertFalse(text, confirm.isEnabled)
-                status(R.string.no_match)
+                status(R.string.place_error)
             }
         }
     }

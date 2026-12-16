@@ -10,7 +10,6 @@ import android.provider.Settings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
@@ -18,13 +17,13 @@ import java.time.ZoneId
 
 class HandoffIntentTest {
     @Test fun mapSearchEncodesOnlyTheApprovedPlace() {
-        for (place in listOf("Tide Park", "潮汐公园 2")) {
+        for (place in listOf("Tide Park", "潮汐公园 2", "北京颐和园东门", "内蒙古呼和浩特")) {
             val intent = MapSearch(place).intent()
             assertEquals(Intent.ACTION_VIEW, intent.action)
             val uri = requireNotNull(intent.data)
             assertEquals("geo", uri.scheme)
             assertEquals("0,0?q=$place", uri.schemeSpecificPart)
-            assertTrue(uri.encodedSchemeSpecificPart.orEmpty().contains("%20"))
+            assertEquals("0,0?q=${android.net.Uri.encode(place)}", uri.encodedSchemeSpecificPart)
             assertNull(uri.fragment)
             assertNull(intent.extras)
             assertEquals(0, intent.flags)

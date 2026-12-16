@@ -294,6 +294,7 @@ class MainActivity : Activity() {
                 val parsed = parseCommand(command)
                 if (parsed == Command.Stop) return stop(R.string.stopped)
                 if (parsed == null) {
+                    if (isMapRequest(command)) return clearPreview(R.string.place_error)
                     convertUnits(command)?.let {
                         home.status.text = it
                         return

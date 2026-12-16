@@ -24,7 +24,7 @@
     <string name="pause">暂停</string>
     <string name="resume">继续</string>
     <string name="place">地点或地标</string>
-    <string name="place_error">请输入一个地点名称，可用文字、数字或空格。</string>
+    <string name="place_error">请只输入一个地点。试试地标名称或街道地址，可用文字、数字和空格。</string>
     <string name="map_question">搜索“%1$s”？地图应用会收到这段文字，并可能联网。</string>
     <string name="calendar_question">在日历中打开 %1$s？</string>
 </resources>
