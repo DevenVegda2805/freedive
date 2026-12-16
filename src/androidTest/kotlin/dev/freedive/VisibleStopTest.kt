@@ -25,6 +25,7 @@ class VisibleStopTest {
         val activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         val pinned = By.res(context.packageName, "pinned_stop")
+        val content = By.pkg(context.packageName).clazz(ScrollView::class.java).scrollable(true)
         fun view(id: Int) = activity.findViewById<View>(id)
         fun onMain(block: () -> Unit) {
             instrumentation.runOnMainSync { block() }
@@ -50,12 +51,12 @@ class VisibleStopTest {
                     assertTrue(view(R.id.confirm).isEnabled)
                     if (timer) view(R.id.confirm).performClick()
                 }
-                // A direct scroll can snap back to the focused Preview button.
-                val content = By.pkg(context.packageName).clazz(ScrollView::class.java).scrollable(true)
-                requireNotNull(device.wait(Until.findObject(content), 5000)).swipe(Direction.UP, 0.8f)
+                // Scroll past the controls without relying on fling speed.
+                requireNotNull(device.wait(Until.findObject(content), 5000)).scroll(Direction.DOWN, 3f)
                 val button = requireNotNull(device.wait(Until.findObject(pinned), 5000))
                 onMain {
-                    assertTrue(scroll.scrollY > 0)
+                    val row = view(R.id.stop).parent as View
+                    assertFalse(row.getGlobalVisibleRect(Rect()))
                     val bounds = Rect()
                     assertTrue(view(R.id.pinned_stop).getGlobalVisibleRect(bounds))
                     assertEquals(view(R.id.pinned_stop).height, bounds.height())
