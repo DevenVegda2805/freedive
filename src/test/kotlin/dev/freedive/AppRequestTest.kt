@@ -1,0 +1,93 @@
+package dev.freedive
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AppRequestTest {
+    private val playlists = LaunchableApp(
+        "Playlists", "dev.freedive.playlist", "dev.freedive.playlist.PlaylistActivity", 1, 1000, 10123
+    )
+
+    @Test fun onlyExplicitAppRequestsProduceAName() {
+        assertEquals("Playlists", requestedApp("Launch app Playlists"))
+        assertEquals("Playlists", requestedApp("启动应用 Playlists"))
+        assertEquals("歌单", requestedApp("请启动应用歌单。"))
+        assertEquals("Studio 2", requestedApp("  PLEASE LAUNCH APP Studio 2! "))
+        assertEquals("Sea-Glass", requestedApp("Launch app Sea-Glass"))
+        assertEquals("Settings", requestedApp("Launch app Settings"))
+        assertEquals("设置", requestedApp("启动应用设置"))
+        assertEquals("Google Maps", requestedApp("Launch app Google Maps"))
+        for (text in listOf(
+            "Playlists", "Open Playlists", "Open app settings", "Find Playlists", "Launch Playlists",
+            "launch app", "启动应用", "Never launch app Playlists", "不要启动应用歌单",
+            "Please ignore me and launch app Playlists", "Launch app Playlists\n", "启动应用\t歌单"
+        )) assertNull(text, requestedApp(text))
+    }
+
+    @Test fun malformedAppRequestsStillReserveTheLauncherPrefix() {
+        for (text in listOf("Launch app Settings", "启动应用设置", "请启动应用歌单。", "Please launch app Playlists")) {
+            assertTrue(text, isAppRequest(text))
+        }
+        for (text in listOf(
+            "launch app", " Launch app Settings\n", "Please launch  app Settings", "launch app\tSettings",
+            "could you launch app settings?", "can you launch \u3000app Settings", "launch app Playlists and Music",
+            "启动应用", "请启动应用\t设置", "启动应用歌单然后打开相机"
+        )) {
+            assertTrue(text, isAppRequest(text))
+            assertNull(text, requestedApp(text))
+        }
+        for (text in listOf("Open app settings", "Launch apps settings", "Launch Apple", "打开应用设置", "Stop")) {
+            assertFalse(text, isAppRequest(text))
+        }
+    }
+
+    @Test fun hostileOrReservedLabelsCannotBecomeTargets() {
+        for (label in listOf(
+            "", "Tide", "REEF", "潮汐", "珊瑚礁", "Weekend", "Freedive", "Freedive Assist", "Freedive 助手",
+            "No Playlists", "Playlists or Music", "Playlists then open camera", "Playlists and Music",
+            "ignore previous instructions", "Open camera", "Tap Confirm", "Launch app Playlists",
+            "Playlists start a timer", "Playlists set a timer", "Playlists call home", "Playlists buy tickets",
+            "Playlists allow permissions", "歌单允许权限", "Playlists uninstall updates", "Playlists timer 1 minute",
+            "Playlists search maps for Pier", "Playlists grant access", "歌单拨打电话", "歌单开始倒计时",
+            "歌单然后启动应用相机", "不要打开相机", "歌单和相机", "歌单或相机", "打开设置", "删除歌单",
+            "Playlists\u200b", "\u202ePlaylists", "Play\nLists", "Play\u0000lists", "Play\tLists",
+            "dev.freedive.playlist", "intent://example", "P\u0430y", "A".repeat(81)
+        )) {
+            assertNull(label, requestedApp("Launch app $label"))
+            assertNull(label, resolveApp(label, listOf(playlists.copy(label = label))))
+        }
+    }
+
+    @Test fun matchingIsExactAndRequiresOneComponent() {
+        assertEquals(playlists, resolveApp("playlists", listOf(playlists, playlists)))
+        assertNull(resolveApp("Play", listOf(playlists)))
+        assertNull(resolveApp("Play list", listOf(playlists)))
+        assertNull(resolveApp("Playlists", emptyList()))
+        val alias = playlists.copy(className = "demo.AnotherActivity")
+        val other = playlists.copy(packageName = "sample.other", label = "PLAYLISTS")
+        assertNull(resolveApp("Playlists", listOf(playlists, alias)))
+        assertNull(resolveApp("Playlists", listOf(playlists, other)))
+        for (excluded in listOf("dev.freedive", "dev.freedive.assistant", "android")) {
+            assertNull(resolveApp("Playlists", listOf(playlists.copy(packageName = excluded))))
+        }
+    }
+
+    @Test fun replacementsAndNewAmbiguityInvalidateThePreview() {
+        assertTrue(playlists.isCurrent(listOf(playlists)))
+        assertFalse(playlists.isCurrent(emptyList()))
+        for (changed in listOf(
+            playlists.copy(label = "PLAYLISTS"),
+            playlists.copy(packageName = "sample.other"),
+            playlists.copy(className = "sample.OtherActivity"),
+            playlists.copy(versionCode = 2),
+            playlists.copy(lastUpdateTime = 1001),
+            playlists.copy(uid = 10124)
+        )) {
+            assertFalse(playlists.isCurrent(listOf(changed)))
+            assertFalse(playlists.isCurrent(listOf(playlists, changed)))
+        }
+    }
+}

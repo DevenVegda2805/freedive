@@ -1,0 +1,172 @@
+package dev.freedive
+
+import android.app.Dialog
+import android.content.Intent
+import android.widget.EditText
+import android.widget.TextView
+import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Condition
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Test
+import java.util.regex.Pattern
+
+@SdkSuppress(minSdkVersion = 31)
+class AppLaunchTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val device = UiDevice.getInstance(instrumentation)
+    private val context = instrumentation.targetContext
+    private val app = context.packageName
+    private val query = By.res(app, "app_query")
+    private val fixture = "dev.freedive.playlist"
+    private lateinit var activity: MainActivity
+    private val command get() = activity.findViewById<EditText>(R.id.command)
+    private val confirm get() = activity.findViewById<TextView>(R.id.confirm)
+
+    @Before fun launch() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("playlist") == "true")
+        check(device.executeShellCommand("getprop ro.boot.qemu").trim() == "1")
+        val intent = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        activity = instrumentation.startActivitySync(intent) as MainActivity
+        instrumentation.waitForIdleSync()
+    }
+
+    @After fun close() {
+        if (::activity.isInitialized) onMain { activity.finish() }
+    }
+
+    private fun onMain(block: () -> Unit) {
+        instrumentation.runOnMainSync { block() }
+        instrumentation.waitForIdleSync()
+    }
+
+    private fun tap(id: Int) {
+        val button = activity.findViewById<TextView>(id)
+        assertTrue(button.isEnabled && button.isShown)
+        assertTrue(button.performClick())
+    }
+
+    private fun visible(selector: BySelector) =
+        checkNotNull(device.wait(Until.findObject(selector), 8000)) { "Missing $selector" }
+
+    @Test fun filteringByPackageCannotDisambiguateTwoAppsWithTheSameName() {
+        val first = LaunchableApp("Harbor", "sample.first", "sample.First", 1, 10, 10100)
+        val second = first.copy(label = "HARBOR", packageName = "sample.second", className = "sample.Second")
+        val unique = first.copy(label = "Pier", packageName = "sample.third", className = "sample.Third")
+        var choice: LaunchableApp? = null
+        lateinit var dialog: Dialog
+        onMain {
+            dialog = appPicker(activity, listOf(first, second, unique)) { choice = it }
+            dialog.show()
+        }
+        try {
+            visible(query).text = first.packageName
+            val other = By.res(app, "app_row").textContains(second.packageName)
+            assertTrue(device.wait(Until.gone(other), 5000))
+            val duplicate = visible(By.res(app, "app_row").textContains(first.packageName))
+            assertFalse(duplicate.isEnabled)
+            duplicate.click()
+            onMain {
+                assertNull(choice)
+                assertTrue(dialog.isShowing)
+            }
+            visible(query).text = "pier"
+            visible(By.res(app, "app_row").textContains(unique.packageName)).click()
+            assertTrue(device.wait(Until.gone(query), 5000))
+            onMain { assertSame(unique, choice) }
+        } finally {
+            onMain { dialog.dismiss() }
+        }
+    }
+
+    @Test fun controlCharactersNeverFallThroughToAndroidSettings() {
+        onMain {
+            for (separator in '\u001c'..'\u001f') {
+                command.setText("Launch ${separator}app settings")
+                tap(R.id.preview)
+                assertFalse(confirm.isEnabled)
+            }
+        }
+    }
+
+    @Test fun openingNotificationsRevokesApprovalEvenIfTheActivityStaysResumed() {
+        val target = AppDirectory(context).entries().single { it.packageName == fixture }
+        onMain {
+            command.setText(activity.getString(R.string.launch_app, target.label))
+            tap(R.id.preview)
+        }
+        visible(By.res(app, "confirm").enabled(true))
+        fun focus(value: Boolean) = Condition<UiDevice, Boolean> {
+            var focused = false
+            onMain { focused = activity.hasWindowFocus() }
+            focused == value
+        }
+        try {
+            assertTrue(device.openNotification())
+            assertTrue(device.wait(focus(false), 5000))
+        } finally {
+            device.executeShellCommand("cmd statusbar collapse")
+        }
+        assertTrue(device.wait(focus(true), 5000))
+        onMain { assertFalse(confirm.isEnabled) }
+        assertFalse(device.hasObject(By.pkg(fixture)))
+    }
+
+    @Test fun onlyConfirmationOpensTheSelectedPlaylistApp() {
+        val entries = AppDirectory(context).entries()
+        val target = entries.single { it.packageName == fixture }
+        assertEquals("$fixture.PlaylistActivity", target.className)
+        assertTrue(target.label == "Playlists" || target.label == "歌单")
+        assertEquals(target, resolveApp(target.label, entries))
+        val request = activity.getString(R.string.launch_app, target.label)
+        val question = activity.getString(R.string.app_question, target.label, fixture)
+
+        fun checkPreview() {
+            visible(By.res(app, "confirm").enabled(true))
+            onMain {
+                assertEquals(request, command.text.toString())
+                assertEquals(question, activity.findViewById<TextView>(R.id.status).text.toString())
+                assertTrue(confirm.isEnabled)
+            }
+            assertFalse(device.hasObject(By.pkg(fixture)))
+        }
+
+        onMain { tap(R.id.apps) }
+        visible(query).text = "missing fixture app"
+        visible(By.pkg(app).text(activity.getString(R.string.app_empty)))
+        visible(query).text = target.label.lowercase()
+        visible(By.res(app, "app_row").textContains(fixture)).click()
+        assertTrue(device.wait(Until.gone(query), 5000))
+        checkPreview()
+        onMain {
+            command.append(" edited")
+            assertFalse(confirm.isEnabled)
+            command.setText(request)
+            tap(R.id.preview)
+        }
+        checkPreview()
+        onMain {
+            tap(R.id.stop)
+            assertFalse(confirm.isEnabled)
+            command.setText(request)
+            tap(R.id.preview)
+        }
+        checkPreview()
+        onMain { tap(R.id.confirm) }
+        visible(By.res(Pattern.compile("${Pattern.quote(fixture)}:id/weekend_(title|detail)")))
+        assertEquals(fixture, device.currentPackageName)
+        onMain { assertFalse(confirm.isEnabled) }
+    }
+}

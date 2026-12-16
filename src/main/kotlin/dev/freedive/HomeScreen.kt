@@ -152,6 +152,7 @@ internal class HomeScreen(
     val language = if (assistant) button(R.string.voice_language, panel, mint).apply { id = R.id.language } else null
     val choose = if (assistant) button(R.string.choose_assistant, panel, mint) else null
     val catalog = button(R.string.catalog, panel, mint).apply { id = R.id.catalog }
+    val apps = button(R.string.apps, panel, mint).apply { id = R.id.apps }
     val timer = button(R.string.timer).apply { id = R.id.timer }
     val map = button(R.string.map).apply { id = R.id.map }
     val day = button(R.string.day).apply { id = R.id.day }
@@ -227,7 +228,10 @@ internal class HomeScreen(
                 cell(map, 1.2f)
                 cell(day, 1.2f)
             }
-            line(catalog, 8)
+            with(row(8)) {
+                cell(catalog, 1.5f)
+                cell(apps)
+            }
             if (language != null) line(language, 8)
         }
         with(demo) {

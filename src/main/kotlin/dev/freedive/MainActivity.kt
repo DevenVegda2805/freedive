@@ -19,11 +19,17 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
 
 class MainActivity : Activity() {
     private val session = Session(SystemClock::elapsedRealtime)
     private val voice by lazy { LocalVoice(this) }
     private val dialogs by lazy { CommandDialogs(this, ::submit) }
+    private val directory by lazy { AppDirectory(applicationContext) }
+    private val reader = Executors.newSingleThreadExecutor()
+    private var lookup: Future<*>? = null
+    private var requestId = 0L
     private val items = listOf(Item(1, "Tide"), Item(2, "Reef"))
     private val withDuplicate = items + Item(3, "Tide")
     private var screen = Screen(0, items)
@@ -34,8 +40,11 @@ class MainActivity : Activity() {
     private var countdown: Countdown? = null
     private val tick = Runnable { renderTime() }
     private val expire = Runnable {
-        if (session.hasPendingWork || home.suggestion.isShown) clearPreview(R.string.preview_expired)
+        if (hasPendingRequest()) clearPreview(R.string.preview_expired)
     }
+
+    private fun hasPendingRequest() = session.hasPendingWork || home.suggestion.isShown ||
+        voice.isListening || verifying != null || lookup != null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -62,7 +71,7 @@ class MainActivity : Activity() {
                     if (filling) return
                     voice.cancel()
                     session.edit()
-                    hideSuggestion()
+                    clearPendingControls()
                     ready(false)
                     clearDetail()
                     status.setText(R.string.preview_first)
@@ -78,6 +87,7 @@ class MainActivity : Activity() {
                 }
             }
             catalog.setOnClickListener { openTool(dialogs::catalog) }
+            apps.setOnClickListener { browseApps() }
             timer.setOnClickListener { openTool(dialogs::timer) }
             day.setOnClickListener { openTool(dialogs::date) }
             map.setOnClickListener { openTool(dialogs::place) }
@@ -164,7 +174,10 @@ class MainActivity : Activity() {
         home.root.viewTreeObserver.addOnPreDrawListener(check)
     }
 
-    private fun hideSuggestion() {
+    private fun clearPendingControls() {
+        requestId++
+        lookup?.cancel(true)
+        lookup = null
         home.suggestion.visibility = View.GONE
         home.suggestion.setOnClickListener(null)
         home.root.removeCallbacks(expire)
@@ -173,7 +186,7 @@ class MainActivity : Activity() {
     private fun clearPreview(reason: Int) {
         voice.cancel()
         session.cancel()
-        hideSuggestion()
+        clearPendingControls()
         home.ready(false)
         clearDetail()
         home.status.setText(reason)
@@ -210,9 +223,15 @@ class MainActivity : Activity() {
     private fun showingTimerStatus() = home.status.text == getString(R.string.timer_started) ||
         home.status.text == getString(R.string.timer_on_hold)
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Android can show the notification shade without pausing this activity.
+        if (!hasFocus && ::home.isInitialized && hasPendingRequest()) clearPreview(R.string.paused)
+    }
+
     override fun onPause() {
         dialogs.dismiss()
-        if (session.hasPendingWork || voice.isListening || verifying != null || home.suggestion.isShown) {
+        if (hasPendingRequest()) {
             stop(R.string.paused)
         } else if (countdown != null) {
             countdown = null
@@ -222,7 +241,14 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
-    private fun submit(text: String) {
+    override fun onDestroy() {
+        reader.shutdownNow()
+        super.onDestroy()
+    }
+
+    private fun submit(text: String) = fillAndPreview(text, null)
+
+    private fun fillAndPreview(text: String, selected: LaunchableApp?) {
         // The following preview invalidates any old approval in the same UI event.
         filling = true
         try {
@@ -232,12 +258,12 @@ class MainActivity : Activity() {
         } finally {
             filling = false
         }
-        preview()
+        preview(selected)
     }
 
-    private fun preview() {
+    private fun preview(selected: LaunchableApp? = null) {
         voice.cancel()
-        hideSuggestion()
+        clearPendingControls()
         val field = home.input
         if (field.hasFocus() && (Build.VERSION.SDK_INT < 30 ||
                 field.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true)) {
@@ -245,11 +271,13 @@ class MainActivity : Activity() {
         }
         home.root.scrollTo(0, 0)
         val command = field.text.toString()
+        if (isAppRequest(command)) return previewApp(command, selected)
         val action = session.preview(command, screen)
         home.ready(action is Action.Open || action is Action.Handoff || action is Action.Timer)
         if (action != null) home.root.postDelayed(expire, Session.LIFETIME_MS)
         clearDetail((action as? Action.Point)?.item ?: (action as? Action.Open)?.item)
         home.status.text = when (action) {
+            is LaunchApp -> getString(R.string.app_question, action.target.label, action.target.packageName)
             is Action.Point -> getString(R.string.found, action.item.label)
             is Action.Handoff -> when (val target = action.destination) {
                 is MapSearch -> getString(R.string.map_question, target.place)
@@ -281,6 +309,54 @@ class MainActivity : Activity() {
         }
     }
 
+    // Reading launcher labels can block on the package manager.
+    private fun <T> readApps(read: AppDirectory.() -> T, ready: (T) -> Unit) {
+        clearPreview(R.string.app_checking)
+        home.root.scrollTo(0, 0)
+        val id = requestId
+        val started = SystemClock.elapsedRealtime()
+        home.root.postDelayed(expire, Session.LIFETIME_MS)
+        lookup = reader.submit {
+            val result = directory.read()
+            runOnUiThread {
+                if (id != requestId || isFinishing || isDestroyed) return@runOnUiThread
+                lookup = null
+                home.root.removeCallbacks(expire)
+                if (SystemClock.elapsedRealtime() - started >= Session.LIFETIME_MS) {
+                    clearPreview(R.string.preview_expired)
+                } else ready(result)
+            }
+        }
+    }
+
+    private fun browseApps() {
+        readApps(AppDirectory::entries) { entries ->
+            if (entries.isEmpty()) return@readApps clearPreview(R.string.app_missing)
+            home.status.setText(R.string.initial_hint)
+            dialogs.apps(entries) { chosen ->
+                fillAndPreview(getString(R.string.launch_app, chosen.label), chosen)
+            }
+        }
+    }
+
+    private fun previewApp(command: String, selected: LaunchableApp?) {
+        val name = requestedApp(command) ?: return clearPreview(R.string.app_missing)
+        readApps(AppDirectory::entries) { entries ->
+            val target = resolveApp(name, entries)
+            if (target == null) {
+                val ambiguous = entries.count { it.label.equals(name, true) } > 1
+                return@readApps clearPreview(if (ambiguous) R.string.app_ambiguous else R.string.app_missing)
+            }
+            if ((selected != null && target != selected) || command != home.input.text.toString() ||
+                session.previewApp(command, screen, target) == null) {
+                return@readApps clearPreview(R.string.app_changed)
+            }
+            home.status.text = getString(R.string.app_question, target.label, target.packageName)
+            home.root.postDelayed(expire, Session.LIFETIME_MS)
+            home.ready(true)
+        }
+    }
+
     private fun showSuggestion(suggestion: String) {
         val target = (parseCommand(suggestion) as? Command.Launch)?.destination as? Destination
             ?: return clearPreview(R.string.no_match)
@@ -293,10 +369,19 @@ class MainActivity : Activity() {
     }
 
     private fun dispatch() {
-        hideSuggestion()
+        clearPendingControls()
         home.ready(false)
         when (val action = session.confirm(home.input.text.toString(), screen)) {
             null, is Action.Point -> clearPreview(R.string.preview_expired)
+            is LaunchApp -> {
+                val command = home.input.text.toString()
+                val revision = screen
+                readApps({ checkedIntent(action.target) }) { launch ->
+                    if (launch == null || revision != screen || command != home.input.text.toString() ||
+                        !hasWindowFocus()) return@readApps clearPreview(R.string.app_changed)
+                    handoff(action.target.label) { launch }
+                }
+            }
             is Action.Timer -> {
                 val now = SystemClock.elapsedRealtime()
                 if (countdown?.milliseconds(now) == 0L) {
@@ -307,7 +392,7 @@ class MainActivity : Activity() {
                 home.status.setText(R.string.timer_started)
                 renderTime()
             }
-            is Action.Handoff -> handoff(action.destination)
+            is Action.Handoff -> handoff(action.destination.displayName(this)) { action.destination.intent() }
             is Action.Open -> {
                 val item = screen.unique(action.item.label) ?: return stop(R.string.item_unavailable)
                 showDetail(item)
@@ -315,12 +400,12 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun handoff(destination: PhoneTask) {
+    private fun handoff(name: String, intent: () -> Intent) {
         try {
-            startActivity(destination.intent())
+            startActivity(intent())
             home.status.setText(R.string.handoff_result)
         } catch (_: ActivityNotFoundException) {
-            home.status.text = getString(R.string.handoff_unavailable, destination.displayName(this))
+            home.status.text = getString(R.string.handoff_unavailable, name)
         } catch (_: SecurityException) {
             stop(R.string.handoff_blocked)
         }
@@ -353,7 +438,7 @@ class MainActivity : Activity() {
     private fun listen() {
         voice.cancel()
         session.edit()
-        hideSuggestion()
+        clearPendingControls()
         home.ready(false)
         clearDetail()
         voice.language = VoicePreference.language

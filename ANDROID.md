@@ -40,6 +40,14 @@ Long-press the Freedive or Freedive Assist icon and choose the timer, command ca
 
 Each shortcut opens a screen. It clears any previous approval, ignores supplied command text and leaves confirmation to you.
 
+## Open an installed app
+
+Tap **My apps** and search for a name or package. Selecting one opens a preview with its name and package ID. Or type **Launch app Playlists** or **启动应用 歌单** with the exact launcher name on this phone and press Preview. Check the package before tapping Confirm.
+
+Freedive asks Android for visible launchable apps only when you use this feature. It keeps the results in memory. A duplicate label stays disabled even if a package filter hides the other copy. Some names with special characters or instruction-like text are deliberately unavailable. Use the Android launcher for these.
+
+Editing, opening notifications or pressing Stop revokes approval. Freedive checks the app again before starting it. Android takes over at that point.
+
 ## Quick tools
 
 Choose **Browse commands** to search in either language. A result fills in an editable example. The list includes 22 Android destinations. Files needs Android 10 or later. Availability varies by phone. The app checks approvals again at confirmation and discards them after 45 seconds.

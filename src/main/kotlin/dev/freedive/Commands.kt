@@ -156,9 +156,8 @@ private fun timerRequest(phrase: String): Command.Timer? {
 }
 
 fun parseCommand(text: String): Command? {
-    if (text.length > 256) return null
+    if (text.length > 256 || text.any { it.isISOControl() }) return null
     val request = text.trim().trimEnd('.', '!', '?', '。', '！', '？').trimEnd()
-    if ('\n' in request || '\r' in request) return null
     val phrase = request.replaceFirst(politePrefix, "")
     val key = phrase.lowercase()
     when (key) {
