@@ -62,10 +62,14 @@ jobs:
             adb install build/outputs/apk/typed/debug/*.apk
             python3 smoke.py
             adb install build/outputs/apk/androidTest/typed/debug/*.apk
-            adb shell am instrument -w -e class dev.freedive.DemoOutcomeTest,dev.freedive.SuggestionUiTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner | tee outcome-tests.log
-            grep -F 'dev.freedive.DemoOutcomeTest:.' outcome-tests.log
-            grep -F 'dev.freedive.SuggestionUiTest:.' outcome-tests.log
-            grep -E '^OK \([1-9][0-9]* tests?\)' outcome-tests.log
+            adb shell am instrument -w -e class dev.freedive.DemoOutcomeTest,dev.freedive.SuggestionUiTest,dev.freedive.CommandToolsTest,dev.freedive.HandoffIntentTest,dev.freedive.QuickAccessTest,dev.freedive.ConversionUiTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner | tee typed-tests.log
+            grep -E '^dev\.freedive\.DemoOutcomeTest:\.+[[:space:]]*$' typed-tests.log
+            grep -E '^dev\.freedive\.SuggestionUiTest:\.+[[:space:]]*$' typed-tests.log
+            grep -E '^dev\.freedive\.CommandToolsTest:\.+[[:space:]]*$' typed-tests.log
+            grep -E '^dev\.freedive\.HandoffIntentTest:\.+[[:space:]]*$' typed-tests.log
+            grep -E '^dev\.freedive\.QuickAccessTest:\.+[[:space:]]*$' typed-tests.log
+            grep -E '^dev\.freedive\.ConversionUiTest:\.+[[:space:]]*$' typed-tests.log
+            grep -E '^OK \([1-9][0-9]* tests?\)' typed-tests.log
             adb install playlist/build/outputs/apk/debug/*.apk
             adb install playlist/build/outputs/apk/androidTest/debug/*.apk
             adb shell am instrument -w dev.freedive.playlist.test/androidx.test.runner.AndroidJUnitRunner | tee playlist-tests.log
