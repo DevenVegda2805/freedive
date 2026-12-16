@@ -76,6 +76,9 @@ class AppLaunchTest {
             val other = By.res(app, "app_row").textContains(second.packageName)
             assertTrue(device.wait(Until.gone(other), 5000))
             val duplicate = visible(By.res(app, "app_row").textContains(first.packageName))
+            val field = visible(query).visibleBounds
+            assertTrue("Filtered apps should start below the field",
+                duplicate.visibleBounds.top - field.bottom < field.height())
             assertFalse(duplicate.isEnabled)
             duplicate.click()
             onMain {

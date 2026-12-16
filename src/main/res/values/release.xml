@@ -1,8 +1,8 @@
 <resources>
     <string name="catalog">Browse commands</string>
     <string name="catalog_title">Commands</string>
-    <string name="catalog_hint">Search in English or Chinese</string>
-    <string name="catalog_help">Questions show an answer here. Actions wait for you to confirm.</string>
+    <string name="catalog_hint">Search</string>
+    <string name="catalog_help">Search in English or Chinese. Actions need your confirmation.</string>
     <string name="close">Close</string>
     <string name="catalog_empty">No matching commands. Try “camera” or “地图”.</string>
     <string name="timer">Timer</string>
@@ -12,7 +12,7 @@
     <string name="seconds">Seconds</string>
     <string name="minutes">Minutes</string>
     <string name="hours">Hours</string>
-    <string name="duration_error">Enter a whole number from 1 second to 24 hours.</string>
+    <string name="duration_error">Use whole units, 1 sec to 24 hours.</string>
     <string name="timer_disclosure">The screen stays on while the timer runs. Leaving Freedive stops the timer.</string>
     <string name="timer_question">Start a %1$s countdown? The screen stays on. Leaving Freedive stops the timer.</string>
     <string name="timer_replace">Replace the timer with %1$s? The screen stays on. Leaving Freedive stops the timer.</string>
@@ -23,8 +23,8 @@
     <string name="timer_left">%1$s remaining</string>
     <string name="pause">Pause</string>
     <string name="resume">Resume</string>
-    <string name="place">Place or landmark</string>
-    <string name="place_error">Enter one place. Try a landmark name or a street address using letters, numbers and spaces.</string>
+    <string name="place">Place name</string>
+    <string name="place_error">Enter one place.</string>
     <string name="map_question">Search for “%1$s”? The map app will receive this text and may go online.</string>
     <string name="calendar_question">Open %1$s in your calendar?</string>
 </resources>
