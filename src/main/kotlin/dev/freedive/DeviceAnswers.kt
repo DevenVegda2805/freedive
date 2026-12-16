@@ -22,6 +22,9 @@ import java.util.Locale
 
 internal enum class DeviceQuestion { BATTERY, CHARGING, STORAGE, UPTIME, ANDROID, TIME, DATE }
 
+internal fun offlineAnswer(context: Context, text: String): String? =
+    convertUnits(text) ?: calculate(text) ?: deviceAnswer(context, text)
+
 private val repeatedSpaces = Regex(" +")
 
 internal fun deviceQuestion(text: String): DeviceQuestion? {
