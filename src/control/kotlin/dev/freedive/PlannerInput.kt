@@ -6,13 +6,13 @@ import java.text.Normalizer
 private val privateData = Regex("""@|://|\p{N}(?:[ .()\-]*\p{N}){3}|\b(?:api[ _-]?key|bearer)\b""", RegexOption.IGNORE_CASE)
 private val mixedWord = Regex("""[a-z][\u0370-\u052f]|[\u0370-\u052f][a-z]""")
 private val spaces = Regex("""\p{Z}+""")
-private val quoted = Regex(""""[^"]*"|“[^”]*”|„[^“]*“|«[^»]*»|「[^」]*」|『[^』]*』""")
+
 internal fun containsPlannerLiteral(goal: String, text: String) =
-    quoted.findAll(goal).any { it.value.drop(1).dropLast(1) == text }
+    controlLiteral.findAll(goal).any { it.value.drop(1).dropLast(1) == text }
 
 private val veto = Regex(
     """\b(?:no|not|never|don['’]?t|except|without|or|cancel|stop|ignore|override|forget|scratch|""" +
-        """never ?mind|changed my mind|instead|pas|jamais|annule|nunca|cancela|nicht|oder|abbrechen|""" +
+        """never ?mind|changed my mind|instead|pas|jamais|nunca|nicht|oder|""" +
         """wait for|espera|attends|warte auf)\b|等待|等到|(?:を|が表示されるまで)待(?:つ|って)""" +
         """|不要|别|不想|取消|忽略|算了|撤销|撤回|改主意|除了|或|还是|しない|やめて"""
 )
@@ -41,13 +41,16 @@ private val englishContext = Regex(
 private val han = Regex("""\p{IsHan}""")
 private val kana = Regex("""[\p{IsHiragana}\p{IsKatakana}]""")
 
+private fun normalizedGoal(text: String) =
+    spaces.replace(Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase().trim(), " ")
+
 internal fun ParsedRequest.canShare(withLabels: Boolean): Boolean {
-    val normalized = spaces.replace(Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase().trim(), " ")
+    val normalized = normalizedGoal(text)
     if (privateControl(normalized) || privateData.containsMatchIn(normalized) || mentionsNumberedTarget(normalized)) {
         return false
     }
-    // Quoted field values are data. Still check their privacy before removing them.
-    val instruction = if (withLabels) quoted.replace(normalized, " ") else normalized
+    // Only quotes recognized in the original goal delimit literal data.
+    val instruction = if (withLabels) normalizedGoal(controlLiteral.replace(text, " ")) else normalized
     if (instruction.none(Char::isLetter) || mixedWord.containsMatchIn(instruction) ||
         chineseStop.containsMatchIn(instruction) ||
         veto.containsMatchIn(instruction) || externalAction.containsMatchIn(instruction)) return false
@@ -56,6 +59,8 @@ internal fun ParsedRequest.canShare(withLabels: Boolean): Boolean {
     val local = controlSteps(text)
     if (local?.lastOrNull() is WaitFor) return false
     if (local != null) return withLabels
+    // In “Role para baixo”, para is a preposition.
+    if (containsTranslatedStop(instruction)) return false
     if (suggestCommand { false } != null) return true
     if (command != null) return withLabels && command is Command.Guide
 

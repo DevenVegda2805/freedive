@@ -2,11 +2,12 @@ package dev.freedive
 
 import dev.freedive.ControlStep.*
 import dev.freedive.ScrollDirection.*
+import java.text.Normalizer
 
 private val unsafe = Regex(
     """(?! )[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Z}\u034F\u115F\u1160\u3164\uFFA0\uFFFE\uFFFF]"""
 )
-private val literal = Regex(
+internal val controlLiteral = Regex(
     """"[^"]*"|“[^”]*”|«[^»]*»|「[^」]*」|『[^』]*』|„[^“]*“|‘[^’]*’|(?<![\p{L}\p{N}])'[^']*'"""
 )
 private val strayQuote = Regex("""["“”«»「」『』„]""")
@@ -68,7 +69,7 @@ private val numbered = form(
         """|编号 *$CHINESE_NUMBER|$CHINESE_NUMBER *号|第 *$CHINESE_NUMBER *个"""
 )
 
-internal fun mentionsNumberedTarget(text: String) = numbered.containsMatchIn(literal.replace(text, " "))
+internal fun mentionsNumberedTarget(text: String) = numbered.containsMatchIn(controlLiteral.replace(text, " "))
 
 private val japanese = Regex("""(.+)を(タップ(?:して)?|長押し(?:して)?|指して)""")
 private const val WORDS = """(\S+(?: \S+)*)"""
@@ -85,14 +86,29 @@ private val fieldFirst = listOf(
     Regex("""([^に]+)に([^に]+)を入力(?:して)?""")
 )
 
+private val translatedStop by lazy {
+    // Japanese and Thai can join a stop to neighboring words.
+    val continuous = Regex("""[\p{IsHan}\p{IsHiragana}\p{IsKatakana}\p{IsThai}]""")
+    val (joined, separate) = translatedStops.partition(continuous::containsMatchIn)
+    fun choices(aliases: List<String>) = aliases.joinToString("|") { Regex.escape(it) }
+    val word = """[\p{L}\p{M}\p{N}]"""
+    Regex("""${choices(joined)}|(?<!$word)(?:${choices(separate)})(?!$word)""")
+}
+
+internal fun containsTranslatedStop(text: String): Boolean {
+    // Lowercasing Turkish İ can leave a combining dot.
+    val key = Normalizer.normalize(text, Normalizer.Form.NFC).lowercase().replace("i\u0307", "i")
+    return translatedStop.containsMatchIn(key)
+}
+
 // Use quotes for labels or text that could also be instructions.
 private val spoken = Regex("""[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:[ ’'_-][\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*""")
 private val ambiguous = form(
-    """\b(?:and|or|also|then|before|after|while|instead|except|without|but|not|no|don['’]t|never|""" +
+    """\b(?:and|or|also|then|before|after|while|instead|except|without|but|not|no|don['’]?t|never|""" +
         """nevermind|forget|scratch|ignore|cancel|stop|actually|followed|tap|click|press|type|scroll|""" +
         """abort|wait|espera|attends|warte|plus|rather|well|later|unless|along|together|afterwards|versus|""" +
-        """into|in|on|at|y|o|luego|después|nunca|cancela|toca|pulsa|escribe|en|et|ou|puis|pas|""" +
-        """annule|appuie|clique|écris|dans|und|oder|dann|nicht|kein|abbrechen|tippe|schreibe)\b""" +
+        """into|in|on|at|y|o|luego|después|nunca|toca|pulsa|escribe|en|et|ou|puis|pas|""" +
+        """appuie|clique|écris|dans|und|oder|dann|nicht|kein|tippe|schreibe)\b""" +
         """|然后|接着|并|再|之后|之前|和|与|或|同时|顺便|忽略|不要|别|不|取消|算了|撤销|""" +
         """等待|等到|撤回|改主意|改成|换成|作废|勿|点击|点按|长按|输入|指向|坐标|次に|それから|しない|やめて|タップ|長押し|入力"""
 )
@@ -112,7 +128,7 @@ private class ControlRequest(private val inspection: ControlScreen?) {
 
     fun parse(text: String): List<ControlStep>? {
         // Mask literals before splitting so their contents never become steps.
-        val syntax = literal.replace(text) {
+        val syntax = controlLiteral.replace(text) {
             values += it.value.drop(1).dropLast(1)
             "\u0001${values.lastIndex}\u0001"
         }
@@ -146,7 +162,7 @@ private class ControlRequest(private val inspection: ControlScreen?) {
         val index = slot.matchEntire(argument)?.groupValues?.get(1)?.toInt()
         val result = if (index != null) values[index] else {
             if (!spoken.matches(argument) || chineseStop.containsMatchIn(argument) ||
-                ambiguous.containsMatchIn(argument)) return null
+                ambiguous.containsMatchIn(argument) || containsTranslatedStop(argument)) return null
             argument
         }
         return result.takeIf { it.length <= limit && it.isNotBlank() }
