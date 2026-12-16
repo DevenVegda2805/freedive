@@ -42,7 +42,7 @@ internal class PlannerConfig(val baseUrl: String, val model: String, val token: 
     }
 }
 
-internal enum class PlannerError { INVALID_INPUT, CANCELLED, TIMEOUT, NETWORK, HTTP, INVALID_REPLY }
+internal enum class PlannerError { INVALID_INPUT, REFUSED, CANCELLED, TIMEOUT, NETWORK, HTTP, INVALID_REPLY }
 internal data class PlannerUsage(val promptTokens: Int, val completionTokens: Int)
 
 internal class PlannerResult(
@@ -59,21 +59,26 @@ private fun String.isVisibleValue(limit: Int): Boolean {
     }
 }
 
-internal fun validPlannerInput(goal: String, labels: List<String>): Boolean {
-    if (!goal.isVisibleValue(MAX_GOAL) || parseCommand(goal) == Command.Stop) return false
-    if (labels.size > PLANNER_MAX_LABELS) return false
+internal fun plannerInputError(goal: String, labels: List<String>): PlannerError? {
+    if (!goal.isVisibleValue(MAX_GOAL) || labels.size > PLANNER_MAX_LABELS) return PlannerError.INVALID_INPUT
     val unique = sortedSetOf(String.CASE_INSENSITIVE_ORDER)
-    return labels.all { it.isVisibleValue(MAX_LABEL) && it.trim() == it && unique.add(it) }
+    if (labels.any { !it.isVisibleValue(MAX_LABEL) || it.trim() != it || !unique.add(it) }) {
+        return PlannerError.INVALID_INPUT
+    }
+    val request = ParsedRequest(goal)
+    if (request.command == Command.Stop) return PlannerError.INVALID_INPUT
+    if (labels.any { controlLabel(it) == null } || !request.canShare(labels.isNotEmpty())) return PlannerError.REFUSED
+    return null
 }
 
-private val quotes = listOf('"' to '"', '“' to '”', '„' to '“', '«' to '»', '「' to '」', '『' to '』')
+internal fun validPlannerInput(goal: String, labels: List<String>) = plannerInputError(goal, labels) == null
 
 internal fun plannerStep(fields: Map<String, String>, goal: String, labels: List<String>): ControlStep? {
     fun label(name: String) = fields[name]?.takeIf { it in labels }
     if (fields.size == 2) {
         val field = label("type") ?: return null
         val text = fields["text"]?.takeIf { it.isVisibleValue(MAX_ENTRY) } ?: return null
-        if (quotes.none { (start, end) -> start !in text && end !in text && "$start$text$end" in goal }) return null
+        if (!containsPlannerLiteral(goal, text)) return null
         return ControlStep.Type(field, text)
     }
     if (fields.size != 1) return null
@@ -107,7 +112,7 @@ internal class PlannerClient(private val config: PlannerConfig) {
             return PlannerResult(error = PlannerError.INVALID_INPUT)
         }
         val shared = labels.toList()
-        if (!validPlannerInput(goal, shared)) return PlannerResult(error = PlannerError.INVALID_INPUT)
+        plannerInputError(goal, shared)?.let { return PlannerResult(error = it) }
         val timeout = deadlines.schedule({
             if (stopped.compareAndSet(null, PlannerError.TIMEOUT)) active.get()?.disconnect()
         }, TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
@@ -163,7 +168,7 @@ internal class PlannerClient(private val config: PlannerConfig) {
             }
         }
         if (size > MAX_REPLY_BYTES) return PlannerResult(error = PlannerError.INVALID_REPLY)
-        return parsePlannerReply(reply, size, goal, labels)
+        return parsePlannerReply(reply, size, goal, labels).checkedFor(goal, labels)
     }
 
     private companion object {
