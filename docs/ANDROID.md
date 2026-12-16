@@ -172,6 +172,14 @@ Try **Take me to the camera** or **带我去相机**. If there is one supported 
 
 With Assist on a readable screen, type the same request and tap **Find**, or speak it. Check “Did you mean…?” before tapping **Preview**. The separate Freedive screen still needs **Confirm**. **Labels** only searches the current screen and never offers commands.
 
+In this [Android 12 recording](media/wifi-handoff.mp4?raw=true), “Pull up WiFi for me” opens a suggestion. Confirming the preview takes you to the Internet page. Wi-Fi stays off and airplane mode stays on.
+
+<p align="center">
+  <img src="media/wifi-offer.png" width="30%" alt="Freedive suggests opening Wi-Fi settings">
+  <img src="media/wifi-preview.png" width="30%" alt="Wi-Fi settings preview with Confirm and Stop">
+  <img src="media/wifi-arrival.png" width="30%" alt="Android Internet page with Wi-Fi still off">
+</p>
+
 Suggestions cover all 22 built-in destinations. Try **Go to date and time settings**, **Can I see my contacts?** or **我想看看日历**. “Show me” still searches for a label. “Go to” asks for a destination. Neither phrase can change a setting.
 
 For a more conversational request, try **Get me into my Bluetooth preferences**, **Go to sound options** or **带我进入蓝牙偏好设置**. Ask for **wireless network settings** to get Wi-Fi, or **network settings** for the broader Android page. Adding “and turn it off” leaves you without a suggestion.
