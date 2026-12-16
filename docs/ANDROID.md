@@ -81,6 +81,7 @@ Choose **Browse commands** to search in either language. A result fills in an ed
 | Map search | Search maps for Tide Park | 在地图上搜索潮汐公园 | Confirm to share that query with a map app. The receiving app may use the Internet. |
 | Calendar | Open calendar on 2027-05-18 | 打开日历 2027-05-18 | Show the chosen day in the calendar. No event is created. |
 | Settings | Open storage settings | 打开存储设置 | Open Android storage settings. No files are modified. |
+| Battery saver | Open battery settings | 打开省电模式设置 | Both 打开电池设置 and 打开省电模式设置 preview the Battery Saver page. |
 
 Search for one place at a time. For example, `在地图上搜索北京颐和园东门` keeps the full landmark name. `在地图上搜索颐和园和雍和宫` asks you to choose one. Matching uses a small set of language rules, so an unfamiliar name may need a street address instead. Check the complete query before sharing it with a map app.
 

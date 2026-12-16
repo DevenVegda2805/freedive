@@ -212,6 +212,8 @@ class CommandToolsTest {
             for (text in listOf(
                 "在地图上搜索潮汐公园和珊瑚公园",
                 "在地图上搜索潮汐公园之后发消息",
+                "在地图上搜索潮汐公园同时启动应用歌单",
+                "Search maps for Tide Park while launching app Playlists",
                 "Search maps for Tide Park instead of Reef Park"
             )) {
                 command.setText("在地图上搜索和平公园")
@@ -222,6 +224,18 @@ class CommandToolsTest {
                 tap(R.id.preview)
                 assertFalse(text, confirm.isEnabled)
                 status(R.string.place_error)
+            }
+        }
+    }
+
+    @Test fun batterySaverPreviewNamesThePageThatWillOpen() {
+        onMain {
+            for (text in listOf("打开省电模式设置", "打开电池设置", "Open battery settings")) {
+                command.setText(text)
+                tap(R.id.preview)
+                status(R.string.handoff_question, if (chinese) "省电模式设置" else "Battery saver settings")
+                assertTrue(confirm.isEnabled)
+                tap(R.id.stop)
             }
         }
     }
