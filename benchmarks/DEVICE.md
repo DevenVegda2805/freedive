@@ -17,7 +17,7 @@ Expect `OK (1 test)` plus a first request and two language summaries. Omitting `
 
 - `first_ns` measures the first call for “Take me to the camera” in this instrumentation process. Run this class alone in a fresh invocation for each sample. Android startup and test setup are outside the clock.
 - Each language gets 30 warm-up passes and 30 measured passes through its 65 [held-out requests](../src/test/resources/suggestions-heldout.tsv) in file order. The raw lines list one pass each in nanoseconds. The nearest-rank `p50_ns` and `p95_ns` use all 1,950 measured requests per language, including refusals and misses.
-- `exact` and `suggested` count correct destinations across all measured passes. The test requires all five direct commands per language to stay on the exact path, at least 19/25 English and 21/25 Chinese correct on average, and no wrong destinations or proposals on the 40 refusals per language. A guide or Stop can be a valid response with no destination.
+- `exact` and `suggested` count correct destinations across all measured passes. For each language the current test requires five direct commands, 20 correct suggestions and no destination on the 40 refusals per pass. A guide or Stop can be a valid response with no destination. These phrases have been used to improve the rules, so treat them as regression checks.
 - `pss_kb` samples [process memory](https://developer.android.com/reference/android/os/Debug.MemoryInfo#getTotalPss()) before and after the workload, including test overhead. These snapshots cannot establish peak memory. `thermal` reports Android's [thermal status](https://developer.android.com/reference/android/os/PowerManager#getCurrentThermalStatus()) on API 29+ when available.
 
 ## Compare revisions
@@ -53,7 +53,7 @@ for rev in a6ae827be69771d4219507374601e1c0f38e7e74 ff85d841fc3b105488135c275a5c
 do
   mkdir "$out/$rev"
   git archive "$rev" | tar -xf - -C "$out/$rev"
-  cp "$testfile" "$out/$rev/$testfile"
+  git show "69e882d1d760c554509a9145a2be9280ce9f712f:$testfile" > "$out/$rev/$testfile"
   mkdir -p "$out/$rev/src/androidTestTyped/assets"
   cp "$out/$rev"/src/test/resources/suggestions-*.tsv "$out/$rev/src/androidTestTyped/assets/"
   ./gradlew -p "$out/$rev" assembleTypedDebug assembleTypedDebugAndroidTest

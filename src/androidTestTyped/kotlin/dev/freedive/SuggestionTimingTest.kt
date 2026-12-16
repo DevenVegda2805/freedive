@@ -80,8 +80,7 @@ class SuggestionTimingTest {
                 suggested++
             }
         }
-        val minimum = if (language == "en") 19 else 21
-        check(exact + suggested >= minimum * passes) { "Coverage dropped for $language" }
+        check(exact == 5 * passes && suggested == 20 * passes) { "Coverage changed for $language" }
         val sorted = samples.sortedArray()
         val p50 = sorted[(sorted.size - 1) / 2]
         val p95 = sorted[(sorted.size * 95 - 1) / 100]
