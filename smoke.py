@@ -17,13 +17,22 @@ def shell(*args, timeout=20):
 
 def wait_for_activity(*, launched):
     # Return only the foreground category and lock state from the emulator.
-    query = """dumpsys activity activities | awk '
+    query = """{
+        dumpsys activity activities
+        dumpsys window displays | grep 'mCurrentFocus='
+    } | awk '
         /topResumedActivity=.*ActivityRecord/ { active = 1 }
         /topResumedActivity=.*FallbackHome/ { boot = 1 }
         /topResumedActivity=/ && index($0, " dev.freedive/.MainActivity ") { target = 1 }
         /mKeyguardShowing=false/ { unlocked = 1 }
         /mKeyguardShowing=true|mKeyguardGoingAway=true/ { locked = 1 }
+        /mCurrentFocus=.*Application Not Responding:/ { blocked = 1 }
+        /mCurrentFocus=.*Application Not Responding: com[.]android[.]systemui/ { systemui = 1 }
         END {
+            if (blocked) {
+                print (systemui ? "system-ui-anr" : "anr")
+                exit
+            }
             print (boot ? "boot" : target ? "target" : active ? "other" : "none"),
                   (locked ? "locked" : unlocked ? "unlocked" : "unknown")
         }'"""
@@ -35,6 +44,8 @@ def wait_for_activity(*, launched):
             observed = shell(query, timeout=min(5, remaining))
         except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
             observed = ""
+        if observed in ("system-ui-anr", "anr"):
+            raise AssertionError(f"Android error dialog {stage} ({observed})")
         known = re.fullmatch(r"(boot|target|other|none) (unlocked|locked|unknown)", observed)
         state = observed if known else "unknown"
         if state == "target unlocked" or (not launched and state == "other unlocked"):

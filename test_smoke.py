@@ -173,6 +173,15 @@ class LaunchTest(unittest.TestCase):
         self.assertEqual(1, sum(c.args[0] == "am" for c in shell.call_args_list))
         self.assertFalse(any(c.args[0] == "input" for c in shell.call_args_list))
 
+    def test_error_dialog_blocks_input_even_if_android_reports_a_resumed_activity(self, shell):
+        for responses in (["system-ui-anr"], ["other unlocked", "Status: ok", "anr"]):
+            shell.reset_mock()
+            shell.side_effect = responses
+            with self.assertRaisesRegex(AssertionError, "Android error dialog"), patch("builtins.print"):
+                smoke.launch_typed(self.target)
+            self.assertEqual(len(responses), shell.call_count)
+            self.assertFalse(any(c.args[0] == "input" for c in shell.call_args_list))
+
 
 class StartupTest(unittest.TestCase):
     def start(self, *pages, command="open Tide", first=True):
