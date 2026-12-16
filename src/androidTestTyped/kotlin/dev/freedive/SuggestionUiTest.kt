@@ -53,6 +53,9 @@ class SuggestionUiTest {
                     assertFalse(suggestion.isShown)
                     assertFalse(confirm.isEnabled)
                     for ((request, target) in listOf(
+                        "Open the sound settings for me." to Destination.SOUND,
+                        "打开手机相册。" to Destination.GALLERY,
+                        "Open my calendar for me" to Destination.CALENDAR,
                         "Go to date and time settings" to Destination.DATE_TIME,
                         "Get me into my Bluetooth preferences" to Destination.BLUETOOTH,
                         "Go to sound options" to Destination.SOUND,
