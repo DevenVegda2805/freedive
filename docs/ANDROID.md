@@ -135,7 +135,7 @@ On Android 13 or later, choose English or Simplified Chinese separately for Free
 
 1. Launch the assistant build. The speech selector offers the device default, US English and Mandarin for the current process. It also reports whether Android provides an on-device engine. Language packs can still be missing. With an engine available, tap **Speak** to request microphone access. Tap again and say “Open camera”. Only a final transcript can produce a preview. Stop cancels listening. Recognition times out after 12 seconds. If your device has no on-device speech engine or language pack, type instead.
 2. Tap **Choose digital assistant** to open Android settings. Note the current default before selecting Freedive Assist and accepting Android’s prompt. Use the system assistant gesture on a non-sensitive screen with a distinct label, for example Settings. Enable screen context in Android if required.
-3. Type or speak “Where is Display?” using a label visible on your device. The guide marks an approximate rectangle on the snapshot. Editing the query clears the rectangle and cancels pending speech. Stop closes the guide. Interact with the underlying app yourself. Invoke again after any screen change.
+3. Type or speak “Where is Display?” using a visible label. An exact, unique match gets a temporary outline while you type or speak. Tap **Find** to submit a typed question. Speech submits only the final transcript. Editing cancels speech and any pending approval. **Stop** closes the guide. Invoke again after a screen change.
 4. Tap **Labels** to browse up to eight matching labels. Filter by part of a name and tap a unique result to highlight it. Duplicates are disabled. Choosing a label never opens it. For a playlist action, return to the command field and ask for the song list by name.
 5. Restore the previous assistant under Android’s default apps settings. Microphone access can be revoked independently.
 
@@ -143,7 +143,7 @@ Android may expose app text and layout to the selected assistant. Freedive disab
 
 ## Verify an action across two apps
 
-With Freedive Assist selected, install Playlists and open it. Tap **Ask assistant**, ask “Where is Weekend?” and choose **Open it**. The first tap previews the action. Only **Confirm** can open the playlist. Look for **Verified** and tap **Done** to inspect the track list. Return to the library, add a duplicate and repeat. The guide must refuse to choose a row.
+With Freedive Assist selected, install Playlists and open it. Tap **Ask assistant**. Choose **Find Weekend** or ask “Where is Weekend?” to highlight the row. **Open it** previews the action. Only **Confirm** opens the playlist. Look for **Verified** and tap **Done** to inspect the track list. Return to the library, add a duplicate and repeat. The shortcut disappears and the guide refuses to choose a row.
 
 <p align="center">
   <img src="media/v0.1.0/ask.png" width="30%" alt="Ask Freedive Assist where Weekend is">

@@ -53,6 +53,7 @@ class GuideFinderTest {
             device.executeShellCommand("cmd locale set-app-locales $assistant --user 0 --locales zh-CN")
             assertTrue(locales().endsWith("[zh-CN]"))
             device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+            visible(control("查找 Weekend"))
             visible(control("屏幕文字")).click()
             visible(control("Weekend")).click()
             visible(By.pkg(assistant).desc("已标出文字的位置"))
@@ -64,10 +65,48 @@ class GuideFinderTest {
         }
     }
 
+    @Test fun draftsOnlyPointAndAnEditClearsTheMatch() {
+        val title = visible(weekend).visibleBounds
+        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        visible(control("Find Weekend"))
+        visible(field).click()
+        visible(field).text = "Where is Weekend?"
+        visible(control("Match found. Tap Find to check."))
+        assertTrue(visible(box).visibleBounds.contains(title.centerX(), title.centerY()))
+        assertTrue(visible(field).isFocused)
+        assertFalse(device.hasObject(control("Open it")))
+        assertFalse(device.hasObject(control("Confirm")))
+        visible(field).text = "Where is Week"
+        assertTrue(device.wait(Until.gone(box), 1500))
+        visible(field).text = "Open Weekend"
+        visible(box)
+        assertFalse(device.hasObject(control("Confirm")))
+        visible(field).text = "Open it"
+        visible(control("Find")).click()
+        visible(By.textStartsWith("Try “Where is Search?"))
+        assertFalse(device.hasObject(box))
+        assertFalse(device.hasObject(control("Confirm")))
+        visible(field).text = ""
+        visible(control("Find Weekend"))
+    }
+
+    @Test fun aDifferentDraftCannotRedirectAnEarlierHint() {
+        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        visible(control("Find Weekend")).click()
+        visible(control("Open it"))
+        visible(field).text = "Where is Playlists?"
+        visible(control("Match found. Tap Find to check."))
+        visible(field).text = "Open it"
+        visible(control("Find")).click()
+        visible(By.textStartsWith("Try “Where is Search?"))
+        assertFalse(device.hasObject(control("Confirm")))
+    }
+
     @Test fun filterShowsOnlyTheChosenLabelAndNeverGrantsApproval() {
         val title = visible(weekend).visibleBounds
         device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
         visible(control("Labels")).click()
+        assertFalse(device.hasObject(control("Find Weekend")))
         visible(field).click()
         visible(field).text = "week"
         visible(control("Find")).click()
@@ -99,6 +138,11 @@ class GuideFinderTest {
         visible(By.pkg(fixture).text("Add duplicate")).click()
         visible(By.pkg(fixture).text("Remove duplicate"))
         device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        visible(control("Labels"))
+        assertFalse(device.hasObject(control("Find Weekend")))
+        visible(field).text = "Find Weekend"
+        visible(control("Freedive · Ready"))
+        assertFalse(device.hasObject(box))
         visible(control("Labels")).click()
         visible(field).click()
         visible(field).text = "Weekend"

@@ -102,24 +102,25 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     private val keyboard = ctx.getSystemService(InputMethodManager::class.java)
     private var active = false
     private var deadline = 0L
-    private val current get() = active && usable && SystemClock.elapsedRealtime() < deadline
+    private val current get() = active && usable && SystemClock.elapsedRealtime() < deadline &&
+        VoiceInteractionService.isActiveService(context, ComponentName(context, DiveService::class.java))
     private var targets = emptyList<Target>()
     private var hint: Target? = null
     private var source: ActivityId? = null
     private var stopWatching: (() -> Unit)? = null
     private lateinit var panel: GuidePanel
     private val timeout = Runnable { if (active) closeGuide() }
+    private fun weekend() = targets.singleOrNull { it.label.equals("Weekend", true) }?.playlist
+
     private val playlist = PlaylistAction(this, { target ->
-        current && panel.layer.isAttachedToWindow &&
-            VoiceInteractionService.isActiveService(context, ComponentName(context, DiveService::class.java)) &&
-            targets.singleOrNull { it.label.equals("Weekend", true) }?.playlist == target
+        current && panel.layer.isAttachedToWindow && weekend() == target
     }, ::showProgress)
 
     private fun show(mode: Mode) {
         panel.show(mode, targets.isNotEmpty())
         panel.input.setHint(when {
             mode == Mode.LABELS -> R.string.guide_filter
-            targets.any { it.playlist != null } -> R.string.guide_weekend_hint
+            weekend() != null -> R.string.guide_weekend_hint
             else -> R.string.guide_search_hint
         })
     }
@@ -159,15 +160,24 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
                 override fun afterTextChanged(s: Editable?) {
                     if (!active || mode == Mode.DONE) return
+                    if (!current) return closeGuide()
                     if (mode == Mode.LABELS) return updateChoices()
                     resetAction()
-                    status.setText(R.string.guide_ready)
+                    showPrompt()
                 }
             })
             labels.setOnClickListener { toggleLabels() }
             speak.setOnClickListener { listen() }
             primary.setOnClickListener {
-                if (mode == Mode.HINT) input.setText(R.string.open_it)
+                if (!current) return@setOnClickListener closeGuide()
+                when (mode) {
+                    Mode.SHORTCUT -> {
+                        if (weekend() == null || input.text.isNotEmpty()) return@setOnClickListener
+                        input.setText(R.string.guide_weekend_hint)
+                    }
+                    Mode.HINT -> input.setText(R.string.open_it)
+                    else -> Unit
+                }
                 submit()
             }
             approve.setOnClickListener {
@@ -225,10 +235,29 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             panel.status.setText(R.string.guide_empty)
         } else {
             show(Mode.ASK)
-            if (targets.any { it.playlist != null } && panel.input.text.isEmpty()) {
-                panel.status.setText(R.string.guide_playlist)
-            }
+            if (!voice.isListening) showPrompt()
         }
+    }
+
+    private fun showPrompt() {
+        val text = panel.input.text
+        if (text.isEmpty() && weekend() != null) {
+            show(Mode.SHORTCUT)
+            panel.status.setText(R.string.guide_playlist)
+        } else panel.status.setText(when {
+            text.isEmpty() -> R.string.guide_intro
+            highlightDraft(text) -> R.string.guide_match
+            else -> R.string.guide_ready
+        })
+    }
+
+    private fun highlightDraft(text: CharSequence): Boolean {
+        panel.clearHighlight()
+        val name = guideDraftLabel(text) ?: return false
+        val target = targets.singleOrNull { it.label.equals(name, true) } ?: return false
+        // A draft may invalidate an earlier hint but never creates one.
+        if (hint !== target) hint = null
+        return panel.highlight(target.box, draft = true)
     }
 
     override fun onDirectActionsInvalidated(activityId: ActivityId) {
@@ -246,7 +275,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         if (opening) {
             show(Mode.LABELS)
             updateChoices()
-        } else panel.status.setText(R.string.guide_ready)
+        } else showPrompt()
     }
 
     private fun updateChoices() {
@@ -265,8 +294,8 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         if (!current) return closeGuide()
         if (panel.mode != Mode.LABELS) return
         val target = unique(label, R.string.guide_choose_exact) ?: return
-        resetAction()
         panel.input.text.clear()
+        resetAction()
         if (mark(target)) panel.status.setText(R.string.guide_found)
     }
 
@@ -274,19 +303,28 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         if (!current) return closeGuide()
         resetAction()
         voice.language = VoicePreference.language
-        if (!voice.isAvailable()) {
-            panel.status.setText(R.string.voice_absent)
-            return
-        }
+        if (!voice.isAvailable()) return voiceFailed(ui.getString(R.string.voice_absent))
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            panel.status.setText(R.string.voice_disabled)
-            return
+            return voiceFailed(ui.getString(R.string.voice_disabled))
         }
         panel.status.setText(R.string.voice_listening)
-        voice.start({ panel.status.text = it }, {
+        voice.start({
+            if (!current) return@start closeGuide()
+            highlightDraft(it)
+            panel.status.text = it
+        }, {
+            if (!current) return@start closeGuide()
             panel.input.setText(it)
             submit()
-        }, { panel.status.text = it })
+        }, ::voiceFailed)
+    }
+
+    private fun voiceFailed(message: String) {
+        if (!current) return closeGuide()
+        hint = null
+        panel.clearHighlight()
+        if (panel.input.text.isEmpty() && weekend() != null) show(Mode.SHORTCUT)
+        panel.status.text = message
     }
 
     private fun submit() {

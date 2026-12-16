@@ -23,6 +23,7 @@ class PlaylistGuideTest {
     private val assistant = "dev.freedive.assistant"
     private val detail = By.res(fixture, "weekend_detail")
     private val approve = By.pkg(assistant).text("Confirm")
+    private val shortcut = By.pkg(assistant).text("Find Weekend")
     private val field = By.pkg(assistant).clazz("android.widget.EditText")
 
     private fun visible(selector: BySelector) =
@@ -39,8 +40,28 @@ class PlaylistGuideTest {
 
     private fun guide() {
         device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        visible(By.pkg(assistant).text("Labels"))
         visible(field).text = "Where is Weekend?"
         visible(By.pkg(assistant).text("Find")).click()
+    }
+
+    @Test fun shortcutOnlyGuidesUntilOpenAndConfirm() {
+        visible(By.pkg(fixture).text("Ask assistant")).click()
+        visible(shortcut).click()
+        visible(By.textStartsWith("Found Weekend"))
+        assertFalse(device.hasObject(approve))
+        assertFalse(device.hasObject(detail))
+        visible(By.pkg(assistant).text("Open it")).click()
+        visible(By.text("Open Weekend in Playlists?"))
+        assertFalse(device.hasObject(detail))
+        visible(approve).click()
+        visible(By.textStartsWith("Verified · Weekend"))
+        done()
+        visible(detail)
+        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        visible(By.pkg(assistant).text("Labels"))
+        assertFalse(device.hasObject(shortcut))
+        stop()
     }
 
     private fun preview() {
@@ -110,6 +131,7 @@ class PlaylistGuideTest {
         visible(By.pkg("dev.freedive").text("Practice list"))
         device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
         visible(By.textStartsWith("No readable labels"))
+        assertFalse(device.hasObject(shortcut))
         visible(field).text = "Open Weekend"
         visible(By.pkg(assistant).text("Find")).click()
         visible(By.textStartsWith("No exact match"))
