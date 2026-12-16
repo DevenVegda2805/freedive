@@ -1,6 +1,7 @@
 package dev.freedive
 
 import android.Manifest
+import android.app.Activity
 import android.app.KeyguardManager
 import android.app.LocaleManager
 import android.app.assist.AssistStructure
@@ -13,6 +14,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Rect
+import android.os.Binder
 import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
@@ -25,6 +27,7 @@ import android.service.voice.VoiceInteractionSessionService
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
@@ -40,6 +43,39 @@ class DiveService : VoiceInteractionService() {
 
 class DiveSessions : VoiceInteractionSessionService() {
     override fun onNewSession(args: Bundle?): VoiceInteractionSession = ScreenGuide(this)
+}
+
+// A one-use, same-process handoff. The intent contains no labels.
+private class AttachGuide(var attach: ((GuideActivity) -> Unit)?) : Binder()
+
+// Android 12 has no visible-activity callbacks. Host the panel in a window that pauses on switch.
+class GuideActivity : Activity() {
+    internal var dismiss: (() -> Unit)? = null
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+        window.setDecorFitsSystemWindows(false)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val pending = intent.extras?.getBinder("guide") as? AttachGuide
+        val attach = pending?.attach ?: return finish()
+        pending.attach = null
+        attach(this)
+    }
+
+    override fun onPause() {
+        dismiss?.invoke()
+        super.onPause()
+    }
+
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        if (!isTopResumedActivity) dismiss?.invoke()
+    }
 }
 
 private data class Target(val label: String, val box: Rect?, val playlist: PlaylistTarget?)
@@ -115,6 +151,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     private var targets = emptyList<Target>()
     private var hint: Target? = null
     private var source: ActivityId? = null
+    private var checkingHost: ((AssistState) -> Unit)? = null
     private var visibleSource: ActivityId? = null
     private var awaitingVisibility: List<Target>? = null
     private var stopWatching: (() -> Unit)? = null
@@ -218,8 +255,14 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         return panel.layer
     }
 
+    override fun onPrepareShow(args: Bundle?, showFlags: Int) {
+        super.onPrepareShow(args, showFlags)
+        if (checkingHost == null || showFlags != 0) setUiEnabled(true)
+    }
+
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
+        if (checkingHost != null && showFlags == 0) return
         clear()
         if (!usable) return hide()
         // Android 12 may leave the assistant window open when the screen sleeps.
@@ -260,7 +303,9 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         // A disabled screen can supply a placeholder activity ID.
         if (!active || screenContextOff || panel.mode == Mode.DONE) return
         if (!current) return closeGuide()
-        if (Build.VERSION.SDK_INT == 31 && stopWatching != null) return closeGuide()
+        if (Build.VERSION.SDK_INT == 31 && stopWatching != null) {
+            return checkingHost?.invoke(state) ?: closeGuide()
+        }
         if (visibleSource != null && visibleSource != state.activityId) return closeGuide()
         var playlistScreen = false
         val labels = try {
@@ -278,9 +323,60 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         // Android can deliver the snapshot before the initial visibility callback.
         if (Build.VERSION.SDK_INT >= 32 && visibleSource == null && labels.isNotEmpty()) {
             awaitingVisibility = labels
-        } else if (Build.VERSION.SDK_INT == 31 && playlistScreen && labels.isNotEmpty()) {
-            watchPlaylist(state.activityId, labels)
+        } else if (Build.VERSION.SDK_INT == 31 && labels.isNotEmpty()) {
+            if (playlistScreen) watchPlaylist(state.activityId, labels)
+            else hostGuide(labels)
         } else showTargets(labels)
+    }
+
+    private fun hostGuide(labels: List<Target>) {
+        val pending = AttachGuide { attachGuide(it, labels) }
+        stopWatching = { pending.attach = null }
+        try {
+            setUiEnabled(false)
+            startAssistantActivity(Intent(context, GuideActivity::class.java).putExtras(
+                Bundle().apply { putBinder("guide", pending) }
+            ))
+        } catch (_: RuntimeException) {
+            closeGuide()
+        }
+    }
+
+    private fun attachGuide(host: GuideActivity, labels: List<Target>) {
+        if (!current) {
+            host.finish()
+            return closeGuide()
+        }
+        host.dismiss = ::closeGuide
+        stopWatching = {
+            host.dismiss = null
+            host.finish()
+            (panel.layer.parent as? ViewGroup)?.removeView(panel.layer)
+            setContentView(panel.layer)
+        }
+        (panel.layer.parent as? ViewGroup)?.removeView(panel.layer)
+        host.setContentView(panel.layer)
+
+        // The focused guide and the source behind it can arrive in either order.
+        var first: Int? = null
+        checkingHost = { state ->
+            val isSource = source == state.activityId
+            when {
+                state.count != 2 || state.index !in 0..1 || state.index == first ||
+                    state.assistStructure != null || state.isFocused == isSource -> closeGuide()
+                first == null -> first = state.index
+                else -> {
+                    checkingHost = null
+                    showTargets(labels)
+                }
+            }
+        }
+        try {
+            // Recheck identity once, without another snapshot or screenshot.
+            show(null, 0)
+        } catch (_: RuntimeException) {
+            closeGuide()
+        }
     }
 
     // Android 12 attaches the activity's VoiceInteractor on the first action query.
@@ -574,6 +670,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         screenContextOff = false
         stopWatching?.invoke()
         stopWatching = null
+        checkingHost = null
         source = null
         visibleSource = null
         awaitingVisibility = null

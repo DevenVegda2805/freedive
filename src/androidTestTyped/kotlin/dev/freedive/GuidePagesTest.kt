@@ -99,23 +99,28 @@ class GuidePagesTest {
         stop()
     }
 
-    @SdkSuppress(minSdkVersion = 32)
-    @Test fun switchingAfterPointingClearsTheGuide() = switchAfterPointing(stopIfVisible = false)
-
-    @SdkSuppress(minSdkVersion = 31, maxSdkVersion = 31)
-    @Test fun stopDismissesTheGuideAfterSwitchingOnAndroid12() = switchAfterPointing(stopIfVisible = true)
-
-    private fun switchAfterPointing(stopIfVisible: Boolean) {
+    @Test fun switchingAfterPointingClearsTheGuide() {
         device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
         visible(control("Labels"))
         visible(field).text = "Point to Tile 5"
         visible(control("Find")).click()
         visible(By.pkg(assistant).desc("Screen annotation"))
         device.executeShellCommand("am start -W -a android.settings.SETTINGS")
+        verifySwitch()
+    }
+
+    @Test fun switchingDuringCaptureClearsTheGuide() {
+        device.executeShellCommand("am start -W -S -n $fixture/dev.freedive.GuideLabelsActivity --ez switchOnAssist true")
+        visible(By.pkg(fixture).text("Camera"))
+        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        verifySwitch()
+    }
+
+    private fun verifySwitch() {
         try {
-            if (stopIfVisible) device.findObject(control("Stop"))?.click()
-            assertTrue("Stale guide after switching apps", device.wait(Until.gone(By.pkg(assistant)), 3000))
             visible(By.pkg("com.android.settings"))
+            device.waitForIdle()
+            assertTrue("Stale guide after switching apps", device.wait(Until.gone(By.pkg(assistant)), 3000))
         } finally {
             device.findObject(control("Stop"))?.click()
             if (device.hasObject(By.pkg("com.android.settings"))) device.pressBack()

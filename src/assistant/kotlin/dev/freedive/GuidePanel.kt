@@ -15,6 +15,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewTreeObserver
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
@@ -222,9 +223,25 @@ internal class GuidePanel(private val context: Context) {
         layer.addView(annotation, MATCH_PARENT, MATCH_PARENT)
         layer.addView(box)
         layer.addView(bar)
+        // Wait for the keyboard to close and the bar to take its final position.
+        val drawGuide = ViewTreeObserver.OnPreDrawListener {
+            if (mode == Mode.ASK && box.visibility == View.VISIBLE && moveOffLabel()) {
+                return@OnPreDrawListener false
+            }
+            val draw = pendingInk
+            if (draw != null && layer.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) != true) {
+                pendingInk = null
+                draw()
+            }
+            true
+        }
         layer.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(view: View) = position(preferred)
+            override fun onViewAttachedToWindow(view: View) {
+                view.viewTreeObserver.addOnPreDrawListener(drawGuide)
+                position(preferred)
+            }
             override fun onViewDetachedFromWindow(view: View) {
+                view.viewTreeObserver.removeOnPreDrawListener(drawGuide)
                 preferred = Gravity.BOTTOM
                 grip.isPressed = false
                 edges = Insets.NONE
@@ -236,18 +253,6 @@ internal class GuidePanel(private val context: Context) {
             keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
             position(placement)
             insets
-        }
-        // Wait for the keyboard to close and the bar to take its final position.
-        layer.viewTreeObserver.addOnPreDrawListener {
-            if (mode == Mode.ASK && box.visibility == View.VISIBLE && moveOffLabel()) {
-                return@addOnPreDrawListener false
-            }
-            val draw = pendingInk
-            if (draw != null && layer.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) != true) {
-                pendingInk = null
-                draw()
-            }
-            true
         }
         show(Mode.ASK, false)
         position(Gravity.BOTTOM)
