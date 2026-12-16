@@ -27,6 +27,18 @@ class AppRequestTest {
         )) assertNull(text, requestedApp(text))
     }
 
+    @Test fun lookupSuggestionsKeepOnlyOneLiteralName() {
+        for (name in listOf("Playlists", "Sea-Glass", "Studio 2", "歌单", "和平笔记")) {
+            assertEquals(name, lookupSuggestion(Command.Open(name)))
+            assertNull(requestedApp("Open $name"))
+        }
+        for (name in listOf(
+            "Ti", "REE", "潮汐", "珊瑚", "Weekend", "Freedive", "7", "123456", "应用歌单",
+            "app Playlists", "Playlists then Clock", "Playlists or Music", "歌单和相机", "发送消息",
+            "Open camera", "delete Notes", "Hidden\nName", "Notes\u200b", "a".repeat(81)
+        )) assertNull(name, lookupSuggestion(Command.Open(name)))
+    }
+
     @Test fun malformedAppRequestsStillReserveTheLauncherPrefix() {
         for (text in listOf("Launch app Settings", "启动应用设置", "请启动应用歌单。", "Please launch app Playlists")) {
             assertTrue(text, isAppRequest(text))

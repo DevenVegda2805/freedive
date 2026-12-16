@@ -53,6 +53,15 @@ internal fun requestedApp(text: String): String? {
     return match.groupValues[1].takeIf(::validAppName)
 }
 
+// A missing label may offer a lookup. It never identifies an installed target.
+internal fun lookupSuggestion(command: Command.Open): String? {
+    val name = command.name
+    if (name.length < 2 || name.none { it.isLetter() } || !validAppName(name)) return null
+    if (reserved.any { it.startsWith(name, ignoreCase = true) }) return null
+    if (name.startsWith("app ", true) || name.startsWith("应用")) return null
+    return name
+}
+
 internal fun resolveApp(name: String, entries: List<LaunchableApp>): LaunchableApp? {
     if (!validAppName(name)) return null
     return entries.asSequence()
