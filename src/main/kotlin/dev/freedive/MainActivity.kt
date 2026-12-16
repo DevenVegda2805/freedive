@@ -108,7 +108,8 @@ class MainActivity : Activity() {
                 clearPreview(R.string.changed)
             }
             choose?.setOnClickListener { chooseAssistant() }
-            setContentView(root)
+            keepStopVisible { hasPendingRequest() || countdown != null }
+            setContentView(surface)
         }
         if (state == null) openEntry(intent)
     }
