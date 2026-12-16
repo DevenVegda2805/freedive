@@ -60,8 +60,20 @@ internal class CommandDialogs(
         show(appPicker(activity, entries, selected))
     }
 
-    fun timerFinished() {
-        current?.getButton(AlertDialog.BUTTON_NEUTRAL)?.visibility = View.GONE
+    fun timerFinished(): TextView? = current?.getButton(AlertDialog.BUTTON_NEUTRAL)?.apply {
+        // Keep the result visible without dismissing the user's draft.
+        setOnClickListener(null)
+        isClickable = false
+        isFocusable = false
+        isAllCaps = false
+        setTextColor(Color.rgb(119, 235, 208))
+        setText(R.string.timer_done)
+        setAccessibilityDelegate(object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = TextView::class.java.name
+            }
+        })
     }
 
     private fun show(dialog: AlertDialog) {

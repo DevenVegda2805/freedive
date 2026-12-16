@@ -116,7 +116,7 @@ Choose **Browse commands** to search in either language. A result fills in an ed
 
 | Goal | English | 中文 | What happens |
 | --- | --- | --- | --- |
-| Countdown | Set a timer for 5 minutes | 倒计时5分钟 | Confirm to start. The screen stays awake while counting. Pause, resume or stop it here. Leaving Freedive ends the countdown. |
+| Countdown | Set a timer for 5 minutes | 倒计时5分钟 | Confirm to start. The screen stays awake while counting. Pause, resume or stop it here. When a tool is open, **Time’s up** replaces Stop without closing the tool. Leaving Freedive ends the countdown. |
 | Map search | Search maps for Tide Park | 在地图上搜索潮汐公园 | Confirm to share that query with a map app. The receiving app may use the Internet. |
 | Calendar | Open calendar on 2027-05-18 | 打开日历 2027-05-18 | Show the chosen day in the calendar. No event is created. |
 | Settings | Open storage settings | 打开存储设置 | Open Android storage settings. No files are modified. |
