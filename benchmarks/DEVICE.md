@@ -26,6 +26,22 @@ Build and install both APKs from each revision with the same test and fixture. A
 
 The timer covers parsing and, on a miss, the offline fallback. Validation runs after timing. The debug build, Android runtime compilation and other work on the device can affect results. Measure rendering and confirmation separately with [InteractionTimingTest](../src/androidTest/kotlin/dev/freedive/InteractionTimingTest.kt).
 
+## Reusing the parsed request on Android
+
+We compared the same bilingual vocabulary [before](https://github.com/LarryWg/freedive/commit/3f70887a9001f7b903a8d6d45f1a0e9a3460e47b) and [after](https://github.com/LarryWg/freedive/commit/36b000006e951f21b87eb5bdc5d737ab281ba452) reusing the first parse on a miss. The Android 15 AOSP arm64 emulator ran in airplane mode with four cores and reported 2,531,992 KiB total memory. The host was a shared Apple M5 with 16 GB RAM and macOS 26.5.1.
+
+| Operation | Before p50 / p95 | After p50 / p95 |
+| --- | ---: | ---: |
+| First English request in each process | 7.17 / 7.81 ms | 6.94 / 8.49 ms |
+| Warm English | 22.00 / 28.56 µs | 15.40 / 20.63 µs |
+| Warm Chinese | 17.88 / 23.04 µs | 11.00 / 14.54 µs |
+
+The first row uses nearest ranks across 30 fresh instrumentation processes per build. Warm cells are medians of 30 per-run percentiles, each computed from 1,950 requests in one language. Warm p50 fell in all 30 pairs in each language. The first-request p95 increased by 0.68 ms. These measurements exclude starting the app, drawing frames and user interaction.
+
+All 60 runs passed. We recomputed each warm percentile from 234,000 individual timings in total. Both builds returned 5 direct matches and 20 correct suggestions per language and refused all 40 negative cases per language on every measured pass. The [known examples](README.md#everyday-requests) informed development. Thermal status was 0 at every sample. Median process PSS after the loop was 208.50 MiB before and 134.38 MiB after. That includes instrumentation and temporary allocations.
+
+To repeat, check out each linked commit and run the build at the top of this page. Install its app and test APK together for each trial. Run the timing command once per install, alternating which build goes first for 30 pairs. Each revision uses its own driver to follow its preview path. Both use the same fixture digest recorded below.
+
 ## Android lookup results
 
 On a shared Apple M5 host with 16 GB RAM, the offline lookup reduced the median warm p50 from 87.17 to 39.98 µs for English and from 49.04 to 26.77 µs for Chinese. These are parser and fallback times in debug builds on a Google APIs API 35 arm64 emulator (`sdk_gphone64_arm64`, four cores, 4 GB RAM). They exclude Android startup, rendering and confirmation. A physical phone could behave differently.
