@@ -1,12 +1,15 @@
 package dev.freedive
 
 private val englishRequest = Regex(
-    """(?:please |can you |could you )?(?:go to|take me to|bring up|pull up|switch to|""" +
-        """navigate to|jump to|i want to (?:use|see)|let me (?:use|see)) (?:the |my )?""" +
-        """([a-z]+(?:-[a-z]+)?(?: [a-z]+){0,3})[.!?]?"""
+    """(?:(?:can|could|would) (?:you|we) )?(?:please )?(?:go (?:to|into)|take me (?:to|into)|""" +
+        """bring me to|get me to|bring up|pull up|switch (?:over )?to|navigate to|jump to|head to|""" +
+        """help me (?:find|open)|(?:i want to|i need to|i'd like to|let me|can i) (?:use|see|open|check|view)) """ +
+        """(?:the |my )?([a-z]+(?:-[a-z]+)?(?: [a-z]+){0,3}?)(?: please)?[.!?]?"""
 )
 private val chineseRequest = Regex(
-    """(?:请|帮我|请帮我)?(?:进入|带我去|调出|切到|切换到|前往|跳到|我想看|我想用)([\u4e00-\u9fff]{2,9})[。！？]?"""
+    """(?:请|麻烦你|麻烦|能|可以)?(?:帮我)?(?:进入|进|打开|带我去|带我到|调出|切到|切换到|切换至|""" +
+        """前往|跳到|转到|去|我想(?:看看|查看|看|用|去|进入|打开)|让我看看|给我看看|显示|查看|看看)""" +
+        """(?:一下)?([\u4e00-\u9fff]{2,9}?)(?:吧|好吗|可以吗|吗)?[。！？]?"""
 )
 
 // Only a user request can reach this fallback. The result still needs Preview and Confirm.
