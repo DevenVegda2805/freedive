@@ -27,10 +27,13 @@ private const val APP_WORD = "[A-Za-z0-9\\u3400-\\u9fff]+"
 private val appName = Regex("$APP_WORD(?:[ '’-]$APP_WORD)*")
 private val instruction = Regex(
     """(?:^|[^a-z0-9])(?:and|or|also|then|next|before|after|except|without|don't|don’t|no|not|never|""" +
+        """as well as|along with|together with|followed by|""" +
         """ignore|launch|open|delete|send|install|uninstall|allow|grant|approve|confirm|cancel|stop|tap|click|execute)(?:$|[^a-z0-9])""" +
-        """|(?:^|[^a-z0-9])timer +[0-9]""" +
+        """|(?:^|[^a-z0-9])timer (?:for )?(?:[0-9]|[a-z]+(?:[- ][a-z]+)?[- ]""" +
+        """(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)(?![a-z0-9]))""" +
+        """|设置?(?:一个)? *(?:[0-9一二两三四五六七八九十百]+|半个?) *(?:秒钟?|分钟?|小时) *的?计时器""" +
         """|(?:^|[^a-z0-9])(?:start|set|buy|pay|call|share|search|navigate|press)[^a-z0-9]""" +
-        """|然后|接着|再|.[和与跟]|^[和与跟](?: |$)|或|以及|并|不要|别|不|忽略|启动|打开|删除|发送|安装|授权|确认|取消|停止|点击""" +
+        """|.(?:同时|随后|顺便).|然后|接着|再|.[和与跟]|^[和与跟](?: |$)|或|以及|并|不要|别|不|忽略|启动|打开|删除|发送|安装|授权|确认|取消|停止|点击""" +
         """|开始|倒计时|拨打|付款|购买|分享|搜索|导航|允许|卸载"""
 )
 

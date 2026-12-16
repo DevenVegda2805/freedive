@@ -28,8 +28,12 @@ class AppRequestTest {
     }
 
     @Test fun lookupSuggestionsKeepOnlyOneLiteralName() {
-        for (name in listOf("Playlists", "Sea-Glass", "Studio 2", "歌单", "和平笔记")) {
+        for (name in listOf(
+            "Playlists", "Sea-Glass", "Studio 2", "歌单", "和平笔记", "Timer", "Focus Timer",
+            "Timer Plus", "Timer for Kids", "计时器", "番茄计时器", "同时翻译"
+        )) {
             assertEquals(name, lookupSuggestion(Command.Open(name)))
+            assertEquals(name, requestedApp("Launch app $name"))
             assertNull(requestedApp("Open $name"))
         }
         for (name in listOf(
@@ -37,6 +41,21 @@ class AppRequestTest {
             "app Playlists", "Playlists then Clock", "Playlists or Music", "歌单和相机", "发送消息",
             "Open camera", "delete Notes", "Hidden\nName", "Notes\u200b", "a".repeat(81)
         )) assertNull(name, lookupSuggestion(Command.Open(name)))
+    }
+
+    @Test fun anAppNameCannotIncludeAnotherRequest() {
+        for (name in listOf(
+            "Playlists timer five minutes", "Playlists Timer for twenty-five seconds",
+            "歌单 timer half an hour", "Playlists timer for 5 min",
+            "歌单同时设一个两分钟的计时器", "歌单设一个两分钟的计时器", "Playlists设置半小时计时器",
+            "Playlists as well as Photos", "Playlists followed by Photos", "歌单同时相机",
+            "Maps along with Photos", "Books together with Clock", "歌单随后相机", "歌单顺便查天气"
+        )) {
+            assertNull(name, lookupSuggestion(Command.Open(name)))
+            assertNull(name, requestedApp("Launch app $name"))
+            assertNull(name, requestedApp("启动应用$name"))
+            assertFalse(name, eligibleApp(name, playlists.packageName))
+        }
     }
 
     @Test fun malformedAppRequestsStillReserveTheLauncherPrefix() {

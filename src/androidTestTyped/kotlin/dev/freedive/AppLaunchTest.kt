@@ -145,6 +145,29 @@ class AppLaunchTest {
         }
     }
 
+    @Test fun combinedRequestsCannotOfferLookupOrStartAnAppCheck() {
+        onMain {
+            val lookup = activity.findViewById<TextView>(R.id.suggestion)
+            val status = activity.findViewById<TextView>(R.id.status)
+            command.setText("Open Playlists")
+            tap(R.id.preview)
+            assertTrue(lookup.isShown)
+            for ((text, reason) in listOf(
+                "Open Playlists timer five minutes" to R.string.no_match,
+                "打开歌单同时设一个两分钟的计时器" to R.string.no_match,
+                "Open Playlists as well as Photos" to R.string.no_match,
+                "Launch app Playlists timer for five minutes" to R.string.app_missing,
+                "启动应用歌单同时设一个两分钟的计时器" to R.string.app_missing
+            )) {
+                command.setText(text)
+                tap(R.id.preview)
+                assertFalse(text, lookup.isShown)
+                assertFalse(text, confirm.isEnabled)
+                assertEquals(text, activity.getString(reason), status.text.toString())
+            }
+        }
+    }
+
     @Test fun ordinaryNamesOfferLookupWithoutAuthorizingAnApp() {
         val target = AppDirectory(context).entries().single { it.packageName == fixture }
         val lookup = activity.findViewById<TextView>(R.id.suggestion)
