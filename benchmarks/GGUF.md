@@ -24,6 +24,20 @@ printf '%s  %s\n' "$sha" "$model" | shasum -a 256 -c -
 
 To use your own single-file chat GGUF, skip the download and set `model` to its absolute path. Verify the publisher’s digest and license. Check that the runtime supports the model architecture, quantization and embedded chat template. Use a distinct public alias in both commands and omit `--reasoning off` and `--no-thinking` if the template lacks a thinking switch. Keep weights out of Git.
 
+### Another chat model
+
+We also tested [SmolLM2-360M-Instruct Q8_0](https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF/tree/593b5a2e04c8f3e4ee880263f93e0bd2901ad47f) on macOS. To repeat it, use the following Apache-2.0 export instead of the Qwen3 download.
+
+```sh
+model="$work/smollm2-360m-instruct-q8_0.gguf"
+base=https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF/resolve/593b5a2e04c8f3e4ee880263f93e0bd2901ad47f
+curl -fL "$base/smollm2-360m-instruct-q8_0.gguf" -o "$model"
+sha=48ab3034d0dd401fbc721eb1df3217902fee7dab9078992d66431f09b7750201
+printf '%s  %s\n' "$sha" "$model" | shasum -a 256 -c -
+```
+
+Use `--alias smollm2` and omit `--reasoning off` on the server. Use `--model smollm2` and omit `--no-thinking` in the client. Keep `--json-schema`.
+
 ## Start one server in terminal 1
 
 The [llama.cpp b13361](https://github.com/ggml-org/llama.cpp/releases/tag/b13361) archives include the MIT license and shared libraries. Keep the extracted files together. Both commands bind to loopback and disable the web UI. Other local processes can reach the server while it runs.
@@ -92,6 +106,10 @@ One development pass preceded one held-out pass per server. Both servers answere
 | API 35 arm64 emulator, 4 cores, 4 GB | 29/50 | 20 | 1 | 57/80 | 280.10 / 1,892.54 ms | 253.68 / 784.12 ms |
 
 The emulator ran on the same shared Mac with a 120-second socket timeout. The model recognized 16/25 English and 13/25 Chinese targets there. It made 30/40 English and 27/40 Chinese false proposals. Each percentile covers 65 requests, including refusals. The server could reuse prompt prefixes. Host load varied and the tails are provisional. These measurements exclude model loading and cannot predict physical phone latency or battery use.
+
+## SmolLM2 pilot
+
+The second model also completed all 202 requests on the M5. On held-out requests it recognized 15/25 English and 7/25 Chinese destinations, chose 26 wrong destinations and missed two. It made false proposals on 37/40 English and 38/40 Chinese refusals. No protocol errors occurred. Using the same client with a different model is useful for testing compatibility. Both models failed the refusal checks.
 
 ## Clean up in terminal 1
 
