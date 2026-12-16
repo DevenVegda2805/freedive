@@ -198,6 +198,21 @@ class VoiceStopTest {
         }
     }
 
+    @Test fun runWhileListeningMustNotLaunchAnOldTimer() {
+        activity.awaitCommandFocus()
+        instrumentation.runOnMainSync {
+            activity.findViewById<CheckBox>(R.id.quick_run).isChecked = true
+            command.setText("Timer 5 minutes")
+            tap(R.id.speak)
+            latest.events.partial("Open Reef")
+            tap(R.id.preview)
+            latest.deliverLateResult()
+            assertFalse(activity.findViewById<View>(R.id.timer_status).isShown)
+            assertFalse(confirm.isEnabled)
+            assertEquals(context.getString(R.string.stopped), status)
+        }
+    }
+
     @Test fun quickRunWaitsForAFinalResultAndIgnoresLateCallbacks() {
         activity.awaitCommandFocus()
         instrumentation.runOnMainSync { checkDirectRun() }

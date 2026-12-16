@@ -307,7 +307,7 @@ open class MainActivity : Activity() {
     }
 
     private fun preview(selected: LaunchableApp? = null, direct: Boolean = false) {
-        voice.cancel()
+        if (voice.isListening) return clearPreview(R.string.stopped)
         clearPendingControls()
         val field = home.input
         if (field.hasFocus() && (Build.VERSION.SDK_INT < 30 ||

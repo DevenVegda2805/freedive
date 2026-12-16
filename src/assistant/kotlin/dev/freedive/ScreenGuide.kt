@@ -545,6 +545,11 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
 
     private fun submit() {
         if (!current) return closeGuide()
+        if (voice.isListening) {
+            hint = null
+            resetAction()
+            return panel.status.setText(R.string.stopped)
+        }
         if (panel.input.text.hasAmbiguousFormatting()) {
             hint = null
             resetAction()

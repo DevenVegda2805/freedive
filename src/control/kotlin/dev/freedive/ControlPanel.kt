@@ -240,7 +240,10 @@ internal class ControlPanel(private val service: ControlService, private val man
     }
 
     private fun run(withModel: Boolean) {
-        voice.cancel()
+        if (voice.isListening) {
+            voice.cancel()
+            return done(service.getString(R.string.stopped), false)
+        }
         clearMark()
         keyboard(false)
         if (!ready || input.text.hasAmbiguousFormatting()) {
