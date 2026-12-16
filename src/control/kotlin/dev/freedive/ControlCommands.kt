@@ -1,0 +1,150 @@
+package dev.freedive
+
+import dev.freedive.ControlStep.*
+import dev.freedive.ScrollDirection.*
+
+private val unsafe = Regex(
+    """(?! )[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Z}\u034F\u115F\u1160\u3164\uFFA0\uFFFE\uFFFF]"""
+)
+private val literal = Regex(
+    """"[^"]*"|“[^”]*”|«[^»]*»|「[^」]*」|『[^』]*』|„[^“]*“|‘[^’]*’|(?<![\p{L}\p{N}])'[^']*'"""
+)
+private val strayQuote = Regex("""["“”«»「」『』„]""")
+private val slot = Regex("\u0001([0-9]+)\u0001")
+
+private fun form(pattern: String) = Regex(pattern, RegexOption.IGNORE_CASE)
+
+private val separator = form(
+    """->|→|(?:, *| )(?:(?:and )?then|(?:y )?(?:luego|después)|(?:et )?puis|(?:und )?dann) +""" +
+        """|(?:[，、,] *)?(?:然后|接着|次に|それから)"""
+)
+private val polite = form(
+    """^(?:please +|can you +|could you +|请 *(?=点击|点按|轻点|长按|指向|向|输入|在|查看|读取|显示|返回|回到))"""
+)
+
+private val actions = buildMap<String, ControlStep> {
+    fun names(step: ControlStep, aliases: String) {
+        for (alias in aliases.split('|')) put(alias, step)
+    }
+
+    names(Inspect, "inspect|inspect screen|inspect the screen|read screen|show labels|查看屏幕|读取屏幕|显示标签")
+    names(Inspect, "what's on screen|what's on screen?|what's on my screen?|what is on the screen?|屏幕上有什么|屏幕上有什么？")
+    names(Inspect, "leer pantalla|lire l’écran|bildschirm lesen|画面を読む")
+    names(Back, "back|go back|返回|后退|atrás|retour|zurück|戻る")
+    names(Home, "home|go home|回到主屏幕|回到桌面|主屏幕|inicio|accueil|startbildschirm|ホーム")
+    names(Recents, "recents|recent apps|show recent apps|最近任务|最近应用|应用切换")
+    names(Recents, "aplicaciones recientes|applications récentes|letzte apps|最近のアプリ")
+    names(Scroll(UP), "scroll up|向上滚动|向上滑动|desplázate hacia arriba|défile vers le haut|scrolle nach oben|上にスクロール")
+    names(Scroll(DOWN), "scroll down|向下滚动|向下滑动|desplázate hacia abajo|défile vers le bas|scrolle nach unten|下にスクロール")
+    names(Scroll(LEFT), "scroll left|向左滚动|向左滑动|desplázate hacia la izquierda|défile vers la gauche|scrolle nach links|左にスクロール")
+    names(Scroll(RIGHT), "scroll right|向右滚动|向右滑动|desplázate hacia la derecha|défile vers la droite|scrolle nach rechts|右にスクロール")
+}
+
+private val coordinates = form("""(?:(?:tap|click)(?: +at)? +|点击 *(?:坐标 *)?)([0-9]{1,5}) *[,，] *([0-9]{1,5})""")
+private val tap = form(
+    """(?:(?:(?:tap|click)(?: on)?|toca|pulsa|haz clic en|appuie sur|clique sur|tippe auf) +|(?:点击|点按|轻点) *)(.+)"""
+)
+private val hold = form(
+    """(?:(?:long[ -]press|press and hold|mantén pulsado|appuie longuement sur|drücke lange auf) +|长按 *)(.+)"""
+)
+private val point = form("""(?:(?:point to|señala|montre|zeige auf) +|指向 *)(.+)""")
+private val japanese = Regex("""(.+)を(タップ(?:して)?|長押し(?:して)?|指して)""")
+private const val WORDS = """(\S+(?: \S+)*)"""
+private val entryFirst = listOf(
+    form("""(?:type|enter) +$WORDS +(?:into|in) +$WORDS"""),
+    form("""(?:escribe|introduce) +$WORDS +en +$WORDS"""),
+    form("""(?:écris|saisis) +$WORDS +dans +$WORDS"""),
+    form("""schreibe +$WORDS +in +$WORDS"""),
+    Regex("""输入 *([^ 到]+(?: [^ 到]+)*) *到 *([^ 到]+(?: [^ 到]+)*)""")
+)
+private val fieldFirst = listOf(
+    Regex("""在 *(\u0001[0-9]+\u0001)[里中] *输入 *(.+)"""),
+    Regex("""在 *$WORDS *输入 *$WORDS"""),
+    Regex("""([^に]+)に([^に]+)を入力(?:して)?""")
+)
+
+// Use quotes for labels or text that could also be instructions.
+private val spoken = Regex("""[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:[ ’'_-][\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*""")
+private val ambiguous = form(
+    """\b(?:and|or|also|then|before|after|while|instead|except|without|but|not|no|don['’]t|never|""" +
+        """nevermind|forget|scratch|ignore|cancel|stop|actually|followed|tap|click|press|type|scroll|""" +
+        """abort|wait|plus|rather|well|later|unless|along|together|afterwards|versus|""" +
+        """into|in|on|at|y|o|luego|después|nunca|cancela|toca|pulsa|escribe|en|et|ou|puis|pas|""" +
+        """annule|appuie|clique|écris|dans|und|oder|dann|nicht|kein|abbrechen|tippe|schreibe)\b""" +
+        """|然后|接着|并|再|之后|之前|和|与|或|同时|顺便|忽略|不要|别|不|停止|取消|算了|撤销|""" +
+        """撤回|改主意|改成|换成|作废|勿|点击|点按|长按|输入|指向|坐标|次に|それから|しない|やめて|タップ|長押し|入力"""
+)
+
+internal fun controlSteps(text: String): List<ControlStep>? {
+    if (text.length !in 1..MAX_GOAL || unsafe.containsMatchIn(text)) return null
+    when (val command = parseCommand(text)) {
+        Command.Stop -> return listOf(Stop)
+        is Command.Launch -> return (command.destination as? Destination)?.let { listOf(Open(it)) }
+        else -> Unit
+    }
+    return ControlRequest().parse(text.trim(' '))
+}
+
+private class ControlRequest {
+    private val values = mutableListOf<String>()
+
+    fun parse(text: String): List<ControlStep>? {
+        // Mask literals before splitting so their contents never become steps.
+        val syntax = literal.replace(text) {
+            values += it.value.drop(1).dropLast(1)
+            "\u0001${values.lastIndex}\u0001"
+        }
+        if (syntax.isEmpty() || strayQuote.containsMatchIn(syntax)) return null
+        val body = if (syntax.last() in ".!。！") syntax.dropLast(1) else syntax
+        val parts = separator.split(body)
+        if (parts.size !in 1..MAX_STEPS) return null
+        return parts.map {
+            val step = parseStep(it.trim(' ').replaceFirst(polite, "")) ?: return null
+            if (parts.size > 1 && step !is Tap && step !is TapAt && step !is Type && step !is Scroll) return null
+            step
+        }
+    }
+
+    private fun value(argument: String, limit: Int): String? {
+        val index = slot.matchEntire(argument)?.groupValues?.get(1)?.toInt()
+        val result = if (index != null) values[index] else {
+            if (!spoken.matches(argument) || ambiguous.containsMatchIn(argument)) return null
+            argument
+        }
+        return result.takeIf { it.length <= limit && it.isNotBlank() }
+    }
+
+    private fun label(argument: String) = value(argument, MAX_LABEL)?.takeIf { it == it.trim() }
+
+    private fun type(field: String, entry: String): Type? {
+        val target = label(field) ?: return null
+        return Type(target, value(entry, MAX_ENTRY) ?: return null)
+    }
+
+    private fun parseStep(body: String): ControlStep? {
+        actions[body.lowercase()]?.let { return it }
+        coordinates.matchEntire(body)?.let {
+            val (x, y) = it.destructured
+            return TapAt(x.toInt(), y.toInt())
+        }
+        tap.matchEntire(body)?.let { return Tap(label(it.groupValues[1]) ?: return null) }
+        hold.matchEntire(body)?.let { return Tap(label(it.groupValues[1]) ?: return null, hold = true) }
+        point.matchEntire(body)?.let { return Point(label(it.groupValues[1]) ?: return null) }
+        japanese.matchEntire(body)?.let {
+            val target = label(it.groupValues[1]) ?: return null
+            return when (it.groupValues[2]) {
+                "指して" -> Point(target)
+                else -> Tap(target, hold = it.groupValues[2].startsWith("長押し"))
+            }
+        }
+        for (pattern in entryFirst) {
+            val (entry, field) = pattern.matchEntire(body)?.destructured ?: continue
+            return type(field, entry)
+        }
+        for (pattern in fieldFirst) {
+            val (field, entry) = pattern.matchEntire(body)?.destructured ?: continue
+            return type(field, entry)
+        }
+        return null
+    }
+}
