@@ -190,6 +190,8 @@ On Android 13 or later, choose English or Simplified Chinese separately for Free
 8. Type **What is 15% of 80?**, **5英里转公里** or **Time in Tokyo** and tap **Find**. A final spoken question works too. The answer stays in the assistant panel. It uses only your question and local information. Editing clears the answer. **Stop** returns to the original app.
 9. Restore the previous assistant under Android’s default apps settings. Microphone access can be revoked independently.
 
+If the guide covers the part you need, tap the arrow beside the prompt or swipe the arrow up or down. The panel moves to that edge and keeps your draft. [Watch it move above Playlists](media/guide-playlists.mp4?raw=true). The arrow hides during highlights, drawings and action reviews. Tap **Edit** to get it back. A new session starts at the bottom.
+
 Android may expose app text and layout to the selected assistant. Freedive disables screenshot context and uses a single assist structure in memory. It skips editable, blocked, transformed and known sensitive fields and declines multi-window snapshots. These filters cannot identify all private text. Use the guide on non-sensitive screens. Some apps omit labels. Coordinates can be inaccurate with custom layouts, keyboards or scrolling. The session clears on dismissal, screen lock or after 45 seconds. No screen text becomes an instruction.
 
 ### Mark the screen

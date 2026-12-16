@@ -35,17 +35,18 @@
 
 ## Android demos
 
-Both recordings show the development build on an Android 15 emulator in airplane mode. The first uses the permission-free app. The second uses the Android assistant gesture in Settings.
+These recordings show the development build on an Android 15 emulator in airplane mode. Try the practice list without granting permissions, point to a setting, or move the guide and open a playlist.
 
 <p align="center">
   <a href="docs/media/practice.mp4?raw=true"><img src="docs/media/practice-point.png" width="28%" alt="An arrow points to Reef in the practice list"></a>
-  <a href="docs/media/practice.mp4?raw=true"><img src="docs/media/home-live.png" width="28%" alt="Freedive converts miles to kilometers as you type"></a>
   <a href="docs/media/screen-guide.mp4?raw=true"><img src="docs/media/point-to-battery.png" width="28%" alt="An arrow points to Battery in Android Settings"></a>
+  <a href="docs/media/guide-playlists.mp4?raw=true"><img src="docs/media/guide-playlists.png" width="28%" alt="Freedive verifies that Weekend is open in Playlists"></a>
 </p>
 
 <p align="center">
   <a href="docs/media/practice.mp4?raw=true"><strong>Practice and live math · 20s</strong></a> ·
-  <a href="docs/media/screen-guide.mp4?raw=true"><strong>Screen guidance · 25s</strong></a>
+  <a href="docs/media/screen-guide.mp4?raw=true"><strong>Screen guidance · 25s</strong></a> ·
+  <a href="docs/media/guide-playlists.mp4?raw=true"><strong>Move the guide and open Weekend · 21s</strong></a>
 </p>
 
 <details>
@@ -88,7 +89,7 @@ Open the downloaded APK and tap **Install**. If Android asks, temporarily allow 
 
 1. Tap **Where is Tide?** to highlight Tide in the practice list.
 2. Tap **Open it**, check the preview, then tap **Confirm**. You should see *High water at noon*.
-3. Try **Open Reef** and tap **Change list** before confirming. The old approval is cancelled. Ask for Tide again and Freedive refuses to guess between the two Tide cards.
+3. Try **Open Reef** and tap **Change list** before confirming. The old approval is cancelled. Ask for Tide again and Freedive refuses to guess between the two Tide cards. Tap **Change list** again to restore a single Tide.
 
 Explore the [command catalog and timer](docs/ANDROID.md#quick-tools), [launcher shortcuts](docs/ANDROID.md#launch-shortcuts), or [offline suggestions](docs/ANDROID.md#offline-suggestions).
 
@@ -104,10 +105,11 @@ These features are in [source](docs/ANDROID.md#build-from-source) and are newer 
 
 - Tap **Circle Tide** in the practice list. Follow the button through [all six marks](docs/media/practice.mp4?raw=true) and tap **Stop** to clear them. No assistant setup needed.
 - Type `18 × 4` or `5 miles to km` on the [home screen](docs/media/home-live.png). The answer appears as you type.
-- Ask `9 am in Vancouver to Tokyo` for [both local dates and times](docs/ANDROID.md#offline-answers). Add a date for a future meeting.
+- Enter `9 am in Vancouver to Tokyo` or `2027-01-02 9 am in Vancouver to Tokyo` and tap **Preview** to see [both local dates and times](docs/ANDROID.md#offline-answers).
 - Select `5 miles` in another app and choose [Freedive Math](docs/ANDROID.md#calculate-selected-text) or **Freedive Assist Math**. The answer appears without changing the original text.
-- Add the [home screen widget](docs/ANDROID.md#launch-shortcuts) or choose [My apps](docs/ANDROID.md#open-an-installed-app). With Assist, try `Launch app Playlists` from the system gesture. Check the package before confirming.
+- Add the [home screen widget](docs/ANDROID.md#launch-shortcuts) or look up installed apps in [My apps](docs/ANDROID.md#open-an-installed-app). With Playlists installed, open Android Settings and invoke Assist. Enter `Launch app Playlists` using the exact app name on your phone. Tap **Preview** and check the package before confirming.
 - Scroll to [Assistant setup](docs/ANDROID.md#optional-assistant) in Freedive Assist to check the gesture, offline speech engine and microphone permission. You can type without setting up voice.
+- Tap or swipe the arrow beside the prompt to [move the guide](docs/media/guide-playlists.mp4?raw=true) without losing what you typed.
 - With Assist, ask `Time in Tokyo` or `What is 15% of 80?` above your current app. Try [Circle Apps, Point to Battery or Draw a wave](docs/ANDROID.md#mark-the-screen) in Settings. **Stop** closes the panel.
 
 ## What stays in your control
