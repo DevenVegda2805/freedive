@@ -257,7 +257,9 @@ fun parseCommand(text: String): Command? {
     val prefix = openPrefixes.firstOrNull { phrase.startsWith(it, ignoreCase = true) }
     if (prefix != null) {
         val target = phrase.drop(prefix.length).trim()
-        namedDestination(target.lowercase())?.let { return Command.Launch(it) }
+        val name = target.lowercase()
+        if (prefix == "打开" && isBareChineseToggle(name)) return null
+        namedDestination(name)?.let { return Command.Launch(it) }
         calendarPrefix.find(target)?.let { return calendarRequest(target.drop(it.value.length).trim()) }
         return requestedLabel(target)?.let { Command.Open(it) }
     }

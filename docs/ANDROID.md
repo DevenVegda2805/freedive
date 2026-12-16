@@ -102,7 +102,7 @@ Each shortcut opens a screen. It clears any previous approval, ignores supplied 
 
 ## Open an installed app
 
-For common Android destinations, try **Open my alarms**, **Open the Contacts app**, **打开 Wi-Fi 设置** or **启动计算器**. Check the named destination and tap **Confirm** or **Stop**. You can also ask for a Settings page by name, such as **Open the sound section in Settings** or **打开系统设置里的应用管理**.
+For common Android destinations, try **Open my alarms**, **Open the Contacts app**, **打开 Wi-Fi 设置** or **启动计算器**. Check the named destination and tap **Confirm** or **Stop**. In Mandarin, ask for **打开蓝牙设置** or **打开 Wi-Fi 设置**. The shorter **打开蓝牙** and **打开 Wi-Fi** could mean turning the radios on, so Freedive declines them. You can also ask for a Settings page by name, such as **Open the sound section in Settings** or **打开系统设置里的应用管理**.
 
 Try **Open Playlists** or **打开歌单** using the app name shown on your phone. For an unfamiliar label, tap **Look up** to check for an exact match on this device. The suggestion itself never reads the list of apps. Check the package in the preview before confirming.
 
