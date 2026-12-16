@@ -108,8 +108,13 @@ private val conversion = Regex(
     RegexOption.IGNORE_CASE
 )
 private val spaces = Regex(" +")
+private val fullWidthNumber = Regex("""[０-９＋－．]""")
 private val twelve = BigDecimal("12")
 private val metricAreaSymbol = Regex("""(?:sq\.? ?)?[cmk]?m(?:\^?2|\.)?""", RegexOption.IGNORE_CASE)
+
+// Leave superscripts and case-sensitive units intact.
+private fun normalizeConversion(text: String) = text.trim(' ').replace(spaces, " ").replace('−', '-')
+    .replace(fullWidthNumber) { (it.value[0] - ('０' - '0')).toString() }
 
 private fun unit(name: String): Measure? {
     measures[name]?.let { return it }
@@ -128,7 +133,7 @@ private fun rounded(numerator: BigDecimal, denominator: BigDecimal): BigDecimal 
 
 internal fun convertUnits(text: String): String? {
     if (text.length !in 3..120 || text.any { it.isISOControl() }) return null
-    val request = text.trim(' ').replace(spaces, " ").replace('−', '-')
+    val request = normalizeConversion(text)
     val (feet, number, source, target) = conversion.matchEntire(request)?.destructured ?: return null
     val from = unit(source) ?: return null
     val compound = target.lowercase() in listOf("ft in", "feet and inches", "英尺和英寸")
