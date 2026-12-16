@@ -418,7 +418,8 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         if (targets.isEmpty()) return panel.status.setText(R.string.guide_empty)
         if (!current || !panel.layer.isAttachedToWindow || source == null) return closeGuide()
         try {
-            startAssistantActivity(request)
+            // Replace a backgrounded review instead of resuming its canceled command.
+            startAssistantActivity(request.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
         } catch (_: ActivityNotFoundException) {
             return panel.status.setText(R.string.guide_review_failed)
         } catch (_: SecurityException) {

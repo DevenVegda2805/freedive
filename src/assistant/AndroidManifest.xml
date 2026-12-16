@@ -7,6 +7,7 @@
     <application>
         <activity android:name="dev.freedive.DestinationReview"
             android:exported="false"
+            android:taskAffinity="${applicationId}.review"
             android:excludeFromRecents="true" />
         <service android:name="dev.freedive.DiveService" android:exported="true"
             android:permission="android.permission.BIND_VOICE_INTERACTION">
