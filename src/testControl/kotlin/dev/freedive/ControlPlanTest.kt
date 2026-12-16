@@ -2,6 +2,7 @@ package dev.freedive
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -55,6 +56,34 @@ class ControlPlanTest {
         assertThrows(IllegalArgumentException::class.java) {
             ControlPlan(listOf(ControlStep.Home, ControlStep.Tap("Find")), false, true, 100)
         }
+    }
+
+    @Test fun onlyOneVisibleNonEditorLabelCanFinishAWait() {
+        val result = button("4:08").copy(clickable = false)
+        val wait = ControlStep.WaitFor(result.label)
+        assertEquals(LabelMatch.FOUND, screen(result).match(wait))
+        assertEquals(LabelMatch.ABSENT, screen(button("14:08")).match(wait))
+        assertEquals(LabelMatch.UNAVAILABLE, screen(result, result.copy(available = false)).match(wait))
+        assertEquals(LabelMatch.UNAVAILABLE, screen(result.copy(available = false)).match(wait))
+        assertEquals(LabelMatch.UNAVAILABLE, screen(result.copy(editor = true, editable = true)).match(wait))
+        assertEquals(LabelMatch.UNAVAILABLE, screen(button("PIN")).match(ControlStep.WaitFor("PIN")))
+        assertEquals(Decision.DIRECT, screen().decision(wait, model = false, quick = false))
+        assertEquals(Decision.MANUAL, screen().decision(wait, model = true, quick = true))
+        assertNull(screen(result).resolve(wait))
+    }
+
+    @Test fun waitTimeNeverExtendsThePlanOrEnablesAnotherStep() {
+        val wait = ControlStep.WaitFor("4:08")
+        val find = ControlStep.Tap("Find")
+        val plan = ControlPlan(listOf(find, wait), model = false, quick = true, started = 100)
+        plan.advance(screen(button("Find")))
+        assertTrue(plan.last)
+        assertEquals(5_300L, plan.waitDeadline(300))
+        val expires = 100 + Session.LIFETIME_MS
+        assertEquals(expires, plan.waitDeadline(expires - 10))
+        assertThrows(IllegalStateException::class.java) { plan.advance(screen()) }
+        assertThrows(IllegalArgumentException::class.java) { ControlPlan(listOf(wait, find), false, true, 0) }
+        assertThrows(IllegalArgumentException::class.java) { ControlPlan(listOf(wait), true, true, 0) }
     }
 
     @Test fun laterActionsRememberExactlyWhichFieldsWereFilled() {

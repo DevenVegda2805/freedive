@@ -19,7 +19,7 @@ private val separator = form(
         """|(?:[，、,] *)?(?:然后|接着|次に|それから)"""
 )
 private val polite = form(
-    """^(?:please +|can you +|could you +|请 *(?=点击|点按|轻点|长按|指向|向|输入|在|查看|读取|显示|返回|回到))"""
+    """^(?:please +|can you +|could you +|请 *(?=点击|点按|轻点|长按|指向|向|输入|在|查看|读取|显示|返回|回到|等))"""
 )
 
 private val actions = buildMap<String, ControlStep> {
@@ -48,6 +48,14 @@ private val hold = form(
     """(?:(?:long[ -]press|press and hold|mantén pulsado|appuie longuement sur|drücke lange auf) +|长按 *)(.+)"""
 )
 private val point = form("""(?:(?:point to|señala|montre|zeige auf) +|指向 *)(.+)""")
+private val waitFor = listOf(
+    form("""attends +que +(.+) +apparaisse"""),
+    form("""(?:wait +for|espera +a +que +aparezca|espera +a|espera|attends|warte +auf) +(.+)"""),
+    Regex("""(?:等待|等到|等) *(.+?) *出现"""),
+    Regex("""(?:等待|等到) *(.+)"""),
+    Regex("""(.+?)(?:を|が表示されるまで)待(?:つ|って)""")
+)
+private val visibleTime = Regex("""[0-9]{1,2}:[0-5][0-9]""")
 private val japanese = Regex("""(.+)を(タップ(?:して)?|長押し(?:して)?|指して)""")
 private const val WORDS = """(\S+(?: \S+)*)"""
 private val entryFirst = listOf(
@@ -68,11 +76,11 @@ private val spoken = Regex("""[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:[ ’'_-][\p{L}\p
 private val ambiguous = form(
     """\b(?:and|or|also|then|before|after|while|instead|except|without|but|not|no|don['’]t|never|""" +
         """nevermind|forget|scratch|ignore|cancel|stop|actually|followed|tap|click|press|type|scroll|""" +
-        """abort|wait|plus|rather|well|later|unless|along|together|afterwards|versus|""" +
+        """abort|wait|espera|attends|warte|plus|rather|well|later|unless|along|together|afterwards|versus|""" +
         """into|in|on|at|y|o|luego|después|nunca|cancela|toca|pulsa|escribe|en|et|ou|puis|pas|""" +
         """annule|appuie|clique|écris|dans|und|oder|dann|nicht|kein|abbrechen|tippe|schreibe)\b""" +
         """|然后|接着|并|再|之后|之前|和|与|或|同时|顺便|忽略|不要|别|不|停止|取消|算了|撤销|""" +
-        """撤回|改主意|改成|换成|作废|勿|点击|点按|长按|输入|指向|坐标|次に|それから|しない|やめて|タップ|長押し|入力"""
+        """等待|等到|撤回|改主意|改成|换成|作废|勿|点击|点按|长按|输入|指向|坐标|次に|それから|しない|やめて|タップ|長押し|入力"""
 )
 
 internal fun controlSteps(text: String): List<ControlStep>? {
@@ -99,10 +107,8 @@ private class ControlRequest {
         val parts = separator.split(body)
         if (parts.size !in 1..MAX_STEPS) return null
         return parts.map {
-            val step = parseStep(it.trim(' ').replaceFirst(polite, "")) ?: return null
-            if (parts.size > 1 && step !is Tap && step !is TapAt && step !is Type && step !is Scroll) return null
-            step
-        }
+            parseStep(it.trim(' ').replaceFirst(polite, "")) ?: return null
+        }.takeIf { it.validSequence(model = false) }
     }
 
     private fun value(argument: String, limit: Int): String? {
@@ -130,6 +136,10 @@ private class ControlRequest {
         tap.matchEntire(body)?.let { return Tap(label(it.groupValues[1]) ?: return null) }
         hold.matchEntire(body)?.let { return Tap(label(it.groupValues[1]) ?: return null, hold = true) }
         point.matchEntire(body)?.let { return Point(label(it.groupValues[1]) ?: return null) }
+        for (pattern in waitFor) {
+            val argument = pattern.matchEntire(body)?.groupValues?.get(1) ?: continue
+            return WaitFor(argument.takeIf { visibleTime.matches(it) } ?: label(argument) ?: return null)
+        }
         japanese.matchEntire(body)?.let {
             val target = label(it.groupValues[1]) ?: return null
             return when (it.groupValues[2]) {

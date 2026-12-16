@@ -37,6 +37,9 @@
     <string name="step_xy">Tap at %1$d, %2$d</string>
     <string name="step_type">Type “%1$s” into “%2$s”</string>
     <string name="step_point">Point to “%1$s”</string>
+    <string name="step_wait">Wait for “%1$s”</string>
+    <string name="screen_found">Found “%1$s”.</string>
+    <string name="screen_wait_timeout">Did not see “%1$s” within 5 seconds.</string>
     <string name="step_open">Open %1$s</string>
     <string name="step_back">Go back</string>
     <string name="step_home">Go home</string>

@@ -21,6 +21,7 @@ internal fun ControlScreen.decision(step: ControlStep, model: Boolean, quick: Bo
     val allow = if (model || !quick) Decision.REVIEW else Decision.DIRECT
     when (step) {
         ControlStep.Stop, ControlStep.Inspect -> return Decision.DIRECT
+        is ControlStep.WaitFor -> return if (model) Decision.MANUAL else Decision.DIRECT
         ControlStep.Home, ControlStep.Recents, is ControlStep.Open -> return allow
         ControlStep.Back -> return Decision.REVIEW
         else -> Unit
@@ -43,6 +44,17 @@ internal fun ControlScreen.decision(step: ControlStep, model: Boolean, quick: Bo
 
 internal fun ControlScreen.sameApp(other: ControlScreen) =
     packageName == other.packageName && windowId == other.windowId
+
+internal enum class LabelMatch { ABSENT, FOUND, UNAVAILABLE }
+
+internal fun ControlScreen.match(step: ControlStep.WaitFor): LabelMatch {
+    if (controlLabel(step.label) != step.label) return LabelMatch.UNAVAILABLE
+    val key = step.label.lowercase()
+    val matches = targets.filter { it.label.lowercase() == key }
+    if (matches.isEmpty()) return LabelMatch.ABSENT
+    val target = matches.singleOrNull() ?: return LabelMatch.UNAVAILABLE
+    return if (target.available && !target.editor) LabelMatch.FOUND else LabelMatch.UNAVAILABLE
+}
 
 internal fun ControlScreen.shareableLabels(): List<String> {
     val counts = targets.groupingBy { it.label.lowercase() }.eachCount()
@@ -70,13 +82,12 @@ internal class ControlPlan(
     val last get() = position == steps.lastIndex
 
     init {
-        require(steps.size in 1..MAX_STEPS)
-        require(steps.size == 1 || steps.all {
-            it is ControlStep.Tap || it is ControlStep.Type || it is ControlStep.Scroll || it is ControlStep.TapAt
-        })
+        require(steps.validSequence(model))
     }
 
     fun valid(now: Long) = now - started in 0 until Session.LIFETIME_MS
+
+    fun waitDeadline(now: Long) = minOf(started + Session.LIFETIME_MS, now + 5_000L)
 
     fun advance(before: ControlScreen) {
         check(!last)

@@ -37,6 +37,9 @@
     <string name="step_xy">点按坐标 %1$d，%2$d</string>
     <string name="step_type">在“%2$s”输入“%1$s”</string>
     <string name="step_point">标记“%1$s”</string>
+    <string name="step_wait">等待“%1$s”出现</string>
+    <string name="screen_found">已找到“%1$s”。</string>
+    <string name="screen_wait_timeout">5 秒内未看到“%1$s”。</string>
     <string name="step_open">打开%1$s</string>
     <string name="step_back">返回</string>
     <string name="step_home">返回主屏幕</string>
