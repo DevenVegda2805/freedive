@@ -23,6 +23,8 @@ class CommandsTest {
     @Test fun fixedDestinationsAndGuidanceStayDistinct() {
         assertEquals(Command.Launch(Destination.ALARMS), parseCommand("Open clock"))
         assertEquals(Command.Launch(Destination.NETWORK), parseCommand("打开网络设置"))
+        assertEquals(Command.Launch(Destination.BATTERY), parseCommand("打开电池设置"))
+        assertEquals(Command.Launch(Destination.BATTERY), parseCommand("打开省电模式设置"))
         assertEquals(Command.Launch(Destination.DATE_TIME), parseCommand("Open date and time settings"))
         assertEquals(Command.Launch(Destination.FILES), parseCommand("打开文件"))
         assertEquals(Command.Guide("Calendar"), parseCommand("Where is Calendar?"))
@@ -58,7 +60,10 @@ class CommandsTest {
             "颐和园和雍和宫", "北京颐和园东门和珊瑚公园", "内蒙古呼和浩特和北京", "颐和园和呼和浩特",
             "潮汐公园之后发消息", "潮汐公园发短信", "潮汐公园随后打电话", "潮汐公园而非珊瑚公园",
             "Tide Park instead of Reef Park", "Tide Park rather than Reef Park", "Tide Park excluding Reef",
-            "Tide Park followed by Reef", "Tide Park plus Reef Park"
+            "Tide Park followed by Reef", "Tide Park plus Reef Park",
+            "潮汐公园同时启动应用歌单", "潮汐启动应用歌单", "潮汐公园同时预订酒店",
+            "Tide Park while launching app Playlists", "Tide Park launching Playlists",
+            "Tide Park WHILE opening camera", "Tide Park sending messages"
         )) {
             assertNull(place, parseCommand("Search maps for $place"))
             assertNull(place, parseCommand("在地图上搜索$place"))
