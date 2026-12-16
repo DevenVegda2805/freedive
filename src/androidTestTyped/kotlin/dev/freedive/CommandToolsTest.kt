@@ -246,8 +246,12 @@ class CommandToolsTest {
         onMain {
             for (text in listOf(
                 "在地图上搜索潮汐公园和珊瑚公园",
+                "在地图上搜索颐和园还有雍和宫",
+                "在地图上搜索颐和园另外设一个两分钟的计时器",
                 "在地图上搜索潮汐公园之后发消息",
                 "在地图上搜索潮汐公园同时启动应用歌单",
+                "Search maps for Tide Park as well as Reef Park",
+                "Search for Tide Park timer five minutes on maps",
                 "Search maps for Tide Park while launching app Playlists",
                 "Search maps for Tide Park instead of Reef Park"
             )) {
@@ -279,6 +283,8 @@ class CommandToolsTest {
         onMain { tap(R.id.map) }
         enterArgument("Tide&q=Reef", R.string.place_error)
         enterArgument("Tide then open camera", R.string.place_error)
+        enterArgument("Tide Park as well as Reef Park", R.string.place_error)
+        enterArgument("颐和园另外设一个两分钟的计时器", R.string.place_error)
         enterArgument("Tide Park")
         onMain {
             status(R.string.map_question, "Tide Park")
