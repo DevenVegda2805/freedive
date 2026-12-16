@@ -329,7 +329,7 @@ def main():
     expect("Stopped. No action pending.")
     preview_reef()
     nodes = type_command("Open Reef", preview=False)
-    expect("Preview before confirming.", nodes=nodes)
+    expect("Matched Reef. Tap Preview.", nodes=nodes)
     tap("Preview")
     expect("Open Reef in this list?", ready=True)
     shell("input", "keyevent", "KEYCODE_HOME")

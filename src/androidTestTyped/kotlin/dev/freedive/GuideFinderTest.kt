@@ -103,7 +103,7 @@ class GuideFinderTest {
         assertFalse(device.hasObject(control("Confirm")))
         visible(field).text = "Open it"
         visible(control("Find")).click()
-        visible(By.textStartsWith("Try “Where is Search?"))
+        visible(control("Find a target first."))
         assertFalse(device.hasObject(box))
         assertFalse(device.hasObject(control("Confirm")))
         visible(field).text = ""
@@ -118,7 +118,7 @@ class GuideFinderTest {
         visible(control("Match found. Tap Find to check."))
         visible(field).text = "Open it"
         visible(control("Find")).click()
-        visible(By.textStartsWith("Try “Where is Search?"))
+        visible(control("Find a target first."))
         assertFalse(device.hasObject(control("Confirm")))
     }
 
@@ -142,7 +142,7 @@ class GuideFinderTest {
         visible(field).text = "Open it"
         assertTrue(device.wait(Until.gone(box), 1500))
         visible(control("Find")).click()
-        visible(By.textStartsWith("Try “Where is Search?"))
+        visible(control("Find a target first."))
         assertFalse(device.hasObject(control("Confirm")))
     }
 

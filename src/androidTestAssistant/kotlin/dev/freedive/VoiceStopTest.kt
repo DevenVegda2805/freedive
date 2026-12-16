@@ -61,6 +61,12 @@ class VoiceStopTest {
     private val status get() = activity.findViewById<TextView>(R.id.status).text.toString()
     private val confirm get() = activity.findViewById<View>(R.id.confirm)
 
+    private fun reefSelected(): Boolean {
+        val views = ArrayList<View>()
+        activity.window.decorView.findViewsWithText(views, "Reef", View.FIND_VIEWS_WITH_TEXT)
+        return views.single { it.id == R.id.practice_label }.isSelected
+    }
+
     @Before fun launch() {
         // The substitute lives only in the test process. Android grants no permission.
         val factory = object : SingleActivityFactory<MainActivity>(MainActivity::class.java) {
@@ -177,6 +183,7 @@ class VoiceStopTest {
             tap(R.id.speak)
             latest.events.partial("Open Reef")
             assertEquals("Open Reef", status)
+            assertTrue(reefSelected())
             assertFalse(confirm.isEnabled)
         }
         val device = UiDevice.getInstance(instrumentation)
@@ -186,6 +193,7 @@ class VoiceStopTest {
             latest.deliverLateResult()
             assertEquals("Open Tide", command.text.toString())
             assertEquals(context.getString(R.string.stopped), status)
+            assertFalse(reefSelected())
             assertFalse(confirm.isEnabled)
         }
     }
@@ -236,6 +244,17 @@ class VoiceStopTest {
         assertFalse(activity.findViewById<View>(R.id.detail).isShown)
     }
 
+    @Test fun aDifferentPartialTargetDiscardsTheOldHint() = instrumentation.runOnMainSync {
+        tap(R.id.speak)
+        latest.events.result("Find Tide")
+        tap(R.id.speak)
+        latest.events.partial("找到珊瑚礁")
+        assertFalse(confirm.isEnabled)
+        latest.events.result("Open it")
+        assertEquals(context.getString(R.string.find_first), status)
+        assertFalse(confirm.isEnabled)
+    }
+
     @Test fun typingAndStartingANewUtteranceBothRetireTheOldListener() = instrumentation.runOnMainSync {
         tap(R.id.speak)
         val first = latest
@@ -245,7 +264,7 @@ class VoiceStopTest {
         command.setText("Open Reef")
         latest.deliverLateResult()
         assertEquals("Open Reef", command.text.toString())
-        assertEquals(context.getString(R.string.preview_first), status)
+        assertEquals(context.getString(R.string.draft_match, "Reef", context.getString(R.string.preview)), status)
         assertFalse(confirm.isEnabled)
     }
 

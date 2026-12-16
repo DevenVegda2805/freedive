@@ -69,7 +69,7 @@ open class MainActivity : Activity() {
         if (hasPendingRequest()) clearPreview(R.string.preview_expired)
     }
 
-    private fun hasPendingRequest() = session.hasPendingWork || home.suggestion.isShown || home.hasInk ||
+    private fun hasPendingRequest() = session.hasPendingWork || home.suggestion.isShown || home.hasInk || home.hasPoint ||
         voice.isListening || verifying != null || lookup != null
 
     override fun onCreate(state: Bundle?) {
@@ -92,15 +92,21 @@ open class MainActivity : Activity() {
                     if (filling) return
                     voice.cancel()
                     // Live results use only text. Device questions still wait for Preview.
-                    val answer = if (s != null && s.length in 3..120 && !s.hasAmbiguousFormatting())
-                        mathAnswer(s.toString()) else null
-                    if (answer == null) session.edit() else session.cancel()
+                    val text = s?.takeIf { it.length <= 120 && !it.hasAmbiguousFormatting() }?.toString()
+                    val answer = if (text != null && text.length >= 3) mathAnswer(text) else null
+                    val point = session.draft(if (answer == null) text else null, screen,
+                        s?.trailingCompositionStart() ?: -1)
                     clearPendingControls(keepHintDeadline = session.hasPendingWork)
                     ready(false)
-                    clearDetail()
-                    if (answer == null) {
-                        status.setText(if (quick.isChecked) R.string.quick_help else R.string.preview_first)
-                    } else showAnswer(answer)
+                    clearDetail(point)
+                    when {
+                        answer != null -> showAnswer(answer)
+                        point != null -> status.text = getString(R.string.draft_match, point.label, preview.text)
+                        else -> {
+                            val waiting = getString(if (quick.isChecked) R.string.quick_help else R.string.preview_first)
+                            if (status.text != waiting) status.text = waiting
+                        }
+                    }
                 }
             })
             speak?.setOnClickListener { listen() }
@@ -357,8 +363,7 @@ open class MainActivity : Activity() {
                     val suggested = request.suggestCommand()
                     if (suggested != null) return showSuggestion(suggested)
                 }
-                val name = ((parsed as? Command.Guide)?.name ?: (parsed as? Command.Open)?.name)
-                    ?.let(::demoLabel)
+                val name = parsed.guideLabelName()?.let(::demoLabel)
                 getString(when {
                     parsed == Command.FollowUp -> R.string.find_first
                     name != null && screen.visible.count { it.label.equals(name, true) } > 1 -> R.string.ambiguous
@@ -557,10 +562,14 @@ open class MainActivity : Activity() {
         clearDetail()
         voice.language = VoicePreference.language
         home.status.setText(R.string.voice_listening)
-        voice.start({ home.status.text = it }, {
+        voice.start({
+            clearDetail(session.draft(it, screen))
+            home.status.text = it
+        }, {
             fillAndPreview(it, null, direct = home.quick.isChecked)
         }) {
             session.cancel()
+            clearDetail()
             home.status.text = it
         }
     }

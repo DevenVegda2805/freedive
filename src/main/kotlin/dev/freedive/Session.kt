@@ -37,13 +37,24 @@ class Session(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
     }
 
     private data class Preview(val command: String, val screen: Screen, val action: Action)
+    private data class GuidedItem(val screen: Screen, val item: Item)
     private var pending: Preview? = null
-    private var hint: Pair<Screen, Item>? = null
+    private var hint: GuideHint<GuidedItem>? = null
     private var createdAt = 0L
     val hasPendingWork: Boolean get() = pending != null || hint != null
     val isTimerPreview: Boolean get() = pending?.action is Action.Timer
 
     fun edit() { pending = null }
+
+    internal fun draft(text: String?, screen: Screen, composingFrom: Int = -1): Item? {
+        edit()
+        hint = hint?.takeIf { text != null && it.target.screen == screen && it.accepts(text, composingFrom) }
+        if (text == null || text.length < 3) return null
+        val name = guideCommand(text).guideLabelName() ?: return null
+        val item = screen.unique(demoLabel(name))
+        if (item != null && hint?.target?.item != item) hint = null
+        return item
+    }
 
     fun cancel() {
         edit()
@@ -54,7 +65,7 @@ class Session(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
 
     internal fun preview(request: ParsedRequest, screen: Screen): Action? {
         val time = now()
-        val previous = hint?.takeIf { time - createdAt in 0 until LIFETIME_MS }
+        val previous = hint?.target?.takeIf { time - createdAt in 0 until LIFETIME_MS }
         cancel()
         createdAt = time
         if (isAppRequest(request.text)) return null
@@ -62,12 +73,12 @@ class Session(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
         val action = when (val parsed = request.command) {
             is Command.Guide -> {
                 val target = snapshot.unique(demoLabel(parsed.name)) ?: return null
-                hint = snapshot to target
+                hint = GuideHint(request.text, GuidedItem(snapshot, target))
                 return Action.Point(target)
             }
             Command.FollowUp -> {
-                if (previous == null || previous.first != snapshot) return null
-                Action.Open(previous.second)
+                if (previous == null || previous.screen != snapshot) return null
+                Action.Open(previous.item)
             }
             is Command.Launch -> Action.Handoff(parsed.destination)
             is Command.Timer -> Action.Timer(parsed.seconds)

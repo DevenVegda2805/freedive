@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -9,6 +10,7 @@
         android:dataExtractionRules="@xml/backup_rules"
         android:fullBackupContent="false"
         android:localeConfig="@xml/locales_config"
+        tools:targetApi="33"
         android:icon="@mipmap/ic_freedive"
         android:theme="@style/Freedive">
         <activity android:name=".MainActivity" android:exported="true">

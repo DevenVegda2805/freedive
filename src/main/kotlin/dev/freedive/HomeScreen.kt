@@ -506,11 +506,14 @@ internal class HomeScreen(
         preview.isActivated = !value
     }
 
+    val hasPoint get() = detail.visibility != View.VISIBLE && cards.values.any { it.isSelected }
+
     fun renderList(screen: Screen, point: Item?) {
         detail.visibility = View.GONE
         for ((item, view) in cards) {
             view.visibility = if (item in screen.visible) View.VISIBLE else View.GONE
-            view.isSelected = item == point
+            val selected = item == point
+            if (view.isSelected != selected) view.isSelected = selected
         }
     }
 }

@@ -184,6 +184,78 @@ class SessionTest {
         assertNull(session.confirm("open it", screen))
     }
 
+    @Test fun aDraftCanPointButCannotSupplyApprovalOrAHint() {
+        session.preview(command, screen)
+        assertEquals(tide, session.draft("打开潮汐", screen))
+        assertFalse(session.hasPendingWork)
+        assertNull(session.confirm(command, screen))
+        assertEquals(screen.visible[1], session.draft("Where is Reef?", screen))
+        assertNull(session.preview("Open it", screen))
+        assertNull(session.draft("Open Ti", screen))
+        assertNull(session.draft("Find Tide", Screen(0, listOf(tide, Item(3, "TIDE")))))
+        assertNull(session.draft("Find Tide", Screen(0, listOf(tide.copy(enabled = false)))))
+        assertNull(session.draft("Launch app Tide", screen))
+    }
+
+    @Test fun typingAFollowUpOneKeyAtATimePreservesOnlyTheSubmittedHint() {
+        val guide = "Where is Tide?"
+        for (followUp in listOf("Open it", "Open that!", "Can you open it?", "Could you open it",
+            "Please open it", "请打开它", "打开这个")) {
+            session.preview(guide, screen)
+            for (n in guide.length downTo 0) session.draft(guide.take(n), screen)
+            for (n in 1..followUp.length) session.draft(followUp.take(n), screen)
+            assertEquals(followUp, Action.Open(tide), session.preview(followUp, screen))
+            assertEquals(Action.Open(tide), session.confirm(followUp, screen))
+            assertNull(session.confirm(followUp, screen))
+        }
+    }
+
+    @Test fun conflictingOrInvalidInputRetiresTheHintEvenWhenErased() {
+        for (draft in listOf("Where is Reef", "Where is Monday", "打开珊瑚礁", "Open camera",
+            "Stop", "Launch app Maps", "12 + 9", "Open it\n", " ".repeat(121), null)) {
+            session.preview("Find Tide", screen)
+            session.draft(draft, screen)
+            assertFalse(draft, session.hasPendingWork)
+            session.draft("", screen)
+            assertNull(session.preview("Open it", screen))
+        }
+    }
+
+    @Test fun phoneticCompositionOnlyAppliesToAnUncommittedSuffix() {
+        session.preview("Find Tide", screen)
+        session.draft("dakai", screen, composingFrom = 0)
+        session.draft("打开", screen)
+        session.draft("打开ta", screen, composingFrom = 2)
+        session.draft("打开它", screen)
+        assertEquals(Action.Open(tide), session.preview("打开它", screen))
+        for ((text, start) in listOf("dakai" to -1, "Where is Monday" to 9, "打开Reef" to 2,
+            "stop" to 0, "cancel" to 0, "Monday" to 0, "打开Monday" to 2, "请stop" to 1)) {
+            session.preview("Find Tide", screen)
+            session.draft(text, screen, composingFrom = start)
+            assertNull(session.preview("Open it", screen))
+        }
+        session.preview("Find Tide", screen)
+        for ((text, start) in listOf("Qing'da" to 0, "请dakai" to 1, "请打kai" to 2,
+            "请打开zhe" to 3, "请打开这ge" to 4)) {
+            session.draft(text, screen, composingFrom = start)
+            assertTrue(text, session.hasPendingWork)
+        }
+        assertEquals(Action.Open(tide), session.preview("请打开这个", screen))
+    }
+
+    @Test fun editingDoesNotExtendTheHintDeadline() {
+        var now = 0L
+        val timed = Session { now }
+        timed.preview("Find Tide", screen)
+        now = Session.LIFETIME_MS - 1
+        timed.draft("Open i", screen)
+        now++
+        assertNull(timed.preview("Open it", screen))
+        timed.preview("Find Tide", screen)
+        timed.draft("Open it", screen.copy(revision = 1))
+        assertNull(timed.preview("Open it", screen))
+    }
+
     @Test fun stopChangeOrInterveningCommandClearsTheHint() {
         session.preview("find Reef", screen)
         assertNull(session.preview("open it", screen.copy(revision = 1)))

@@ -42,16 +42,18 @@ private fun Regex.capture(text: String) = matchEntire(text)?.groupValues?.get(1)
 
 internal fun englishDestination(request: String): Destination? {
     // "Switch to Wi-Fi" and "bring Wi-Fi up" can mean enabling it.
-    val ambiguous = openOrSwitch.capture(request) ?: bringUp.capture(request)
-    if (ambiguous != null) return when (ambiguous) {
-        "wi-fi", "wifi", "bluetooth", "battery saver" -> null
-        else -> resolveName(ambiguous)
+    if (" up" in request || "switch" in request) {
+        val ambiguous = openOrSwitch.capture(request) ?: bringUp.capture(request)
+        if (ambiguous != null) return when (ambiguous) {
+            "wi-fi", "wifi", "bluetooth", "battery saver" -> null
+            else -> resolveName(ambiguous)
+        }
     }
-    val name = navigation.capture(request) ?: getOnScreen.capture(request) ?: return null
-    return resolveName(name)
+    navigation.capture(request)?.let { return resolveName(it) }
+    return if (" screen" in request) getOnScreen.capture(request)?.let(::resolveName) else null
 }
 
-private fun resolveName(name: String): Destination? {
+private fun resolvePage(name: String): Destination? {
     val path = inSettings.capture(name)
     val target = path ?: name
     val topic = pageFor.capture(target) ?: managementPage.capture(target) ?: namedPage.capture(target)
@@ -62,8 +64,10 @@ private fun resolveName(name: String): Destination? {
     val setting = settingsPage.capture(section)
     if (setting == "app" || setting == "application") return Destination.APPS
     if (setting != null) return settingsDestination(setting)
-    if (topic != null || path != null) return settingsDestination(section)
+    return if (topic != null || path != null) settingsDestination(section) else null
+}
 
+private fun resolveName(name: String): Destination? {
     return when (name) {
         "wi-fi", "wifi" -> Destination.WIFI
         "bluetooth" -> Destination.BLUETOOTH
@@ -84,7 +88,7 @@ private fun resolveName(name: String): Destination? {
         "languages" -> Destination.LANGUAGE
         "date and time", "date & time" -> Destination.DATE_TIME
         "accessibility" -> Destination.ACCESSIBILITY
-        else -> null
+        else -> resolvePage(name)
     }
 }
 

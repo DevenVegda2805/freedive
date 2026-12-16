@@ -148,7 +148,7 @@ class GuidePagesTest {
         assertFalse(device.hasObject(control("Confirm")))
         visible(field).text = "Open it"
         visible(control("Find")).click()
-        visible(By.pkg(assistant).textStartsWith("Try “Where is Search?"))
+        visible(control("Find a target first."))
         assertFalse(device.hasObject(control("Confirm")))
         stop()
     }

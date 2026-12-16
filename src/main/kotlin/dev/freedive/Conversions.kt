@@ -13,7 +13,9 @@ private data class Measure(
     val offset: BigDecimal
 )
 
-private val measures = buildMap<String, Measure> {
+private val measures by lazy(::buildMeasures)
+
+private fun buildMeasures() = buildMap<String, Measure> {
     fun add(kind: Dimension, symbol: String, scale: String, aliases: String, offset: String = "0") {
         val measure = Measure(kind, symbol, scale.toBigDecimal(), offset.toBigDecimal())
         put(symbol, measure)
@@ -158,7 +160,7 @@ private fun rounded(numerator: BigDecimal, denominator: BigDecimal): BigDecimal 
 }
 
 internal fun convertUnits(text: String): String? {
-    if (text.length !in 3..120 || text.any { it.isISOControl() }) return null
+    if (text.length !in 3..120 || text.none { it.isDigit() } || text.any { it.isISOControl() }) return null
     val request = normalizeConversion(text)
     val (feet, number, source, target) = conversion.matchEntire(request)?.destructured ?: return null
     val from = unit(source) ?: return null

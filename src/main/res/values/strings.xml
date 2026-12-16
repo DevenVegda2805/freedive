@@ -11,6 +11,7 @@
     <string name="stopped">Stopped. No action pending.</string>
     <string name="paused">Session paused. Preview again.</string>
     <string name="preview_first">Preview before confirming.</string>
+    <string name="draft_match">Matched %1$s. Tap %2$s.</string>
     <string name="practice">Practice list</string>
     <string name="change_list">Change list</string>
     <string name="changed">List changed. Preview again.</string>

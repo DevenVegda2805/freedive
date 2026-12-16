@@ -11,6 +11,7 @@
     <string name="stopped">已停止，没有待执行的操作。</string>
     <string name="paused">会话已暂停。请重新预览。</string>
     <string name="preview_first">请先预览，再确认。</string>
+    <string name="draft_match">匹配到 %1$s。请点按“%2$s”。</string>
     <string name="practice">练习列表</string>
     <string name="change_list">更改列表</string>
     <string name="changed">列表已更改。请重新预览。</string>

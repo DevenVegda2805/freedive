@@ -26,18 +26,6 @@ internal fun guideLabel(value: CharSequence?): String? {
     return value.toString().trim().takeIf { shape.matches(it) && !blocked.containsMatchIn(it) }
 }
 
-internal fun guideCommand(text: CharSequence): Command? {
-    if (text.length !in 1..120 || text.any { it.isISOControl() }) return null
-    val request = text.toString()
-    return if (isAppRequest(request)) null else parseCommand(request)
-}
-
-internal fun Command?.guideLabelName(): String? = when (this) {
-    is Command.Guide -> name
-    is Command.Open -> name
-    else -> null
-}
-
 internal data class GuideChoice(val label: String, val count: Int)
 
 private const val PAGE_SIZE = 8

@@ -76,6 +76,19 @@ class PlaylistGuideTest {
         assertFalse(device.hasObject(detail))
     }
 
+    @Test fun anUnmatchedDraftCannotCarryWeekendIntoAFollowUp() {
+        guide()
+        visible(By.textStartsWith("Found Weekend"))
+        visible(field).text = "Where is Monday?"
+        visible(By.pkg(assistant).text("Find"))
+        visible(field).text = "Open it"
+        visible(By.pkg(assistant).text("Find")).click()
+        visible(By.pkg(assistant).text("Find a target first."))
+        assertFalse(device.hasObject(approve))
+        stop()
+        assertFalse(device.hasObject(detail))
+    }
+
     private fun stop() {
         visible(By.pkg(assistant).text("Stop")).click()
         assertTrue(device.wait(Until.gone(field), 3000))
@@ -107,7 +120,7 @@ class PlaylistGuideTest {
         ask("东京现在几点？")
         visible(By.pkg(assistant).textContains("UTC+09:00"))
         ask("Open it")
-        visible(By.pkg(assistant).textStartsWith("Try “Where is Search?"))
+        visible(By.pkg(assistant).text("Find a target first."))
         assertFalse(device.hasObject(approve))
         stop()
         visible(By.res(fixture, "weekend_title"))

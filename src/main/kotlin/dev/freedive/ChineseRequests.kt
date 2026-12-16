@@ -39,8 +39,10 @@ internal fun isBareChineseToggle(name: String) = bareToggle.matches(name.replace
 
 internal fun chineseDestination(request: String): Destination? {
     if (isAppRequest(request)) return null
-    val phrase = wifi.replace(request, "无线网络").replaceFirst(preface, "").replace(ending, "")
+    val normalized = if ('W' in request || 'w' in request) wifi.replace(request, "无线网络") else request
+    val phrase = normalized.replaceFirst(preface, "").replace(ending, "")
     navigation(phrase)?.let { return it }
+    if ('，' !in phrase && ',' !in phrase) return null
     val clauses = phrase.split('，', ',').map { it.trim(' ') }
     if (clauses.size != 2) return null
     val (first, last) = clauses
@@ -54,7 +56,7 @@ internal fun chineseDestination(request: String): Destination? {
 }
 
 private fun navigation(phrase: String): Destination? {
-    val request = phrase.replaceFirst(location, "")
+    val request = if ("设置" in phrase) phrase.replaceFirst(location, "") else phrase
     val inSettings = phrase != request
     verbFirst.matchEntire(request)?.let {
         val (verb, target) = it.destructured
