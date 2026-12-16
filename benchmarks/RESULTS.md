@@ -43,20 +43,27 @@ The shared Apple M5 host had 16 GB RAM and ran macOS 26.5.1. Times include abste
 
 Each pass contains 65 requests per language. The JVM cells are medians of five run percentiles with 30 warm-up passes per run. MiniLM and SGLang used one warm-up pass. E5 used a single pass without warm-up. Single-pass chat runs followed development testing on the same running server, with no additional warm-up. Treat these tails as provisional. Repeated inputs increase the timing sample size without adding independent accuracy examples.
 
-## Android emulator
+## Android emulators
 
-llama.cpp b13361 served the Qwen3 Q8_0 model on an API 35 arm64 emulator with 4 cores and 4 GB RAM. The host sent the same JSON requests through ADB after one development pass. No model or runtime was installed in the app.
+[Offline lookup](https://github.com/LarryWg/freedive/pull/63) used a four-core API 35 arm64 emulator with 4 GB RAM. Both versions recognized 19/25 English and 21/25 Chinese destinations with no wrong destinations or false proposals. Across 30 paired launches, median warm p50 fell from 87.17 to 39.98 µs in English and from 49.04 to 26.77 µs in Chinese. This comparison measures the change from TF-IDF to lookup with the same parser. It excludes rendering and confirmation.
 
-| Language | Correct | Wrong | Missed | False proposals | Errors | p50 / p95 (ms) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| English | 16/25 | 9 | 0 | 30/40 | 0 | 280.10 / 1,892.54 |
-| Chinese | 13/25 | 11 | 1 | 27/40 | 0 | 253.68 / 784.12 |
+We also tested Qwen3-0.6B with two CPU threads on two Android images. Each configuration used one development pass and one held-out pass. No model or runtime was added to the app.
 
-The 120-second socket timeout was never reached. The samples include ADB transport and contention with other emulators. No physical phone, battery or sustained thermal results are available.
+| Runtime | Language | Correct | Wrong | Missed | False proposals | Errors | p50 / p95 (ms) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| llama.cpp | English | 16/25 | 9 | 0 | 30/40 | 0 | 280.10 / 1,892.54 |
+| llama.cpp | Chinese | 13/25 | 11 | 1 | 27/40 | 0 | 253.68 / 784.12 |
+| LiteRT-LM | English | 5/25 | 3 | 17 | 9/40 | 0 | 5,332 / 15,036 |
+| LiteRT-LM | Chinese | 1/25 | 4 | 20 | 4/40 | 0 | 2,782 / 6,923 |
+
+- [llama.cpp b13361](https://github.com/LarryWg/freedive/pull/52) served the Q8_0 GGUF on the API 35 image. The host sent JSON requests through ADB. The 120-second socket timeout was never reached.
+- [LiteRT-LM 0.19.1](https://github.com/LarryWg/freedive/pull/62) used the LiteRT community export on a four-core API 31 arm64 emulator with 6 GB RAM. Each request created a fresh conversation and allowed up to 12 tokens for a single label. Held-out initialization took 2,833 ms separately. An incompatible API 35 emulator failed native initialization. A shared-prefix experiment failed under memory pressure or timed out.
+
+These workloads differ in runtime, model export, prompt, transport and host contention. The numbers cannot isolate the cost of any single difference. No physical phone, battery or sustained thermal results are available.
 
 ## Reproduce the host comparisons
 
-Use [the evaluator](MODELS.md) for Kotlin and custom predictors. See [MiniLM and E5](ONNX.md) for model hashes, tokenizer revisions and calibration. For chat models, use [the self-hosted client](SELF_HOSTED.md) with the listed server and model. The initial Qwen3 client SHA-256 was `6e708c6a8548e3da07b83b3fc0ca427a04df5c15a78cac5d494dc533c8407086`. All Qwen3 runs used the 0.6B model with its bundled tokenizer, temperature zero, thinking off, up to 32 output tokens and one request at a time.
+Use [the evaluator](MODELS.md) for Kotlin and custom predictors. See [MiniLM and E5](ONNX.md) for model hashes, tokenizer revisions and calibration. For chat models, use [the self-hosted client](SELF_HOSTED.md) with the listed server and model. The initial Qwen3 client SHA-256 was `6e708c6a8548e3da07b83b3fc0ca427a04df5c15a78cac5d494dc533c8407086`. All host Qwen3 runs used the 0.6B model with its bundled tokenizer, temperature zero, thinking off, up to 32 output tokens and one request at a time.
 
 | Weights | Revision and SHA-256 | Server settings |
 | --- | --- | --- |
