@@ -37,7 +37,7 @@
 
 ## Design preview
 
-The screenshots and recordings show a development build. The manta, squid cursor, hand-drawn marks, sketches, and inline answers are still in development. [Quick start](#quick-start) covers what you can try on the main branch today.
+These screenshots and recordings show a development build. [See the released Android app](docs/ANDROID.md#verify-an-action-across-two-apps). The manta, squid cursor, hand-drawn marks, sketches, and inline answers are still in development. [Quick start](#quick-start) covers what you can try on the main branch today.
 
 <p align="center">
   <a href="docs/media/home.png"><img src="docs/media/home.png" width="23%" alt="Freedive home with Tide and Reef practice cards"></a>

@@ -103,6 +103,12 @@ Android may expose app text and layout to the selected assistant. Freedive disab
 
 With Freedive Assist selected, install Playlists and open it. Tap **Ask assistant**, ask “Where is Weekend?” and choose **Open it**. The first tap previews the action. Only **Confirm** can open the playlist. Look for **Verified** and tap **Done** to inspect the track list. Return to the library, add a duplicate and repeat. The guide must refuse to choose a row.
 
+<p align="center">
+  <img src="media/v0.1.0/ask.png" width="30%" alt="Ask Freedive Assist where Weekend is">
+  <img src="media/v0.1.0/find.png" width="30%" alt="Weekend is highlighted with an Open it button">
+  <img src="media/v0.1.0/confirm.png" width="30%" alt="Review the playlist and choose Confirm, Edit or Stop">
+</p>
+
 Only the cooperating Playlists activity offers this action. The assistant rechecks the activity and playlist revision, requests the action once, then checks that the rendered detail offers Back for the same revision. Playlists checks the title, mix subtitle and last track against its current state before reporting success. Other apps get label guidance only. Stop cancels pending work and cannot undo an action already received by Playlists.
 
 For automated tests, use an English disposable API 35 emulator with all three apps installed, screen context enabled and Freedive Assist selected. Install the test packages too.

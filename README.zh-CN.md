@@ -37,7 +37,7 @@
 
 ## 设计预览
 
-以下截图和录屏来自开发版。小蝠鲼、鱿鱼光标、手绘标注、屏幕涂鸦和浮动答案仍在开发中。想体验 `main` 分支已有的功能，请看[快速上手](#快速上手)。
+以下截图和录屏来自开发版。[查看已发布版本的实际界面](docs/ANDROID.md#verify-an-action-across-two-apps)。小蝠鲼、鱿鱼光标、手绘标注、屏幕涂鸦和浮动答案仍在开发中。想体验 `main` 分支已有的功能，请看[快速上手](#快速上手)。
 
 <p align="center">
   <a href="docs/media/home.png"><img src="docs/media/home.png" width="23%" alt="Freedive 首页上的 Tide 和 Reef 练习卡片"></a>
