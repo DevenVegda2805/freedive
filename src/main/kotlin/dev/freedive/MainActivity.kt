@@ -22,6 +22,7 @@ import android.view.inputmethod.InputMethodManager
 class MainActivity : Activity() {
     private val session = Session()
     private val voice by lazy { LocalVoice(this) }
+    private val dialogs by lazy { CommandDialogs(this) }
     private val items = listOf(Item(1, "Tide"), Item(2, "Reef"))
     private val withDuplicate = items + Item(3, "Tide")
     private var screen = Screen(0, items)
@@ -57,6 +58,14 @@ class MainActivity : Activity() {
                 }
             })
             speak?.setOnClickListener { listen() }
+            language?.text = getString(R.string.voice_choice, dialogs.languageName())
+            language?.setOnClickListener {
+                stop(R.string.preview_first)
+                dialogs.language(voice.isAvailable()) {
+                    language.text = getString(R.string.voice_choice, dialogs.languageName())
+                    status.setText(if (voice.isAvailable()) R.string.language_changed else R.string.voice_absent)
+                }
+            }
             preview.setOnClickListener { preview() }
             confirm.setOnClickListener { dispatch() }
             stop.setOnClickListener { stop(R.string.stopped) }
@@ -78,7 +87,7 @@ class MainActivity : Activity() {
 
     private fun showDetail(item: Item) {
         val detail = home.detail
-        detail.text = item.detailText ?: return stop(R.string.detail_unavailable)
+        detail.text = item.detailText(::getString) ?: return stop(R.string.detail_unavailable)
         home.status.setText(R.string.checking_detail)
         detail.visibility = View.VISIBLE
         // The parent still draws if the detail was removed during layout.
@@ -90,7 +99,7 @@ class MainActivity : Activity() {
                 val bounds = Rect()
                 val visible = detail.isShown && detail.alpha > 0f && detail.getGlobalVisibleRect(bounds) &&
                     bounds.width() == detail.width && bounds.height() == detail.height
-                home.status.text = if (item.verifiesDetail(detail.text, visible))
+                home.status.text = if (item.verifiesDetail(detail.text, visible, ::getString))
                     getString(R.string.detail_verified, item.label) else getString(R.string.detail_failed)
                 return true
             }
@@ -127,6 +136,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        dialogs.dismiss()
         if (session.hasPendingWork || voice.isListening || verifying != null || home.suggestion.isShown) stop(R.string.paused)
         super.onPause()
     }
@@ -228,6 +238,11 @@ class MainActivity : Activity() {
         session.edit()
         home.ready(false)
         clearDetail()
+        voice.language = VoicePreference.language
+        if (!voice.isAvailable()) {
+            home.status.setText(R.string.voice_absent)
+            return
+        }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
             return
