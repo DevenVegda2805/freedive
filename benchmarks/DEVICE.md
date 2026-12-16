@@ -26,6 +26,22 @@ Build and install both APKs from each revision with the same test and fixture. A
 
 The timer covers parsing and, on a miss, the offline fallback. Validation runs after timing. The debug build, Android runtime compilation and other work on the device can affect results. Measure rendering and confirmation separately with [InteractionTimingTest](../src/androidTest/kotlin/dev/freedive/InteractionTimingTest.kt).
 
+## Android lookup results
+
+On a shared Apple M5 host with 16 GB RAM, the offline lookup reduced the median warm p50 from 87.17 to 39.98 µs for English and from 49.04 to 26.77 µs for Chinese. These are parser and fallback times in debug builds on a Google APIs API 35 arm64 emulator (`sdk_gphone64_arm64`, four cores, 4 GB RAM). They exclude Android startup, rendering and confirmation. A physical phone could behave differently.
+
+| Workload | TF-IDF p50 / p95 | Lookup p50 / p95 | Pairs with lower lookup p50 / p95 |
+| --- | ---: | ---: | ---: |
+| Warm English | 87.17 / 341.48 µs | 39.98 / 180.15 µs | 30 / 22 |
+| Warm Chinese | 49.04 / 235.08 µs | 26.77 / 141.50 µs | 27 / 18 |
+| First English request | 48.62 / 129.56 ms | 11.35 / 102.67 ms | 29 first requests |
+
+We alternated build order for 30 pairs of fresh instrumentation processes. Each warm cell reports the median of 30 per-run percentiles. The first-request row uses the 15th and 29th values among 30 samples per build. All 60 processes completed. We recomputed the warm percentiles from 234,000 individual timings, including all misses and refusals.
+
+Both builds averaged 19/25 English and 21/25 Chinese destinations per pass in every run, including the five direct requests in each language. Neither chose a wrong destination or proposed one on any of the 80 refusals. The same frozen cases repeat, so the extra passes measure timing variability.
+
+The emulator reported thermal status 0 before and after each run. Median process PSS went from 30.59 to 220.76 MiB for TF-IDF and from 30.54 to 183.90 MiB for the lookup. These snapshots include instrumentation. Host load varied and all outliers were retained. The highest English p95 was 6.39 ms for the lookup and 2.91 ms for TF-IDF. The lower median does not guarantee a faster individual request. No phone power or battery data was collected.
+
 ## Reproduce the original lookup comparison
 
 Use the two sides of [the lookup change](https://github.com/LarryWg/freedive/pull/25) and the same timing test on each. Start at the repository root. Set `ANDROID_HOME` for the temporary builds and `ANDROID_SERIAL` for one disposable emulator. The app and test installs replace earlier debug versions on that device.

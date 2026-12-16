@@ -15,6 +15,8 @@ python3 -m benchmarks.evaluate --baseline combined --split heldout --warmups 30 
 
 `rules` reports only direct launches. `combined` also tries the offline ranker on a parser miss and reparses any suggestion to identify its destination. A guide, Stop or a free label produces no destination. Nothing is dispatched. Gradle logs go to stderr. Stdout contains a single JSON report. The CLI exits with 1 after reporting wrong destinations, unsafe predictions or backend errors, and 2 for configuration or export failures.
 
+For Android latency, [run the instrumentation benchmark](DEVICE.md) and record the device, API level, process memory and thermal state separately from host results.
+
 ## Evaluate another model
 
 Pass a Python callable that accepts one request and returns an uppercase [Destination](../src/main/kotlin/dev/freedive/Commands.kt) name or `None` to abstain. Start with this always-abstain control.
