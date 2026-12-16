@@ -128,10 +128,21 @@ class SelfHostedTest(unittest.TestCase):
         self.assertEqual(36, report["languages"]["en"]["timeouts"])
         self.assertEqual(72, report["failures_including_warmups"]["timeout"])
 
+    def test_connections_keep_ipv6_hosts_with_default_and_explicit_ports(self):
+        for url, expected in (
+            ("http://[::1]/v1", ("::1", 80)),
+            ("http://[::1]:8080/v1", ("::1", 8080)),
+            ("https://[2001:db8::1]/v1", ("2001:db8::1", 443)),
+            ("https://[2001:db8::1]:9443/v1", ("2001:db8::1", 9443)),
+        ):
+            with self.subTest(url=url):
+                factory, host, port = chat._endpoint(url)
+                client = factory(host, port)
+                self.assertEqual(expected, (client.host, client.port))
+
     def test_invalid_endpoint_or_configuration_cannot_send_data(self):
-        self.assertEqual(("example.org", None), chat._endpoint("https://example.org/v1")[1:])
-        self.assertEqual(("::1", 8080), chat._endpoint("http://[::1]:8080/v1")[1:])
-        for url in ("http://example.org/v1", "http://localhost.example.org/v1",
+        self.assertEqual(("example.org", 443), chat._endpoint("https://example.org/v1")[1:])
+        for url in ("http://[::1]:0/v1", "http://[2001:db8::1]/v1", "http://example.org/v1", "http://localhost.example.org/v1",
                     "https://key@host/v1", "https://host/v1?key=demo", "https://host/v1#demo",
                     "https://host:99999/v1", "https://host/v1/chat/completions", "file:///v1"):
             with self.subTest(url=url), self.assertRaises(ValueError):
