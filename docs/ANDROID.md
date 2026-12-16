@@ -73,7 +73,7 @@ Choose **Browse commands** to search in either language. A result fills in an ed
 | Settings | Open storage settings | 打开存储设置 | Open Android storage settings. No files are modified. |
 | Battery saver | Open battery settings | 打开省电模式设置 | Both 打开电池设置 and 打开省电模式设置 preview the Battery Saver page. |
 
-Search for one place at a time. For example, `在地图上搜索北京颐和园东门` keeps the full landmark name. `在地图上搜索颐和园和雍和宫` asks you to choose one. Matching uses a small set of language rules, so an unfamiliar name may need a street address instead. Check the complete query before sharing it with a map app.
+Search for one place at a time. For example, `在地图上搜索北京颐和园东门` keeps the full landmark name. `在地图上搜索颐和园还有雍和宫` and `Search maps for Tide Park as well as Reef Park` ask you to choose one. Enter timer requests separately. Matching uses a small set of language rules, so an unfamiliar name may need a street address instead. Check the complete query before sharing it with a map app.
 
 Timers accept a positive whole number of seconds, minutes or hours, up to 24 hours. If an active timer ends or is paused while replacing it, preview again. Calendar dates must exist. Map searches accept one plain place name. To test refusal, try `Search maps for Tide then open camera`.
 
