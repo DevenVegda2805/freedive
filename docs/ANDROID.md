@@ -148,6 +148,8 @@ See the [synthetic evaluation](../benchmarks/README.md) for per-language results
 
 ## Optional assistant
 
+If the phone has no on-device recognizer or needs microphone permission, tapping **Speak** clears any previous hint. Ask for the target again before saying or typing **Open it**.
+
 On Android 13 or later, choose English or Simplified Chinese separately for Freedive, Freedive Assist and Playlists in Android’s app language settings. The sample playlist keeps the name Weekend in both languages. On older versions use the device language. The command parser always accepts both languages.
 
 1. Launch the assistant build. The speech selector offers the device default, US English and Mandarin for the current process. It also reports whether Android provides an on-device engine. Language packs can still be missing. With an engine available, tap **Speak** to request microphone access. Tap again and say “Open camera”. Only a final transcript can produce a preview. Stop cancels listening. Recognition times out after 12 seconds. If your device has no on-device speech engine or language pack, type instead.
