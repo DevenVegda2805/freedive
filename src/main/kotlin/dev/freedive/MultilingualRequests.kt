@@ -4,10 +4,12 @@ import dev.freedive.Destination.*
 import java.text.Normalizer
 import java.util.Locale
 
-private val spaces = Regex("[ \u00a0\u202f]+")
+private val spaces by lazy { Regex("[ \u00a0\u202f]+") }
 
-private val turkishWifi = Regex("""(?<!\p{L})[wW][iIİ][-‑‐]?[fF][iIİ](?=[ \u00a0\u202f])""")
-private val turkishLocale = Locale.forLanguageTag("tr")
+private val turkishWifi by lazy { Regex("""(?<!\p{L})[wW][iIİ][-‑‐]?[fF][iIİ](?=[ \u00a0\u202f])""") }
+private val turkishLocale by lazy { Locale.forLanguageTag("tr") }
+
+internal val translatedStops: Set<String> get() = commands.stops
 
 internal fun multilingualCommand(text: String): Command? {
     if (text.length !in 2..96) return null
@@ -32,6 +34,7 @@ internal fun multilingualCommand(text: String): Command? {
 }
 
 private fun normalizeSpacingAndMarks(key: String): String {
+    if (key.all { it.code < 128 } && "  " !in key) return key
     val plain = Normalizer.normalize(key, Normalizer.Form.NFC)
         .replace('’', '\'').replace('‑', '-').replace('‐', '-')
     return if ("  " in plain || '\u00a0' in plain || '\u202f' in plain) {
@@ -39,28 +42,53 @@ private fun normalizeSpacingAndMarks(key: String): String {
     } else plain
 }
 
-// Use lowercase NFC literals. Each # stands for one of the listed names.
-private fun MutableMap<String, Command>.language(
-    open: String,
-    stop: String,
-    vararg targets: Pair<Destination, String>
-) {
-    fun add(phrase: String, command: Command) {
-        val previous = put(phrase, command)
-        check(previous == null || previous == command) { "Conflicting commands for '$phrase'" }
-    }
+private class Form(pattern: String, private val names: Lazy<Map<String, Command.Launch>>) {
+    val prefix = pattern.substringBefore('#')
+    val suffix = pattern.substringAfter('#')
 
-    for (name in stop.split('|')) add(name, Command.Stop)
-    val forms = open.split('|')
-    for ((destination, names) in targets) {
-        val command = Command.Launch(destination)
-        for (name in names.split('|')) {
-            for (form in forms) add(form.replace("#", name), command)
-        }
+    fun match(key: String): Command.Launch? {
+        val end = key.length - suffix.length
+        if (end <= prefix.length || !key.startsWith(prefix) || !key.endsWith(suffix)) return null
+        return names.value[key.substring(prefix.length, end)]
     }
 }
 
-private val commands: Map<String, Command> = buildMap {
+private class Vocabulary {
+    val stops = mutableSetOf<String>()
+    private val prefixes = mutableMapOf<Char, MutableList<Form>>()
+    private val suffixes = mutableMapOf<Char, MutableList<Form>>()
+
+    // A language's forms share one name lookup, built only after a verb matches.
+    fun language(open: String, stop: String, vararg targets: Pair<Destination, String>) {
+        stops.addAll(stop.split('|'))
+        val names = lazy {
+            buildMap {
+                for ((destination, aliases) in targets) {
+                    val command = Command.Launch(destination)
+                    for (name in aliases.split('|')) {
+                        val previous = put(name, command)
+                        check(previous == null || previous == command) { "Conflicting commands for '$name'" }
+                    }
+                }
+            }
+        }
+        for (pattern in open.split('|')) {
+            val form = Form(pattern, names)
+            if (form.prefix.isNotEmpty()) prefixes.getOrPut(form.prefix.first()) { mutableListOf() }.add(form)
+            else suffixes.getOrPut(form.suffix.last()) { mutableListOf() }.add(form)
+        }
+    }
+
+    operator fun get(key: String): Command? {
+        if (key.isEmpty()) return null
+        if (key in stops) return Command.Stop
+        return prefixes[key.first()]?.firstNotNullOfOrNull { it.match(key) }
+            ?: suffixes[key.last()]?.firstNotNullOfOrNull { it.match(key) }
+    }
+}
+
+// Use lowercase NFC literals. Each # stands for one of the listed names.
+private val commands = Vocabulary().apply {
     // Arabic
     language("افتح #|افتح لي #", "توقف|إلغاء|الغاء|ألغ",
         WIFI to "إعدادات الواي فاي|اعدادات الواي فاي|إعدادات wi-fi|اعدادات wifi",
