@@ -20,8 +20,8 @@
 <p align="center">
   <a href="#quick-start"><strong>Install</strong></a> ·
   <a href="#design-preview">Demo</a> ·
-  <a href="ANDROID.md">Docs</a> ·
-  <a href="CONTRIBUTING.md">Contribute</a>
+  <a href="docs/ANDROID.md">Docs</a> ·
+  <a href=".github/CONTRIBUTING.md">Contribute</a>
 </p>
 
 <p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
@@ -68,7 +68,7 @@ Install the typed demo from the project root. It requests no permissions.
 2. Tap **Open it**, check the preview, then tap **Confirm**. You should see *High water at noon*.
 3. Try **Open Reef** and tap **Change list** before confirming. The old approval is cancelled. Ask for Tide again and Freedive refuses to guess between the two Tide cards.
 
-Explore the [command catalog and timer](ANDROID.md#quick-tools), [launcher shortcuts](ANDROID.md#launch-shortcuts), or [offline suggestions](ANDROID.md#offline-suggestions).
+Explore the [command catalog and timer](docs/ANDROID.md#quick-tools), [launcher shortcuts](docs/ANDROID.md#launch-shortcuts), or [offline suggestions](docs/ANDROID.md#offline-suggestions).
 
 ### Freedive Assist · Android 12+
 
@@ -78,9 +78,9 @@ Install the assistant for on-device speech and guidance over other apps.
 ./gradlew installAssistantDebug
 ```
 
-Follow the [assistant setup guide](ANDROID.md#optional-assistant) to enable voice or select Freedive Assist as your digital assistant. Both are optional. With the assistant selected, open Android Settings and ask `Where is Display?` while the label is visible.
+Follow the [assistant setup guide](docs/ANDROID.md#optional-assistant) to enable voice or select Freedive Assist as your digital assistant. Both are optional. With the assistant selected, open Android Settings and ask `Where is Display?` while the label is visible.
 
-For a verified action across two apps, install [Playlists](ANDROID.md#verify-an-action-across-two-apps) with `./gradlew :playlist:installDebug`. Tap **Ask assistant**, enter `Where is Weekend?`, then choose **Open it** and **Confirm**. Freedive checks that the right playlist opened.
+For a verified action across two apps, install [Playlists](docs/ANDROID.md#verify-an-action-across-two-apps) with `./gradlew :playlist:installDebug`. Tap **Ask assistant**, enter `Where is Weekend?`, then choose **Open it** and **Confirm**. Freedive checks that the right playlist opened.
 
 ## What stays in your control
 
@@ -90,6 +90,6 @@ For a verified action across two apps, install [Playlists](ANDROID.md#verify-an-
 
 ## Contribute
 
-A good first contribution is a [command test](src/test/kotlin/dev/freedive) that covers a successful request and one that should stop. See the [build and test commands](ANDROID.md#build-or-install), [roadmap](ROADMAP.md), and [contribution guide](CONTRIBUTING.md).
+A good first contribution is a [command test](src/test/kotlin/dev/freedive) that covers a successful request and one that should stop. See the [build and test commands](docs/ANDROID.md#build-or-install), [roadmap](docs/ROADMAP.md), and [contribution guide](.github/CONTRIBUTING.md).
 
-[Research](RESEARCH.md) · [Conventions](AGENTS.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
+[Research](docs/RESEARCH.md) · [Conventions](AGENTS.md) · [Security](.github/SECURITY.md) · [MIT license](LICENSE)

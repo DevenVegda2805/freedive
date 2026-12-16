@@ -20,8 +20,8 @@
 <p align="center">
   <a href="#快速上手"><strong>安装</strong></a> ·
   <a href="#设计预览">演示</a> ·
-  <a href="ANDROID.md">文档</a> ·
-  <a href="CONTRIBUTING.md">参与贡献</a>
+  <a href="docs/ANDROID.md">文档</a> ·
+  <a href=".github/CONTRIBUTING.md">参与贡献</a>
 </p>
 
 <p align="center"><a href="README.md">English</a> · <strong>简体中文</strong></p>
@@ -81,7 +81,7 @@ Freedive 在手机上运行，无需注册账号或下载模型。你可以问�
 2. 点按 **打开它**，查看预览，再点按 **确认**。你会看到“Tide · 正午涨潮”。
 3. 点按 **打开 Reef**，在确认前点按 **更改列表**。刚才的预览立即失效。此时列表中有两张 Tide 卡片，再问一次 `Tide 在哪？`，Freedive 会提示有多个匹配项。
 
-还可以试试[指令目录和计时器](ANDROID.md#quick-tools)、[桌面快捷方式](ANDROID.md#launch-shortcuts)和[离线指令建议](ANDROID.md#offline-suggestions)。
+还可以试试[指令目录和计时器](docs/ANDROID.md#quick-tools)、[桌面快捷方式](docs/ANDROID.md#launch-shortcuts)和[离线指令建议](docs/ANDROID.md#offline-suggestions)。
 
 ### Freedive 助手 · Android 12+
 
@@ -91,11 +91,11 @@ Freedive 在手机上运行，无需注册账号或下载模型。你可以问�
 ./gradlew installAssistantDebug
 ```
 
-参照[助手设置指南](ANDROID.md#optional-assistant)，你可以启用语音识别，也可以将 **Freedive 助手** 设为默认数字助理。两者都可选。使用语音需要设备支持本机识别，并安装相应的语言包。
+参照[助手设置指南](docs/ANDROID.md#optional-assistant)，你可以启用语音识别，也可以将 **Freedive 助手** 设为默认数字助理。两者都可选。使用语音需要设备支持本机识别，并安装相应的语言包。
 
 设置好默认数字助理后，打开 Android 设置。看到“显示”时，唤起助理，输入 `显示在哪里？`，点按 **查找**。提问时请使用屏幕上的原文。如果屏幕上写的是 Display，就问 `Where is Display?`。
 
-要验证跨应用操作，请运行 `./gradlew :playlist:installDebug`，安装配套的[歌单应用 Playlists](ANDROID.md#verify-an-action-across-two-apps)。打开 **歌单**，点按 **唤起助理**，输入 `Weekend 在哪里？`，点按 **查找**。找到 Weekend 后，依次点按 **打开它** 和 **确认**。Freedive 会核对打开的歌单是否为 Weekend。
+要验证跨应用操作，请运行 `./gradlew :playlist:installDebug`，安装配套的[歌单应用 Playlists](docs/ANDROID.md#verify-an-action-across-two-apps)。打开 **歌单**，点按 **唤起助理**，输入 `Weekend 在哪里？`，点按 **查找**。找到 Weekend 后，依次点按 **打开它** 和 **确认**。Freedive 会核对打开的歌单是否为 Weekend。
 
 ## 你能控制什么
 
@@ -105,6 +105,6 @@ Freedive 在手机上运行，无需注册账号或下载模型。你可以问�
 
 ## 参与贡献
 
-第一次贡献代码，可以从[指令测试](src/test/kotlin/dev/freedive)入手。比如，验证 `打开相机` 能生成预览，而 `不要打开相机` 不会触发操作。另请参阅[构建与测试命令](ANDROID.md#build-or-install)、[路线图](ROADMAP.md)和[贡献指南](CONTRIBUTING.md)。
+第一次贡献代码，可以从[指令测试](src/test/kotlin/dev/freedive)入手。比如，验证 `打开相机` 能生成预览，而 `不要打开相机` 不会触发操作。另请参阅[构建与测试命令](docs/ANDROID.md#build-or-install)、[路线图](docs/ROADMAP.md)和[贡献指南](.github/CONTRIBUTING.md)。
 
-[研究笔记](RESEARCH.md) · [项目约定](AGENTS.md) · [安全说明](SECURITY.md) · [MIT 许可证](LICENSE)
+[研究笔记](docs/RESEARCH.md) · [项目约定](AGENTS.md) · [安全说明](.github/SECURITY.md) · [MIT 许可证](LICENSE)
