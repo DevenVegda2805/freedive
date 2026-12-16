@@ -143,6 +143,67 @@ class PlaylistGuideTest {
         assertFalse(device.hasObject(approve))
     }
 
+    @Test fun timerReviewIsEditableAndWaitsForConfirmation() {
+        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        visible(shortcut)
+        visible(field).text = "倒计时2分钟"
+        visible(By.pkg(assistant).text("Review a 02:00 countdown in Freedive."))
+        assertFalse(device.hasObject(approve))
+        visible(By.pkg(assistant).text("Preview")).click()
+        val confirm = By.res(assistant, "confirm")
+        val countdown = By.res(assistant, "timer_status")
+        visible(By.res(assistant, "status").textStartsWith("Start a 02:00 countdown?"))
+        assertTrue(visible(confirm).isEnabled)
+        assertFalse(device.hasObject(countdown))
+        visible(By.res(assistant, "command").text("Timer 2 min")).text = "Timer 90 seconds"
+        assertFalse(visible(confirm).isEnabled)
+        visible(By.res(assistant, "preview")).click()
+        visible(By.res(assistant, "status").textStartsWith("Start a 01:30 countdown?"))
+        visible(By.res(assistant, "stop")).click()
+        assertFalse(visible(confirm).isEnabled)
+        assertFalse(device.hasObject(countdown))
+        visible(By.res(assistant, "preview")).click()
+        visible(confirm).click()
+        visible(By.res(assistant, "timer_control").text("Pause")).click()
+        visible(By.res(assistant, "timer_control").text("Resume"))
+        visible(By.res(assistant, "timer_status").textEndsWith("Paused"))
+        assertFalse(visible(confirm).isEnabled)
+        visible(By.res(assistant, "stop")).click()
+        assertTrue(device.wait(Until.gone(countdown), 3000))
+        assertFalse(visible(confirm).isEnabled)
+        device.pressBack()
+        visible(By.res(fixture, "weekend_title"))
+    }
+
+    @Test fun timerRequestsRequireOneValidDurationAndAReadableCommandScreen() {
+        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        visible(By.pkg(assistant).text("Labels")).click()
+        val preview = By.pkg(assistant).text("Preview")
+        visible(field).text = "Timer 2 minutes"
+        visible(By.pkg(assistant).text("Find")).click()
+        assertFalse(device.hasObject(preview))
+        visible(By.pkg(assistant).text("Back")).click()
+        for (invalid in listOf("Timer 25 hours", "Timer 5 minutes then open camera")) {
+            visible(field).text = invalid
+            visible(By.pkg(assistant).text("Find")).click()
+            visible(By.textStartsWith("Try “Where is Search?"))
+            assertFalse(device.hasObject(preview))
+        }
+        visible(field).text = "Timer 2 minutes"
+        visible(preview)
+        stop()
+        device.executeShellCommand("am start -W -n dev.freedive/.MainActivity")
+        visible(By.pkg("dev.freedive").text("Practice list"))
+        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        visible(By.textStartsWith("No readable labels"))
+        visible(field).text = "Timer 2 minutes"
+        visible(By.pkg(assistant).text("Find")).click()
+        visible(By.textStartsWith("No readable labels"))
+        assertFalse(device.hasObject(preview))
+        assertFalse(device.hasObject(approve))
+        stop()
+    }
+
     @Test fun aPhoneRequestNeedsFreshConfirmationAfterEdits() {
         visible(By.pkg(fixture).text("Ask assistant")).click()
         visible(shortcut)
