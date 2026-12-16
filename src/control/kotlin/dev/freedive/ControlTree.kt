@@ -141,7 +141,8 @@ private class Scan(
     fun visit(node: Node, path: String, clip: Rect, enabled: Boolean) {
         // A truncated tree could hide another match.
         require(nodes.size <= 512 && path.length <= 96 && SystemClock.elapsedRealtime() < deadline)
-        require(fresh || node.refresh())
+        // Android 16 can mark a visible row hidden even after clearing the cache.
+        if (!fresh || !node.isVisibleToUser) require(node.refresh())
         if (!node.isVisibleToUser) return
         checkReadable(node)
         val bounds = Rect().also(node::getBoundsInScreen)
