@@ -269,7 +269,7 @@ fun parseCommand(text: String): Command? {
         ?.let { phrase.drop(it.length) }
         ?: guideSuffixes.firstOrNull { phrase.endsWith(it) }
             ?.let { phrase.dropLast(it.length).removePrefix("请问") }
-        ?: return null
+        ?: return multilingualCommand(text)
     val name = label.trim()
     if (name.lowercase() in settingsLabels) return Command.Guide(name)
     return requestedLabel(name)?.let { Command.Guide(it) }
