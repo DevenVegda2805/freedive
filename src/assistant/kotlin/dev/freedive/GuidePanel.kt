@@ -235,8 +235,11 @@ internal class GuidePanel(private val context: Context) {
             }
             true
         }
+        layer.viewTreeObserver.addOnPreDrawListener(drawGuide)
         layer.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(view: View) {
+                // Only the first window inherits the panel's original listener.
+                view.viewTreeObserver.removeOnPreDrawListener(drawGuide)
                 view.viewTreeObserver.addOnPreDrawListener(drawGuide)
                 position(preferred)
             }
