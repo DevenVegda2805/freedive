@@ -125,6 +125,27 @@ class LocalVoiceTest {
         second.assertReleased()
     }
 
+    @Test fun customLanguageKeepsItsScriptAndStopsOnMissingPack() {
+        voice.language = requireNotNull(SpeechLanguage.parse("sr-Latn-RS"))
+        start()
+        assertEquals("sr-Latn-RS", first.languageTag)
+        voice.language = requireNotNull(SpeechLanguage.parse("SR-latn-rs"))
+        assertTrue(voice.isListening)
+        voice.language = requireNotNull(SpeechLanguage.parse("sr-Cyrl-RS"))
+        first.assertReleased()
+        first.events.result("Open camera")
+        val second = FakeInput()
+        input = second
+        start()
+        assertEquals("sr-Cyrl-RS", second.languageTag)
+        second.events.error(SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)
+        second.events.result("Open Reef")
+        assertEquals(listOf("This language is unavailable offline. Choose another or type."), errors)
+        assertTrue(finals.isEmpty())
+        assertFalse(voice.isListening)
+        second.assertReleased()
+    }
+
     @Test fun unavailableOrFailingEngineCheckNeverOpensTheMicrophone() {
         var available = true
         val guarded = LocalVoice(english, {
