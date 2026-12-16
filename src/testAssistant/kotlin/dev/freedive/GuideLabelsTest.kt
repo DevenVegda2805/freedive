@@ -47,8 +47,10 @@ class GuideLabelsTest {
         }
         for (text in listOf(
             "Launch app Settings", "Could you launch app Settings?", "Please launch  app Settings",
+            "Launch \u00a0app Settings", "Please launch \u3000app Settings", "Could you launch \u202fapp Settings?",
             "启动应用设置", "Open camera then open settings", "不要打开相机", "Open camera\n"
         )) assertNull(text, guideCommand(text))
+        assertEquals(Command.Launch(Destination.APPS), guideCommand("Launch apps settings"))
         assertEquals(Command.Stop, guideCommand("停"))
     }
 
