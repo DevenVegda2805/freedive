@@ -37,7 +37,7 @@
 
 ## Design preview
 
-The artwork and recording show a design prototype. The manta, squid cursor, hand-drawn marks and sketches are still in development. [Quick start](#quick-start) covers the signed release. [Build from source](docs/ANDROID.md#build-from-source) to try the latest Android features.
+The artwork and recording show a design prototype. The current assistant can [mark labels and draw sketches](docs/ANDROID.md#mark-the-screen). Its controls and artwork differ from this preview. [Quick start](#quick-start) covers the signed release. [Build from source](docs/ANDROID.md#build-from-source) to try the latest Android features.
 
 <p align="center">
   <a href="docs/media/home.png"><img src="docs/media/home.png" width="23%" alt="Freedive home with Tide and Reef practice cards"></a>
@@ -84,7 +84,7 @@ These features are in [source](docs/ANDROID.md#build-from-source) and are newer 
 
 - Select `5 miles` in another app and choose [Freedive Math](docs/ANDROID.md#calculate-selected-text). The answer appears without changing the original text.
 - Add the [home screen widget](docs/ANDROID.md#launch-shortcuts) or choose [My apps](docs/ANDROID.md#open-an-installed-app) to preview an installed app by name.
-- With Assist, ask `Time in Tokyo` or `What is 15% of 80?` above your current app. Tap **Labels** to find a visible control. **Stop** closes the panel.
+- With Assist, ask `Time in Tokyo` or `What is 15% of 80?` above your current app. Try [Circle Apps, Point to Battery or Draw a wave](docs/ANDROID.md#mark-the-screen) in Settings. **Stop** closes the panel.
 
 ## What stays in your control
 

@@ -178,6 +178,25 @@ On Android 13 or later, choose English or Simplified Chinese separately for Free
 
 Android may expose app text and layout to the selected assistant. Freedive disables screenshot context and uses a single assist structure in memory. It skips editable, blocked, transformed and known sensitive fields and declines multi-window snapshots. These filters cannot identify all private text. Use the guide on non-sensitive screens. Some apps omit labels. Coordinates can be inaccurate with custom layouts, keyboards or scrolling. The session clears on dismissal, screen lock or after 45 seconds. No screen text becomes an instruction.
 
+### Mark the screen
+
+[Watch the Android 15 recording](media/screen-guide.mp4?raw=true) · 25 seconds, airplane mode
+
+<a href="media/screen-guide.mp4?raw=true"><img src="media/point-to-battery.png" width="260" alt="Freedive points to Battery in Android Settings with Edit and Stop below"></a>
+
+Open Android Settings, invoke Assist and type a command, then tap **Find**. You can also speak it. For a control, use its exact label in the language shown on the phone.
+
+| Shape | English | 中文 |
+| --- | --- | --- |
+| Circle | Circle Apps | 圈出应用 |
+| Arrow | Point to Battery | 指向电池 |
+| Line | Underline Display | 给显示画下划线 |
+| Sketch | Draw a wave | 画一道波浪 |
+| Sketch | Draw a star | 画星星 |
+| Sketch | Draw a heart | 画一颗爱心 |
+
+The mark stays inside the assistant window. It cannot tap, open or authorize anything. Duplicate labels stay unmarked. Tap **Edit** on the compact bar to clear the mark and replace your command, or tap **Stop** to close the guide. Sketches require a readable screen and draw immediately when Android animations are disabled.
+
 ## Verify an action across two apps
 
 With Freedive Assist selected, install Playlists and open it. Tap **Ask assistant**. Choose **Find Weekend** or ask “Where is Weekend?” to highlight the row. **Open it** previews the action. Only **Confirm** opens the playlist. Look for **Verified** and tap **Done** to inspect the track list. Return to the library, add a duplicate and repeat. The shortcut disappears and the guide refuses to choose a row.
