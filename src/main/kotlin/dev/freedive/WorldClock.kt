@@ -145,11 +145,13 @@ private fun meetingAnswer(question: String, instant: Instant, locale: Locale): S
     return "${source.display(from, locale)}\n→ ${target.display(to, locale)}"
 }
 
-internal fun worldClockAnswer(text: String, instant: Instant, locale: Locale): String? {
+internal fun worldClockAnswer(text: String, instant: Instant, locale: Locale, meetingsOnly: Boolean = false): String? {
     if (text.length !in 1..96 || text.any { it.isISOControl() }) return null
     val question = text.replace(spaces, " ").trim(' ').replaceFirst(ending, "").trimEnd(' ')
         .replace('’', '\'').lowercase()
-    val name = clockQuestions.firstNotNullOfOrNull { it.matchEntire(question)?.groupValues?.get(1) }
+    val name = if (meetingsOnly) null else clockQuestions.firstNotNullOfOrNull {
+        it.matchEntire(question)?.groupValues?.get(1)
+    }
     val city = clockCities[name]
     return try {
         if (city == null) meetingAnswer(question, instant, locale)
