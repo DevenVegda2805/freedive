@@ -67,6 +67,8 @@ class AssistantSetupTest {
                 assertEquals(context.getString(R.string.setup_denied), value(R.id.setup_mic).text)
                 home.showSetup(true, true, false)
                 assertEquals(context.getString(R.string.setup_voice_permission), value(R.id.setup_voice_tip).text)
+                home.showSetup(true, true, false, microphoneNeedsReview = true)
+                assertEquals(context.getString(R.string.setup_voice_review), value(R.id.setup_voice_tip).text)
                 val density = context.resources.displayMetrics.density
                 fun exact(dp: Int) = View.MeasureSpec.makeMeasureSpec(
                     (dp * density).roundToInt(), View.MeasureSpec.EXACTLY)

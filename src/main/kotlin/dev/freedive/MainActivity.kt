@@ -35,6 +35,7 @@ open class MainActivity : Activity() {
 
     private val session = Session(SystemClock::elapsedRealtime)
     internal open val voice by lazy { LocalVoice(this) }
+    private var microphoneNeedsReview = false
     private val dialogs by lazy {
         CommandDialogs(this, ::submit, { countdown != null }) { stop(R.string.stopped) }
     }
@@ -459,10 +460,23 @@ open class MainActivity : Activity() {
         null
     }
 
-    private fun refreshSetup() {
+    private fun hasMicrophonePermission() =
+        checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    private fun refreshSetup(permissionResult: Boolean = false) {
         if (!assistant) return
-        val microphone = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        home.showSetup(gestureAssigned(), voice.isAvailable(), microphone)
+        val microphone = hasMicrophonePermission()
+        if (microphone) microphoneNeedsReview = false
+        home.showSetup(gestureAssigned(), voice.isAvailable(), microphone, microphoneNeedsReview)
+        val status = home.status.text
+        if (permissionResult || status == getString(R.string.setup_voice_review) ||
+            status == getString(R.string.microphone_denied)) {
+            home.status.setText(when {
+                microphone -> R.string.microphone_allowed
+                microphoneNeedsReview -> R.string.setup_voice_review
+                else -> R.string.microphone_denied
+            })
+        }
     }
 
     override fun onResume() {
@@ -493,11 +507,16 @@ open class MainActivity : Activity() {
         }
     }
 
+    internal open fun requestMicrophone() {
+        requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+    }
+
     private fun listen() {
         if (!voice.isAvailable()) return clearPreview(R.string.voice_absent)
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+        if (!hasMicrophonePermission()) {
+            if (microphoneNeedsReview) return clearPreview(R.string.setup_voice_review)
             clearPreview(R.string.preview_first)
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+            requestMicrophone()
             return
         }
         // Only a ready recognizer can continue a hint with “Open it”.
@@ -516,10 +535,11 @@ open class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, grants: IntArray) {
         super.onRequestPermissionsResult(code, permissions, grants)
-        if (code == 1) {
-            refreshSetup()
-            home.status.setText(if (grants.firstOrNull() == PackageManager.PERMISSION_GRANTED)
-                R.string.microphone_allowed else R.string.microphone_denied)
-        }
+        if (code != 1 || !assistant) return
+        // Android also returns false before the first request.
+        microphoneNeedsReview = permissions.firstOrNull() == Manifest.permission.RECORD_AUDIO &&
+            grants.firstOrNull() == PackageManager.PERMISSION_DENIED &&
+            !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)
+        refreshSetup(permissionResult = true)
     }
 }
