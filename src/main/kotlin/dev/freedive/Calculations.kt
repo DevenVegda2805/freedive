@@ -159,6 +159,7 @@ private val dateOrCode = Regex(
         """|[0-9]{1,2} *[-/] *[0-9]{1,2} *[-/] *[0-9]{2,4}|(?:19|20)[0-9]{2}[-/][0-9]{1,2}""" +
         """|[0-9]{1,2}[-/](?:19|20)[0-9]{2}|[0-9]{3,}-[0-9]{3,})(?![0-9.])"""
 )
+private val spacedDivision = Regex("""[0-9]+ / ([0-9]{2}) / [0-9]+""")
 private val phone = Regex("""(?<![0-9.])\+?[0-9]+(?: *- *[0-9]+)+(?![0-9.])""")
 
 private fun looksLikePhone(match: MatchResult): Boolean {
@@ -174,7 +175,12 @@ internal fun calculate(text: String): String? {
         .replace(tensHyphen) { it.groupValues[1] + " " }
     val request = input.replaceFirst(question, "").replaceFirst(punctuation, "")
         .replaceFirst(ending, "").trim(' ')
-    if (dateOrCode.containsMatchIn(request) || phone.findAll(request).any(::looksLikePhone)) return null
+    if (dateOrCode.containsMatchIn(request)) {
+        // Only a whole, spaced division can rule out both a path and a calendar date.
+        val middle = spacedDivision.matchEntire(request)?.groupValues?.get(1) ?: return null
+        if (middle.toInt() <= 31) return null
+    }
+    if (phone.findAll(request).any(::looksLikePhone)) return null
     percentOf.matchEntire(request)?.let { return percentage(it.groupValues[1], it.groupValues[2]) }
     percentChinese.matchEntire(request)?.let {
         return percentage(it.groupValues[2].ifEmpty { it.groupValues[3] }, it.groupValues[1])

@@ -8,9 +8,16 @@ import android.content.ClipData
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.graphics.Typeface
 import android.net.Uri
 import android.text.SpannableString
 import android.text.Spanned
+import android.text.style.CharacterStyle
+import android.text.style.ImageSpan
+import android.text.style.StrikethroughSpan
+import android.text.style.StyleSpan
+import android.text.style.SubscriptSpan
+import android.text.style.SuperscriptSpan
 import android.text.style.URLSpan
 import android.view.View
 import android.view.WindowManager
@@ -120,6 +127,35 @@ class SelectionActivityTest {
 
     @Test fun readOnlySelectionShowsAnEquation() {
         checkDialog(selection("18 × 4").putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true), "18 × 4 = 72")
+    }
+
+    @Test fun superscriptExponentDoesNotBecomeSubtraction() {
+        val exponent = SpannableString("10−2").apply {
+            setSpan(SuperscriptSpan(), 2, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        checkDialog(selection(exponent).putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true), null)
+    }
+
+    @Test fun superscriptDigitDoesNotChangeTheSelectedQuantity() {
+        val quantity = SpannableString("102米转厘米").apply {
+            setSpan(SuperscriptSpan(), 2, 3, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        checkDialog(selection(quantity).putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false), null)
+    }
+
+    @Test fun acceptsEmphasisAndDeclinesStylesThatChangeTheMeaning() {
+        fun styled(span: CharacterStyle) = selection(SpannableString("12 + 8").apply {
+            setSpan(span, 1, 2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        })
+        assertEquals("12 + 8 = 20", selectionAnswer(styled(StyleSpan(Typeface.BOLD))))
+        assertNull(selectionAnswer(styled(CharacterStyle.wrap(SuperscriptSpan()))))
+        assertNull(selectionAnswer(styled(SubscriptSpan())))
+        assertNull(selectionAnswer(styled(StrikethroughSpan())))
+        assertNull(selectionAnswer(styled(ImageSpan(context, R.drawable.dive))))
+    }
+
+    @Test fun selectedSlashDivisionShowsTheEquation() {
+        checkDialog(selection("请计算1000 / 50 / 2"), "1000 ÷ 50 ÷ 2 = 10")
     }
 
     @Test fun selectingOnlyTheDistanceShowsBothUnits() {
