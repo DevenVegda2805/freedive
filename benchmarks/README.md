@@ -80,3 +80,37 @@ b799ca6528b484d6345cecb48e9f9fcbef095a0c6bfa69da7cc7aa1a7cacb955  SuggestionsBen
 8dde1d9cf669b02324b47617b4a83b41e3dea774d1680858e7bd7b7469845ed3  suggestions-dev.tsv
 1089f8acc55b52b12ba64dad77bbab4c4260774af2e4775d140acb9bf55cfad0  suggestions-heldout.tsv
 ```
+
+## Reusing a parsed request
+
+Preview now binds the original text and its parsed command in a single immutable request. A parser miss used to parse the original text three times in the UI and twice in the host timing driver. Both paths now parse it once. A generated suggestion still gets checked separately and needs a new preview and approval.
+
+This second experiment compares the lookup on both sides using the expanded parser from `4563668`. It uses the same shared Apple M5, JDK and Kotlin versions as the host pilot. The driver times parsing and suggestions only. It excludes UI work, conversion checks and confirmation.
+
+| Condition | Previous p50 / p95 | Shared parse p50 / p95 |
+| --- | ---: | ---: |
+| Warm English with fallback | 3.58 / 9.42 µs | 2.46 / 8.23 µs |
+| Warm Chinese with fallback | 3.48 / 9.52 µs | 2.75 / 6.77 µs |
+| Warm English rules only | 2.04 / 8.94 µs | 2.13 / 9.77 µs |
+| Warm Chinese rules only | 1.73 / 5.31 µs | 1.33 / 5.23 µs |
+| First English request with fallback | 31.94 / 56.57 ms | 30.91 / 56.53 ms |
+
+Warm cells are the median p50 and median p95 over 30 paired runs, each with 30 warm-up and 30 measured passes. Each language had 1,950 timed requests per run. With fallback enabled, the new median was lower in 24 of 30 pairs for each language. English rules-only timing rose slightly. Cold samples varied with host load. These figures do not measure interaction latency on Android.
+
+To reproduce, run from the repository root. Use a fresh directory for this comparison. Compile each revision with its own driver, then repeat each pair of Java commands 30 times, reversing order on alternate rounds.
+
+```sh
+out=$(mktemp -d)
+for revision in 45636682f00176cc7feffc5805c47f625b56183c HEAD
+do
+  for file in src/main/kotlin/dev/freedive/Commands.kt src/main/kotlin/dev/freedive/Suggestions.kt benchmarks/SuggestionsBenchmark.kt
+  do
+    git show "${revision}:$file" > "$out/${file##*/}"
+  done
+  kotlinc "$out"/*.kt -jvm-target 17 -include-runtime -d "$out/$revision.jar"
+done
+java -jar "$out/45636682f00176cc7feffc5805c47f625b56183c.jar"
+java -jar "$out/HEAD.jar"
+java -jar "$out/45636682f00176cc7feffc5805c47f625b56183c.jar" combined
+java -jar "$out/HEAD.jar" combined
+```
