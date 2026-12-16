@@ -15,7 +15,8 @@
     <string name="guide_weekend">已找到 Weekend。要先预览吗？</string>
     <string name="guide_found">已标出匹配的文字。点“停止”返回应用。</string>
     <string name="guide_only">在此应用中只能标出位置，无法执行操作。</string>
-    <string name="guide_clipped">目标不在可见区域内。</string>
+    <string name="guide_clipped">请滚动到能看清整条文字的位置，再次唤起助理。</string>
+    <string name="guide_no_space">没有足够的绘图空间。请换用更大的窗口。</string>
     <string name="checking">核对中</string>
     <string name="find">查找</string>
     <string name="playlist_unverified">无法验证结果。请先在 Playlists 中查看，再决定是否重试。</string>

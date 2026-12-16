@@ -15,7 +15,8 @@
     <string name="guide_weekend">Found Weekend. Preview opening it?</string>
     <string name="guide_found">Found in the snapshot. Stop to return to the app.</string>
     <string name="guide_only">Guide only. This app has no supported action.</string>
-    <string name="guide_clipped">Outside the visible area.</string>
+    <string name="guide_clipped">Scroll to show the full label, then ask again.</string>
+    <string name="guide_no_space">Not enough room to draw. Try a larger window.</string>
     <string name="checking">Checking</string>
     <string name="find">Find</string>
     <string name="playlist_unverified">Could not verify. Check Playlists before trying again.</string>
