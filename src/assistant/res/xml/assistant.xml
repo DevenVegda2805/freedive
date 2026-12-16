@@ -2,5 +2,4 @@
 <voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:sessionService="dev.freedive.DiveSessions"
     android:recognitionService="dev.freedive.UnusedOnAndroid12"
-    android:supportsAssist="true"
-    android:supportsLaunchFromKeyguard="false" />
+    android:supportsAssist="true" />
