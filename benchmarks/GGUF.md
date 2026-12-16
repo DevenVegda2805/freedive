@@ -37,7 +37,7 @@ sha=37b5ee4943c0beba867aa256c050c895eaf85ba7c238afbe09a3bf4e75568dc9
 printf '%s  %s\n' "$sha" "$work/mac.tar.gz" | shasum -a 256 -c - &&
   tar -xzf "$work/mac.tar.gz" -C "$work" &&
   "$work/llama-b13361/llama-server" -m "$model" --alias qwen3 \
-    --host 127.0.0.1 --port 18791 --no-webui --cors-origins localhost \
+    --host 127.0.0.1 --port 18791 --no-ui --cors-origins localhost \
     -t 2 -c 1024 -np 1 --reasoning off
 ```
 
@@ -65,13 +65,13 @@ Compare the device digest to the model digest before starting.
 adb forward --no-rebind tcp:18791 tcp:18791 &&
   adb shell -tt "cd '$remote/llama-b13361' && exec env LD_LIBRARY_PATH=. \
     ./llama-server -m ../model.gguf --alias qwen3 \
-    --host 127.0.0.1 --port 18791 --no-webui --cors-origins localhost \
+    --host 127.0.0.1 --port 18791 --no-ui --cors-origins localhost \
     -t 2 -c 1024 -np 1 --reasoning off"
 ```
 
 ## Evaluate in terminal 2
 
-From the repository root, wait for the server to load. Check for a healthy response, then run the 72 development cases. Increase `--timeout` for a slow device.
+From the repository root, wait for the server to load. Check for a healthy response, then run the 72 development cases. For a slow device, add `--timeout 120` to the benchmark command.
 
 ```sh
 curl -fsS http://127.0.0.1:18791/health
@@ -82,7 +82,16 @@ python3 -m benchmarks.self_hosted --backend llama.cpp \
 
 Freeze the settings before switching to `--split heldout`. Report the model digest, hardware, server options and [quality and latency counts](MODELS.md#read-the-report). Android times include the ADB round trip. Exit 1 can mean the model failed the quality checks even when inference succeeded.
 
-On an Apple M5, the pinned Qwen3 model and JSON prompt got 30/50 held-out destinations right. The model proposed a destination on 62/80 refusals despite zero protocol errors. It fails the [app evaluation criteria](../RESEARCH.md#evaluation-protocol).
+## Qwen3 pilot
+
+One development pass preceded one held-out pass per server. Both servers answered all 202 requests without protocol errors. Neither configuration met the [app evaluation criteria](../RESEARCH.md#evaluation-protocol). On the Android emulator the model got 20/30 development destinations right and proposed a destination on 33/42 refusals.
+
+| Held-out condition | Correct | Wrong | Missed | False proposals | English p50 / p95 | Chinese p50 / p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Apple M5, 16 GB, macOS 26.5.1 | 30/50 | 20 | 0 | 62/80 | 134.95 / 174.49 ms | 125.37 / 158.74 ms |
+| API 35 arm64 emulator, 4 cores, 4 GB | 29/50 | 20 | 1 | 57/80 | 280.10 / 1,892.54 ms | 253.68 / 784.12 ms |
+
+The emulator ran on the same shared Mac with a 120-second socket timeout. The model recognized 16/25 English and 13/25 Chinese targets there. It made 30/40 English and 27/40 Chinese false proposals. Each percentile covers 65 requests, including refusals. The server could reuse prompt prefixes. Host load varied and the tails are provisional. These measurements exclude model loading and cannot predict physical phone latency or battery use.
 
 ## Clean up in terminal 1
 
