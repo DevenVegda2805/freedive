@@ -1,10 +1,14 @@
 name: Android
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
 jobs:
   debug:
     runs-on: ubuntu-latest
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
@@ -16,11 +20,38 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
-      - run: gradle testDebugUnitTest assembleDebug
-      - name: Check packaged permissions
+      - run: python3 -m unittest -q test_smoke
+      - run: gradle testTypedDebugUnitTest testAssistantDebugUnitTest assembleDebug lintTypedDebug lintAssistantDebug
+      - name: Check both packaged permission sets
         run: |
-          apk=$(find build/outputs/apk/debug -name '*.apk' -print -quit)
-          test -n "$apk"
-          permissions=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk")
-          echo "$permissions"
-          if grep -q 'uses-permission' <<< "$permissions"; then exit 1; fi
+          for flavor in typed assistant; do
+            apk=$(find build/outputs/apk/$flavor/debug -name '*.apk' -print -quit)
+            test -n "$apk"
+            permissions=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk")
+            echo "$permissions"
+            actual=$(awk -F"'" '/uses-permission/{print $2}' <<< "$permissions")
+            if [[ "$flavor" == typed ]]; then
+              test -z "$actual"
+            else
+              test "$actual" = android.permission.RECORD_AUDIO
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: freedive-debug
+          path: build/outputs/apk/*/debug/*.apk
+          if-no-files-found: error
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            adb install build/outputs/apk/typed/debug/*.apk
+            python3 smoke.py

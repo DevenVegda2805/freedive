@@ -12,6 +12,18 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    flavorDimensions += "interaction"
+    productFlavors {
+        create("typed") { dimension = "interaction" }
+        create("assistant") {
+            dimension = "interaction"
+            minSdk = 31
+            applicationIdSuffix = ".assistant"
+        }
+    }
+
+    buildFeatures { buildConfig = true }
+
     defaultConfig {
         applicationId = "dev.freedive"
         minSdk = 26
