@@ -76,6 +76,7 @@ class CommandsTest {
         assertEquals(Command.Launch(MapSearch("珊瑚礁 2")), parseCommand("地图搜索 珊瑚礁 2"))
         for (name in listOf(
             "Wells Park", "Tide Park West", "Old Timer Cafe", "St James's Square",
+            "Forget It Cafe", "Scratch That Records", "Nevermind Bakery", "算了吧咖啡馆",
             "和平", "平安公园", "天津和平公园", "呼和浩特和平公园", "Island Park", "潮汐Island公园",
             "和平公园", "颐和园", "雍和宫", "共和路", "天津和平区", "呼和浩特", "北京颐和园东门",
             "内蒙古呼和浩特", "北京雍和宫地铁站", "上海共和新路", "杭州和睦公园", "广州市和谐广场"
@@ -85,6 +86,21 @@ class CommandsTest {
         }
         assertEquals(Command.Guide("Tide Park"), parseCommand("Find Tide Park"))
         assertEquals("Maps search for ‘Tide Park’", park.title)
+    }
+
+    @Test fun mapSearchRejectsWithdrawnRequests() {
+        for (place in listOf(
+            "Tide Park actually forget it", "Tide Park FORGET  THAT please", "Tide Park scratch that",
+            "Tide Park forget about it", "Tide Park scratch that thanks",
+            "Tide Park never mind", "Tide Park nevermind", "Tide Park I've changed my mind",
+            "潮汐公园算了", "潮汐公园 算了吧", "潮汐公园算了谢谢", "潮汐公园我改主意了",
+            "潮汐公园撤销吧", "潮汐公园撤回", "潮汐公园取消"
+        )) {
+            assertNull(place, parseCommand("Search maps for $place"))
+            assertNull(place, parseCommand("Search for $place on maps"))
+            assertNull(place, parseCommand("在地图上搜索$place"))
+            assertThrows(IllegalArgumentException::class.java) { MapSearch(place) }
+        }
     }
 
     @Test fun mapSearchRejectsEmptyChainedAndUntrustedArguments() {

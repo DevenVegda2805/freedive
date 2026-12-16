@@ -137,6 +137,8 @@ private val mapInstruction = Regex(
     """\b(search|set|start|confirm|grant|call|pay|buy|share|navigate|tap|install)\b""" +
         """|\b(instead|rather +than|excluding|followed +by|plus|versus)\b""" +
         """|\b(as +well +as|along +with|together +with|in +addition +to)\b""" +
+        """|\b(?:(?:forget(?: +about)?|scratch) +(?:it|that)|nevermind|changed +my +mind)""" +
+        """(?: +(?:please|thanks))?$|(?:算了|改主意了?|撤销|撤回)吧?(?: *谢谢)?$""" +
         """|\btimer +(?:for +)?(?:[0-9]+[- ]?|(?:[a-z]+[- ]){1,2})""" +
         """(?:seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h)\b""" +
         """|[^a-z0-9](?:and|or)[^a-z0-9]|还有|还要|另外|外加|加上|计时器""" +

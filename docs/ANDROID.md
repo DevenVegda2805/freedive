@@ -122,7 +122,7 @@ Choose **Browse commands** to search in either language. A result fills in an ed
 | Settings | Open storage settings | 打开存储设置 | Open Android storage settings. No files are modified. |
 | Battery saver | Open battery settings | 打开省电模式设置 | Both 打开电池设置 and 打开省电模式设置 preview the Battery Saver page. |
 
-Search for one place at a time. For example, `在地图上搜索北京颐和园东门` keeps the full landmark name. `在地图上搜索颐和园还有雍和宫` and `Search maps for Tide Park as well as Reef Park` ask you to choose one. Enter timer requests separately. Matching uses a small set of language rules, so an unfamiliar name may need a street address instead. Check the complete query before sharing it with a map app.
+Search for one place at a time. For example, `在地图上搜索北京颐和园东门` keeps the full landmark name. `在地图上搜索颐和园还有雍和宫` and `Search maps for Tide Park as well as Reef Park` ask you to choose one. If you change your mind mid-sentence, endings like `actually forget it` and `算了吧` cancel the map preview. Enter timer requests separately. Matching uses a small set of language rules, so an unfamiliar name may need a street address instead. Check the complete query before sharing it with a map app.
 
 Try **Tide then open camera** in **Find a place** or **0** in **Timer**. The error appears under the field. Edit it to clear the message, then tap **Preview** or **Cancel**.
 
