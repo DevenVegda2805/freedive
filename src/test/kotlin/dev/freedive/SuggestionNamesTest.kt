@@ -24,7 +24,7 @@ class SuggestionNamesTest {
         for (label in listOf("display", "screen")) {
             accepts(Destination.DISPLAY, "$label settings", "$label options")
         }
-        accepts(Destination.DISPLAY, "screen preferences", "显示设置", "屏幕设置", "显示选项", "屏幕选项")
+        accepts(Destination.DISPLAY, "display menu", "screen preferences", "显示设置", "屏幕设置", "显示选项", "屏幕选项")
         accepts(Destination.SOUND, "sound settings", "sound options", "audio settings", "audio options",
             "volume settings", "声音设置", "声音选项", "音量设置", "音量选项", "声音设置页面")
         accepts(Destination.BATTERY, "battery saver", "battery saver settings", "battery saver page",
@@ -74,7 +74,8 @@ class SuggestionNamesTest {
 
     @Test fun nearbyNamesRemainOutsideTheVocabulary() {
         for (query in listOf(
-            "Go to display menu", "Go to alarm", "Go to browser browser", "Go to battery settings",
+            "Go to display", "Go to display a photo", "Go to display menu and change brightness",
+            "Go to alarm", "Go to browser browser", "Go to battery settings",
             "Go to sound", "Go to wireless", "Go to the preferences page", "Get me into the clock settings",
             "Get me into the camera app settings", "带我进相机设置页面", "请带我进入闹钟设置页面",
             "Go to wıfi options", "Go to WİFI", "Go to camera应用", "进入蓝牙应用", "进入闹钟设置",

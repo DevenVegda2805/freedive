@@ -61,6 +61,8 @@ class SuggestionUiTest {
                         "Can I get the calculator up on my screen?" to Destination.CALCULATOR,
                         "Hey, could you please open my Wi-Fi settings for me?" to Destination.WIFI,
                         "I’d like to get to my calendar, please." to Destination.CALENDAR,
+                        "Would you mind opening up the display menu on here?" to Destination.DISPLAY,
+                        "Could we go over to my calendar for a second?" to Destination.CALENDAR,
                         "带我进入无线网络页面" to Destination.WIFI,
                         "能不能帮我把“声音设置”调出来？" to Destination.SOUND,
                         "帮我把那个计算器调出来吧" to Destination.CALCULATOR,
@@ -73,7 +75,7 @@ class SuggestionUiTest {
                     )) {
                         command.setText(request)
                         preview.performClick()
-                        assertTrue(suggestion.isShown)
+                        assertTrue(request, suggestion.isShown)
                         assertFalse(confirm.isEnabled)
                         suggestion.performClick()
                         assertEquals(target.example(this), command.text.toString())
@@ -84,6 +86,8 @@ class SuggestionUiTest {
                         assertFalse(confirm.isEnabled)
                     }
                     for (invalid in listOf(
+                        "Could we go over to my calendar then open contacts?",
+                        "Would you mind turning on Bluetooth for a second?",
                         "去日期和时间设置，把时间调快五分钟", "请帮我把蓝牙打开一下",
                         "Hey, please don’t open Wi-Fi settings", "I’d like to see my calendar or Maps, thanks"
                     )) {

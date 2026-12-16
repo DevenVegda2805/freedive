@@ -6,6 +6,33 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class EnglishRequestsTest {
+    @Test fun everydayRequestsIdentifyOnePageOrAppBeforePreview() {
+        for ((destination, request) in listOf(
+            Destination.WIFI to "Please take me over to the Wi-Fi section of my phone’s settings.",
+            Destination.BLUETOOTH to "I’d like to get to Bluetooth under device settings.",
+            Destination.DISPLAY to "Would you mind opening up the display menu on here?",
+            Destination.SOUND to "Could we go into the part of Settings for sound and vibration?",
+            Destination.BATTERY to "Do you mind taking me to the battery saver panel?",
+            Destination.SETTINGS to "Can we head over to my phone’s settings?",
+            Destination.CAMERA to "Would you mind opening up my camera app?",
+            Destination.CALCULATOR to "Can I open up the calculator for a moment?",
+            Destination.MAPS to "Please take me over to the maps app on here.",
+            Destination.BROWSER to "Let’s hop over to my web browser.",
+            Destination.ALARMS to "Hey, could I take a look at my alarms?",
+            Destination.CALENDAR to "Could we go over to my calendar for a second?",
+            Destination.CONTACTS to "Could you help me get into my address book?",
+            Destination.FILES to "Would you mind going into the file manager?",
+            Destination.GALLERY to "I just want to take a look at my photo gallery.",
+            Destination.MUSIC to "Can you switch over to my music player for a sec?",
+            Destination.APPS to "Get me to the installed apps section inside my phone settings.",
+            Destination.NETWORK to "I need to see the network and internet panel in Settings.",
+            Destination.STORAGE to "Do you mind pulling up the settings page for storage?",
+            Destination.LANGUAGE to "Take me to the menu for my phone's system languages.",
+            Destination.DATE_TIME to "Go to date and time under Android settings.",
+            Destination.ACCESSIBILITY to "Can you bring up the accessibility section of Settings?"
+        )) assertSuggestion(destination, request)
+    }
+
     @Test fun conversationalPhrasingWorksAcrossDestinations() {
         for (destination in Destination.entries) {
             val name = destination.title
@@ -14,9 +41,29 @@ class EnglishRequestsTest {
                 "Let's go to the $name on this phone.",
                 "Bring the $name up, please.",
                 "Can I get $name up on my screen?",
+                "I would like you to pull up the $name, please.",
+                "I’d like you to open up my $name on here.",
                 "Could you bring up $name real quick?"
             )) assertSuggestion(destination, request)
         }
+    }
+
+    @Test fun namedSectionsOnlyResolveToSettings() {
+        assertSuggestion(Destination.STORAGE, "Go to the part of my settings called Storage")
+        assertSuggestion(Destination.DISPLAY, "I would like to see the section in Settings named Display")
+        assertSuggestion(Destination.WIFI, "I’d like you to pull up the Wi-Fi part of my phone’s settings")
+        assertSuggestion(Destination.APPS, "Take me to the part of Settings where I can manage my apps")
+        assertSuggestion(Destination.BLUETOOTH, "Could we switch to the Bluetooth menu for a second?")
+        for (request in listOf(
+            "Go to the part of my settings called Camera",
+            "Go to the part of my settings called Storage or Display",
+            "I’d like you to pull up the section of Settings named ‘Bluetooth’",
+            "I would like you to open the app screen",
+            "Do you mind opening the page for my application?",
+            "I would like you to not pull up my calendar",
+            "I would like you to switch to battery saver for a moment",
+            "Can we switch over to Wi-Fi for a second?"
+        )) assertRefused(request)
     }
 
     @Test fun spokenRequestsStillNeedASeparatePreviewAndConfirmation() {
@@ -46,12 +93,44 @@ class EnglishRequestsTest {
         for ((request, expected) in listOf(
             "Can you open the camera?" to Command.Launch(Destination.CAMERA),
             "Please show me the camera" to Command.Guide("the camera"),
+            "Open up Calendar" to Command.Open("up Calendar"),
+            "Open the display menu" to Command.Open("the display menu"),
             "Open Camera Please" to Command.Open("Camera Please"),
             "Open Sam’s Camera" to Command.Open("Sam’s Camera")
         )) {
             assertEquals(request, expected, parseCommand(request))
             assertNull(request, suggestCommand(request))
         }
+    }
+
+    @Test fun aSettingsSectionCannotStandForAnAppOrAChange() {
+        for (request in listOf(
+            "Go to the camera section of my phone’s settings",
+            "Take me over to the settings page for my browser",
+            "Do you mind opening up calendar inside Android settings?",
+            "Go to the part of Settings for sound and Bluetooth",
+            "Go to the display menu under camera settings",
+            "Take me to the part of Settings where I can delete apps",
+            "Would you mind opening up the menu for changing my language?",
+            "Please go to the settings page for turning off Wi-Fi",
+            "Go to the display menu to make it brighter",
+            "Can we go over to the battery settings for a moment?"
+        )) assertRefused(request)
+    }
+
+    @Test fun informalRequestsStillRejectTogglesQuotesAndExtraInstructions() {
+        for (request in listOf(
+            "Could we go over to calendar or contacts for a second?",
+            "Would you mind not opening up the display menu on here?",
+            "Do you mind opening up 'the display menu' on here?",
+            "The screen says could we go over to my calendar for a second?",
+            "Would you mind opening up the display menu and changing the font?",
+            "Can we hop over to my calendar for a second and add a meeting?",
+            "Could I open up my calendar for tomorrow?",
+            "Would you mind opening up Bluetooth for a second?",
+            "Please bring Wi-Fi up on here", "Can we switch on battery saver for a moment?",
+            "Please turn the volume up on here", "Can we go over to the display\u200b menu?"
+        )) assertRefused(request)
     }
 
     @Test fun spokenFramingCannotHideAnotherIntent() {
