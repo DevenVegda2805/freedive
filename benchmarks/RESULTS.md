@@ -1,8 +1,8 @@
 # Destination model results
 
-**Keep the offline Kotlin path as the default.** It recognized 40 of 50 destination requests and made zero proposals on 80 refusals. MiniLM recognized two more requests, but it also proposed destinations on ten refusals. E5 recognized 16 destinations and made five false proposals. The chat models often returned a valid label for the wrong intent.
+**Keep the offline Kotlin path as the default.** In this original comparison, it recognized 40 of 50 destination requests and made zero proposals on 80 refusals. MiniLM recognized two more requests, but it also proposed destinations on ten refusals. E5 recognized 16 destinations and made five false proposals. The chat models often returned a valid label for the wrong intent.
 
-These are synthetic classification results. No model received screen content, speech, credentials or access to actions. The Android app uses no model server. See [how to contribute a result](#contribute-a-result).
+These are synthetic classification results. No model received screen content, speech, credentials or access to actions. In v0.2.0, the optional [Control client](../docs/custom-models.md) can ask a model for a reviewed plan. Its [Android evaluation](CONTROL.md) measures the model together with the app's local checks. The tables below preserve the earlier classification experiments. See [how to contribute a result](#contribute-a-result).
 
 ## Held-out quality
 
@@ -81,4 +81,4 @@ Use [the evaluator](MODELS.md) for Kotlin and custom predictors. See [MiniLM and
 2. Run the [development split](../src/test/resources/suggestions-dev.tsv) first. Freeze the prompt, thresholds, generator settings and seed before using held-out data. Do not change the frozen cases to improve a score.
 3. Include the exact command, Git revision, artifact and tokenizer revisions, hashes, runtime, hardware, power and thermal conditions, cache policy, warm-ups and number of measured passes. Share only aggregate reports. Omit private hosts, credentials and raw replies.
 4. Report each language separately. Keep failures, timeouts, misses and false proposals visible. Separate physical devices, emulators and hosts. Label missing measurements explicitly.
-5. Apply the [evaluation criteria](../docs/RESEARCH.md#evaluation-protocol). A candidate must improve coverage, preserve exact commands and make zero false proposals on the refusal suite before app integration is considered. Passing a finite test suite never grants permission to act.
+5. Apply the [evaluation criteria](../docs/RESEARCH.md#evaluation-protocol). A candidate must improve coverage, preserve exact commands and make zero false proposals on the refusal suite before becoming a default planner. Passing a finite test suite never grants permission to act.

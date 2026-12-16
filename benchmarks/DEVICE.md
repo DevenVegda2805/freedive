@@ -52,6 +52,18 @@ Median process PSS after the loop was 183.44 MiB before and 132.39 MiB after. Th
 
 The 130 examples influenced parser development. This establishes regression coverage under repeated load. Measure physical phone behavior separately before using these numbers for latency or capacity planning.
 
+### Check after adding more languages and personal phrases
+
+We repeated the same 30-pair test against [066fe9a](https://github.com/LarryWg/freedive/commit/066fe9a34b852adabe3c26882f63864bc53e51d6) after adding translated question forms, catalog search and personal phrases. The timer still measures just the built-in parser and its suggestions. It excludes UI work, reading saved preferences and server calls. Compare each pair within this run because other work on the host changed.
+
+| Request | 232440b median / p95 | 066fe9a median / p95 | Pairs faster at median / p95 |
+| --- | ---: | ---: | ---: |
+| First English request | 49.74 / 78.24 ms | 17.98 / 68.98 ms | 28 / n.a. |
+| Warm English | 33.44 / 97.29 µs | 29.19 / 103.31 µs | 24 / 15 |
+| Warm Chinese | 37.65 / 102.42 µs | 28.21 / 84.19 µs | 28 / 22 |
+
+The first-request median fell by 63.9%. Warm English and Chinese medians fell by 12.7% and 25.1%. English p95 rose by 6.2% and split the pairs evenly. Median PSS after the workload went from 208.84 to 137.19 MiB. Every process passed the same accuracy and refusal checks. Recomputing both warm percentiles from the 234,000 measurements matched the driver. Thermal status was zero at every sample.
+
 ## Reusing the parsed request on Android
 
 We compared the same bilingual vocabulary [before](https://github.com/LarryWg/freedive/commit/3f70887a9001f7b903a8d6d45f1a0e9a3460e47b) and [after](https://github.com/LarryWg/freedive/commit/36b000006e951f21b87eb5bdc5d737ab281ba452) reusing the first parse on a miss. The Android 15 AOSP arm64 emulator ran in airplane mode with four cores and reported 2,531,992 KiB total memory. The host was a shared Apple M5 with 16 GB RAM and macOS 26.5.1.
