@@ -124,6 +124,56 @@ class PlaylistGuideTest {
         assertFalse(device.hasObject(detail))
     }
 
+    @Test fun aPhoneRequestOpensASeparateReviewAndStopsThere() {
+        visible(By.pkg(fixture).text("Ask assistant")).click()
+        visible(shortcut)
+        visible(field).text = "打开相机"
+        val preview = By.pkg(assistant).text("Preview")
+        visible(preview)
+        visible(By.pkg(assistant).text("Review Camera in Freedive."))
+        assertFalse(device.hasObject(approve))
+        visible(preview).click()
+        visible(By.res(assistant, "status").text("Open Camera in Android?"))
+        visible(By.res(assistant, "command").text("Open Camera"))
+        assertTrue(visible(By.res(assistant, "confirm")).isEnabled)
+        visible(By.res(assistant, "stop")).click()
+        assertFalse(visible(By.res(assistant, "confirm")).isEnabled)
+        device.pressBack()
+        visible(By.res(fixture, "weekend_title"))
+        assertFalse(device.hasObject(approve))
+    }
+
+    @Test fun aPhoneRequestNeedsFreshConfirmationAfterEdits() {
+        visible(By.pkg(fixture).text("Ask assistant")).click()
+        visible(shortcut)
+        val preview = By.pkg(assistant).text("Preview")
+        visible(field).text = "Open Wi-Fi settings"
+        visible(preview)
+        visible(field).text = "Open Wi-Fi settings then open camera"
+        visible(By.pkg(assistant).text("Find")).click()
+        assertFalse(device.hasObject(preview))
+        assertFalse(device.hasObject(approve))
+        visible(field).text = "Open Wi-Fi settings"
+        visible(preview).click()
+        visible(By.res(assistant, "status").text("Open Wi-Fi settings in Android?"))
+        val confirm = By.res(assistant, "confirm")
+        assertTrue(visible(confirm).isEnabled)
+        visible(By.res(assistant, "command")).text = "Open camera"
+        assertFalse(visible(confirm).isEnabled)
+        visible(By.res(assistant, "command")).text = "Open Wi-Fi settings"
+        assertFalse(visible(confirm).isEnabled)
+        val wifi = device.executeShellCommand("settings get global wifi_on")
+        visible(By.res(assistant, "preview")).click()
+        visible(confirm).click()
+        visible(By.pkg("com.android.settings"))
+        assertTrue(wifi == device.executeShellCommand("settings get global wifi_on"))
+        device.pressBack()
+        visible(By.res(assistant, "status").textStartsWith("Handed off"))
+        assertFalse(visible(confirm).isEnabled)
+        device.pressBack()
+        visible(By.res(fixture, "weekend_title"))
+    }
+
     @Test fun protectedActivityDoesNotReuseTheLastSnapshot() {
         preview()
         stop()
@@ -135,6 +185,11 @@ class PlaylistGuideTest {
         visible(field).text = "Open Weekend"
         visible(By.pkg(assistant).text("Find")).click()
         visible(By.textStartsWith("No exact match"))
+        assertFalse(device.hasObject(approve))
+        visible(field).text = "Open camera"
+        visible(By.pkg(assistant).text("Find")).click()
+        visible(By.textStartsWith("No readable labels"))
+        assertFalse(device.hasObject(By.pkg(assistant).text("Preview")))
         assertFalse(device.hasObject(approve))
         stop()
     }

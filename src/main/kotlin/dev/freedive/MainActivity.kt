@@ -22,7 +22,9 @@ import android.view.inputmethod.InputMethodManager
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 
-class MainActivity : Activity() {
+open class MainActivity : Activity() {
+    protected fun previewDestination(destination: Destination) = submit(destination.example(this))
+
     private val session = Session(SystemClock::elapsedRealtime)
     private val voice by lazy { LocalVoice(this) }
     private val dialogs by lazy {

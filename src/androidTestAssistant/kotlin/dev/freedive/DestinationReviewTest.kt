@@ -1,0 +1,55 @@
+package dev.freedive
+
+import android.content.Intent
+import android.view.View
+import android.widget.EditText
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DestinationReviewTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+
+    @Test fun privateReviewCarriesOnlyAKnownDestination() {
+        for (destination in Destination.entries) {
+            val request = DestinationReview.intent(context, destination)
+            val activity = checkNotNull(request.resolveActivityInfo(context.packageManager, 0))
+            assertFalse(activity.exported)
+            assertEquals(DestinationReview::class.java.name, activity.name)
+            assertNull(request.data)
+            assertNull(request.clipData)
+            assertEquals(setOf("destination"), request.extras?.keySet())
+            assertEquals(destination.name, request.getStringExtra("destination"))
+        }
+    }
+
+    @Test fun publicLauncherIgnoresReviewExtras() {
+        val launch = Intent(context, MainActivity::class.java)
+            .putExtra("destination", Destination.CAMERA.name)
+            .putExtra("confirm", true)
+        assertBlank(launch)
+    }
+
+    @Test fun restoringAReviewDoesNotRecreateApproval() {
+        assertBlank(DestinationReview.intent(context, Destination.WIFI)
+            .addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
+    }
+
+    private fun assertBlank(launch: Intent) {
+        val activity = instrumentation.startActivitySync(launch
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        try {
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertTrue(activity.findViewById<EditText>(R.id.command).text.isEmpty())
+                assertFalse(activity.findViewById<View>(R.id.confirm).isEnabled)
+            }
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+}
