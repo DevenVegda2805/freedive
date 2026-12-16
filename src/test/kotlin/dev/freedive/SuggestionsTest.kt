@@ -21,6 +21,44 @@ class SuggestionsTest {
         }
     }
 
+    @Test fun everydayNavigationCoversEachDestinationWithoutTakingOverLabelRequests() {
+        for (destination in Destination.entries) {
+            val expected = "Open ${destination.title}"
+            assertEquals(expected, suggestCommand("Could you get me into ${destination.title}?"))
+            assertEquals(expected, suggestCommand("请带我进入${destination.chineseName}。"))
+        }
+        for (request in listOf(
+            "Show me Bluetooth preferences", "Please find sound options", "Where is the alarm clock app?",
+            "请找到无线网络页面", "闹钟应用在哪里？", "显示设置在哪？"
+        )) {
+            assertTrue(request, parseCommand(request) is Command.Guide)
+            assertNull(request, suggestCommand(request))
+        }
+    }
+
+    @Test fun aSuggestionNeedsAnExplicitPreviewAndFreshApproval() {
+        val session = Session { 0 }
+        val screen = Screen(1, emptyList())
+        for ((text, destination) in listOf(
+            "Please get me into the wireless network settings page" to Destination.WIFI,
+            "能带我进网络设置页面吗？" to Destination.NETWORK,
+            "Bring me into the sound preferences" to Destination.SOUND,
+            "我想进蓝牙偏好设置" to Destination.BLUETOOTH,
+            "Take me to date and time preferences" to Destination.DATE_TIME
+        )) {
+            assertNull(text, session.preview(text, screen))
+            val command = requireNotNull(suggestCommand(text)) { text }
+            assertNull(session.confirm(command, screen))
+            val handoff = Action.Handoff(destination)
+            assertEquals(handoff, session.preview(command, screen))
+            session.edit()
+            assertNull(session.confirm(command, screen))
+            assertEquals(handoff, session.preview(command, screen))
+            assertEquals(handoff, session.confirm(command, screen))
+            assertNull(session.confirm(command, screen))
+        }
+    }
+
     @Test fun refusesAmbiguityAndUntrustedCharacters() {
         for (request in listOf(
             "Go to web app", "Bring up camera camera", "Switch to settings system",
@@ -28,7 +66,11 @@ class SuggestionsTest {
             "Go to camera" + " ".repeat(80), "进入相机和地图", "请调出相机1", "调出计 算器",
             "Can we go to contacts and call", "I'd like to see my files please then upload",
             "I need to use another camera", "Can you please go to storage or network settings?",
-            "请帮我进相册并且分享", "能切换到音乐和语言设置吗？", "请不要带我去日历", "能进入相册吗然后打开相机"
+            "请帮我进相册并且分享", "能切换到音乐和语言设置吗？", "请不要带我去日历", "能进入相册吗然后打开相机",
+            "Don't get me into Bluetooth preferences", "Get me into alarm clock app and set an alarm",
+            "Get me into sound options or screen preferences", "Please get me into wireless network settings then disconnect",
+            "Get me into wireless network\u200b settings", "Get me into the sound options\n", "Go to sound options please share",
+            "请别带我进蓝牙偏好设置", "带我进无线网络页面再关掉", "带我进入声音选项和网络设置", "通知说带我进声音选项"
         )) assertNull(request, suggestCommand(request))
     }
 
@@ -53,11 +95,7 @@ class SuggestionsTest {
         for ((split, rows) in listOf("dev" to dev, "heldout" to heldOut)) {
             assertEquals(rows.size, rows.distinctBy { it.id }.size)
             for (language in listOf("en", "zh")) {
-                val minimum = when {
-                    split == "dev" -> 15
-                    language == "en" -> 19
-                    else -> 24
-                }
+                val minimum = if (split == "dev") 15 else 25
                 evaluate("$split $language", rows.filter { it.id.startsWith(language) }, minimum)
             }
         }
