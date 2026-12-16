@@ -2,7 +2,7 @@
     <string name="done">完成</string>
     <string name="edit">编辑</string>
     <string name="app_name">Freedive 助手</string>
-    <string name="initial_hint">输入指令、点按“说话”，或试试下方的示例。</string>
+    <string name="initial_hint">输入或说出“十八乘以四”或“打开相机”。</string>
     <string name="guide_ready">Freedive · 已就绪</string>
     <string name="guide_intro">Freedive · 试试“圈出应用”或“画一道波浪”。</string>
     <string name="guide_empty">读不到屏幕文字。请检查屏幕内容共享设置，或换个应用。</string>

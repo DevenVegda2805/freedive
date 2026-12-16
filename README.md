@@ -21,6 +21,10 @@
 </p>
 
 <p align="center">
+  Signed release · v0.1.0 · <a href="docs/media/screen-guide.mp4?raw=true">Watch the Android development build · 25s</a> · <a href="#try-the-development-build">Try new features</a>
+</p>
+
+<p align="center">
   <a href="#quick-start"><strong>Install</strong></a> ·
   <a href="#design-preview">Demo</a> ·
   <a href="docs/ANDROID.md">Docs</a> ·
@@ -76,13 +80,14 @@ Explore the [command catalog and timer](docs/ANDROID.md#quick-tools), [launcher 
 
 Follow the [assistant setup guide](docs/ANDROID.md#optional-assistant) to enable voice or select Freedive Assist as your digital assistant. Both are optional. With the assistant selected, open Android Settings and ask `Where is Display?` while the label is visible.
 
-For a verified action across two apps, install the optional [Playlists demo](https://github.com/LarryWg/freedive/releases/latest/download/Playlists.apk). Tap **Ask assistant**, enter `Where is Weekend?`, then choose **Open it** and **Confirm**. Freedive checks that the right playlist opened.
+For a verified action across two apps, install the optional [Playlists demo](https://github.com/LarryWg/freedive/releases/latest/download/Playlists.apk). Tap **Ask assistant**, enter `Where is Weekend?` and tap **Find**. Choose **Open it** and **Confirm**. Freedive checks that the right playlist opened.
 
 ### Try the development build
 
 These features are in [source](docs/ANDROID.md#build-from-source) and are newer than the signed v0.1.0 downloads.
 
-- Select `5 miles` in another app and choose [Freedive Math](docs/ANDROID.md#calculate-selected-text). The answer appears without changing the original text.
+- Type `18 × 4` or `5 miles to km` on the [home screen](docs/media/home-live.png). The answer appears as you type.
+- Select `5 miles` in another app and choose [Freedive Math](docs/ANDROID.md#calculate-selected-text) or **Freedive Assist Math**. The answer appears without changing the original text.
 - Add the [home screen widget](docs/ANDROID.md#launch-shortcuts) or choose [My apps](docs/ANDROID.md#open-an-installed-app) to preview an installed app by name.
 - With Assist, ask `Time in Tokyo` or `What is 15% of 80?` above your current app. Try [Circle Apps, Point to Battery or Draw a wave](docs/ANDROID.md#mark-the-screen) in Settings. **Stop** closes the panel.
 

@@ -122,6 +122,8 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     private fun show(mode: Mode) {
         panel.show(mode, targets.isNotEmpty())
         panel.input.setHint(when {
+            panel.compact && mode == Mode.LABELS -> R.string.guide_short_filter
+            panel.compact -> R.string.guide_short_prompt
             mode == Mode.LABELS -> R.string.guide_filter
             weekend() != null -> R.string.guide_weekend_hint
             else -> R.string.guide_search_hint

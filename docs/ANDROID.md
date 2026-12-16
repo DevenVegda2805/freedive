@@ -126,13 +126,15 @@ Calendar dates must exist. Map searches accept one plain place name. To test ref
 
 ## Offline answers
 
+Type `18 × 4` or `5 miles to km` in the main command field. The answer appears as you type. Editing an incomplete expression clears it. Confirm stays disabled and a previous approval cannot be reused. For phone status, date or time, press **Preview**.
+
 Ask **How much battery is left?** or **手机在充电吗？** and press Preview. Freedive can also show available internal storage, time since boot, Android version, local time and today’s date. These answers reflect the phone at the time you ask. Uptime includes sleep. Use **Browse commands** to find examples in either language.
 
 For a world clock, ask **What time is it in Tokyo?**, **温哥华现在几点？**, **Time in America/Toronto** or **UTC time**. The answer gives the local date, 24-hour time and UTC offset. Freedive uses the phone’s clock and time zone database. No location access is needed. The [city list](../src/main/kotlin/dev/freedive/WorldClock.kt) includes 56 cities and UTC. Use a city name instead of an ambiguous abbreviation like CST.
 
 Try **What is 15% of 80?**, **十八乘以四** or **(2 + 3) × 4**. Arithmetic supports decimals, parentheses and the four basic operations. Put spaces around subtraction to distinguish it from a date or phone number. For repeated division, try **1000 / 50 / 2** or use **÷** if the numbers resemble a date. Division by zero, unsupported text and combined requests leave Confirm disabled.
 
-Type **Convert 5 miles to km**, **72华氏度转摄氏度**, **5 ft 8 in to cm** or **1 GiB in MiB** and press Preview. The answer appears immediately. An equals sign marks an exact answer and ≈ marks a rounded result. Confirm stays disabled.
+Type **Convert 5 miles to km**, **72华氏度转摄氏度**, **5 ft 8 in to cm** or **1 GiB in MiB**. The answer appears immediately. An equals sign marks an exact answer and ≈ marks a rounded result. Confirm stays disabled.
 
 Length, area, duration, mass, volume, temperature, speed and storage work locally. Try **1000 sq ft to m²**, **1 acre to hectares** or **1.5小时等于多少分钟？**. Full-width numbers also work, as in **１．５小时等于多少分钟？**. Durations use 24 hours per day and seven days per week. Months and years have no fixed length. Use **min** for minutes and **m** for metres.
 
@@ -193,7 +195,7 @@ Open Android Settings, invoke Assist and type a command, then tap **Find**. You 
 | Sketch | Draw a star | 画星星 |
 | Sketch | Draw a heart | 画一颗爱心 |
 
-The mark stays inside the assistant window. It cannot tap, open or authorize anything. Duplicate labels stay unmarked. Tap **Edit** on the compact bar to clear the mark and replace your command, or tap **Stop** to close the guide. Sketches require a readable screen and draw immediately when Android animations are disabled.
+The mark stays inside the assistant window. It cannot tap, open or authorize anything. Duplicate labels stay unmarked. Tap **Edit** on the compact bar to replace your command. Tap **Stop** to close the guide before tapping a control in the original app. Sketches require a readable screen and draw immediately when Android animations are disabled.
 
 ## Verify an action across two apps
 

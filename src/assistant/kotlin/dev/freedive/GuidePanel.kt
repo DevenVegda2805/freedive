@@ -7,11 +7,8 @@ import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
-import android.text.SpannableString
-import android.text.Spanned
 import android.text.TextUtils
-import android.text.style.ForegroundColorSpan
-import android.text.style.RelativeSizeSpan
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -33,6 +30,7 @@ internal class GuidePanel(private val context: Context) {
     private val mint = Color.rgb(119, 235, 208)
     private val ink = Color.rgb(6, 22, 32)
     private val slate = Color.rgb(20, 47, 60)
+    val compact = context.resources.configuration.run { screenWidthDp < 300 * fontScale }
     private var placement = Gravity.BOTTOM
     private fun dp(value: Int) = (value * context.resources.displayMetrics.density).roundToInt()
 
@@ -140,12 +138,23 @@ internal class GuidePanel(private val context: Context) {
         val controls = LinearLayout(context).apply {
             isBaselineAligned = false
             gravity = Gravity.CENTER_VERTICAL
-            addView(caption, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2.5f))
+            minimumHeight = dp(54)
+            addView(caption, LinearLayout.LayoutParams(0, WRAP_CONTENT, if (compact) 1.6f else 2.5f))
         }
         // Open it and Confirm occupy different positions, even during a rapid double tap.
         for (control in listOf(speak, approve, primary, edit, stop, done)) {
-            val weight = if (control == primary) 1.4f else 1f
-            controls.addView(control, LinearLayout.LayoutParams(0, WRAP_CONTENT, weight).apply {
+            val weight = when (control) {
+                primary -> 1.3f
+                speak -> 1.15f
+                else -> 1f
+            }
+            if (compact) control.setPadding(dp(3), dp(6), dp(3), dp(6))
+            control.maxLines = 1
+            if (control.textSize.roundToInt() > dp(14)) {
+                control.setAutoSizeTextTypeUniformWithConfiguration(
+                    dp(14), control.textSize.roundToInt(), dp(1), TypedValue.COMPLEX_UNIT_PX)
+            }
+            controls.addView(control, LinearLayout.LayoutParams(0, MATCH_PARENT, weight).apply {
                 setMargins(dp(2), dp(6), dp(2), 0)
             })
         }
@@ -193,6 +202,7 @@ internal class GuidePanel(private val context: Context) {
         edit.visible(preview || marked)
         primary.visible(!preview && !finished && !marked)
         primary.isEnabled = !working
+        primary.maxLines = if (next == Mode.SHORTCUT) 2 else 1
         primary.setText(when (next) {
             Mode.SHORTCUT -> R.string.find_weekend
             Mode.HINT -> R.string.open_it
@@ -240,11 +250,7 @@ internal class GuidePanel(private val context: Context) {
 
     fun showAnswer(answer: String) {
         position(Gravity.BOTTOM)
-        status.text = SpannableString(answer).apply {
-            val end = answer.substringBefore('\n').length
-            setSpan(ForegroundColorSpan(mint), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            if (end <= 32) setSpan(RelativeSizeSpan(1.25f), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
+        status.text = answerText(answer, mint)
     }
 
     fun clearHighlight() {
