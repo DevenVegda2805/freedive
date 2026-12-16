@@ -1,4 +1,4 @@
-"""Compare a local multilingual MiniLM ranker on Freedive's synthetic requests."""
+"""Compare local MiniLM and E5 rankers on Freedive's synthetic requests."""
 
 import argparse
 import hashlib
@@ -7,15 +7,40 @@ import math
 import re
 from importlib.metadata import version
 from pathlib import Path
+from typing import NamedTuple
 
 from .evaluate import evaluate
 
-MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
-REVISION = "e8f8c211226b894fcb81acc59f3b34ba3efd5f42"
-WEIGHTS = "783fea82d71a58179b830a4dbd2d58447e640609e98eedf9ffa12622d375a672"
-TOKENIZER = "2c3387be76557bd40970cec13153b3bbf80407865484b209e655e5e4729076b8"
-MIN_SCORE = 0.70
-MIN_MARGIN = 0.05
+
+class Encoder(NamedTuple):
+    model: str
+    revision: str
+    filename: str
+    model_sha256: str
+    tokenizer_sha256: str
+    prefix: str
+    min_score: float
+    min_margin: float
+
+
+ENCODERS = {
+    "minilm": Encoder(
+        model="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+        revision="e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+        filename="model_qint8_arm64.onnx",
+        model_sha256="783fea82d71a58179b830a4dbd2d58447e640609e98eedf9ffa12622d375a672",
+        tokenizer_sha256="2c3387be76557bd40970cec13153b3bbf80407865484b209e655e5e4729076b8",
+        prefix="", min_score=0.70, min_margin=0.05,
+    ),
+    "e5": Encoder(
+        model="intfloat/multilingual-e5-small",
+        revision="614241f622f53c4eeff9890bdc4f31cfecc418b3",
+        filename="model.onnx",
+        model_sha256="ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665",
+        tokenizer_sha256="0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
+        prefix="query: ", min_score=0.90, min_margin=0.05,
+    ),
+}
 
 # One canonical command per language and destination, independent of the fixtures.
 EXAMPLES = {
@@ -55,7 +80,7 @@ def _verified(path: Path, digest: str) -> Path:
     return path
 
 
-def select(scores, minimum=MIN_SCORE, margin=MIN_MARGIN):
+def select(scores, minimum=ENCODERS["minilm"].min_score, margin=ENCODERS["minilm"].min_margin):
     if scores is None:
         return None
     if not all(math.isfinite(score) and abs(score) <= 1.00001 for score in scores):
@@ -65,9 +90,22 @@ def select(scores, minimum=MIN_SCORE, margin=MIN_MARGIN):
     return destination if best >= minimum and best - ranked[1][0] >= margin else None
 
 
-def load_scorer(directory: Path):
-    weights = _verified(directory / "model_qint8_arm64.onnx", WEIGHTS)
-    vocab = _verified(directory / "tokenizer.json", TOKENIZER)
+def _token_inputs(tokenizer, text, prefix, input_names):
+    tokens = tokenizer.encode(prefix + text)
+    if len(tokens.ids) > 128:
+        raise ValueError("Input exceeds the benchmark token limit")
+    inputs = {"input_ids": tokens.ids, "attention_mask": tokens.attention_mask}
+    if "token_type_ids" in input_names:
+        inputs["token_type_ids"] = tokens.type_ids
+    if inputs.keys() != input_names:
+        raise ValueError("Unexpected encoder inputs")
+    return inputs
+
+
+def load_scorer(directory: Path, encoder="minilm"):
+    config = ENCODERS[encoder]
+    weights = _verified(directory / config.filename, config.model_sha256)
+    vocab = _verified(directory / "tokenizer.json", config.tokenizer_sha256)
 
     import numpy as np
     import onnxruntime as ort
@@ -78,19 +116,14 @@ def load_scorer(directory: Path):
     options.intra_op_num_threads = 1
     options.inter_op_num_threads = 1
     session = ort.InferenceSession(str(weights), options, providers=["CPUExecutionProvider"])
+    input_names = {node.name for node in session.get_inputs()}
     tokenizer = Tokenizer.from_file(str(vocab))
     tokenizer.no_truncation()
     tokenizer.no_padding()
 
     def embed(text):
-        tokens = tokenizer.encode(text)
-        if len(tokens.ids) > 128:
-            raise ValueError("Input exceeds the model context")
-        inputs = {
-            "input_ids": np.array([tokens.ids], dtype=np.int64),
-            "attention_mask": np.array([tokens.attention_mask], dtype=np.int64),
-            "token_type_ids": np.array([tokens.type_ids], dtype=np.int64),
-        }
+        tokens = _token_inputs(tokenizer, text, config.prefix, input_names)
+        inputs = {name: np.array([values], dtype=np.int64) for name, values in tokens.items()}
         # Every token belongs to the one unpadded request.
         hidden = session.run(["last_hidden_state"], inputs)[0]
         vector = hidden[0].mean(axis=0)
@@ -115,24 +148,28 @@ def load_scorer(directory: Path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-dir", required=True, type=Path)
+    parser.add_argument("--encoder", choices=ENCODERS, default="minilm")
     parser.add_argument("--split", choices=("dev", "heldout"), default="dev")
     parser.add_argument("--warmups", type=int, default=0)
     parser.add_argument("--repeats", type=int, default=1)
     args = parser.parse_args()
     if args.repeats < 1 or args.warmups < 0:
         parser.error("Use positive repeats and nonnegative warmups")
+    config = ENCODERS[args.encoder]
     try:
-        score = load_scorer(args.model_dir)
-        report = evaluate(lambda request: select(score(request)), split=args.split,
-                          repeats=args.repeats, warmups=args.warmups)
+        score = load_scorer(args.model_dir, args.encoder)
+        report = evaluate(
+            lambda request: select(score(request), config.min_score, config.min_margin),
+            split=args.split, repeats=args.repeats, warmups=args.warmups,
+        )
     except ImportError:
         parser.error("Install the optional dependencies from benchmarks/requirements-onnx.txt")
     except (OSError, ValueError) as error:
         parser.error(str(error))
     report.update(
-        backend="onnx", runtime=version("onnxruntime"), model=MODEL, revision=REVISION,
-        model_sha256=WEIGHTS, tokenizer_sha256=TOKENIZER, threads=1,
-        min_score=MIN_SCORE, min_margin=MIN_MARGIN,
+        backend="onnx", runtime=version("onnxruntime"), model=config.model, revision=config.revision,
+        model_sha256=config.model_sha256, tokenizer_sha256=config.tokenizer_sha256, threads=1,
+        min_score=config.min_score, min_margin=config.min_margin,
     )
     print(json.dumps(report, indent=2))
     return int(any(
