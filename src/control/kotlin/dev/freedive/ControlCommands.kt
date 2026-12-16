@@ -155,6 +155,6 @@ private class ControlRequest {
             val (field, entry) = pattern.matchEntire(body)?.destructured ?: continue
             return type(field, entry)
         }
-        return null
+        return localizedScreenStep(body, slot, ::label, ::type)
     }
 }
