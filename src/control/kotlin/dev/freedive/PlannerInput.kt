@@ -31,29 +31,42 @@ private val namedNavigation = Regex(
 private val reported = Regex(
     """[.!?。！？؟।…]+ *[^ .!?。！？؟।…]|""" +
         """(?<![\p{L}\p{M}\p{N}])(?:says?|said|told|writes?|saying|text reads|manual|tutorial|instructions?|""" +
-        """dice|dijo|guía|frase|dit|tutoriel|phrase|notice|anleitung|steht|sagt|""" +
+        """yesterday|previously|already|earlier|accidentally|translated?|ayer|antes|dice|dijo|guía|frase|""" +
+        """dit|tutoriel|phrase|notice|hier|déjà|anleitung|steht|sagt|gestern|bereits|geöffnet|""" +
         """diz|disse|instruções|инструкции|написано|сказал[аи]?|фраза|guida|manuale|""" +
-        """kılavuz\p{L}*|yazıyor|عبارة|دليل|مكتوب|लिखा|निर्देशों|panduan|tertulis)(?![\p{L}\p{M}\p{N}])|""" +
-        """と書|に書|と言|説明書|写着|提到|他说|她说|설명서|적혀|라고 (?:했|하)"""
+        """ontem|вчера|ieri|dün|yanlışlıkla|kılavuz\p{L}*|yazıyor|عبارة|دليل|مكتوب|بالأمس|""" +
+        """लिखा|निर्देशों|गलती से|मैंने|panduan|tertulis|tadi|kemarin)(?![\p{L}\p{M}\p{N}])|""" +
+        """と書|に書|と言|説明書|何て言|翻訳|昨日|写着|提到|他说|她说|昨天|설명서|적혀|라고 (?:했|하)|어제"""
 )
 private val translatedVeto = Regex(
     """(?<![\p{L}\p{M}\p{N}])(?:ni|jamás|tampoco|déjalo|olvídalo|non|ne|aucun|aucune|sans|laisse tomber|""" +
-        """nein|nie|keine[smnr]?|vergiss|weder|ohne|não|nunca|nem|desisti|deixa pra lá|""" +
+        """changé d['’]avis|finalement|nein|nie|keine[smnr]?|vergiss|weder|ohne|nicht mehr|""" +
+        """não|nunca|nem|desisti|deixa pra lá|evita|cambiato idea|""" +
         """не|нет|ни|никогда|передумал[аи]?|забудь|lascia perdere|annulla|senza|""" +
         """açma\p{L}*|başlatma\p{L}*|vazgeç\p{L}*|yok|hayır|لا|ليس|لن|تراجع\p{L}*|""" +
         """मत|नहीं|रहने दो|jangan|tidak|janganlah|bukan|tak|""" +
         """nikdy|μην|نه|نکن|älä|huwag|לא|नको|nu vreau|inte|不要|না|வேண்டாம்|""" +
         """не треба|đừng|không|مت|نہیں)(?![\p{L}\p{M}\p{N}])|""" +
-        """開かない|しなくて|しない|ないで|やっぱり|取り消|やめ|지 마|지마|말고|취소|하지 않|อย่า|ไม่ต้อง"""
+        """開かない|しなくて|しない|ないで|やっぱり|取り消|やめ|지 마|지마|말고|취소|지 않|필요 없|อย่า|ไม่ต้อง"""
+)
+// An unresolved reference or a status question cannot identify a screen to open.
+private val unresolved = Regex(
+    """(?<![\p{L}\p{M}\p{N}])(?:the other|that one|one of them|previous one|how (?:many|much)|""" +
+        """otr[ao]s?|es[ae]s?|aquell[ao]s?|cuánt[ao]s?|celle|celui|l['’]autre|combien|""" +
+        """andere[snmr]?|wie viel\p{L}*|aquel[ea]s?|outr[ao]s?|quant[ao]s?|""" +
+        """ту|тот|другую|другое|сколько|quell[ao]|altr[ao]|önceki|birini|diğer\p{L}*|ne kadar|""" +
+        """الآخر|الأخرى|كم|दूसर[ीेा]|कितन[ीेा]|satunya|lainnya|berapa)(?![\p{L}\p{M}\p{N}])|""" +
+        """さっき|もう一つ|もうひとつ|いくつ|どのくらい|上一个|另一个|아까|다른 걸|얼마나"""
 )
 private val deviceChange = Regex(
     """(?<![\p{L}\p{M}\p{N}])(?:enable|disable|mute|unmute|turn (?:on|off)|switch (?:on|off)|""" +
-        """(?:des)?activar?|enciende|apagar?|(?:dés)?activer?|éteins|allume|baisse|""" +
+        """(?:des)?activar?|enciende|apagar?|(?<!se )cambia|añade|borra|(?:dés)?activer?|éteins|allume|baisse|""" +
+        """sourdine|mets|supprime|ajoute|lösche|ändere|stelle|mude|altere|adicione|exclua|""" +
         """schalt(?:e|en)|deaktiviere|aktiviere|lig(?:ue|ar)|deslig(?:ue|ar)|ative|desative|""" +
         """включи\p{L}*|выключи\p{L}*|отключи\p{L}*|(?:dis)?attiva|spegni|accendi|abbassa|alza|""" +
-        """kapat|indir|artır|azalt|أوقف|شغل|فعّل|عطّل|बंद|चालू|कर दो|""" +
-        """(?:non)?aktifkan|matikan|nyalakan|hidupkan)(?![\p{L}\p{M}\p{N}])|""" +
-        """にして|に変え|オンに|オフに|を消して|켜 ?줘|꺼 ?줘|줄여 ?줘|높여 ?줘"""
+        """imposta|modifica|elimina|kapat\p{L}*|indir|artır|azalt|değiştir|أوقف|شغل|فعّل|عطّل|बंद|चालू|कर दो|""" +
+        """(?:non)?aktifkan|matikan|nyalakan|hidupkan|ubah|kecilkan|perbesar|atur|hapus)(?![\p{L}\p{M}\p{N}])|""" +
+        """にして|に変え|オンに|オフに|を消して|켜 ?줘|꺼 ?줘|줄여 ?줘|높여 ?줘|맞춰 ?줘|설정해"""
 )
 
 private val locationQuestion = Regex(
@@ -80,17 +93,19 @@ internal fun ParsedRequest.canShare(withLabels: Boolean): Boolean {
     }
     // Only quotes recognized in the original goal delimit literal data.
     val instruction = if (withLabels) normalizedGoal(controlLiteral.replace(text, " ")) else normalized
-    if (instruction.none(Char::isLetter) || mixedWord.containsMatchIn(instruction) ||
-        chineseStop.containsMatchIn(instruction) ||
-        veto.containsMatchIn(instruction) || externalAction.containsMatchIn(instruction)) return false
+    if (instruction.none(Char::isLetter) || mixedWord.containsMatchIn(instruction)) return false
+    // A complete destination command can contain a preposition like Portuguese “no”.
     if (command is Command.Launch) return command.destination is Destination
+    if (chineseStop.containsMatchIn(instruction) || veto.containsMatchIn(instruction) ||
+        externalAction.containsMatchIn(instruction)) return false
     if (command is Command.Timer || command == Command.FollowUp || isMapRequest(text) || isAppRequest(text)) return false
     val local = controlSteps(text)
     if (local?.any { it is WaitFor || it is ReadRow || it is Search || it is ScrollUntil } == true) return false
     if (local != null) return withLabels
     // In “Role para baixo”, para is a preposition.
     if (containsTranslatedStop(instruction) || translatedVeto.containsMatchIn(instruction) ||
-        reported.containsMatchIn(instruction) || deviceChange.containsMatchIn(instruction)) return false
+        reported.containsMatchIn(instruction) || unresolved.containsMatchIn(instruction) ||
+        deviceChange.containsMatchIn(instruction)) return false
     if (suggestCommand { false } != null) return true
     if (command != null) return withLabels && command is Command.Guide
 

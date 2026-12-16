@@ -83,14 +83,16 @@ class PlannerPreflightTest {
     }
 
     @Test fun rejectTranslatedReportsWithdrawalsAndDeviceChangesBeforeSharingAnything() {
-        val source = requireNotNull(javaClass.getResourceAsStream("/planner-languages.tsv"))
-        val failures = source.bufferedReader().useLines { rows ->
-            rows.drop(1).mapNotNull { row ->
-                val (id, _, expected, goal) = row.split('\t')
-                val allowed = expected != "-"
-                if (validPlannerInput(goal, emptyList()) != allowed ||
-                    validPlannerInput(goal, labels) != allowed) id else null
-            }.toList()
+        val failures = listOf("languages", "followup").flatMap { split ->
+            val source = requireNotNull(javaClass.getResourceAsStream("/planner-$split.tsv"))
+            source.bufferedReader().useLines { rows ->
+                rows.drop(1).mapNotNull { row ->
+                    val (id, _, expected, goal) = row.split('\t')
+                    val allowed = expected != "-"
+                    if (validPlannerInput(goal, emptyList()) != allowed ||
+                        validPlannerInput(goal, labels) != allowed) "$split/$id" else null
+                }.toList()
+            }
         }
         assertTrue(failures.toString(), failures.isEmpty())
         for (goal in listOf(
