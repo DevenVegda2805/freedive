@@ -16,3 +16,4 @@ local.properties
 *.litertlm
 __pycache__/
 /AGENT_HANDOFF.md
+*.hprof
