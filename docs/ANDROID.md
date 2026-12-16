@@ -124,7 +124,7 @@ Choose **Browse commands** to search in either language. A result fills in an ed
 
 Search for one place at a time. For example, `在地图上搜索北京颐和园东门` keeps the full landmark name. `在地图上搜索颐和园还有雍和宫` and `Search maps for Tide Park as well as Reef Park` ask you to choose one. Enter timer requests separately. Matching uses a small set of language rules, so an unfamiliar name may need a street address instead. Check the complete query before sharing it with a map app.
 
-Try **Tide then open camera** in **Find a place** or **0** in **Timer**. The error appears under the field. Edit it to clear the message, then tap **Preview** or **Cancel**.
+Try **Tide then open camera** in **Find a place** or **0** in **Timer**. The error appears under the field. Edit it to clear the message, then tap **Preview** or **Cancel**. With a timer running, open the keyboard at large text sizes. **Stop** should remain visible below the form. Scroll the form to read a longer message.
 
 In the Timer dialog, enter a whole number and choose a unit. Pasting `1.5`, `-5` or `1:30` leaves the text visible for correction. For a minute and a half, enter `90` and choose **Seconds**.
 

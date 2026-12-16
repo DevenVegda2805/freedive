@@ -84,9 +84,23 @@ internal class CommandDialogs(
                 if (current === dialog && dialog.isShowing && hasTimer()) stopTimer()
             }
         }
-        dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        dialog.window?.apply {
+            addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            // Keep the button row above the keyboard in floating dialogs.
+            @Suppress("DEPRECATION")
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
         dialog.setOnDismissListener { if (current === dialog) current = null }
         dialog.show()
+        // Older Android dialogs reserve only one row even when buttons stack.
+        val actions = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.parent as? View
+        val pane = actions?.parent as? ScrollView
+        if (actions != null && pane != null) {
+            actions.addOnLayoutChangeListener { bar, _, _, _, _, _, _, _, _ ->
+                val height = bar.height + pane.paddingTop + pane.paddingBottom
+                if (pane.minimumHeight != height) pane.minimumHeight = height
+            }
+        }
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(Color.rgb(255, 178, 179))
         dialog.window?.apply {
             val width = minOf(540, activity.resources.configuration.screenWidthDp - 32)
@@ -122,11 +136,12 @@ internal class CommandDialogs(
         val content = column()
         val query = field(R.string.catalog_hint, R.id.catalog_query)
         content.addView(query)
-        content.addView(TextView(activity).apply {
+        val results = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        val help = TextView(activity).apply {
             setText(R.string.catalog_help)
             setPadding(0, dp(4), 0, dp(10))
-        })
-        val results = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        }
+        results.addView(help)
         val list = ScrollView(activity).apply { addView(results) }
         content.addView(list, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1f))
         val empty = TextView(activity).apply {
@@ -191,6 +206,7 @@ internal class CommandDialogs(
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) {
                 val key = s.toString().trim()
+                help.visibility = if (key.isEmpty()) View.VISIBLE else View.GONE
                 var any = false
                 for ((row, names) in rows) {
                     val match = names.contains(key, ignoreCase = true)

@@ -55,9 +55,11 @@ internal fun appPicker(
     val empty = note(R.string.app_empty).apply {
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
+    val help = note(R.string.app_help)
     val list = ListView(activity).apply {
         isSaveEnabled = false
-        addHeaderView(note(R.string.app_help), null, false)
+        // ListView measures its header even when the header itself is gone.
+        addHeaderView(FrameLayout(activity).apply { addView(help) }, null, false)
         emptyView = empty
     }
     val content = LinearLayout(activity).apply {
@@ -122,6 +124,7 @@ internal fun appPicker(
         override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
         override fun afterTextChanged(s: Editable?) {
             val key = s.toString().trim()
+            help.visibility = if (key.isEmpty()) View.VISIBLE else View.GONE
             matches = all.filter { it.label.contains(key, true) || it.packageName.contains(key, true) }
             rows.notifyDataSetChanged()
             list.setSelection(0)
