@@ -70,8 +70,8 @@ Use [the evaluator](MODELS.md) for Kotlin and custom predictors. See [MiniLM and
 
 ## Contribute a result
 
-1. [Open an issue](../CONTRIBUTING.md) with the intended benefit, data flow, refusal behavior and model license. Use only synthetic requests.
+1. [Open an issue](../.github/CONTRIBUTING.md) with the intended benefit, data flow, refusal behavior and model license. Use only synthetic requests.
 2. Run the [development split](../src/test/resources/suggestions-dev.tsv) first. Freeze the prompt, thresholds, generator settings and seed before using held-out data. Do not change the frozen cases to improve a score.
 3. Include the exact command, Git revision, artifact and tokenizer revisions, hashes, runtime, hardware, power and thermal conditions, cache policy, warm-ups and number of measured passes. Share only aggregate reports. Omit private hosts, credentials and raw replies.
 4. Report each language separately. Keep failures, timeouts, misses and false proposals visible. Separate physical devices, emulators and hosts. Label missing measurements explicitly.
-5. Apply the [evaluation criteria](../RESEARCH.md#evaluation-protocol). A candidate must improve coverage, preserve exact commands and make zero false proposals on the refusal suite before app integration is considered. Passing a finite test suite never grants permission to act.
+5. Apply the [evaluation criteria](../docs/RESEARCH.md#evaluation-protocol). A candidate must improve coverage, preserve exact commands and make zero false proposals on the refusal suite before app integration is considered. Passing a finite test suite never grants permission to act.
