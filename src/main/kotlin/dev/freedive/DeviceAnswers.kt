@@ -11,8 +11,12 @@ import android.os.Build
 import android.os.Environment
 import android.os.StatFs
 import android.os.SystemClock
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.format.DateFormat
 import android.text.format.Formatter
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -22,8 +26,16 @@ import java.util.Locale
 
 internal enum class DeviceQuestion { BATTERY, CHARGING, STORAGE, UPTIME, ANDROID, TIME, DATE }
 
+internal fun mathAnswer(text: String): String? = convertUnits(text) ?: calculate(text)
+
 internal fun offlineAnswer(context: Context, text: String): String? =
-    convertUnits(text) ?: calculate(text) ?: deviceAnswer(context, text)
+    mathAnswer(text) ?: deviceAnswer(context, text)
+
+internal fun answerText(answer: String, color: Int) = SpannableString(answer).apply {
+    val end = answer.substringBefore('\n').length
+    setSpan(ForegroundColorSpan(color), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    if (end <= 32) setSpan(RelativeSizeSpan(1.25f), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+}
 
 private val repeatedSpaces = Regex(" +")
 

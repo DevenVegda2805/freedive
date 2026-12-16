@@ -71,11 +71,14 @@ open class MainActivity : Activity() {
                 override fun afterTextChanged(s: Editable?) {
                     if (filling) return
                     voice.cancel()
-                    session.edit()
+                    // Live results use only text. Device questions still wait for Preview.
+                    val answer = if (s != null && s.length in 3..120 && !s.hasAmbiguousFormatting())
+                        mathAnswer(s.toString()) else null
+                    if (answer == null) session.edit() else session.cancel()
                     clearPendingControls(keepHintDeadline = session.hasPendingWork)
                     ready(false)
                     clearDetail()
-                    status.setText(R.string.preview_first)
+                    if (answer == null) status.setText(R.string.preview_first) else showAnswer(answer)
                 }
             })
             speak?.setOnClickListener { listen() }
@@ -306,7 +309,7 @@ open class MainActivity : Activity() {
                 if (parsed == null) {
                     if (isMapRequest(command)) return clearPreview(R.string.place_error)
                     val answer = offlineAnswer(this, command)
-                    if (answer != null) return home.status.setText(answer)
+                    if (answer != null) return home.showAnswer(answer)
                     val suggested = suggestCommand(command)
                     if (suggested != null) return showSuggestion(suggested)
                 }

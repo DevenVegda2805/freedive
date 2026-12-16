@@ -7,11 +7,7 @@ import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
-import android.text.SpannableString
-import android.text.Spanned
 import android.text.TextUtils
-import android.text.style.ForegroundColorSpan
-import android.text.style.RelativeSizeSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -207,11 +203,7 @@ internal class GuidePanel(private val context: Context) {
 
     fun showAnswer(answer: String) {
         position(Gravity.BOTTOM)
-        status.text = SpannableString(answer).apply {
-            val end = answer.substringBefore('\n').length
-            setSpan(ForegroundColorSpan(mint), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            if (end <= 32) setSpan(RelativeSizeSpan(1.25f), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
+        status.text = answerText(answer, mint)
     }
 
     fun clearHighlight() {

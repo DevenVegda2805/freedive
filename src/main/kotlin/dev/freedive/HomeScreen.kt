@@ -31,6 +31,8 @@ internal class HomeScreen(
     private val config = context.resources.configuration
     private val wide = config.screenWidthDp >= 720
     private val compact = wide || config.screenHeightDp < 870
+    private val columnWidth = if (wide) (config.screenWidthDp - 68) / 2 else config.screenWidthDp - 40
+    private val stackControls = minOf(500, columnWidth) < 220 * config.fontScale
     private val ink = context.getColor(R.color.ocean)
     private val panel = Color.rgb(20, 47, 60)
     private val mint = Color.rgb(119, 235, 208)
@@ -81,13 +83,26 @@ internal class HomeScreen(
         addView(view, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(gap) })
     }
 
-    private fun LinearLayout.row(gap: Int) = LinearLayout(context).also {
+    private fun tool(title: Int, icon: Int, viewId: Int) = button(title).apply {
+        id = viewId
+        if (config.screenHeightDp >= 640 && config.fontScale <= 1.2f) {
+            setCompoundDrawablesRelativeWithIntrinsicBounds(0, icon, 0, 0)
+            compoundDrawablePadding = dp(5)
+        }
+    }
+
+    private fun LinearLayout.row(gap: Int, stacked: Boolean = stackControls) = LinearLayout(context).also {
+        if (stacked) it.orientation = LinearLayout.VERTICAL
         it.isBaselineAligned = false
         it.gravity = Gravity.CENTER_VERTICAL
         line(it, gap)
     }
 
     private fun LinearLayout.cell(view: View, weight: Float = 1f) {
+        if (orientation == LinearLayout.VERTICAL) {
+            line(view, if (childCount > 0) 8 else 0)
+            return
+        }
         val height = if (view is Button && weight > 0f) MATCH_PARENT else WRAP_CONTENT
         addView(view, LinearLayout.LayoutParams(if (weight == 0f) WRAP_CONTENT else 0, height, weight).apply {
             if (childCount > 0) marginStart = dp(8)
@@ -118,7 +133,8 @@ internal class HomeScreen(
     val surface = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         isFocusableInTouchMode = true
-        setBackgroundColor(ink)
+        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.rgb(12, 38, 59), ink, ink))
     }
     val root = ScrollView(context)
     val input = EditText(context).apply {
@@ -159,14 +175,21 @@ internal class HomeScreen(
         setOnClickListener { stop.performClick() }
     }
     val change = button(R.string.change_list, ink, mint)
-    val speak = if (assistant) button(R.string.speak, panel, mint).apply { id = R.id.speak } else null
+    val speak = if (assistant) button(R.string.speak, panel, mint).apply {
+        id = R.id.speak
+        if (config.screenWidthDp >= 360 && config.fontScale <= 1.2f) {
+            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.tool_mic, 0, 0, 0)
+            compoundDrawablePadding = dp(5)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+    } else null
     val language = if (assistant) button(R.string.voice_language, panel, mint).apply { id = R.id.language } else null
     val choose = if (assistant) button(R.string.choose_assistant, panel, mint) else null
     val catalog = button(R.string.catalog, panel, mint).apply { id = R.id.catalog }
     val apps = button(R.string.apps, panel, mint).apply { id = R.id.apps }
-    val timer = button(R.string.timer).apply { id = R.id.timer }
-    val map = button(R.string.map).apply { id = R.id.map }
-    val day = button(R.string.day).apply { id = R.id.day }
+    val timer = tool(R.string.timer, R.drawable.tool_countdown, R.id.timer)
+    val map = tool(R.string.map, R.drawable.tool_location, R.id.map)
+    val day = tool(R.string.day, R.drawable.tool_calendar, R.id.day)
     val suggestion = button(R.string.suggestion_help, panel, mint).apply {
         id = R.id.suggestion
         visibility = View.GONE
@@ -177,6 +200,7 @@ internal class HomeScreen(
     }
     val timerControl = button(R.string.pause).apply { id = R.id.timer_control }
     val timerRow = LinearLayout(context).apply {
+        if (stackControls) orientation = LinearLayout.VERTICAL
         isBaselineAligned = false
         gravity = Gravity.CENTER_VERTICAL
         cell(timerStatus)
@@ -218,11 +242,18 @@ internal class HomeScreen(
         val commands = column()
         val demo = column()
         with(commands) {
-            with(row(0)) {
-                addView(ImageView(context).apply { setImageResource(R.drawable.dive) }, dp(48), dp(48))
-                cell(heading(R.string.title, if (config.fontScale > 1.3f) 26 else 33))
-                if (config.fontScale <= 1.3f && config.screenWidthDp >= 360) {
-                    cell(label(R.string.on_device, 12, mint).apply { letterSpacing = 0.10f }, 0f)
+            with(row(0, stacked = false)) {
+                addView(ImageView(context).apply {
+                    setImageResource(R.drawable.manta)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, dp(if (compact) 60 else 72), dp(48))
+                cell(heading(R.string.title, if (config.fontScale > 1.3f) 25 else 30))
+                if (columnWidth >= 340 * config.fontScale) {
+                    cell(label(R.string.on_device, 11, mint).apply {
+                        letterSpacing = 0.08f
+                        background = tile(Color.rgb(16, 60, 66))
+                        setPadding(dp(11), dp(6), dp(11), dp(6))
+                    }, 0f)
                 }
             }
             with(row(if (compact) 10 else 16)) {
@@ -289,6 +320,10 @@ internal class HomeScreen(
             stop.visibility = if (pinned) View.INVISIBLE else View.VISIBLE
             false
         }
+    }
+
+    fun showAnswer(answer: String) {
+        status.text = answerText(answer, mint)
     }
 
     fun ready(value: Boolean) {
