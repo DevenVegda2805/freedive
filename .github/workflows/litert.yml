@@ -10,6 +10,7 @@ on:
       - 'src/main/kotlin/dev/freedive/ChineseRequests.kt'
       - 'src/main/kotlin/dev/freedive/Commands.kt'
       - 'src/main/kotlin/dev/freedive/EnglishRequests.kt'
+      - 'src/main/kotlin/dev/freedive/MultilingualRequests.kt'
       - 'src/main/kotlin/dev/freedive/Suggestions.kt'
       - 'src/planner/**'
       - 'src/test/resources/suggestions-*.tsv'
