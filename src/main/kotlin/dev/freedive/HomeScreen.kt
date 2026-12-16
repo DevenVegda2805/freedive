@@ -117,6 +117,7 @@ internal class HomeScreen(
 
     val surface = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
+        isFocusableInTouchMode = true
         setBackgroundColor(ink)
     }
     val root = ScrollView(context)
