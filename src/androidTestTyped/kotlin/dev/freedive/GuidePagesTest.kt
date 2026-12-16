@@ -61,6 +61,24 @@ class GuidePagesTest {
         if (device.hasObject(By.pkg(fixture))) device.pressBack()
     }
 
+    @Test fun aPartiallyClippedLabelCannotBeHighlightedOrMarked() {
+        browse()
+        visible(field).text = "Tile 14"
+        visible(control("Tile 14").clazz("android.widget.Button")).click()
+        val clipped = control("Scroll to show the full label, then ask again.")
+        visible(clipped)
+        assertFalse(device.hasObject(highlight))
+        for (query in listOf("Where is Tile 14?", "Circle Tile 14")) {
+            visible(field).text = query
+            visible(control("Find")).click()
+            visible(clipped)
+            assertFalse(device.hasObject(highlight))
+            assertFalse(device.hasObject(By.pkg(assistant).desc("Screen annotation")))
+            assertFalse(device.hasObject(control("Confirm")))
+        }
+        stop()
+    }
+
     @Test fun pagesReachLastLabelButCanOnlyPointToIt() {
         val camera = visible(By.pkg(fixture).text("Camera")).visibleCenter
         browse()

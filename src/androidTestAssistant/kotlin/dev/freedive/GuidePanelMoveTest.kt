@@ -53,6 +53,20 @@ class GuidePanelMoveTest {
         layer.layout(0, 0, dp(320), dp(600))
     }
 
+    @Test fun partialTargetsCannotGetAnOutlineOrAnInvisibleDraftMatch() {
+        instrumentation.runOnMainSync {
+            with(panel(Locale.US)) {
+                layout()
+                assertFalse(highlight(Rect(dp(4), dp(560), dp(116), dp(586))))
+                assertFalse(highlight(Rect(dp(4), dp(12), dp(116), dp(34))))
+                assertFalse(highlight(Rect(-1, dp(50), dp(116), dp(76))))
+                assertFalse(highlight(Rect(dp(4), dp(332), dp(116), dp(368)), draft = true))
+                assertFalse(highlight(Rect(dp(4), dp(462), dp(116), dp(488)), draft = true))
+                assertTrue(highlight(Rect(dp(4), dp(462), dp(116), dp(488))))
+            }
+        }
+    }
+
     @Test fun accessibleGripPreservesInputAboveKeyboardInBothLanguages() {
         instrumentation.runOnMainSync {
             for (locale in listOf(Locale.US, Locale.SIMPLIFIED_CHINESE)) with(panel(locale)) {
