@@ -11,11 +11,40 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.TextView
 
 // The test APK runs this screen without the target app's Kotlin runtime.
 class GuideLabelsActivity : Activity(), View.OnClickListener {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        if (intent.getBooleanExtra("privateEditor", false)) {
+            setContentView(EditText(this).apply {
+                hint = "Senha"
+                fitsSystemWindows = true
+                showSoftInputOnFocus = false
+            })
+            return
+        }
+        if (intent.getBooleanExtra("unrelatedChange", false)) {
+            val group = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                fitsSystemWindows = true
+            }
+            val counter = TextView(this).apply { text = "One" }
+            group.addView(Button(this).apply {
+                text = "Search"
+                isAllCaps = false
+                setOnClickListener { counter.text = "Two" }
+            })
+            group.addView(Button(this).apply {
+                text = "Find"
+                isAllCaps = false
+                setOnClickListener(this@GuideLabelsActivity)
+            })
+            group.addView(counter)
+            setContentView(group)
+            return
+        }
         if (intent.getBooleanExtra("searchEditors", false)) {
             val fields = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -29,6 +58,13 @@ class GuideLabelsActivity : Activity(), View.OnClickListener {
                 hint = "Search"
                 setText("Golden Hour")
                 contentDescription = "Golden Hour"
+            })
+            fields.addView(EditText(this).apply { hint = "Buscar" })
+            fields.addView(EditText(this).apply { hint = "Expand" })
+            fields.addView(Button(this).apply {
+                text = "Elimina"
+                isAllCaps = false
+                setOnClickListener(this@GuideLabelsActivity)
             })
             setContentView(fields)
             return

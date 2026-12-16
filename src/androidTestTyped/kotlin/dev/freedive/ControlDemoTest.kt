@@ -74,14 +74,14 @@ class ControlDemoTest {
         tap("screen_submit")
     }
 
-    private fun openFields() {
+    private fun openFields(extra: String = "searchEditors", marker: String = "Golden Hour") {
         tap("screen_cancel")
         visible(view("control_handle"))
         device.executeShellCommand("am start -S -W -n dev.freedive.test/dev.freedive.GuideLabelsActivity " +
-            "--ez searchEditors true")
-        visible(By.pkg("dev.freedive.test").text("Golden Hour"))
+            "--ez $extra true")
+        visible(By.pkg("dev.freedive.test").text(marker))
         tap("control_handle")
-        visible(view("screen_text"))
+        if (extra != "privateEditor") visible(view("screen_text"))
     }
 
     @Test fun aChineseWithdrawalCancelsBeforeTyping() {
@@ -94,6 +94,46 @@ class ControlDemoTest {
         visible(view("screen_progress").textStartsWith("1 of 1"))
     }
 
+    @Test fun aTranslatedStopIsOnlyTypedWhenQuoted() {
+        openFields()
+        enter("Escribe hola cancelar en Buscar")
+        visible(view("screen_progress").textStartsWith("No exact command"))
+        assertFalse(device.hasObject(By.pkg("dev.freedive.test").textContains("hola")))
+        enter("Escribe “hola cancelar” en Buscar")
+        visible(By.pkg("dev.freedive.test").text("hola cancelar"))
+        visible(view("screen_progress").textStartsWith("1 of 1"))
+    }
+
+    @Test fun aNavigationButtonNameCannotAuthorizeEntry() {
+        openFields()
+        enter("Type Sunset into Expand")
+        visible(view("screen_approve"))
+        assertFalse(device.hasObject(By.pkg("dev.freedive.test").text("Sunset")))
+    }
+
+    @Test fun translatedConsequentialActionsStayManual() {
+        openFields()
+        enter("Tocca “Elimina”")
+        visible(view("screen_progress").textStartsWith("Complete this sensitive step"))
+        assertFalse(device.hasObject(view("screen_approve")))
+        visible(By.pkg("dev.freedive.test").text("Elimina"))
+    }
+
+    @Test fun aTranslatedPasswordLabelStopsInspection() {
+        openFields("privateEditor", "Senha")
+        visible(view("screen_progress").textStartsWith("No readable app"))
+        assertFalse(device.hasObject(view("screen_approve")))
+    }
+
+    @Test fun anUnrelatedCounterCannotAdvanceAPlan() {
+        openFields("unrelatedChange", "One")
+        enter("Tap Search then tap Find")
+        visible(By.pkg("dev.freedive.test").text("Two"))
+        visible(view("screen_progress").textStartsWith("Android accepted"))
+        visible(By.pkg("dev.freedive.test").text("Find"))
+        assertFalse(device.hasObject(By.pkg("dev.freedive.test").text("Activated")))
+    }
+
     @Test fun aFilledEditorWithTheSameHintStillMakesTheNameAmbiguous() {
         openFields()
         tap("screen_inspect")
@@ -102,6 +142,32 @@ class ControlDemoTest {
         visible(view("screen_progress").textStartsWith("No unique"))
         assertFalse(device.hasObject(By.pkg("dev.freedive.test").text("Sea Glass")))
         visible(By.pkg("dev.freedive.test").text("Golden Hour"))
+    }
+
+    @Test fun aSingleSearchRequestFindsAndReadsOneRowLocally() {
+        enter("Search this app for “Sea Glass”")
+        visible(view("screen_approve"))
+        assertTrue(status().orEmpty().contains("Sea Glass"))
+        assertFalse(visible(song()).text == "Sea Glass")
+        tap("screen_approve")
+        visible(By.pkg(playlist).text("4:08"))
+        visible(view("screen_progress").textStartsWith("3 of 3"))
+        enter("Read the row for “Sea Glass”")
+        visible(view("screen_progress").text("02 · Sea Glass · 4:08"))
+        assertFalse(device.hasObject(view("screen_approve")))
+        enter("Search this app for “Golden Hour”")
+        visible(view("screen_progress").textStartsWith("I need a Search button"))
+        assertEquals("Sea Glass", visible(song()).text)
+        assertFalse(device.hasObject(By.pkg(playlist).text("3:42")))
+    }
+
+    @Test fun aSingleSearchRequestStopsBeforeAnUnfamiliarField() {
+        enter("在此应用搜索“Sea Glass”")
+        visible(view("screen_approve"))
+        assertTrue(status().orEmpty().contains("Song"))
+        tap("screen_cancel")
+        assertFalse(visible(song()).text == "Sea Glass")
+        assertFalse(device.hasObject(By.pkg(playlist).text("4:08")))
     }
 
     @Test fun planSearchesAndVerifiesVisibleResults() {
