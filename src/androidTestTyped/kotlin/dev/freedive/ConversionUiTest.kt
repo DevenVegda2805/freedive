@@ -52,6 +52,9 @@ class ConversionUiTest {
                 checkAnswer("1 + 1 then open camera", activity.getString(R.string.no_match))
                 checkAnswer("5 miles to widgets", activity.getString(R.string.no_match))
                 checkAnswer("5公斤转公里", activity.getString(R.string.no_match))
+                checkAnswer("2026 / 12 / 16", activity.getString(R.string.no_match))
+                checkAnswer("2026/12/16 / 2", activity.getString(R.string.no_match))
+                checkAnswer("What is 1000 / 50 / 2?", "1000 ÷ 50 ÷ 2 = 10")
             }
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
