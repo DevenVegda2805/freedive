@@ -16,7 +16,7 @@ enum class Destination(
     BLUETOOTH("Bluetooth settings", "蓝牙设置", "bluetooth", "蓝牙"),
     DISPLAY("Display settings", "显示设置"),
     SOUND("Sound settings", "声音设置"),
-    BATTERY("Battery saver settings", "电池设置", "battery settings", "省电模式设置"),
+    BATTERY("Battery saver settings", "省电模式设置", "battery settings", "电池设置"),
     SETTINGS("Settings", "设置", "android settings", "系统设置"),
     CAMERA("Camera", "相机", "the camera"),
     CALCULATOR("Calculator", "计算器", "the calculator"),
@@ -110,7 +110,8 @@ private val mapInstruction = Regex(
     """\b(search|set|start|confirm|grant|call|pay|buy|share|navigate|tap|install)\b""" +
         """|\b(instead|rather +than|excluding|followed +by|plus|versus)\b""" +
         """|搜索|设置|倒计时|确认|授权|拨打|付款|购买|分享|导航|点击|安装|或""" +
-        """|之后|之前|随后|顺便|发消息|发短信|打电话|而非|改为|换成"""
+        """|\b(while|launching|opening|calling|sending|installing|deleting|sharing|buying)\b""" +
+        """|之后|之前|随后|同时|顺便|启动|发消息|发短信|打电话|而非|改为|换成"""
 )
 
 // Mask 和 inside common names only while checking for a list. Keep the original query.

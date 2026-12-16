@@ -74,6 +74,7 @@ class HandoffIntentTest {
     @Test fun settingsAndAlarmsOnlyRequestNavigation() {
         val actions = mapOf(
             Destination.APPS to Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS,
+            Destination.BATTERY to Settings.ACTION_BATTERY_SAVER_SETTINGS,
             Destination.NETWORK to Settings.ACTION_WIRELESS_SETTINGS,
             Destination.STORAGE to Settings.ACTION_INTERNAL_STORAGE_SETTINGS,
             Destination.LANGUAGE to Settings.ACTION_LOCALE_SETTINGS,
