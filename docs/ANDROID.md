@@ -120,6 +120,8 @@ Search for one place at a time. For example, `在地图上搜索北京颐和园�
 
 Try **Tide then open camera** in **Find a place** or **0** in **Timer**. The error appears under the field. Edit it to clear the message, then tap **Preview** or **Cancel**.
 
+In the Timer dialog, enter a whole number and choose a unit. Pasting `1.5`, `-5` or `1:30` leaves the text visible for correction. For a minute and a half, enter `90` and choose **Seconds**.
+
 Timers accept a positive whole number of seconds, minutes or hours, up to 24 hours. You can spell out one through one hundred or ask for half an hour. Try **Start a twenty-five minute timer**, **设一个两分钟的计时器** or **倒计时半小时**. If an active timer ends or is paused while replacing it, preview again.
 
 Calendar dates must exist. Map searches accept one plain place name. To test refusal, try `Search maps for Tide then open camera`.
