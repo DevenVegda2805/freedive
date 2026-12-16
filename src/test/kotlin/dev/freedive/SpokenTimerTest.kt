@@ -19,6 +19,7 @@ class SpokenTimerTest {
         timer(1_500, "Start a twenty-five minute timer", "Set a timer for twenty five minutes",
             "请设一个二十五分钟的计时器。")
         timer(99, "TIMER NINETY-NINE SECONDS!", "倒计时九十九秒")
+        timer(100, "Timer one hundred seconds", "倒计时一百秒")
         timer(86_400, "Start a twenty-four-hour timer", "倒计时二十四小时")
     }
 
@@ -34,6 +35,7 @@ class SpokenTimerTest {
     @Test fun rejectsInvalidQuantitiesMixedUnitsAndExtraInstructions() {
         for (request in listOf(
             "five minutes", "两分钟", "timer zero seconds", "timer -five seconds", "timer twenty-five hours",
+            "timer one hundred hours", "倒计时一百小时", "倒计时百秒", "倒计时五百秒",
             "timer one two minutes", "timer twenty-ten minutes", "timer twenty--five minutes",
             "timer fiveminutes", "timer twenty 5 minutes", "timer 五 minutes", "timer five 秒",
             "timer five minutes ten seconds", "timer five or six minutes", "timer five\tminutes",

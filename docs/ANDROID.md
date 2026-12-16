@@ -74,7 +74,7 @@ Choose **Browse commands** to search in either language. A result fills in an ed
 
 Search for one place at a time. Omit alternative places, exclusions and follow-up instructions. Check the complete query before sharing it with a map app.
 
-Timers accept a positive whole number of seconds, minutes or hours, up to 24 hours. You can spell out one through ninety-nine or ask for half an hour. Try **Start a twenty-five minute timer**, **设一个两分钟的计时器** or **倒计时半小时**. If an active timer ends or is paused while replacing it, preview again.
+Timers accept a positive whole number of seconds, minutes or hours, up to 24 hours. You can spell out one through one hundred or ask for half an hour. Try **Start a twenty-five minute timer**, **设一个两分钟的计时器** or **倒计时半小时**. If an active timer ends or is paused while replacing it, preview again.
 
 Calendar dates must exist. Map searches accept one plain place name. To test refusal, try `Search maps for Tide then open camera`.
 
