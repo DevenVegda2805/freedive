@@ -1,9 +1,9 @@
 <h1 align="center"><img src="docs/media/manta.gif" width="82" align="middle" alt=""> Freedive</h1>
 
-<p align="center">开源 Android 助手，支持离线语音和文字指令。</p>
+<p align="center">用语音或文字控制 Android。</p>
 
 <p align="center">
-  <a href="#快速上手"><strong>下载安装</strong></a> ·
+  <a href="#快速上手"><strong>安装</strong></a> ·
   <a href="#android-演示">演示</a> ·
   <a href="docs/ANDROID.md">文档</a> ·
   <a href="README.md">English</a>
@@ -16,8 +16,8 @@
 </p>
 
 <p align="center">
-  <a href="docs/media/manta-voice.gif"><strong>打字或说话</strong></a> ·
-  <a href="docs/media/manta-scroll.gif"><strong>滚动和点按</strong></a> ·
+  <a href="docs/media/manta-voice.gif"><strong>语音或文字</strong></a> ·
+  <a href="docs/media/manta-scroll.gif"><strong>滚动</strong></a> ·
   <a href="docs/media/manta-plan.gif"><strong>搜索歌曲</strong></a>
 </p>
 
@@ -32,7 +32,7 @@
   <a href="LICENSE"><img height="18" src="https://img.shields.io/badge/MIT-1972b3" alt="MIT 许可证"></a>
 </p>
 
-Freedive 在手机上处理中文和英文指令，无需注册账号或下载模型。你可以问某个设置在哪里，也可以输入 `倒计时 5 分钟`，预览并确认后开始计时。离开应用时，倒计时会停止。
+Freedive 是一款开源助手，在手机上离线处理中文和英文指令，无需注册账号或下载模型。你可以问某个设置在哪里，也可以输入 `倒计时 5 分钟`，预览并确认后开始计时。离开应用时，倒计时会停止。
 
 在手机上选择一个 v0.1.0 签名版 APK 下载。
 
@@ -56,6 +56,19 @@ Freedive 在手机上处理中文和英文指令，无需注册账号或下载�
 设置好默认数字助理后，打开 Android 设置。看到“显示”时，唤起助理，输入 `显示在哪里？`，点按 **查找**。提问时请使用屏幕上的原文。如果屏幕上写的是 Display，就问 `Where is Display?`。
 
 要验证跨应用操作，请另外安装[歌单应用 Playlists](https://github.com/LarryWg/freedive/releases/latest/download/Playlists.apk)。打开 **歌单**，点按 **唤起助理**，输入 `Weekend 在哪里？`，点按 **查找**。找到 Weekend 后，依次点按 **打开它** 和 **确认**。Freedive 会核对打开的歌单是否为 Weekend。
+
+<details>
+<summary>查看签名版助手在歌单中的操作 · v0.1.0</summary>
+
+<p align="center">
+  <a href="docs/media/v0.1.0/ask.png"><img src="docs/media/v0.1.0/ask.png" width="32%" alt="在歌单中询问 Weekend 在哪里"></a>
+  <a href="docs/media/v0.1.0/find.png"><img src="docs/media/v0.1.0/find.png" width="32%" alt="助手标出 Weekend，并显示打开它按钮"></a>
+  <a href="docs/media/v0.1.0/confirm.png"><img src="docs/media/v0.1.0/confirm.png" width="32%" alt="核对歌单名称，选择确认、编辑或停止"></a>
+</p>
+
+<p align="center"><strong>提问 · 查找 · 确认</strong></p>
+
+</details>
 
 ## Android 演示
 
@@ -95,13 +108,19 @@ Freedive 在手机上处理中文和英文指令，无需注册账号或下载�
 
 - 在练习列表点按 **圈出 Tide**，跟着按钮依次体验[六种标注](docs/media/practice.mp4?raw=true)，点按**停止**即可清除。无需更换默认助理。
 - 在[主界面](docs/media/home-live.png)输入 `18 × 4` 或 `5英里转公里`，结果会随输入更新。
+- 唤起助手，问 `东京现在几点？` 或 `十八乘以四`，答案会出现在当前应用上方。在设置中试试[圈出应用、指向电池或画一道波浪](docs/ANDROID.md#mark-the-screen)。点按**停止**关闭助手。
+- 点按提示旁的箭头，或在箭头上向上或向下滑动，即可[移动引导面板](docs/media/guide-playlists.mp4?raw=true)。已输入的文字会保留。
+
+<details>
+<summary>更多指令与设置技巧</summary>
+
 - 输入 `北京时间 09:00 是温哥华几点？` 或 `2027-01-02 北京时间 09:00 是温哥华几点？`，点按**预览**，查看[两地日期和时间](docs/ANDROID.md#offline-answers)。
 - 在其他应用中选中 `３公里` 或 `北京时间 09:00 是温哥华几点？`，从文字菜单中选择 [Freedive 计算](docs/ANDROID.md#calculate-selected-text) 或 **Freedive 助手计算**，查看换算结果。原文会保持不变。
 - 添加[桌面小组件](docs/ANDROID.md#launch-shortcuts)，或通过[本机应用](docs/ANDROID.md#open-an-installed-app)查找已安装的应用。安装歌单应用后，打开 Android 设置，唤起助手。输入 `启动应用 歌单`，应用名以手机上的显示为准。点按**预览**，核对包名后再点按**确认**。
 - 在 Freedive 助手中向下滑到[助理设置](docs/ANDROID.md#optional-assistant)，查看手势唤起、本机语音识别引擎和麦克风权限的状态。无需设置语音即可输入指令。
-- 点按提示旁的箭头，或在箭头上向上或向下滑动，即可[移动引导面板](docs/media/guide-playlists.mp4?raw=true)。已输入的文字会保留。
 - 点按**屏幕文字**，浏览或筛选当前屏幕上的文字。用**查找**旁的左右箭头翻页，点按没有重名的条目即可标出位置。
-- 唤起助手，问 `东京现在几点？` 或 `十八乘以四`，答案会出现在当前应用上方。在设置中试试[圈出应用、指向电池或画一道波浪](docs/ANDROID.md#mark-the-screen)。点按**停止**关闭助手。
+
+</details>
 
 ## 你能控制什么
 

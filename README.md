@@ -1,9 +1,9 @@
 <h1 align="center"><img src="docs/media/manta.gif" width="82" align="middle" alt=""> Freedive</h1>
 
-<p align="center">Use voice or text to control Android offline.</p>
+<p align="center">Control Android by voice or text.</p>
 
 <p align="center">
-  <a href="#quick-start"><strong>Download</strong></a> ·
+  <a href="#quick-start"><strong>Install</strong></a> ·
   <a href="#android-demos">Demos</a> ·
   <a href="docs/ANDROID.md">Docs</a> ·
   <a href="README.zh-CN.md">简体中文</a>
@@ -17,11 +17,11 @@
 
 <p align="center">
   <a href="docs/media/manta-voice.gif"><strong>Talk or type</strong></a> ·
-  <a href="docs/media/manta-scroll.gif"><strong>Scroll and tap</strong></a> ·
-  <a href="docs/media/manta-plan.gif"><strong>Search</strong></a>
+  <a href="docs/media/manta-scroll.gif"><strong>Scroll</strong></a> ·
+  <a href="docs/media/manta-plan.gif"><strong>Find a song</strong></a>
 </p>
 
-**Development preview** · The floating manta isn’t in [v0.1.0](#quick-start) yet. We recorded these demos on Android 12 and 15 emulators and simulated speech recognition for the mic demos.
+**Development preview** · The floating manta isn’t in [v0.1.0](#quick-start) yet. We recorded the demos on Android 12 and 15 emulators with simulated speech recognition.
 
 ## Quick start
 
@@ -32,7 +32,7 @@
   <a href="LICENSE"><img height="18" src="https://img.shields.io/badge/MIT-1972b3" alt="MIT license"></a>
 </p>
 
-Freedive is an open-source assistant that runs on your phone without an account or a model download. Ask where to find a setting, preview an action or start a timer in English or Chinese.
+Freedive is an open-source assistant that works offline on your phone without an account or a model download. Ask where to find a setting, preview an action or start a timer in English or Chinese.
 
 Choose **one** signed v0.1.0 APK for your phone.
 
@@ -55,6 +55,19 @@ Voice input requires on-device recognition and a language pack. You can always t
 
 For a verified action across two apps, install the optional [Playlists demo](https://github.com/LarryWg/freedive/releases/latest/download/Playlists.apk). Tap **Ask assistant**, enter `Where is Weekend?` and tap **Find**. Choose **Open it** and **Confirm**. Freedive checks that the right playlist opened.
 
+<details>
+<summary>See the signed Assist release in Playlists · v0.1.0</summary>
+
+<p align="center">
+  <a href="docs/media/v0.1.0/ask.png"><img src="docs/media/v0.1.0/ask.png" width="32%" alt="Ask Assist where Weekend is in Playlists"></a>
+  <a href="docs/media/v0.1.0/find.png"><img src="docs/media/v0.1.0/find.png" width="32%" alt="Weekend is highlighted with an Open it button"></a>
+  <a href="docs/media/v0.1.0/confirm.png"><img src="docs/media/v0.1.0/confirm.png" width="32%" alt="Review the selected playlist and choose Confirm, Edit or Stop"></a>
+</p>
+
+<p align="center"><strong>Ask · Find · Confirm</strong></p>
+
+</details>
+
 ## Android demos
 
 ### Floating manta preview
@@ -73,7 +86,7 @@ In the Control preview, the manta can sit at the edge of Settings. In Playlists,
   <a href="docs/media/assist-answer.png"><img src="docs/media/assist-answer.png" width="32%" alt="Freedive Assist answers 18 times 4 with 72 over Playlists"></a>
 </p>
 
-<p align="center"><strong>Settings · Tap Search · Quick math</strong></p>
+<p align="center"><strong>Settings · Search · Quick math</strong></p>
 
 ### Try the development build
 
@@ -88,18 +101,24 @@ In the Control preview, the manta can sit at the edge of Settings. In Playlists,
 <p align="center">
   <a href="docs/media/practice.mp4?raw=true"><strong>Practice</strong></a> ·
   <a href="docs/media/screen-guide.mp4?raw=true"><strong>Draw</strong></a> ·
-  <a href="docs/media/guide-playlists.mp4?raw=true"><strong>Open a playlist</strong></a>
+  <a href="docs/media/guide-playlists.mp4?raw=true"><strong>Playlists</strong></a>
 </p>
 
 - Tap **Circle Tide** in the practice list. Follow the button through [all six marks](docs/media/practice.mp4?raw=true) and tap **Stop** to clear them. No assistant setup needed.
 - Type `18 × 4` or `5 miles to km` on the [home screen](docs/media/home-live.png). The answer appears as you type.
+- With Assist, ask `Time in Tokyo` or `What is 15% of 80?` above your current app. Try [Circle Apps, Point to Battery or Draw a wave](docs/ANDROID.md#mark-the-screen) in Settings. **Stop** closes the panel.
+- Tap or swipe the arrow beside the prompt to [move the guide](docs/media/guide-playlists.mp4?raw=true) without losing what you typed.
+
+<details>
+<summary>More commands and setup tips</summary>
+
 - Enter `9 am in Vancouver to Tokyo` or `2027-01-02 9 am in Vancouver to Tokyo` and tap **Preview** to see [both local dates and times](docs/ANDROID.md#offline-answers).
 - Select `5 miles` or `9 am in Vancouver to Tokyo` in another app and choose [Freedive Math](docs/ANDROID.md#calculate-selected-text) or **Freedive Assist Math**. The answer appears without changing the original text.
 - Add the [home screen widget](docs/ANDROID.md#launch-shortcuts) or look up installed apps in [My apps](docs/ANDROID.md#open-an-installed-app). With Playlists installed, open Android Settings and invoke Assist. Enter `Launch app Playlists` using the exact app name on your phone. Tap **Preview** and check the package before confirming.
 - Scroll to [Assistant setup](docs/ANDROID.md#optional-assistant) in Freedive Assist to check the gesture, offline speech engine and microphone permission. You can type without setting up voice.
-- Tap or swipe the arrow beside the prompt to [move the guide](docs/media/guide-playlists.mp4?raw=true) without losing what you typed.
 - Tap **Labels** to browse or filter text from the current screen. Use the arrows beside **Find** to see more matches. Tap a unique label to highlight it.
-- With Assist, ask `Time in Tokyo` or `What is 15% of 80?` above your current app. Try [Circle Apps, Point to Battery or Draw a wave](docs/ANDROID.md#mark-the-screen) in Settings. **Stop** closes the panel.
+
+</details>
 
 ## What stays in your control
 
