@@ -2,7 +2,7 @@
 
 Install **Control** and the optional **Playlists** demo from the [v0.2.0 GitHub prerelease](https://github.com/LarryWg/freedive/releases/tag/v0.2.0). These builds were tested only on emulators. Both need Android 12 or newer. For a debug build use `./gradlew assembleControlDebug :playlist:assembleDebug`.
 
-In the Control build, open **Screen controls and custom model** and review the Android Accessibility disclosure. If you enable Freedive Control, return and tap **Show the manta**. Drag the circle to any free spot on Home or over an app. Only the circle receives touches while idle.
+In the Control build, open **Screen controls and custom model** and review the Android Accessibility disclosure. If you enable Freedive Control, return and tap **Show the manta**. Drag the circle to any free spot on [Home](media/manta-home.png) or over an app. Only the circle receives touches while idle.
 
 Tap the manta to open [**Control phone**](media/manta-type.png). Tap the field to type, then use the arrow or the keyboard’s Go key to run the command. Tapping outside the prompt folds it away.
 
@@ -16,7 +16,7 @@ When a command runs, the prompt folds away. Tap the manta with the red stop badg
 
 Try `Point to Search` in Playlists. The pointer starts at the manta and travels from its last position on subsequent commands. A tap or scroll uses Android's accessibility action on the rechecked control. Moving the pointer alone cannot activate it. On protected screens such as [Android Settings](media/manta-settings.png), Control can answer local questions like `18 × 4` or `Battery level` without reading labels or operating the screen. The same applies if a launcher withholds screen content. Use [Assist](ANDROID.md#optional-assistant) for one-time guidance on readable Settings pages.
 
-In the [Android 12 typing demo](media/manta-scroll.mp4?raw=true), the user drags the manta and submits `Scroll down`, `Scroll up` and `Tap Search` in Playlists. The cursor picks up where it last stopped.
+In the [Android 12 typing demo](media/manta-scroll.mp4?raw=true), the user drags the manta and submits [`Scroll down`](media/manta-swipe.gif), `Scroll up` and [`Tap Search`](media/manta-search.gif) in Playlists. The cursor picks up where it last stopped.
 
 [Watch the Home screen](media/manta-voice.mp4?raw=true) or [follow the pointer to Search](media/floating-manta.mp4?raw=true). These Android 15 emulator recordings use simulated speech callbacks. The [voice tests](../src/androidTestControl/kotlin/dev/freedive/ControlVoiceTest.kt) also check cancellation, late results and changing apps. A phone with a local speech pack is needed to check actual audio capture.
 

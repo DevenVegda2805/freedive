@@ -1,12 +1,34 @@
+<h1 align="center"><img src="docs/media/manta.gif" width="82" align="middle" alt=""> Freedive</h1>
+
+<p align="center">用语音或文字控制 Android。</p>
+
 <p align="center">
-  <img src="docs/media/manta.gif" width="116" alt="Freedive 的小蝠鲼动画，使用 Blender 建模和渲染">
+  <a href="#快速上手"><strong>安装</strong></a> ·
+  <a href="#android-演示">演示</a> ·
+  <a href="docs/ANDROID.md">文档</a> ·
+  <a href="README.md">English</a>
 </p>
 
-<h1 align="center">Freedive</h1>
+<p align="center">
+  <a href="docs/media/manta-voice.gif"><img src="docs/media/manta-voice.gif" width="32%" alt="在 Android 桌面拖动小蝠鲼，打开输入框，点麦克风开始聆听"></a>
+  <a href="docs/media/manta-scroll.gif"><img src="docs/media/manta-scroll.gif" width="32%" alt="输入指令让歌单上下滚动，光标从上次停下的位置移到搜索按钮"></a>
+  <a href="docs/media/manta-plan.gif"><img src="docs/media/manta-plan.gif" width="32%" alt="助手打开搜索框，等待确认后填入 Sea Glass 并找到时长 4 分 08 秒的歌曲"></a>
+</p>
 
-<p align="center"><strong>打字或说出指令，看光标移向目标。</strong></p>
+<p align="center">
+  <a href="docs/media/manta-voice.gif"><strong>语音或文字</strong></a> ·
+  <a href="docs/media/manta-scroll.gif"><strong>滚动</strong></a> ·
+  <a href="docs/media/manta-plan.gif"><strong>搜索歌曲</strong></a>
+</p>
 
-<p align="center">开源 Android 助手。说出或输入任务，跟着蝠鲼查看进度，随时可以停下。</p>
+**v0.2.0 预发布版 · 仅在模拟器上测试。** 上方演示录自 Android 12 和 15 模拟器，语音识别结果由程序模拟。
+
+<p align="center">
+  <a href="https://github.com/LarryWg/freedive/releases/download/v0.2.0/Freedive-Control.apk"><strong>下载控制版 · Android 12+</strong></a> ·
+  <a href="https://github.com/LarryWg/freedive/releases/tag/v0.2.0">其他安装包和校验值</a>
+</p>
+
+## 快速上手
 
 <p align="center">
   <a href="https://github.com/LarryWg/freedive/actions/workflows/android.yml"><img height="18" src="https://github.com/LarryWg/freedive/actions/workflows/android.yml/badge.svg?branch=main" alt="main 分支的 Android 持续集成状态"></a>
@@ -15,58 +37,9 @@
   <a href="LICENSE"><img height="18" src="https://img.shields.io/badge/MIT-1972b3" alt="MIT 许可证"></a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/LarryWg/freedive/releases/download/v0.2.0/Freedive-Control.apk"><strong>下载控制版 · Android 12+</strong></a> ·
-  <a href="https://github.com/LarryWg/freedive/releases/tag/v0.2.0">其他安装包和校验值</a>
-</p>
+Freedive 是一款开源 Android 助手。内置指令可离线使用，无需账号或下载模型。
 
-<p align="center"><strong>v0.2.0 预发布版 · 仅在模拟器上测试</strong></p>
-
-<p align="center">
-  <a href="#快速上手"><strong>安装</strong></a> ·
-  <a href="#android-演示">演示</a> ·
-  <a href="docs/ANDROID.md">文档</a> ·
-  <a href=".github/CONTRIBUTING.md">参与贡献</a>
-</p>
-
-<p align="center"><a href="README.md">English</a> · <strong>简体中文</strong></p>
-
-## Android 演示
-
-把小蝠鲼拖到屏幕上顺手的位置。轻点它就能打字，也可以点麦克风说出指令。操作结束后，输入框会收成一个小圆点。
-
-<p align="center">
-  <img src="docs/media/manta-home.png" width="30%" alt="悬浮在 Android 主屏幕上的小蝠鲼">
-  <img src="docs/media/manta-listening.png" width="30%" alt="小蝠鲼正在聆听，旁边有白色停止按钮">
-  <img src="docs/media/assist-answer.png" width="30%" alt="Freedive 助手在歌单上方显示 18 × 4 的答案 72">
-</p>
-
-<p align="center"><strong>主屏幕待命 · 聆听指令 · 在当前应用上方回答问题</strong></p>
-
-以上演示使用 Android 12 及以上版本的模拟器。[设置 Freedive Control](docs/control-commands.md) 即可使用悬浮蝠鲼和屏幕操作。[Freedive 助手](docs/ANDROID.md#optional-assistant) 可以在当前应用上方回答问题。
-
-### 从打字切换到语音
-
-打字时麦克风保持关闭。点按麦克风，等 Android 准备好接收语音，小蝠鲼就会出现。点白色停止按钮可以取消，点小蝠鲼可以切回打字。
-
-<p align="center">
-  <img src="docs/media/manta-mic.gif" width="456" alt="输入框从文字模式切换到语音启动、聆听和停止状态">
-</p>
-
-### 在歌单里滚动和搜索
-
-输入 `向下滚动` 浏览列表。在英文界面再试试 `点击 Search`，光标会从上次停留的位置移到搜索按钮。点小蝠鲼上的红色标记即可停止操作。
-
-<p align="center">
-  <img src="docs/media/manta-swipe.gif" width="35%" alt="输入向下滚动后，歌单向上移动，显示更多选项">
-  <img src="docs/media/manta-search.gif" width="35%" alt="输入点击搜索后，光标移到搜索按钮并打开歌曲输入框">
-</p>
-
-文字指令在 Android 12 模拟器的 Playlists 示例应用中实际执行。Android 15 模拟器上的语音演示使用模拟的语音识别事件。
-
-## 快速上手
-
-**v0.2.0 是预发布版，仅在 Android 模拟器上测试过。** 真机兼容性、各厂商的系统设置和实际麦克风录音仍待验证。也可以下载[上一个正式版 v0.1.0](https://github.com/LarryWg/freedive/releases/tag/v0.1.0)。
+尚未验证真机兼容性、各厂商的系统设置或实际麦克风录音。[下载上一个正式版 v0.1.0](https://github.com/LarryWg/freedive/releases/tag/v0.1.0)。
 
 在 [v0.2.0 签名安装包](https://github.com/LarryWg/freedive/releases/tag/v0.2.0)中选择一个助手版本。想试试跨应用操作，还可以安装「歌单」。
 
@@ -103,20 +76,80 @@
 
 要验证跨应用操作，请另外安装[歌单应用 Playlists](https://github.com/LarryWg/freedive/releases/download/v0.2.0/Playlists.apk)。打开 **歌单**，点按 **唤起助理**，输入 `Weekend 在哪里？`，点按 **查找**。找到 Weekend 后，依次点按 **打开它** 和 **确认**。Freedive 会核对打开的歌单是否为 Weekend。
 
+<details>
+<summary>查看签名版助手在歌单中的操作 · v0.1.0</summary>
+
+<p align="center">
+  <a href="docs/media/v0.1.0/ask.png"><img src="docs/media/v0.1.0/ask.png" width="32%" alt="在歌单中询问 Weekend 在哪里"></a>
+  <a href="docs/media/v0.1.0/find.png"><img src="docs/media/v0.1.0/find.png" width="32%" alt="助手标出 Weekend，并显示打开它按钮"></a>
+  <a href="docs/media/v0.1.0/confirm.png"><img src="docs/media/v0.1.0/confirm.png" width="32%" alt="核对歌单名称，选择确认、编辑或停止"></a>
+</p>
+
+<p align="center"><strong>提问 · 查找 · 确认</strong></p>
+
+</details>
+
+## Android 演示
+
+### 悬浮小蝠鲼
+
+点按小蝠鲼就能打字，此时麦克风保持关闭。点按麦克风，等 Android 准备就绪，小蝠鲼就会出现在输入框上方。点按白色停止按钮取消聆听，或点按小蝠鲼切回文字输入。
+
+<p align="center">
+  <a href="docs/media/manta-mic.gif"><img src="docs/media/manta-mic.gif" width="504" alt="语音输入特写，依次显示启动语音、说话或打字、正在聆听，最后收回小圆钮"></a>
+</p>
+
+[控制版](docs/control-commands.md)的小蝠鲼可以停在设置页面的边缘。在歌单应用里说 `Tap Search`，就能看到光标移到搜索按钮。点按小蝠鲼上的红色停止标记可以中止操作。助手版还能直接在当前应用上方算出 `18 × 4`。
+
+<p align="center">
+  <a href="docs/media/manta-settings.png"><img src="docs/media/manta-settings.png" width="32%" alt="小蝠鲼停在 Android 设置页面右侧"></a>
+  <a href="docs/media/floating-manta.gif"><img src="docs/media/floating-manta.gif" width="32%" alt="模拟识别到 Tap Search 后，光标移到搜索按钮并打开歌曲输入框"></a>
+  <a href="docs/media/assist-answer.png"><img src="docs/media/assist-answer.png" width="32%" alt="助手在歌单上方显示 18 乘 4 等于 72"></a>
+</p>
+
+<p align="center"><strong>系统设置 · 点按搜索 · 快速计算</strong></p>
+
 ### 更多用法
 
-- 在练习列表点按 **圈出 Tide**，跟着按钮依次体验六种标注，点按**停止**即可清除。无需更换默认助理。
-- 在主界面输入 `18 × 4` 或 `5英里转公里`，结果会随输入更新。
+以下三个演示录自开启飞行模式的 Android 15 模拟器。点按图下的文字可观看原始视频。也可以[从源码构建](docs/ANDROID.md#build-from-source)。
+
+<p align="center">
+  <a href="docs/media/practice.gif"><img src="docs/media/practice.gif" width="32%" alt="在练习列表里圈出 Tide、指向 Reef，再把 5 英里换算成公里"></a>
+  <a href="docs/media/screen-guide.gif"><img src="docs/media/screen-guide.gif" width="32%" alt="在 Android 设置里圈出应用、指向电池并画出波浪"></a>
+  <a href="docs/media/guide-playlists.gif"><img src="docs/media/guide-playlists.gif" width="32%" alt="移动助手面板，找到 Weekend 歌单，确认后核对打开的歌单"></a>
+</p>
+
+<p align="center">
+  <a href="docs/media/practice.mp4?raw=true"><strong>标注与换算</strong></a> ·
+  <a href="docs/media/screen-guide.mp4?raw=true"><strong>屏幕指引</strong></a> ·
+  <a href="docs/media/guide-playlists.mp4?raw=true"><strong>打开歌单</strong></a>
+</p>
+
+- 在练习列表点按 **圈出 Tide**，跟着按钮依次体验[六种标注](docs/media/practice.mp4?raw=true)，点按**停止**即可清除。无需更换默认助理。
+- 在[主界面](docs/media/home-live.png)输入 `18 × 4` 或 `5英里转公里`，结果会随输入更新。
+- 唤起助手，问 `东京现在几点？` 或 `十八乘以四`，答案会出现在当前应用上方。在设置中试试[圈出应用、指向电池或画一道波浪](docs/ANDROID.md#mark-the-screen)。点按**停止**关闭助手。
+- 长按麦克风或提交箭头打开助理工具。点按或上下滑动手柄，即可[移动引导面板](docs/media/guide-playlists.mp4?raw=true)。已输入的文字会保留。
+
+<details>
+<summary>更多指令与设置技巧</summary>
+
 - 输入 `北京时间 09:00 是温哥华几点？` 或 `2027-01-02 北京时间 09:00 是温哥华几点？`，点按**预览**，查看[两地日期和时间](docs/ANDROID.md#offline-answers)。
 - 在其他应用中选中 `３公里` 或 `北京时间 09:00 是温哥华几点？`，从文字菜单中选择 [Freedive 计算](docs/ANDROID.md#calculate-selected-text) 或 **Freedive 助手计算**，查看换算结果。原文会保持不变。
 - 添加[桌面小组件](docs/ANDROID.md#launch-shortcuts)，或通过[本机应用](docs/ANDROID.md#open-an-installed-app)查找已安装的应用。安装歌单应用后，打开 Android 设置，唤起助手。输入 `启动应用 歌单`，应用名以手机上的显示为准。点按提交箭头，核对包名后再点按**确认**。
 - 在 Freedive 助手中向下滑到[助理设置](docs/ANDROID.md#optional-assistant)，查看手势唤起、本机语音识别引擎和麦克风权限的状态。无需设置语音即可输入指令。
-- 在设置中唤起助手，输入 `带我去无线网络设置`。查看建议，预览并确认后即可打开 Wi-Fi 设置页。Wi-Fi 开关仍保持关闭。
-- 长按麦克风或提交箭头打开助理工具。点按或上下滑动手柄，即可移动引导面板。已输入的文字会保留。
 - 点按**屏幕文字**，浏览或筛选当前屏幕上的文字。用**查找**旁的左右箭头翻页，点按没有重名的条目即可标出位置。
-- 唤起助手，问 `东京现在几点？` 或 `十八乘以四`，答案会出现在当前应用上方。在设置中试试[圈出应用、指向电池或画一道波浪](docs/ANDROID.md#mark-the-screen)。点按**停止**关闭助手。
+
+</details>
 
 ## 你能控制什么
+
+在设置中唤起助手，输入 `带我去无线网络设置`。查看建议后，确认打开网络设置页。Wi-Fi 开关仍保持关闭。[观看动图](docs/media/wifi-handoff.gif) · [Android 12 原始视频 · 16 秒](docs/media/wifi-handoff.mp4?raw=true)
+
+<p align="center">
+  <a href="docs/media/wifi-offer.png"><img src="docs/media/wifi-offer.png" width="32%" alt="助手建议打开 Wi-Fi 设置"></a>
+  <a href="docs/media/wifi-preview.png"><img src="docs/media/wifi-preview.png" width="32%" alt="Freedive 预览将打开的页面，等待用户确认"></a>
+  <a href="docs/media/wifi-arrival.png"><img src="docs/media/wifi-arrival.png" width="32%" alt="Android 的网络设置页已打开，Wi-Fi 仍处于关闭状态"></a>
+</p>
 
 - **直接执行。** 控制版可以立即打开应用和设置页面、启动新计时器或操作常见的导航控件。想逐步确认，可以关闭主界面的直接执行和悬浮蝠鲼的快速导航。文字版和助手版默认先预览。共享数据、替换计时器和模型建议仍需确认。目标或窗口发生变化时，待执行的操作会取消。
 - **屏幕访问。** 只有控制版提供可选的无障碍服务，使用时会读取 Android 提供的控件标签和状态。受保护的界面或没有可读标签的页面可能无法操作。Freedive 不截屏。唤起助手时，Android 可以提供一次性的界面信息用于指引。
