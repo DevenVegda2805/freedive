@@ -57,7 +57,7 @@ internal fun checkSpeechPacks(context: Context, result: (List<String>?) -> Unit)
 }
 
 internal interface VoiceInput {
-    interface Listener {
+    interface Listener : LocalVoice.Feedback {
         fun partial(text: String?)
         fun result(text: String?)
         fun error(code: Int)
@@ -101,7 +101,21 @@ class LocalVoice internal constructor(
         false
     }
 
-    fun start(onPartial: (String) -> Unit, onFinal: (String) -> Unit, onError: (String) -> Unit) {
+    internal interface Feedback {
+        fun ready()
+        fun level(rmsDb: Float)
+        fun processing()
+    }
+
+    fun start(onPartial: (String) -> Unit, onFinal: (String) -> Unit, onError: (String) -> Unit) =
+        start(null, onPartial, onFinal, onError)
+
+    internal fun start(
+        feedback: Feedback?,
+        onPartial: (String) -> Unit,
+        onFinal: (String) -> Unit,
+        onError: (String) -> Unit
+    ) {
         cancel()
         val input = try {
             if (isAvailable()) openInput() else null
@@ -111,7 +125,7 @@ class LocalVoice internal constructor(
             return onError(message(R.string.voice_error_open))
         } ?: return onError(message(R.string.voice_error_engine))
 
-        val request = Utterance(input, onPartial, onFinal, onError)
+        val request = Utterance(input, feedback, onPartial, onFinal, onError)
         active = request
         try {
             input.listen(request, language.tag)
@@ -137,12 +151,34 @@ class LocalVoice internal constructor(
 
     private inner class Utterance(
         val input: VoiceInput,
+        val feedback: Feedback?,
         val onPartial: (String) -> Unit,
         val onFinal: (String) -> Unit,
         val onError: (String) -> Unit
     ) : VoiceInput.Listener {
+        private var listening = false
+        private var ended = false
+
+        override fun ready() {
+            if (active !== this || listening || ended) return
+            listening = true
+            feedback?.ready()
+        }
+
+        override fun level(rmsDb: Float) {
+            if (active === this && listening && !ended && rmsDb.isFinite()) feedback?.level(rmsDb)
+        }
+
+        override fun processing() {
+            if (active !== this || ended) return
+            ended = true
+            feedback?.processing()
+        }
+
         override fun partial(text: String?) {
-            if (active === this && !text.isNullOrBlank()) onPartial(text.trim())
+            if (active !== this || ended || text.isNullOrBlank()) return
+            ready()
+            if (active === this) onPartial(text.trim())
         }
 
         override fun result(text: String?) {
@@ -181,11 +217,11 @@ private class AndroidVoiceInput(private val recognizer: SpeechRecognizer) : Voic
             override fun onPartialResults(partialResults: Bundle?) = listener.partial(transcript(partialResults))
             override fun onResults(results: Bundle?) = listener.result(transcript(results))
             override fun onError(error: Int) = listener.error(error)
-            override fun onReadyForSpeech(params: Bundle?) = Unit
-            override fun onBeginningOfSpeech() = Unit
-            override fun onRmsChanged(rmsdB: Float) = Unit
+            override fun onReadyForSpeech(params: Bundle?) = listener.ready()
+            override fun onBeginningOfSpeech() = listener.ready()
+            override fun onRmsChanged(rmsdB: Float) = listener.level(rmsdB)
             override fun onBufferReceived(buffer: ByteArray?) = Unit
-            override fun onEndOfSpeech() = Unit
+            override fun onEndOfSpeech() = listener.processing()
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
         })
 

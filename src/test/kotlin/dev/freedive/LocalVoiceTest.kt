@@ -288,4 +288,51 @@ class LocalVoiceTest {
         assertEquals(listOf("Microphone access is off. Type a command instead."), errors)
         first.assertReleased()
     }
+
+    private val updates = mutableListOf<String>()
+    private val feedback = object : LocalVoice.Feedback {
+        override fun ready() { updates.add("ready") }
+        override fun level(rmsDb: Float) { updates.add(rmsDb.toString()) }
+        override fun processing() { updates.add("processing") }
+    }
+
+    @Test fun meterFollowsTheActiveMicrophoneOnly() {
+        voice.start(feedback, partials::add, finals::add, errors::add)
+        with(first.events) {
+            level(10f)
+            ready()
+            ready()
+            level(Float.NaN)
+            level(4f)
+            processing()
+            processing()
+            ready()
+            level(8f)
+            partial("late")
+            result("Open Reef")
+        }
+        assertEquals(listOf("ready", "4.0", "processing"), updates)
+        assertTrue(partials.isEmpty())
+        assertEquals(listOf("Open Reef"), finals)
+    }
+
+    @Test fun cancelledStartupCannotLightUpTheNextMicrophone() {
+        voice.start(feedback, partials::add, finals::add, errors::add)
+        val second = FakeInput()
+        input = second
+        first.onCancel = { first.events.ready() }
+        voice.start(feedback, partials::add, finals::add, errors::add)
+        first.events.ready()
+        first.events.level(8f)
+        first.events.processing()
+        assertTrue(updates.isEmpty())
+        second.events.partial("Tap")
+        second.events.level(6f)
+        voice.cancel()
+        second.events.processing()
+        second.events.result("Tap Search")
+        assertEquals(listOf("ready", "6.0"), updates)
+        assertEquals(listOf("Tap"), partials)
+        assertTrue(finals.isEmpty() && errors.isEmpty())
+    }
 }

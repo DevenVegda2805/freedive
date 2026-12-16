@@ -122,7 +122,11 @@ class GuidePanelMoveTest {
                     assertFalse(grip.visibility == View.VISIBLE)
                     assertFalse(grip.performClick())
                     assertEquals("Move guide to top", grip.contentDescription)
-                    if (state != Mode.DONE) assertEquals(View.VISIBLE, stop.visibility)
+                    if (state == Mode.MARK) {
+                        val controls = arrayListOf<View>()
+                        layer.findViewsWithText(controls, "Stop", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+                        assertEquals(View.VISIBLE, controls.single().visibility)
+                    } else if (state != Mode.DONE) assertEquals(View.VISIBLE, stop.visibility)
                 }
                 show(Mode.ASK, true)
                 touch(MotionEvent.ACTION_UP, y = -80)

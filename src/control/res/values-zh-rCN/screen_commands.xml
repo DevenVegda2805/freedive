@@ -5,7 +5,8 @@
     <string name="screen_checking">正在检查当前应用…</string>
     <string name="screen_unavailable">无法读取当前应用。请打开其他应用并重试。</string>
     <string name="screen_changed">屏幕已变化。已停止后续操作。请重新打开蝠鲼。</string>
-    <string name="screen_hint">点按搜索或查看屏幕</string>
+    <string name="screen_hint">输入指令</string>
+    <string name="screen_local_only">此处仅支持本地问答。试试“18 × 4”或“剩余电量”。</string>
     <string name="screen_header">%1$s · %2$d 个标签</string>
     <string name="screen_help">说出或输入指令。搜索、滚动和导航可直接执行。其他更改会等待确认。</string>
     <string name="screen_no_match">没有匹配的指令。试试“查看屏幕”、“点击搜索”或“向下滚动”。</string>
@@ -23,7 +24,6 @@
     <string name="screen_target">%1$s · %2$s</string>
     <string name="screen_model_intro">%1$s\n询问模型会将目标发送至此服务器。只有选中时才会发送标签。\n%2$s</string>
     <string name="screen_include">仅本次包含这些可见标签</string>
-    <string name="screen_move">移动</string>
     <string name="screen_hide">隐藏</string>
     <string name="screen_labels">标签</string>
     <string name="screen_hide_labels">隐藏标签</string>

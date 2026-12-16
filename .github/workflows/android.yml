@@ -163,7 +163,7 @@ jobs:
             adb install build/outputs/apk/typed/debug/*.apk
             adb install build/outputs/apk/androidTest/typed/debug/*.apk
             adb install playlist/build/outputs/apk/debug/*.apk
-            adb shell am instrument -w -r -e notClass dev.freedive.InteractionTimingTest,dev.freedive.PlannerEvaluationTest dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner | tee control.log
+            adb shell am instrument -w -r -e notClass dev.freedive.InteractionTimingTest,dev.freedive.PlannerEvaluationTest,dev.freedive.ControlVoiceTest dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner | tee control.log
             test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' control.log)" = 0
             grep -q 'INSTRUMENTATION_STATUS: class=dev.freedive.PlannerTransportTest' control.log
             grep -q 'INSTRUMENTATION_STATUS: class=dev.freedive.ModelSettingsTest' control.log
@@ -177,3 +177,8 @@ jobs:
             grep -q 'INSTRUMENTATION_STATUS: test=planSearchesAndVerifiesVisibleResults' control-demo.log
             grep -q 'INSTRUMENTATION_STATUS: test=editingTheVerifiedFieldCancelsTheNextStep' control-demo.log
             grep -E '^OK \([1-9][0-9]* tests?\)' control-demo.log
+            adb shell pm grant dev.freedive.control android.permission.RECORD_AUDIO
+            adb shell am instrument -w -r -e controlVoice true -e class dev.freedive.ControlVoiceTest dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner | tee control-voice.log
+            test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' control-voice.log)" = 0
+            grep -q 'INSTRUMENTATION_STATUS: test=onlyTheFinalTranscriptCanOpenSearch' control-voice.log
+            grep -E '^OK \([1-9][0-9]* tests?\)' control-voice.log

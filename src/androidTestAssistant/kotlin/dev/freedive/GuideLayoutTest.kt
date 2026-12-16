@@ -37,6 +37,15 @@ class GuideLayoutTest {
                     }
                     if (mode == Mode.HINT) openLeft = panel.primary.left
                     if (mode == Mode.PREVIEW) assertTrue(panel.approve.right <= openLeft)
+                    if (mode == Mode.MARK) {
+                        val marks = arrayListOf<View>()
+                        panel.layer.findViewsWithText(marks, "Edit", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+                        val manta = marks.single()
+                        assertEquals((48 * density).roundToInt(), manta.width)
+                        assertEquals((48 * density).roundToInt(), manta.height)
+                        assertEquals(View.GONE, panel.stop.visibility)
+                        continue
+                    }
                     assertEquals(View.VISIBLE, panel.stop.visibility)
                     for (button in listOf(panel.speak, panel.primary, panel.edit, panel.approve, panel.stop)) {
                         if (button.visibility != View.VISIBLE) continue

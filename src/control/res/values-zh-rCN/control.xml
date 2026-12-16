@@ -10,7 +10,7 @@
     <string name="control_not_enabled">无障碍服务已关闭</string>
     <string name="control_show">显示蝠鲼</string>
     <string name="control_hide">隐藏蝠鲼</string>
-    <string name="control_how">在 Android 设置中选择 Freedive 控制。返回此处显示蝠鲼，再打开其他应用。长按蝠鲼可切换至对角。</string>
+    <string name="control_how">拖动蝠鲼可调整位置。轻点即可输入，轻点麦克风可说出指令，长按麦克风可查看更多选项。轻点方块可停止聆听，轻点红色按钮可停止操作。</string>
     <string name="control_open_panel">打开屏幕控制</string>
     <string name="control_unavailable">屏幕控制不可用。请检查 Android 无障碍设置。</string>
     <string name="control_try">在歌单中试用</string>

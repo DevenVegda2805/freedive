@@ -10,7 +10,7 @@
     <string name="control_not_enabled">Accessibility is off</string>
     <string name="control_show">Show the manta</string>
     <string name="control_hide">Hide the manta</string>
-    <string name="control_how">In Android settings, choose Freedive Control. Return here to show the manta, then open another app. Hold the manta to move it to the opposite corner.</string>
+    <string name="control_how">Drag the manta anywhere. Tap it to type, or tap the mic to speak. Hold the mic for more options. Tap the square to stop listening or the red badge to stop an action.</string>
     <string name="control_open_panel">Open screen controls</string>
     <string name="control_unavailable">Screen controls are unavailable. Check Android Accessibility settings.</string>
     <string name="control_try">Try it in Playlists</string>

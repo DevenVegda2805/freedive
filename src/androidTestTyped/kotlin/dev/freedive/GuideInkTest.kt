@@ -35,13 +35,13 @@ class GuideInkTest {
     }
 
     private fun askAssistant() {
-        visible(By.pkg(fixture).text("Ask assistant")).click()
+        device.openGuideTools(fromPlaylist = true)
         visible(button("Labels"))
     }
 
     private fun find(text: String, marked: Boolean = true) {
         if (device.hasObject(ink)) {
-            visible(button("Edit")).click()
+            visible(By.pkg(assistant).desc("Edit")).click()
             assertTrue(device.wait(Until.gone(ink), 1500))
         }
         visible(field).text = text
@@ -49,7 +49,7 @@ class GuideInkTest {
         visible(button("Find")).click()
         if (marked) {
             visible(ink)
-            visible(button("Edit"))
+            visible(By.pkg(assistant).desc("Edit"))
             assertFalse(device.hasObject(field))
         } else {
             visible(button("Find"))
@@ -60,7 +60,7 @@ class GuideInkTest {
     }
 
     private fun stop() {
-        visible(button("Stop")).click()
+        visible(if (device.hasObject(ink)) By.pkg(assistant).desc("Stop") else button("Stop")).click()
         assertTrue(device.wait(Until.gone(field), 3000))
         assertTrue(device.wait(Until.gone(ink), 3000))
         visible(weekend)
