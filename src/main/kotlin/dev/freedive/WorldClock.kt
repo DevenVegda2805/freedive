@@ -2,7 +2,10 @@ package dev.freedive
 
 import java.time.DateTimeException
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -91,17 +94,56 @@ private val clockQuestions = listOf(
 private val englishClock = DateTimeFormatter.ofPattern("HH:mm 'UTC'xxxxx\nEEEE, MMMM d, uuuu", Locale.ENGLISH)
 private val chineseClock = DateTimeFormatter.ofPattern("HH:mm 'UTC'xxxxx\nuuuu年M月d日 EEEE", Locale.SIMPLIFIED_CHINESE)
 
+private fun ClockCity.display(time: ZonedDateTime, locale: Locale) =
+    if (locale.language == "zh") "$chinese · ${time.format(chineseClock)}"
+    else "$english · ${time.format(englishClock)}"
+
+private const val DATE = """(?:(?<date>[0-9]{4}-[0-9]{2}-[0-9]{2}) )?"""
+private const val TIME = """(?<hour>[0-9]{1,2})(?:[:：](?<minute>[0-9]{2}))?(?: ?(?<period>am|pm))?""" +
+    """(?: utc(?<offset>[+-][0-9]{2}:[0-9]{2}))?"""
+private const val CHINESE_MEETING = """$DATE(?:请问 *)?(?<source>.+?) *(?:时间 *)?$TIME *"""
+private val meetingQuestions = listOf(
+    Regex("""$DATE$TIME (?:in )?(?<source>.+?) to (?<target>.+)"""),
+    Regex("""${CHINESE_MEETING}是 *(?<target>.+?) *几点"""),
+    Regex("""${CHINESE_MEETING}转 *(?<target>.+?) *时间""")
+)
+
+private fun meetingAnswer(question: String, instant: Instant, locale: Locale): String? {
+    val match = meetingQuestions.firstNotNullOfOrNull { it.matchEntire(question) } ?: return null
+    fun part(name: String) = match.groups[name]?.value
+    val source = clockCities[part("source")] ?: return null
+    val target = clockCities[part("target")] ?: return null
+    val zone = ZoneId.of(source.zone)
+    val date = part("date")?.let { LocalDate.parse(it) } ?: instant.atZone(zone).toLocalDate()
+    if (date.year !in 1..9999) return null
+    val hour = part("hour")?.toInt() ?: return null
+    val minute = part("minute")?.toInt()
+    val period = part("period")
+    val time = when {
+        period == null -> date.atTime(hour, minute ?: return null)
+        hour !in 1..12 -> return null
+        else -> date.atTime(hour % 12 + if (period == "pm") 12 else 0, minute ?: 0)
+    }
+
+    // Never shift a skipped hour or silently choose one occurrence of a repeated hour.
+    val requested = part("offset")?.let { ZoneOffset.of(it) }
+    val offset = zone.rules.getValidOffsets(time).singleOrNull { requested == null || requested == it } ?: return null
+    val from = ZonedDateTime.ofStrict(time, offset, zone)
+    val to = from.withZoneSameInstant(ZoneId.of(target.zone))
+    if (to.year !in 1..9999 || to.second != 0) return null
+    return "${source.display(from, locale)}\n→ ${target.display(to, locale)}"
+}
+
 internal fun worldClockAnswer(text: String, instant: Instant, locale: Locale): String? {
     if (text.length !in 1..96 || text.any { it.isISOControl() }) return null
     val question = text.replace(spaces, " ").trim(' ').replaceFirst(ending, "").trimEnd(' ')
         .replace('’', '\'').lowercase()
-    val name = clockQuestions.firstNotNullOfOrNull { it.matchEntire(question)?.groupValues?.get(1) } ?: return null
-    val city = clockCities[name] ?: return null
-    val time = try {
-        instant.atZone(ZoneId.of(city.zone))
+    val name = clockQuestions.firstNotNullOfOrNull { it.matchEntire(question)?.groupValues?.get(1) }
+    val city = clockCities[name]
+    return try {
+        if (city == null) meetingAnswer(question, instant, locale)
+        else city.display(instant.atZone(ZoneId.of(city.zone)), locale)
     } catch (_: DateTimeException) {
-        return null
+        null
     }
-    return if (locale.language == "zh") "${city.chinese} · ${time.format(chineseClock)}"
-        else "${city.english} · ${time.format(englishClock)}"
 }
