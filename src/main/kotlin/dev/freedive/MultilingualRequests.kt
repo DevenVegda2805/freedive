@@ -49,10 +49,12 @@ private class Form(pattern: String, private val names: Names) {
     val prefix = pattern.substringBefore('#')
     val suffix = pattern.substringAfter('#')
 
+    fun matches(key: String) = key.length > prefix.length + suffix.length &&
+        key.startsWith(prefix) && key.endsWith(suffix)
+
     fun match(key: String): Command.Launch? {
-        val end = key.length - suffix.length
-        if (end <= prefix.length || !key.startsWith(prefix) || !key.endsWith(suffix)) return null
-        return names.value[key.substring(prefix.length, end)]
+        if (!matches(key)) return null
+        return names.value[key.substring(prefix.length, key.length - suffix.length)]
     }
 }
 
@@ -66,6 +68,12 @@ private class Forms {
             if (form.prefix.isNotEmpty()) prefixes.getOrPut(form.prefix.first()) { mutableListOf() }.add(form)
             else suffixes.getOrPut(form.suffix.last()) { mutableListOf() }.add(form)
         }
+    }
+
+    fun hasVerb(key: String): Boolean {
+        if (key.isEmpty()) return false
+        return prefixes[key.first()]?.any { it.matches(key) } == true ||
+            suffixes[key.last()]?.any { it.matches(key) } == true
     }
 
     operator fun get(key: String): Command.Launch? {
@@ -110,7 +118,17 @@ private class Vocabulary {
         if (ask != null) questions.add(ask, names)
     }
 
+    fun hasVerb(key: String) = direct.hasVerb(key) || questions.hasVerb(key)
+
     operator fun get(key: String): Command? = if (key in stops) Command.Stop else direct[key]
+}
+
+private val trailingMarks by lazy { Regex("""[ \p{So}\uFE0F?!。！？؟।.۔]+$""") }
+
+// This only recognizes the request form. It cannot choose a target.
+internal fun asksForDestination(text: String): Boolean {
+    val key = trailingMarks.replace(normalizeSpacingAndMarks(text.lowercase()), "")
+    return commands.hasVerb(key)
 }
 
 internal fun translatedExample(destination: Destination, query: String): String? {
@@ -275,7 +293,7 @@ private val commands = Vocabulary().apply {
         DATE_TIME to "les paramètres de date et d'heure", ACCESSIBILITY to "les paramètres d'accessibilité|les options d'accessibilité|options d'accessibilité",
         ask = "affiche #|va dans #|tu peux ouvrir #|peux-tu ouvrir #|je voudrais ouvrir #|" +
             "tu saurais me montrer #|montre-moi #|je voudrais voir #|j'aimerais accéder aux #|" +
-            "où sont #|où est #|tu peux m'emmener sur la page des #"
+            "où sont #|où est #|tu peux m'emmener sur la page des #|j'aimerais retrouver #"
     )
 
     // Hebrew

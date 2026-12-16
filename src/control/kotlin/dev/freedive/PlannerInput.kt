@@ -75,13 +75,16 @@ private val locationQuestion = Regex(
         """i(?:['’]d| would) like to (?:see|find|visit))\b""" +
         """|^(?:请问|请|麻烦)?(?:能不能|可以|能否|怎么|如何|哪里|在哪|我想知道|帮我找|帮我看)"""
 )
-private val englishContext = Regex(
-    """\b(?:the|that|this|my|your|please|i|we|you|they|have|has|had|already|skip|stay|leave|""" +
-        """set|put|make|use|change|turn|switch|connect|pair|reset|take|play|show|""" +
-        """settings|phone|screen|manager|apps|contacts|alarm|storage)\b"""
+private val translatedQuestion = Regex(
+    """^¿?(?:dónde|cómo (?:ir|llegar) a|necesito (?:ver|encontrar)|où (?:est|sont|trouver)|""" +
+        """wo (?:ist|sind|finde)|onde (?:fica|está|encontro)|как (?:попасть|перейти)|""" +
+        """где (?:находится|находятся|найти)|dove (?:trovo|si trova)|أين|di mana)\s+\S|""" +
+        """(?:どこ|どこにある|어디에 있어|nasıl ulaşırım|दिखाओ|दिखाइए|कहाँ है)[?？.!।]?$"""
 )
-private val han = Regex("""\p{IsHan}""")
-private val kana = Regex("""[\p{IsHiragana}\p{IsKatakana}]""")
+private val screenRequest = Regex(
+    """^(?:tap|point|touch|highlight|scroll|type|locate|search|busca|buscar|cherche|trouve|suche)\b|""" +
+        """^(?:指向|点按|轻点|查看|搜索)"""
+)
 
 private fun normalizedGoal(text: String) =
     spaces.replace(Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase().trim(), " ")
@@ -113,13 +116,11 @@ internal fun ParsedRequest.canShare(withLabels: Boolean): Boolean {
     if (namedNavigation.containsMatchIn(instruction) || Destination.entries.any {
         it.title.equals(normalized, true) || it.chineseName == normalized || normalized in it.aliases
     }) return false
-    if (withLabels) return true
+    if (withLabels && screenRequest.containsMatchIn(instruction)) return true
     if (multiple.containsMatchIn(instruction)) return false
-
-    // An action like pairing a device cannot be fulfilled by opening a settings page.
-    val familiar = englishContext.containsMatchIn(normalized) ||
-        (han.containsMatchIn(normalized) && !kana.containsMatchIn(normalized))
-    return !familiar || locationQuestion.containsMatchIn(normalized)
+    // Unfamiliar wording still has to ask for navigation.
+    return locationQuestion.containsMatchIn(instruction) || translatedQuestion.containsMatchIn(instruction) ||
+        asksForDestination(instruction)
 }
 
 private fun ControlStep.matches(step: ControlStep): Boolean = when {

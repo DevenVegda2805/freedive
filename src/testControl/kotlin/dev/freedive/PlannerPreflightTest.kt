@@ -48,6 +48,17 @@ class PlannerPreflightTest {
         )) assertTrue(goal, validPlannerInput(goal, emptyList()))
     }
 
+    @Test fun mentioningALabelIsNotARequest() {
+        for (goal in listOf(
+            "En la mesa hay una calculadora", "Le musée est fermé le lundi", "Поезд на фотографии",
+            "الآلة الحاسبة زرقاء", "あの写真にカメラが映っている", "My favorite song is called Search",
+            "जंगल में एक कैमरा था", "Searchlight by the river", "A colleague recommended a browser"
+        )) {
+            assertFalse(goal, validPlannerInput(goal, emptyList()))
+            assertFalse(goal, validPlannerInput(goal, labels))
+        }
+    }
+
     @Test fun labeledActionsPreserveQuotedTextAndAllowExplicitSequences() {
         for (goal in listOf(
             "Tap Search then type \"Sea Glass\" into \"Song\" then tap Find",
