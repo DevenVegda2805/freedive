@@ -65,6 +65,22 @@ class GuideFinderTest {
         }
     }
 
+    @Test fun labelFiltersAndAppNamesCannotOpenPhoneReviews() {
+        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        visible(control("Labels")).click()
+        visible(field).text = "Open camera"
+        visible(control("Find")).click()
+        visible(control("Back"))
+        assertFalse(device.hasObject(control("Preview")))
+        assertFalse(device.hasObject(control("Confirm")))
+        visible(control("Back")).click()
+        visible(field).text = "Launch app Settings"
+        visible(control("Find")).click()
+        visible(By.textStartsWith("Try “Where is Search?"))
+        assertFalse(device.hasObject(control("Preview")))
+        assertFalse(device.hasObject(control("Confirm")))
+    }
+
     @Test fun draftsOnlyPointAndAnEditClearsTheMatch() {
         val title = visible(weekend).visibleBounds
         device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)

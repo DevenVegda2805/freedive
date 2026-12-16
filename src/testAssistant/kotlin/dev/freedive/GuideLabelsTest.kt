@@ -7,6 +7,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GuideLabelsTest {
+    private fun guideDraftLabel(text: String) = guideCommand(text).guideLabelName()
+
+    @Test fun onlyExplicitPhoneCommandsChooseABuiltInDestination() {
+        for (destination in Destination.entries) {
+            for (text in listOf("Open ${destination.title}", "打开${destination.chineseName}")) {
+                assertEquals(text, Command.Launch(destination), guideCommand(text))
+            }
+        }
+        for (text in listOf(
+            "Launch app Settings", "Could you launch app Settings?", "Please launch  app Settings",
+            "启动应用设置", "Open camera then open settings", "不要打开相机", "Open camera\n"
+        )) assertNull(text, guideCommand(text))
+        assertEquals(Command.Stop, guideCommand("停"))
+    }
+
     @Test fun draftsUseOnlyLiteralLabelsInBothLanguages() {
         for (text in listOf("Where is Weekend?", "Please open Weekend", "Weekend 在哪里？", "打开 Weekend")) {
             assertEquals(text, "Weekend", guideDraftLabel(text))

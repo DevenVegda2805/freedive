@@ -3,6 +3,8 @@
     <string name="guide_weekend_hint">Weekend 在哪里？</string>
     <string name="find_weekend">查找 Weekend</string>
     <string name="guide_match">已匹配。点按“查找”核对。</string>
+    <string name="guide_review">在 Freedive 中预览“%1$s”。</string>
+    <string name="guide_review_failed">无法打开预览。请在 Freedive 中重试。</string>
     <string name="guide_labels">屏幕文字</string>
     <string name="guide_back">返回</string>
     <string name="guide_filter">筛选屏幕上的文字</string>

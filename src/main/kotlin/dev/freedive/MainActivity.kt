@@ -20,7 +20,9 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 
-class MainActivity : Activity() {
+open class MainActivity : Activity() {
+    protected fun previewDestination(destination: Destination) = submit(destination.example(this))
+
     private val session = Session(SystemClock::elapsedRealtime)
     private val voice by lazy { LocalVoice(this) }
     private val dialogs by lazy { CommandDialogs(this, ::submit) }
