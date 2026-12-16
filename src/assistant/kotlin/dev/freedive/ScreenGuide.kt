@@ -469,7 +469,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             show(Mode.ANSWER)
             return panel.showAnswer(answer)
         }
-        if (command == null) suggestedPage(input)?.let { destination ->
+        if (command == null || command is Command.Open) suggestedPage(input)?.let { destination ->
             if (targets.isEmpty()) return panel.status.setText(R.string.guide_empty)
             dismissKeyboard()
             show(Mode.SUGGESTION)
@@ -506,7 +506,9 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     }
 
     private fun suggestedPage(text: String): Destination? {
-        val example = suggestCommand(text) ?: return null
+        val example = suggestCommand(text) { name ->
+            targets.any { it.label.equals(name, true) }
+        } ?: return null
         return (parseCommand(example) as? Command.Launch)?.destination as? Destination
     }
 

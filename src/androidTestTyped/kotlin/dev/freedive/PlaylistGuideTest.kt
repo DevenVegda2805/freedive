@@ -288,6 +288,10 @@ class PlaylistGuideTest {
         visible(shortcut)
         val find = By.pkg(assistant).text("Find")
         val preview = By.pkg(assistant).text("Preview")
+        visible(field).text = "Open the sound settings for me."
+        visible(find).click()
+        visible(By.pkg(assistant).text("Did you mean “Open Sound settings”?"))
+        assertFalse(device.hasObject(approve))
         visible(field).text = "Take me to the camera"
         visible(find).click()
         visible(By.pkg(assistant).text("Did you mean “Open Camera”?"))

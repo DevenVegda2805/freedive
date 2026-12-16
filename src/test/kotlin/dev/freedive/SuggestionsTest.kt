@@ -9,6 +9,7 @@ class SuggestionsTest {
     @Test fun onlyAnAbsentOpenLabelCanYieldANavigationSuggestion() {
         for ((request, destination) in listOf(
             "Open the sound settings for me." to Destination.SOUND,
+            "Open up Calendar" to Destination.CALENDAR,
             "Open my calendar for me" to Destination.CALENDAR,
             "打开手机相册。" to Destination.GALLERY
         )) {

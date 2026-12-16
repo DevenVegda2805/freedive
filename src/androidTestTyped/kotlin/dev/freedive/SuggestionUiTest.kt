@@ -54,6 +54,7 @@ class SuggestionUiTest {
                     assertFalse(confirm.isEnabled)
                     for ((request, target) in listOf(
                         "Open the sound settings for me." to Destination.SOUND,
+                        "Open up Calendar" to Destination.CALENDAR,
                         "打开手机相册。" to Destination.GALLERY,
                         "Open my calendar for me" to Destination.CALENDAR,
                         "Go to date and time settings" to Destination.DATE_TIME,
