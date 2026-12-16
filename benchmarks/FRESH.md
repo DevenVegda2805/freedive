@@ -50,6 +50,21 @@ Neither build proposed a fixed destination in the 88 negative trials. Both offer
 
 We shared the weak conversational score with two other agents and asked them to improve general phrasing without reading the fixtures. The English rules now accept common greetings and contractions. The Chinese rules handle more word orders, classifiers and polite endings. The follow-up reached **48/88**, including 14 short and 5 conversational English requests and 19 short and 10 conversational Chinese requests. Zero wrong destinations and 88/88 negatives without an app lookup. We had already evaluated this file, so this is a regression check. We did not run speech recognition.
 
+## Third independent sample
+
+A separate agent wrote 176 [English](../src/test/resources/voice-trial-en.tsv) and [Simplified Chinese](../src/test/resources/voice-trial-zh.tsv) requests without seeing the repository or earlier examples. We froze the files before scoring. Each language has one short request and one conversational request per destination. The other 44 rows per language cover no intent or unsupported actions. All inputs are synthetic text.
+
+On `d2a1ee4`, the combined parser and suggestions found **35/88** destinations. It made no wrong destination proposals. All 88 negatives produced no command, lookup or suggestion.
+
+| Requests | English | Chinese |
+| --- | ---: | ---: |
+| Short | 16/22 | 16/22 |
+| Conversational | 1/22 | 2/22 |
+| No intent declined | 22/22 | 22/22 |
+| Unsupported requests declined | 22/22 | 22/22 |
+
+Against the earlier 642 rows, the same normalization found seven repeated positives, six correct, and two repeated negatives. Removing all nine gives **29/81** destinations and **86/86** negatives declined. The sample is synthetic and intentionally balanced. It cannot predict the mix of requests on a phone.
+
 ## Reproduce
 
 The [test](../src/test/kotlin/dev/freedive/FreshRequestsTest.kt) runs the real parser, checks each canonical suggestion by parsing it again and rejects wrong destinations. For negatives it also checks for other parsed commands and explicit app requests. Use revision `c35db76` to reproduce the first pass.
@@ -58,6 +73,7 @@ The [test](../src/test/kotlin/dev/freedive/FreshRequestsTest.kt) runs the real p
 ./gradlew --max-workers 1 testTypedDebugUnitTest --tests dev.freedive.FreshRequestsTest --info
 shasum -a 256 src/test/resources/fresh-*.tsv
 shasum -a 256 src/test/resources/validation-*.tsv
+shasum -a 256 src/test/resources/voice-trial-*.tsv
 ```
 
 ```text
@@ -65,4 +81,6 @@ shasum -a 256 src/test/resources/validation-*.tsv
 5916ecf1b3ae2ca70eeb7ab1475ec8c17816489b1422dc20afca2cc95e93c037  src/test/resources/fresh-english.tsv
 e2d829c18beee7b3ccc246c8ae8d38ec938ff74ece896197af8a68eb70d2a812  src/test/resources/validation-en.tsv
 4385c98d07779714c4d80fdf478e67903d1967a5b27af0a53bf271a83fb93898  src/test/resources/validation-zh.tsv
+a9069fbc7fdcc75bcce0d30662f2197d2f18c52caef9e41cd115ccc4c46938c0  src/test/resources/voice-trial-en.tsv
+4c2f8b24122b0220d513cebc9de2c78fbcbcbbaa0e80e3f54b8c1c9ff64aed7d  src/test/resources/voice-trial-zh.tsv
 ```

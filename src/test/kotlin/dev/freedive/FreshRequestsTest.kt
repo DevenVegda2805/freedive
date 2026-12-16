@@ -12,6 +12,8 @@ class FreshRequestsTest {
     @Test fun chinese() = checkRequests("fresh-chinese", mapOf("direct" to 22, "everyday" to 21))
     @Test fun validationEnglish() = checkRequests("validation-en", mapOf("casual" to 14, "spoken" to 5))
     @Test fun validationChinese() = checkRequests("validation-zh", mapOf("casual" to 19, "spoken" to 10))
+    @Test fun trialEnglish() = checkRequests("voice-trial-en", mapOf("brief" to 16, "spoken" to 1))
+    @Test fun trialChinese() = checkRequests("voice-trial-zh", mapOf("brief" to 16, "spoken" to 2))
 
     private fun checkRequests(name: String, minimums: Map<String, Int>) {
         val file = requireNotNull(javaClass.getResourceAsStream("/$name.tsv"))
@@ -50,7 +52,7 @@ class FreshRequestsTest {
                     expected != null -> misses.add(id)
                     else -> {
                         assertNull(id, requestedApp(text))
-                        if (name.startsWith("fresh-")) assertNull(id, parsed)
+                        if (!name.startsWith("validation-")) assertNull(id, parsed)
                         when (parsed) {
                             is Command.Open -> {
                                 assertEquals(id, "unsupported", family)
