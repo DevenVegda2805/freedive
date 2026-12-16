@@ -1,43 +1,81 @@
 package dev.freedive
 
-enum class Destination(val title: String) {
-    WIFI("Wi-Fi settings"),
-    BLUETOOTH("Bluetooth settings"),
-    DISPLAY("Display settings"),
-    SOUND("Sound settings"),
-    BATTERY("Battery saver settings"),
-    SETTINGS("Settings"),
-    CAMERA("Camera"),
-    CALCULATOR("Calculator"),
-    MAPS("Maps"),
-    BROWSER("Browser"),
-    ALARMS("Alarms")
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
+
+sealed interface PhoneTask {
+    val title: String
 }
+
+enum class Destination(
+    override val title: String,
+    val chineseName: String,
+    internal vararg val aliases: String
+) : PhoneTask {
+    WIFI("Wi-Fi settings", "无线网络设置", "wi-fi", "wifi", "wifi settings", "wi-fi设置", "wifi设置"),
+    BLUETOOTH("Bluetooth settings", "蓝牙设置", "bluetooth", "蓝牙"),
+    DISPLAY("Display settings", "显示设置"),
+    SOUND("Sound settings", "声音设置"),
+    BATTERY("Battery saver settings", "电池设置", "battery settings", "省电模式设置"),
+    SETTINGS("Settings", "设置", "android settings", "系统设置"),
+    CAMERA("Camera", "相机", "the camera"),
+    CALCULATOR("Calculator", "计算器", "the calculator"),
+    MAPS("Maps", "地图"),
+    BROWSER("Browser", "浏览器", "the browser"),
+    ALARMS("Alarms", "闹钟", "clock", "the clock", "时钟"),
+    CALENDAR("Calendar", "日历", "the calendar"),
+    CONTACTS("Contacts", "联系人", "通讯录"),
+    FILES("Files", "文件", "file manager", "文件管理器"),
+    GALLERY("Gallery", "相册", "photos", "图库"),
+    MUSIC("Music", "音乐", "music player", "音乐播放器"),
+    APPS("App settings", "应用设置", "apps settings", "manage apps", "应用管理"),
+    NETWORK("Network settings", "网络设置", "wireless settings"),
+    STORAGE("Storage settings", "存储设置", "storage", "存储空间"),
+    LANGUAGE("Language settings", "语言设置", "languages", "语言"),
+    DATE_TIME("Date and time settings", "日期和时间设置", "date & time settings", "日期和时间"),
+    ACCESSIBILITY("Accessibility settings", "无障碍设置", "accessibility", "辅助功能设置")
+}
+
+data class MapSearch(val place: String) : PhoneTask {
+    init {
+        require(validPlace(place))
+    }
+
+    override val title = "Maps search for ‘$place’"
+}
+
+data class CalendarDay(val date: LocalDate) : PhoneTask {
+    init {
+        require(date.year in 1..9999)
+    }
+
+    override val title = "Calendar on $date"
+}
+
+private const val MAX_TIMER_SECONDS = 86_400
 
 sealed interface Command {
     data class Open(val name: String) : Command
     data class Guide(val name: String) : Command
-    data class Launch(val destination: Destination) : Command
+    data class Launch(val destination: PhoneTask) : Command
+    data class Timer(val seconds: Int) : Command {
+        init {
+            require(seconds in 1..MAX_TIMER_SECONDS)
+        }
+    }
     data object FollowUp : Command
     data object Stop : Command
 }
 
-private fun destination(name: String): Destination? = when (name) {
-    "wi-fi", "wifi", "wi-fi settings", "wifi settings", "wi-fi设置", "wifi设置", "无线网络设置" -> Destination.WIFI
-    "bluetooth", "bluetooth settings", "蓝牙", "蓝牙设置" -> Destination.BLUETOOTH
-    "display settings", "显示设置" -> Destination.DISPLAY
-    "sound settings", "声音设置" -> Destination.SOUND
-    "battery saver settings", "battery settings", "电池设置" -> Destination.BATTERY
-    "settings", "android settings", "设置", "系统设置" -> Destination.SETTINGS
-    "camera", "the camera", "相机" -> Destination.CAMERA
-    "calculator", "the calculator", "计算器" -> Destination.CALCULATOR
-    "maps", "地图" -> Destination.MAPS
-    "browser", "the browser", "浏览器" -> Destination.BROWSER
-    "alarms", "闹钟" -> Destination.ALARMS
-    else -> null
+private val destinations = buildMap {
+    for (destination in Destination.entries) {
+        put(destination.title.lowercase(), destination)
+        put(destination.chineseName, destination)
+        for (alias in destination.aliases) put(alias, destination)
+    }
 }
 
-// Only strip one request prefix. A label such as 请假记录 can start with 请.
+// A label such as 请假记录 can start with 请.
 private val politePrefix = Regex(
     """^(?:please +|can you +|could you +|请(?=打开|找到|停$|停止$|取消$))""",
     RegexOption.IGNORE_CASE
@@ -57,19 +95,81 @@ private val extraInstruction = Regex(
 private fun requestedLabel(target: String): String? =
     target.takeIf { labelShape.matches(it) && !extraInstruction.containsMatchIn(it.lowercase()) }
 
+private val mapForms = listOf(
+    Regex("""search maps for (.+)""", RegexOption.IGNORE_CASE),
+    Regex("""search for (.+) on maps""", RegexOption.IGNORE_CASE),
+    Regex("""请?(?:在地图上搜索|地图搜索)(.+)""")
+)
+private val mapInstruction = Regex(
+    """\b(search|set|start|confirm|grant|call|pay|buy|share|navigate|tap|install)\b""" +
+        """|搜索|设置|倒计时|确认|授权|拨打|付款|购买|分享|导航|点击|安装|或"""
+)
+
+private fun validPlace(place: String) = requestedLabel(place) != null &&
+    place.any { it.isLetter() } && place.last().isLetterOrDigit() &&
+    '_' !in place && !mapInstruction.containsMatchIn(place.lowercase())
+
+private val calendarPrefix = Regex(
+    """^(?:(?:the )?calendar(?: (?:on|for))? |日历 *)""",
+    RegexOption.IGNORE_CASE
+)
+private val isoDate = Regex("""[0-9]{4}-[0-9]{2}-[0-9]{2}""")
+
+private fun calendarRequest(value: String): Command.Launch? {
+    if (!isoDate.matches(value)) return null
+    val day = try {
+        LocalDate.parse(value)
+    } catch (_: DateTimeParseException) {
+        return null
+    }
+    return if (day.year == 0) null else Command.Launch(CalendarDay(day))
+}
+
+private const val QUANTITY = "([1-9][0-9]{0,4})"
+private const val DURATION = "$QUANTITY[- ]?(seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h)"
+private const val CHINESE_DURATION = "$QUANTITY *(秒钟?|分钟?|小时)"
+private val timerForms = listOf(
+    Regex("(?:(?:set|start) (?:a )?)?timer (?:for )?$DURATION"),
+    Regex("(?:set|start) (?:a )?$DURATION timer"),
+    Regex("请?(?:开始|设置)?倒计时 *$CHINESE_DURATION"),
+    Regex("请?(?:设置|开始)(?:一个)? *$CHINESE_DURATION *的?(?:倒计时|计时器)")
+)
+
+private fun timerRequest(phrase: String): Command.Timer? {
+    val match = timerForms.firstNotNullOfOrNull { it.matchEntire(phrase) } ?: return null
+    val (count, unit) = match.destructured
+    val scale = when (unit.first()) {
+        'h', '小' -> 3600
+        'm', '分' -> 60
+        's', '秒' -> 1
+        else -> return null
+    }
+    val seconds = count.toInt() * scale
+    return if (seconds <= MAX_TIMER_SECONDS) Command.Timer(seconds) else null
+}
+
 fun parseCommand(text: String): Command? {
+    if (text.length > 256) return null
     val request = text.trim().trimEnd('.', '!', '?', '。', '！', '？').trimEnd()
     if ('\n' in request || '\r' in request) return null
     val phrase = request.replaceFirst(politePrefix, "")
-    when (phrase.lowercase()) {
+    val key = phrase.lowercase()
+    when (key) {
         "stop", "cancel", "never mind", "停止", "取消", "停" -> return Command.Stop
         "open it", "open that", "打开它", "打开这个" -> return Command.FollowUp
+    }
+
+    timerRequest(key)?.let { return it }
+    mapForms.firstNotNullOfOrNull { it.matchEntire(phrase) }?.let { match ->
+        val place = match.groupValues[1].trim()
+        return if (validPlace(place)) Command.Launch(MapSearch(place)) else null
     }
 
     val prefix = openPrefixes.firstOrNull { phrase.startsWith(it, ignoreCase = true) }
     if (prefix != null) {
         val target = phrase.drop(prefix.length).trim()
-        destination(target.lowercase())?.let { return Command.Launch(it) }
+        destinations[target.lowercase()]?.let { return Command.Launch(it) }
+        calendarPrefix.find(target)?.let { return calendarRequest(target.drop(it.value.length).trim()) }
         return requestedLabel(target)?.let { Command.Open(it) }
     }
 
