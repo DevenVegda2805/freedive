@@ -59,6 +59,10 @@ private val visibleTime = Regex("""[0-9]{1,2}:[0-5][0-9]""")
 private val englishNumbers = listOf("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 private const val CHINESE_NUMBERS = "一二三四五六七八九十"
 private const val CHINESE_NUMBER = "([0-9]+|[$CHINESE_NUMBERS])"
+private val countedScroll = form(
+    """(.+?)(?: +(twice|one|two|three|four|five|six|[1-6])(?: times?)?| *[×x] *([1-6])|""" +
+        """ *([1-6一二两三四五六]) *(?:次|回))"""
+)
 private val numbered = form(
     """[#＃] *([0-9]+)|number +([0-9]+|${englishNumbers.joinToString("|")})""" +
         """|编号 *$CHINESE_NUMBER|$CHINESE_NUMBER *号|第 *$CHINESE_NUMBER *个"""
@@ -116,9 +120,26 @@ private class ControlRequest(private val inspection: ControlScreen?) {
         val body = if (syntax.last() in ".!。！") syntax.dropLast(1) else syntax
         val parts = separator.split(body)
         if (parts.size !in 1..MAX_STEPS) return null
-        return parts.map {
-            parseStep(it.trim(' ').replaceFirst(polite, "")) ?: return null
-        }.takeIf { it.validSequence(model = false) }
+        val steps = mutableListOf<ControlStep>()
+        for (part in parts) {
+            val command = part.trim(' ').replaceFirst(polite, "")
+            val step = parseStep(command)
+            if (step != null) {
+                steps += step
+            } else {
+                val match = countedScroll.matchEntire(command) ?: return null
+                val scroll = parseStep(match.groupValues[1]) as? Scroll ?: return null
+                val number = match.groupValues.drop(2).first { it.isNotEmpty() }.lowercase()
+                val count = when (number) {
+                    "twice", "两" -> 2
+                    else -> number.toIntOrNull() ?: maxOf(englishNumbers.indexOf(number),
+                        CHINESE_NUMBERS.indexOf(number)) + 1
+                }
+                if (count !in 1..MAX_STEPS || steps.size + count > MAX_STEPS) return null
+                repeat(count) { steps += scroll }
+            }
+        }
+        return steps.takeIf { it.validSequence(model = false) }
     }
 
     private fun value(argument: String, limit: Int): String? {

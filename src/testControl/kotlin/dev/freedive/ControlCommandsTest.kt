@@ -72,6 +72,19 @@ class ControlCommandsTest {
             "Open Calendar on 2030-01-01", "Timer 10 seconds", "Find Song", "What's the time?")
     }
 
+    @Test fun countedScrollChecksTheOverallStepLimitAndKeepsLiterals() {
+        expect("Scroll down 3", Scroll(DOWN), Scroll(DOWN), Scroll(DOWN))
+        expect("Scroll up twice", Scroll(UP), Scroll(UP))
+        expect("Scroll left three times then tap Find", Scroll(LEFT), Scroll(LEFT), Scroll(LEFT), Tap("Find"))
+        expect("向下滚动两次", Scroll(DOWN), Scroll(DOWN))
+        expect("向上滚动3次然后点击查找", Scroll(UP), Scroll(UP), Scroll(UP), Tap("查找"))
+        expect("Role para baixo ×2", Scroll(DOWN), Scroll(DOWN))
+        expect("Type “Scroll up 2” into “Song”", Type("Song", "Scroll up 2"))
+        refuse("Scroll down 0", "Scroll down 7", "Scroll up -2", "Scroll up two times then Scroll left 5",
+            "Scroll down 22222222222", "Scroll down 2 until it finishes", "Scroll up 2 or 3 times",
+            "Scroll left 3 then scroll right 3 then tap Find", "Go home twice", "向下滚动七次")
+    }
+
     @Test fun scrollHoldAndCoordinates() {
         expect("Scroll up then scroll down then scroll left then scroll right",
             Scroll(UP), Scroll(DOWN), Scroll(LEFT), Scroll(RIGHT))
