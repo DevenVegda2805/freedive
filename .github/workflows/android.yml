@@ -57,6 +57,8 @@ jobs:
           api-level: 35
           arch: x86_64
           profile: pixel_6
+          cores: 4
+          ram-size: 4096M
           disable-animations: true
           script: |
             adb install build/outputs/apk/typed/debug/*.apk
