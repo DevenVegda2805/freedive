@@ -49,12 +49,7 @@ class MainActivity : Activity() {
         home = HomeScreen(this, withDuplicate, assistant, ::submit)
         with(home) {
             renderList(screen, null)
-            input.setOnEditorActionListener { _, id, _ ->
-                if (id == EditorInfo.IME_ACTION_GO) {
-                    preview()
-                    true
-                } else false
-            }
+            input.onEditorSubmit(EditorInfo.IME_ACTION_GO) { preview() }
             input.addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
