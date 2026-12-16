@@ -26,13 +26,18 @@ internal fun guideLabel(value: CharSequence?): String? {
     return value.toString().trim().takeIf { shape.matches(it) && !blocked.containsMatchIn(it) }
 }
 
-internal fun guideDraftLabel(text: CharSequence): String? {
-    if (text.length !in 3..120 || text.any { it.isISOControl() }) return null
-    return when (val command = parseCommand(text.toString())) {
-        is Command.Guide -> command.name
-        is Command.Open -> command.name
-        else -> null
-    }
+// Reserve “Launch app Settings” for the installed app picker.
+private val namedApp = Regex("""\blaunch +app\b""", RegexOption.IGNORE_CASE)
+
+internal fun guideCommand(text: CharSequence): Command? {
+    if (text.length !in 1..120 || text.any { it.isISOControl() } || namedApp.containsMatchIn(text)) return null
+    return parseCommand(text.toString())
+}
+
+internal fun Command?.guideLabelName(): String? = when (this) {
+    is Command.Guide -> name
+    is Command.Open -> name
+    else -> null
 }
 
 internal data class GuideChoice(val label: String, val count: Int)

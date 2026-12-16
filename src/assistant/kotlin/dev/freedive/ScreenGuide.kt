@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.KeyguardManager
 import android.app.LocaleManager
 import android.app.assist.AssistStructure
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -241,19 +242,25 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
 
     private fun showPrompt() {
         val text = panel.input.text
-        if (text.isEmpty() && weekend() != null) {
+        val draft = guideCommand(text)
+        val destination = (draft as? Command.Launch)?.destination as? Destination
+        if (destination != null && targets.isNotEmpty()) {
+            hint = null
+            panel.primary.setText(R.string.preview)
+            panel.status.text = ui.getString(R.string.guide_review, destination.displayName(ui))
+        } else if (text.isEmpty() && weekend() != null) {
             show(Mode.SHORTCUT)
             panel.status.setText(R.string.guide_playlist)
         } else panel.status.setText(when {
             text.isEmpty() -> R.string.guide_intro
-            highlightDraft(text) -> R.string.guide_match
+            highlightDraft(draft) -> R.string.guide_match
             else -> R.string.guide_ready
         })
     }
 
-    private fun highlightDraft(text: CharSequence): Boolean {
+    private fun highlightDraft(command: Command?): Boolean {
         panel.clearHighlight()
-        val name = guideDraftLabel(text) ?: return false
+        val name = command.guideLabelName() ?: return false
         val target = targets.singleOrNull { it.label.equals(name, true) } ?: return false
         // A draft may invalidate an earlier hint but never creates one.
         if (hint !== target) hint = null
@@ -310,7 +317,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         panel.status.setText(R.string.voice_listening)
         voice.start({
             if (!current) return@start closeGuide()
-            highlightDraft(it)
+            highlightDraft(guideCommand(it))
             panel.status.text = it
         }, {
             if (!current) return@start closeGuide()
@@ -330,13 +337,17 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     private fun submit() {
         if (!current) return closeGuide()
         val input = panel.input.text.toString()
-        val command = parseCommand(input)
+        val command = guideCommand(input)
         if (command == Command.Stop) return closeGuide()
         if (panel.mode == Mode.LABELS) return highlightLabel(input.trim())
         if (panel.mode == Mode.DONE || panel.mode == Mode.CHECKING || panel.mode == Mode.PREVIEW) return
         resetAction()
         val previous = hint
         hint = null
+        if (command is Command.Launch && command.destination is Destination) {
+            if (targets.isEmpty()) return panel.status.setText(R.string.guide_empty)
+            return review(command.destination)
+        }
         val name = when (command) {
             is Command.Guide -> command.name
             is Command.Open -> command.name
@@ -362,6 +373,18 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         } else if (target.playlist != null) {
             playlist.preview(input, target.playlist)
         } else panel.status.setText(R.string.guide_only)
+    }
+
+    private fun review(destination: Destination) {
+        if (!current || !panel.layer.isAttachedToWindow || source == null) return closeGuide()
+        try {
+            startAssistantActivity(DestinationReview.intent(context, destination))
+        } catch (_: ActivityNotFoundException) {
+            return panel.status.setText(R.string.guide_review_failed)
+        } catch (_: SecurityException) {
+            return panel.status.setText(R.string.guide_review_failed)
+        }
+        closeGuide()
     }
 
     private fun unique(name: String, missing: Int): Target? {
