@@ -77,7 +77,7 @@ adb install -r playlist/build/outputs/apk/androidTest/debug/*.apk
 # Select Freedive Assist in Android settings now.
 adb shell am instrument -w -e playlist true -e notClass dev.freedive.InteractionTimingTest,dev.freedive.SuggestionTimingTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner
 adb shell am instrument -w -e notClass dev.freedive.InteractionTimingTest dev.freedive.assistant.test/androidx.test.runner.AndroidJUnitRunner
-adb shell am instrument -w dev.freedive.playlist.test/androidx.test.runner.AndroidJUnitRunner
+adb shell am instrument -w -e playlist true dev.freedive.playlist.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 Restore the previous assistant when finished.
@@ -219,6 +219,8 @@ The mark stays inside the assistant window. It cannot tap, open or authorize any
 
 ## Verify an action across two apps
 
+On Android 12L and later the guide waits until Android reports that the captured app is visible. On Android 12 (API 31) it checks that Playlists still offers the same action for a unique Weekend row before showing that shortcut. For other apps on API 31, press **Stop** before switching. A previous screen’s mark or labels can stay visible until dismissal or the 45-second timeout.
+
 With Freedive Assist selected, install Playlists and open it. Tap **Ask assistant**. Choose **Find Weekend** or ask “Where is Weekend?” to highlight the row. **Open it** previews the action. Only **Confirm** opens the playlist. Look for **Verified** and tap **Done** to inspect the track list. Return to the library, add a duplicate and repeat. The shortcut disappears and the guide refuses to choose a row.
 
 <p align="center">
@@ -235,7 +237,7 @@ To run just the guide and fixture tests, use the same disposable emulator and ap
 ./gradlew assembleTypedDebugAndroidTest :playlist:assembleDebugAndroidTest
 adb install -r build/outputs/apk/androidTest/typed/debug/*.apk
 adb install -r playlist/build/outputs/apk/androidTest/debug/*.apk
-adb shell am instrument -w dev.freedive.playlist.test/androidx.test.runner.AndroidJUnitRunner
+adb shell am instrument -w -e playlist true dev.freedive.playlist.test/androidx.test.runner.AndroidJUnitRunner
 adb shell am instrument -w -e playlist true -e class dev.freedive.GuideFinderTest,dev.freedive.PlaylistGuideTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner
 ```
 

@@ -15,6 +15,9 @@ private const val BACK = "$PLAYLIST_PACKAGE.BACK"
 internal data class PlaylistTarget(val activity: ActivityId, val revision: String) {
     fun matches(data: Bundle?) = data?.getString("item") == "weekend" && data.getString("revision") == revision
 
+    fun matchingAction(actions: List<DirectAction>, id: String = OPEN): DirectAction? =
+        actions.singleOrNull { it.id == id }?.takeIf { matches(it.extras) }
+
     fun arguments() = Bundle().apply {
         putString("item", "weekend")
         putString("revision", revision)
@@ -89,8 +92,8 @@ internal class PlaylistAction(
         request(target) { signal ->
             session.requestDirectActions(target.activity, signal, session.context.mainExecutor) { actions ->
                 receive(target, signal) {
-                    val action = actions.singleOrNull { it.id == id }
-                    if (action == null || !target.matches(action.extras)) failed() else found(action)
+                    val action = target.matchingAction(actions, id)
+                    if (action == null) failed() else found(action)
                 }
             }
         }

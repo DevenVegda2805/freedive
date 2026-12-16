@@ -110,14 +110,16 @@ jobs:
             grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.QuickAccessTest[[:space:]]*$' typed-tests.log
             grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.ConversionUiTest[[:space:]]*$' typed-tests.log
             grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.PlaylistGuideTest[[:space:]]*$' typed-tests.log
+            grep -qE '^INSTRUMENTATION_STATUS: test=switchingAfterPointingClearsTheGuide[[:space:]]*$' typed-tests.log
             grep -E '^OK \([1-9][0-9]* tests?\)' typed-tests.log
             adb shell am instrument -w -r -e notClass dev.freedive.InteractionTimingTest dev.freedive.assistant.test/androidx.test.runner.AndroidJUnitRunner | tee assistant-tests.log
             test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' assistant-tests.log)" = 0
             grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.SpeechChoiceTest[[:space:]]*$' assistant-tests.log
             grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.QuickAccessTest[[:space:]]*$' assistant-tests.log
             grep -E '^OK \([1-9][0-9]* tests?\)' assistant-tests.log
-            adb shell am instrument -w -r dev.freedive.playlist.test/androidx.test.runner.AndroidJUnitRunner | tee playlist-tests.log
+            adb shell am instrument -w -r -e playlist true dev.freedive.playlist.test/androidx.test.runner.AndroidJUnitRunner | tee playlist-tests.log
             test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' playlist-tests.log)" = 0
+            grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.playlist\.GuideCaptureTest[[:space:]]*$' playlist-tests.log
             grep -E '^OK \([1-9][0-9]* tests?\)' playlist-tests.log
       - uses: reactivecircus/android-emulator-runner@v2
         if: matrix.suite == 'typed-android-8'
