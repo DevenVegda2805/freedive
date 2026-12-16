@@ -1,4 +1,5 @@
 """Run on a fresh English API 35 emulator with the typed APK. Set ANDROID_SERIAL if needed."""
+import argparse
 import os
 import re
 import subprocess
@@ -279,9 +280,28 @@ def check_handoff():
     expect("Handed off to Android. No change verified.")
 
 
+def wait_for_assistant():
+    # Android can publish the service after the role command returns.
+    deadline = time.monotonic() + 15
+    while (remaining := deadline - time.monotonic()) > 0:
+        service = shell("settings", "get", "secure", "voice_interaction_service", timeout=remaining)
+        if service == "dev.freedive.assistant/dev.freedive.DiveService":
+            return
+        time.sleep(.25)
+    raise AssertionError("Freedive Assist was not selected in time")
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check-assistant", action="store_true",
+                        help="Check the selected voice service without running the typed demo.")
+    args = parser.parse_args()
     if not any(shell("getprop", prop) == "1" for prop in ("ro.kernel.qemu", "ro.boot.qemu")):
         raise RuntimeError("Use a disposable emulator")
+    if args.check_assistant:
+        wait_for_assistant()
+        print("Freedive Assist selected.")
+        return
     print("Typed demo on emulator API", shell("getprop", "ro.build.version.sdk"), flush=True)
     activity = "dev.freedive/.MainActivity"
     launch_typed(activity)
