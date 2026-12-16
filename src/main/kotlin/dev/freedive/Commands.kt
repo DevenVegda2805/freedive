@@ -84,6 +84,14 @@ private val openPrefixes = listOf("open ", "launch ", "打开")
 private val guidePrefixes = listOf("where is ", "where's ", "find ", "show me ", "找到")
 private val guideSuffixes = listOf("在哪里", "在哪")
 
+// These joined names each describe one Settings row.
+internal val settingsLabels = setOf(
+    "sound & vibration", "sound and vibration", "声音和振动", "显示设置",
+    "network & internet", "network and internet", "网络和互联网",
+    "date & time", "date and time", "日期和时间", "wi‑fi",
+    "security & privacy", "security and privacy", "安全和隐私"
+)
+
 private val labelShape = Regex("""[\p{L}\p{N}][\p{L}\p{M}\p{N} ’'_-]{0,79}""")
 private val extraInstruction = Regex(
     """\b(and|or|then|next|after|before|also|don't|don’t|not|no|never|except|without|""" +
@@ -221,5 +229,7 @@ fun parseCommand(text: String): Command? {
         ?: guideSuffixes.firstOrNull { phrase.endsWith(it) }
             ?.let { phrase.dropLast(it.length).removePrefix("请问") }
         ?: return null
-    return requestedLabel(label.trim())?.let { Command.Guide(it) }
+    val name = label.trim()
+    if (name.lowercase() in settingsLabels) return Command.Guide(name)
+    return requestedLabel(name)?.let { Command.Guide(it) }
 }

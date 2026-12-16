@@ -14,7 +14,7 @@ class GuideLabelsActivity : Activity(), View.OnClickListener {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val rows = arrayOf(
-            arrayOf("Tile 1", "Tile 2", "Tile 3"),
+            arrayOf("Tile 1", "Network & internet", "Tile 3"),
             arrayOf("Tile 4", "Tile 5", "Tile 6"),
             arrayOf("Tile 7", "Tile 8", "Weekend"),
             arrayOf("Tile 9", "Tile 10", "Tile 11"),
