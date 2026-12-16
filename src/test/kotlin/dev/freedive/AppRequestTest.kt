@@ -30,7 +30,8 @@ class AppRequestTest {
     @Test fun lookupSuggestionsKeepOnlyOneLiteralName() {
         for (name in listOf(
             "Playlists", "Sea-Glass", "Studio 2", "歌单", "和平笔记", "Timer", "Focus Timer",
-            "Timer Plus", "Timer for Kids", "计时器", "番茄计时器", "同时翻译"
+            "Timer Plus", "Timer for Kids", "计时器", "番茄计时器", "同时翻译",
+            "Browser", "Private Browser", "New Tab", "Camera", "相机", "拍照笔记", "搜狗地图"
         )) {
             assertEquals(name, lookupSuggestion(Command.Open(name)))
             assertEquals(name, requestedApp("Launch app $name"))
@@ -50,7 +51,10 @@ class AppRequestTest {
             "歌单同时设一个两分钟的计时器", "歌单设一个两分钟的计时器", "Playlists设置半小时计时器",
             "Playlists as well as Photos", "Playlists followed by Photos", "歌单同时相机",
             "Playlists plus Camera", "Playlists PLUS Camera", "歌单还有相机", "歌单 还有 相机",
-            "Maps along with Photos", "Books together with Clock", "歌单随后相机", "歌单顺便查天气"
+            "Maps along with Photos", "Books together with Clock", "歌单随后相机", "歌单顺便查天气",
+            "Browser in a new private tab", "Browser in incognito mode", "Browser in a private window",
+            "Browser in a new tab", "Camera to take a photo", "Camera take a picture",
+            "相机给我拍张照", "相机拍一张照片", "相机拍照", "地图搜一下附近的车站", "地图搜附近的公园"
         )) {
             assertNull(name, lookupSuggestion(Command.Open(name)))
             assertNull(name, requestedApp("Launch app $name"))

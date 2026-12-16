@@ -30,6 +30,22 @@ We used these examples while adding app names, Settings page names and conversat
 
 The updated rules covered **84/88** with zero wrong destinations and **88/88** refusals. This measures regression coverage. Two English misses use “Show me”, one asks for the configured default browser, and one Chinese request combines a date-range question with Calendar. We kept each of those inputs unchanged.
 
+## Second independent sample
+
+Two new writers received just the same destination list and task categories. Each wrote a short request, a conversational request, a negative mention and an unsupported request for each destination. They had no access to either implementation or earlier examples. We recorded both hashes before scoring the [English](../src/test/resources/validation-en.tsv) and [Chinese](../src/test/resources/validation-zh.tsv) files. All requests are synthetic text, including the “spoken” category.
+
+| Sample | Original rules and suggestions at `c35db76` | Updated at `2494cfe` | Wrong destinations in either build |
+| --- | ---: | ---: | ---: |
+| English short | 11/22 | 14/22 | 0 |
+| English conversational | 0/22 | 3/22 | 0 |
+| Chinese short | 8/22 | 16/22 | 0 |
+| Chinese conversational | 0/22 | 3/22 | 0 |
+| Total | 19/88 | 36/88 | 0 |
+
+The same normalization found four repeats across earlier samples, `check-en-001` and `check-zh-021`, `053` and `077`. Removing those leaves **17/84** before and **32/84** after. Longer conversational wording remains a weak point. These figures are separate from the 84/88 on familiar requests above.
+
+Neither build proposed a fixed destination in the 88 negative trials. Both offered irrelevant app lookups for three requests involving a browser tab, a camera shot and a map search. A fourth request used “Show me” and stayed a label search. The follow-up fix rejects those three lookups and checks each negative with an empty screen. No negative now offers an app lookup, a destination or a pending action. This last check uses known inputs.
+
 ## Reproduce
 
 The [test](../src/test/kotlin/dev/freedive/FreshRequestsTest.kt) runs the real parser, checks each canonical suggestion by parsing it again and rejects wrong destinations. For negatives it also checks for other parsed commands and explicit app requests. Use revision `c35db76` to reproduce the first pass.
@@ -37,9 +53,12 @@ The [test](../src/test/kotlin/dev/freedive/FreshRequestsTest.kt) runs the real p
 ```sh
 ./gradlew --max-workers 1 testTypedDebugUnitTest --tests dev.freedive.FreshRequestsTest --info
 shasum -a 256 src/test/resources/fresh-*.tsv
+shasum -a 256 src/test/resources/validation-*.tsv
 ```
 
 ```text
 6e0159b007f2b6fc87ef43a0d96fdc8a59022f5bc49a2709124fc40f0328296d  src/test/resources/fresh-chinese.tsv
 5916ecf1b3ae2ca70eeb7ab1475ec8c17816489b1422dc20afca2cc95e93c037  src/test/resources/fresh-english.tsv
+e2d829c18beee7b3ccc246c8ae8d38ec938ff74ece896197af8a68eb70d2a812  src/test/resources/validation-en.tsv
+4385c98d07779714c4d80fdf478e67903d1967a5b27af0a53bf271a83fb93898  src/test/resources/validation-zh.tsv
 ```
