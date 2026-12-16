@@ -83,7 +83,7 @@ internal class HomeScreen(
     }
 
     private fun LinearLayout.cell(view: View, weight: Float = 1f) {
-        val height = if (view is Button) MATCH_PARENT else WRAP_CONTENT
+        val height = if (view is Button && weight > 0f) MATCH_PARENT else WRAP_CONTENT
         addView(view, LinearLayout.LayoutParams(if (weight == 0f) WRAP_CONTENT else 0, height, weight).apply {
             if (childCount > 0) marginStart = dp(8)
         })
@@ -163,7 +163,7 @@ internal class HomeScreen(
             orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
             val maxWidth = if (wide) 1020 else 500
             val gutter = dp(maxOf(20, (config.screenWidthDp - maxWidth) / 2))
-            setPadding(gutter, dp(18), gutter, dp(28))
+            setPadding(gutter, dp(if (wide) 10 else 18), gutter, dp(24))
         }
         root.addView(body)
         fun column(): LinearLayout {
@@ -185,7 +185,7 @@ internal class HomeScreen(
                     cell(label(R.string.on_device, 12, mint).apply { letterSpacing = 0.10f }, 0f)
                 }
             }
-            with(row(18)) {
+            with(row(if (wide) 10 else 18)) {
                 cell(input)
                 if (speak != null) cell(speak, 0f)
             }
@@ -211,9 +211,11 @@ internal class HomeScreen(
                         if (id == R.string.where_tide) 1.35f else 1f)
                 }
             }
-            line(heading(R.string.android_apps), 26)
-            line(label(R.string.shortcut_hint, 15, muted), 6)
-            with(row(12)) {
+        }
+        with(commands) {
+            line(heading(R.string.android_apps), if (wide) 14 else 26)
+            if (!wide) line(label(R.string.shortcut_hint, 15, muted), 6)
+            with(row(if (wide) 8 else 12)) {
                 for ((title, target) in listOf(R.string.camera to Destination.CAMERA,
                     R.string.wifi to Destination.WIFI, R.string.settings to Destination.SETTINGS)) {
                     cell(button(title).apply { setOnClickListener { submit("Open ${target.title}") } })
@@ -221,8 +223,8 @@ internal class HomeScreen(
             }
         }
         if (choose != null) {
-            commands.line(label(R.string.assistant_disclosure, 15, muted), 24)
-            commands.line(choose, 12)
+            demo.line(label(R.string.assistant_disclosure, 15, muted), if (wide) 14 else 24)
+            demo.line(choose, 12)
         }
         ready(false)
     }
