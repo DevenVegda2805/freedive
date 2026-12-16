@@ -7,4 +7,5 @@
     <item type="id" name="map" />
     <item type="id" name="day" />
     <item type="id" name="argument" />
+    <item type="id" name="argument_error" />
 </resources>

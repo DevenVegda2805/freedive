@@ -15,6 +15,7 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -176,6 +177,32 @@ internal class CommandDialogs(
         val content = column()
         val input = field(if (timer) R.string.duration else R.string.place, R.id.argument)
         content.addView(input)
+        // A floating EditText error can cover Preview and Cancel on Android 8.
+        val message = TextView(activity).apply {
+            id = R.id.argument_error
+            setText(if (timer) R.string.duration_error else R.string.place_error)
+            setTextColor(Color.rgb(255, 178, 179))
+            setPadding(dp(4), dp(4), dp(4), dp(8))
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            visibility = View.GONE
+        }
+        content.addView(message)
+        input.setAccessibilityDelegate(object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                if (message.visibility == View.VISIBLE) {
+                    info.isContentInvalid = true
+                    info.error = message.text
+                }
+            }
+        })
+        input.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                message.visibility = View.GONE
+            }
+        })
         val units = Spinner(activity)
         if (timer) {
             input.inputType = InputType.TYPE_CLASS_NUMBER
@@ -204,7 +231,7 @@ internal class CommandDialogs(
                 dismiss()
                 submit(text)
             } else {
-                input.error = activity.getString(if (timer) R.string.duration_error else R.string.place_error)
+                message.visibility = View.VISIBLE
             }
         }
         show(dialog)

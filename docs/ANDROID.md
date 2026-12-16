@@ -74,6 +74,8 @@ Choose **Browse commands** to search in either language. A result fills in an ed
 
 Search for one place at a time. Omit alternative places, exclusions and follow-up instructions. Check the complete query before sharing it with a map app.
 
+Try **Tide then open camera** in **Find a place** or **0** in **Timer**. The error appears under the field. Edit it to clear the message, then tap **Preview** or **Cancel**.
+
 Timers accept a positive whole number of seconds, minutes or hours, up to 24 hours. If an active timer ends or is paused while replacing it, preview again. Calendar dates must exist. Map searches accept one plain place name. To test refusal, try `Search maps for Tide then open camera`.
 
 ## Offline conversions
