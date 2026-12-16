@@ -304,7 +304,7 @@ open class MainActivity : Activity() {
                 }
                 if (parsed == null) {
                     if (isMapRequest(command)) return clearPreview(R.string.place_error)
-                    val answer = convertUnits(command) ?: calculate(command) ?: deviceAnswer(this, command)
+                    val answer = offlineAnswer(this, command)
                     if (answer != null) return home.status.setText(answer)
                     val suggested = suggestCommand(command)
                     if (suggested != null) return showSuggestion(suggested)

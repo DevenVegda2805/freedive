@@ -384,6 +384,11 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         resetAction()
         val previous = hint
         hint = null
+        if (command == null) offlineAnswer(ui, input)?.let { answer ->
+            keyboard.hideSoftInputFromWindow(panel.input.windowToken, 0)
+            panel.input.clearFocus()
+            return panel.showAnswer(answer)
+        }
         if (command is Command.Timer) return review(DestinationReview.intent(context, command))
         if (command is Command.Launch && command.destination is Destination)
             return review(DestinationReview.intent(context, command.destination))

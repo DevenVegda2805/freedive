@@ -4,12 +4,12 @@
     <string name="app_name">Freedive Assist</string>
     <string name="initial_hint">Type, speak or try an example below.</string>
     <string name="guide_ready">Freedive · Ready</string>
-    <string name="guide_intro">Freedive · Find labels, open apps or set timers.</string>
+    <string name="guide_intro">Freedive · Find labels, ask questions or preview actions.</string>
     <string name="guide_empty">No readable labels. Check screen context or try another app.</string>
     <string name="guide_playlist">Freedive · Try “Where is Weekend?”</string>
     <string name="playlist_changed">Playlist changed. Reopen Freedive to try again.</string>
     <string name="voice_disabled">Enable Speak in Freedive first, or type here.</string>
-    <string name="guide_help">Try “Where is Search?”, “Open Camera” or “Timer 5 min”.</string>
+    <string name="guide_help">Try “Where is Search?”, “5 miles to km”, “Open Camera” or “Timer 5 min”.</string>
     <string name="guide_missing">No exact match in this snapshot.</string>
     <string name="guide_duplicate">Multiple matches.</string>
     <string name="guide_weekend">Found Weekend. Preview opening it?</string>
