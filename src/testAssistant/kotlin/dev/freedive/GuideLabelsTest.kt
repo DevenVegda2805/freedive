@@ -100,18 +100,57 @@ class GuideLabelsTest {
     @Test fun uniqueExactMatchesRankFirstButPartialResultsNeverSelectAnything() {
         val labels = listOf("Display size", "Display", "Always on display", "显示", "显示大小")
         assertEquals(listOf("Display", "Display size", "Always on display"),
-            guideChoices(labels, " DISPLAY ").map { it.label })
-        assertEquals(listOf("显示", "显示大小"), guideChoices(labels, "显").map { it.label })
-        assertTrue(guideChoices(labels, "camera").isEmpty())
-        assertTrue(guideChoices(labels, "a".repeat(81)).isEmpty())
+            guideChoices(labels, " DISPLAY ").choices.map { it.label })
+        assertEquals(listOf("显示", "显示大小"), guideChoices(labels, "显").choices.map { it.label })
+        assertTrue(guideChoices(labels, "camera").choices.isEmpty())
+        assertTrue(guideChoices(labels, "a".repeat(81)).choices.isEmpty())
     }
 
     @Test fun duplicatesAreCountedAcrossTheWholeSnapshotBeforeTheDisplayLimit() {
         val labels = listOf("Weekend") + (1..20).map { "Item $it" } + "WEEKEND"
-        val choices = guideChoices(labels, "")
-        assertEquals(8, choices.size)
-        assertEquals(GuideChoice("Weekend", 2), choices.first())
-        assertEquals(listOf(GuideChoice("Weekend", 2)), guideChoices(labels, "week"))
-        assertEquals(GuideChoice("Item 18", 1), guideChoices(labels, "Item 18").single())
+        val page = guideChoices(labels, "")
+        assertEquals(8, page.choices.size)
+        assertEquals(21, page.total)
+        assertEquals(GuideChoice("Weekend", 2), page.choices.first())
+        assertEquals(listOf(GuideChoice("Weekend", 2)), guideChoices(labels, "week").choices)
+        assertEquals(GuideChoice("Item 18", 1), guideChoices(labels, "Item 18").choices.single())
+    }
+
+    @Test fun allPagesPreserveOrderWithoutWrappingOrRepeatingLabels() {
+        for (size in listOf(0, 1, 8, 9, 16, 17, 127, 128)) {
+            val labels = (1..size).map { "Item $it" }
+            val found = mutableListOf<String>()
+            var page = guideChoices(labels, "")
+            assertNull(page.previous)
+            while (true) {
+                assertEquals(size, page.total)
+                assertEquals(found.size, page.offset)
+                assertEquals(minOf(8, size - found.size), page.choices.size)
+                found += page.choices.map { it.label }
+                val next = page.next ?: break
+                val previous = page.offset
+                page = guideChoices(labels, "", next)
+                assertEquals(previous, page.previous)
+            }
+            assertEquals(size, page.end)
+            assertEquals(labels, found)
+        }
+    }
+
+    @Test fun filteringRanksLaterMatchesBeforePagingAndCountsOffPageDuplicates() {
+        val labels = (1..12).map { "My Reef $it" } + listOf("Reef Bay", "Reef", "MY REEF 7")
+        val first = guideChoices(labels, " reef ")
+        assertEquals(14, first.total)
+        assertEquals(listOf("Reef", "Reef Bay", "My Reef 1"), first.choices.take(3).map { it.label })
+        val second = guideChoices(labels, "reef", requireNotNull(first.next))
+        assertEquals(GuideChoice("My Reef 7", 2), second.choices.first())
+        assertEquals(14, second.end)
+        assertNull(second.next)
+        assertEquals(first, guideChoices(labels, "reef", requireNotNull(second.previous)))
+        val chinese = (1..12).map { "列表 $it" } + listOf("列表", "列表 12")
+        assertEquals("列表", guideChoices(chinese, "列表").choices.first().label)
+        assertEquals(GuideChoice("列表 12", 2), guideChoices(chinese, "列表", 8).choices.last())
+        assertEquals(0, guideChoices(chinese, "列表 1", 8).offset)
+        assertEquals(0, guideChoices(chinese, "不存在", 8).total)
     }
 }

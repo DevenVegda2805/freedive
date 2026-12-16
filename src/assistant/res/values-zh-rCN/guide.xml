@@ -13,6 +13,11 @@
     <string name="guide_back">返回</string>
     <string name="guide_filter">筛选屏幕上的文字</string>
     <string name="guide_choices">点按文字只会标出位置，不会打开任何内容。</string>
+    <string name="guide_previous">上一页文字</string>
+    <string name="guide_next">下一页文字</string>
+    <string name="guide_page_range">第 %1$d 至 %2$d 项，共 %3$d 项。%4$s</string>
+    <string name="guide_last_label">第 %1$d 项，共 %1$d 项。%2$s</string>
+    <string name="guide_page_hint">点按可标出位置。</string>
     <string name="guide_choices_empty">没有匹配的文字。试试更短的关键词。</string>
     <string name="guide_choose_exact">点按一项，或输入完整名称。</string>
     <string name="guide_ambiguous">有多个匹配项，请选择其他文字。</string>

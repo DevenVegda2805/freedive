@@ -13,6 +13,11 @@
     <string name="guide_back">Back</string>
     <string name="guide_filter">Filter visible labels</string>
     <string name="guide_choices">Tap a label to highlight it. Nothing will open.</string>
+    <string name="guide_previous">Previous page of labels</string>
+    <string name="guide_next">Next page of labels</string>
+    <string name="guide_page_range">Labels %1$d to %2$d of %3$d. %4$s</string>
+    <string name="guide_last_label">Label %1$d of %1$d. %2$s</string>
+    <string name="guide_page_hint">Tap to highlight.</string>
     <string name="guide_choices_empty">No matching labels. Try a shorter search.</string>
     <string name="guide_choose_exact">Tap a label or type its full name.</string>
     <string name="guide_ambiguous">Multiple matches. Choose a different label.</string>

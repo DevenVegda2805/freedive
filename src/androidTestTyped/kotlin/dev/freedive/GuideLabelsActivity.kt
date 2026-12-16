@@ -1,0 +1,49 @@
+package dev.freedive
+
+import android.app.Activity
+import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.Button
+import android.widget.LinearLayout
+
+// The test APK runs this screen without the target app's Kotlin runtime.
+class GuideLabelsActivity : Activity(), View.OnClickListener {
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        val rows = arrayOf(
+            arrayOf("Tile 1", "Tile 2", "Tile 3"),
+            arrayOf("Tile 4", "Tile 5", "Tile 6"),
+            arrayOf("Tile 7", "Tile 8", "Weekend"),
+            arrayOf("Tile 9", "Tile 10", "Tile 11"),
+            arrayOf("Tile 12", "Tile 13", "Tile 14"),
+            arrayOf("Tile 15", "Camera", "WEEKEND"),
+            arrayOf("Password", "Open camera", "验证码")
+        )
+        val grid = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            fitsSystemWindows = true
+        }
+        for (row in rows) {
+            val line = LinearLayout(this)
+            for (label in row) {
+                val button = Button(this).apply {
+                    text = label
+                    textSize = 12f
+                    isAllCaps = false
+                    setSingleLine()
+                    setPadding(0, 0, 0, 0)
+                    setOnClickListener(this@GuideLabelsActivity)
+                }
+                line.addView(button, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            }
+            grid.addView(line, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        }
+        setContentView(grid)
+    }
+
+    override fun onClick(view: View?) {
+        if (view is Button) view.text = "Activated"
+    }
+}
