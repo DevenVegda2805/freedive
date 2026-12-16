@@ -13,7 +13,8 @@ class WorldClockTest {
         val tokyo = "Tokyo · 09:00 UTC+09:00\nWednesday, January 1, 2025"
         for (text in listOf(
             "What time is it in Tokyo?", " What’s the time in   TOKYO? ", "Current time in Tokyo",
-            "Time in Asia/Tokyo", "请问东京现在几点了？", "东京时间"
+            "Time in Asia/Tokyo", "请问东京现在几点了？", "东京时间", "现在东京时间",
+            "请问 东京 现在 几点？", "请问\u3000东京\u3000当地 时间"
         )) assertEquals(text, tokyo, worldClockAnswer(text, midnight, Locale.ENGLISH))
         assertEquals("东京 · 09:00 UTC+09:00\n2025年1月1日 星期三",
             worldClockAnswer("Time in Tokyo", midnight, Locale.SIMPLIFIED_CHINESE))

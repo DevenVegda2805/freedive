@@ -130,12 +130,13 @@ private val question = Regex(
         """|(?:请问|请?计算|请?(?:帮我)?算一下|请?算算) *)"""
 )
 private val ending = Regex(""" *(?:等于多少|是多少|等于几|是几)$""")
-private val spaces = Regex(" +")
+private val spaces = Regex("""\p{Zs}+""")
 private val punctuation = Regex("""[?。.]$""")
 private val fullWidth = Regex("""[０-９＋－＊／．％（）？]""")
 private val dateOrCode = Regex(
     """(?<![0-9.])(?:[0-9]{4} *[-/] *[0-9]{1,2} *[-/] *[0-9]{1,2}""" +
-        """|[0-9]{1,2} *[-/] *[0-9]{1,2} *[-/] *[0-9]{2,4}|(?:19|20)[0-9]{2}[-/][0-9]{1,2}""" +
+        """|[0-9]{1,2} *[-/] *[0-9]{1,2} *[-/] *[0-9]{2,4}|[0-9]{1,2}[-/][0-9]{1,2}[-/][0-9]""" +
+        """|(?:19|20)[0-9]{2}[-/][0-9]{1,2}""" +
         """|[0-9]{1,2}[-/](?:19|20)[0-9]{2}|[0-9]{3,}-[0-9]{3,})(?![0-9.])"""
 )
 private val spacedDivision = Regex("""[0-9]+ / ([0-9]{2}) / [0-9]+""")
@@ -149,7 +150,7 @@ private fun looksLikePhone(match: MatchResult): Boolean {
 
 internal fun calculate(text: String): String? {
     if (text.length !in 3..120 || text.any { it.isISOControl() }) return null
-    val input = text.trim(' ').lowercase().replace(spaces, " ").replace('−', '-')
+    val input = text.lowercase().replace(spaces, " ").trim(' ').replace('−', '-')
         .replace(fullWidth) { (it.value[0] - ('０' - '0')).toString() }
         .replace(tensHyphen) { it.groupValues[1] + " " }
     val request = input.replaceFirst(question, "").replaceFirst(punctuation, "")

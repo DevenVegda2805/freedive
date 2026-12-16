@@ -189,6 +189,22 @@ class SelectionActivityTest {
         checkDialog(selection("5 miles"), "5 mi = 8.04672 km")
     }
 
+    @Test fun selectedFullWidthQuantityShowsBothUnits() {
+        checkDialog(selection("３公里"), "3 km ≈ 1.86411 mi")
+    }
+
+    @Test fun selectedCompactDateIsNotAQuotient() {
+        checkDialog(selection("20/12/1"), null)
+    }
+
+    @Test fun copiedUnitCanUseANarrowSpace() {
+        checkDialog(selection("72\u202f°F"), "72 °F ≈ 22.2222 °C")
+    }
+
+    @Test fun copiedExpressionCanUseNonbreakingSpaces() {
+        checkDialog(selection("18\u00a0×\u00a04"), "18 × 4 = 72")
+    }
+
     @Test fun commandAndForgedApprovalOnlyShowHelp() {
         val request = selection("Open camera")
             .putExtra(Intent.EXTRA_INTENT, Intent(context, MainActivity::class.java))

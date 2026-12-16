@@ -79,22 +79,22 @@ private val clockCities = buildMap {
     city("Pacific/Honolulu", "Honolulu", "檀香山", "火奴鲁鲁")
 }
 
-private val spaces = Regex(" +")
+private val spaces = Regex("""\p{Zs}+""")
 private val ending = Regex("[?.。？]$")
 private val clockQuestions = listOf(
     Regex("""what time is it(?: now)? in (.+?)(?: (?:right )?now)?"""),
     Regex("""(?:what(?:'s| is) (?:the )?)?(?:current |local )?time in (.+?)(?: (?:right )?now)?"""),
     Regex("""(.+?) (?:local )?time(?: now)?"""),
-    Regex("""(?:请问 *)?(?:现在 *)?(.+?) *(?:现在)?是?几点了?"""),
-    Regex("""(?:请问 *)?(.+?) *(?:当地)?时间""")
+    Regex("""(?:请问 *)?(?:现在 *)?(.+?) *(?:现在 *)?(?:是 *)?几点了?"""),
+    Regex("""(?:请问 *)?(?:现在 *)?(.+?) *(?:当地 *)?时间""")
 )
 private val englishClock = DateTimeFormatter.ofPattern("HH:mm 'UTC'xxxxx\nEEEE, MMMM d, uuuu", Locale.ENGLISH)
 private val chineseClock = DateTimeFormatter.ofPattern("HH:mm 'UTC'xxxxx\nuuuu年M月d日 EEEE", Locale.SIMPLIFIED_CHINESE)
 
 internal fun worldClockAnswer(text: String, instant: Instant, locale: Locale): String? {
     if (text.length !in 1..96 || text.any { it.isISOControl() }) return null
-    val question = text.trim(' ').replaceFirst(ending, "").trimEnd(' ')
-        .replace(spaces, " ").replace('’', '\'').lowercase()
+    val question = text.replace(spaces, " ").trim(' ').replaceFirst(ending, "").trimEnd(' ')
+        .replace('’', '\'').lowercase()
     val name = clockQuestions.firstNotNullOfOrNull { it.matchEntire(question)?.groupValues?.get(1) } ?: return null
     val city = clockCities[name] ?: return null
     val time = try {

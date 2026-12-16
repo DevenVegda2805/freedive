@@ -7,7 +7,8 @@ import org.junit.Test
 class ConversionsTest {
     @Test fun selectedQuantitiesGetAnExplicitCounterpartOnlyInTheSelectionMenu() {
         for ((quantity, target) in listOf(
-            "5 miles" to "km", "5公里" to "mi", "6 ft" to "m", "2米" to "ft",
+            "5 miles" to "km", "5公里" to "mi", "３公里" to "mi", "72\u202f°F" to "°C",
+            "6 ft" to "m", "2米" to "ft",
             "1 in" to "cm", "10厘米" to "in", "5 pounds" to "kg", "2公斤" to "lb",
             "60 mph" to "km/h", "90 km/h" to "mph", "72°F" to "°C", "0摄氏度" to "°F"
         )) {

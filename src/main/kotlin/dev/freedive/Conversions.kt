@@ -109,13 +109,13 @@ private val conversion = Regex(
         """(?: (?:to|in) | ?(?:换算成|换算为|转换成|转换为|换成|转为|转|等于多少|是多少) ?)(.+?)[?.。？]?""",
     RegexOption.IGNORE_CASE
 )
-private val spaces = Regex(" +")
+private val spaces = Regex("""\p{Zs}+""")
 private val fullWidthNumber = Regex("""[０-９＋－．]""")
 private val twelve = BigDecimal("12")
 private val metricAreaSymbol = Regex("""(?:sq\.? ?)?[cmk]?m(?:\^?2|\.)?""", RegexOption.IGNORE_CASE)
 
 // Leave superscripts and case-sensitive units intact.
-private fun normalizeConversion(text: String) = text.trim(' ').replace(spaces, " ").replace('−', '-')
+private fun normalizeConversion(text: String) = text.replace(spaces, " ").trim(' ').replace('−', '-')
     .replace(fullWidthNumber) { (it.value[0] - ('０' - '0')).toString() }
 
 private fun unit(name: String): Measure? {
@@ -129,7 +129,7 @@ private fun unit(name: String): Measure? {
 internal fun convertSelectedUnits(text: String): String? {
     convertUnits(text)?.let { return it }
     if (text.length !in 2..120 || text.any { it.isISOControl() }) return null
-    val value = text.trim(' ').replace(spaces, " ").replace('−', '-')
+    val value = normalizeConversion(text)
     val name = singleMeasure.matchEntire(value)?.groupValues?.get(1) ?: return null
     val target = when (unit(name)?.symbol) {
         "°F" -> "°C"
