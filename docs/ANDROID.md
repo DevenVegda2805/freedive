@@ -186,7 +186,7 @@ Suggestions cover all 22 built-in destinations. Try **Go to date and time settin
 
 For a more conversational request, try **Get me into my Bluetooth preferences**, **Go to sound options** or **带我进入蓝牙偏好设置**. Ask for **wireless network settings** to get Wi-Fi, or **network settings** for the broader Android page. Adding “and turn it off” leaves you without a suggestion.
 
-You can name the page in a longer question. Try **Can you pull up the WiFi menu for me?**, **I’d like to get to my calendar, please** or **Hey, could you please open my Wi-Fi settings for me?** A greeting is optional. Freedive only listens after you tap Speak.
+You can name the page in a longer question. Try **Would you mind opening up the display menu on here?** or **Could we go over to my calendar for a second?** Include “menu” or “settings” to make the destination clear. Asking to open the display menu and change brightness at the same time gets no suggestion. Freedive only listens after you tap Speak.
 
 中文也可以用口语提问。试试“能帮我把手机里的计算器开一下吗？”或“带我去选手机显示语言的地方吧”。先查看建议，点按后再确认。要查看蓝牙设置，可以说“麻烦你带我去看看蓝牙设置那一页，好吗？” Freedive 不会替你开关蓝牙。
 
