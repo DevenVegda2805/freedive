@@ -1,0 +1,69 @@
+package dev.freedive
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class ControlRowTest {
+    private fun cell(path: String, label: String, left: Int, right: Int, top: Int = 40, bottom: Int = 60) =
+        ControlTarget(label, ControlNode(path, path.hashCode(), "android.widget.TextView", null, null),
+            left, top, right, bottom)
+
+    private val number = cell("0.1.3", "02", 0, 20)
+    private val song = cell("0.1.4", "Sea Glass", 20, 260, 32, 68)
+    private val duration = cell("0.1.5", "4:08", 260, 300)
+    private fun screen(vararg cells: ControlTarget) = ControlScreen("example.music", 9, cells.toList())
+
+    @Test fun readsOnlyTheRequestedTrackEvenWhenAndroidFlattensTheList() {
+        val tracks = screen(
+            cell("0.1.1", "Golden Hour", 20, 260, 0, 26), cell("0.1.2", "3:42", 260, 300, 2, 24),
+            number, song, duration,
+            cell("0.1.6", "03", 0, 20, 78, 98), cell("0.1.7", "Last Ferry", 20, 260, 72, 104)
+        )
+        val expected = listOf("02", "Sea Glass", "4:08")
+        for (label in listOf("02", "SEA GLASS", "4:08")) assertEquals(expected, tracks.readRow(label))
+        assertNull(tracks.readRow("Glass"))
+        assertNull(tracks.readRow("Sea Glass "))
+    }
+
+    @Test fun usesOnlyImmediateSiblingsAndOrdersByVisiblePosition() {
+        val other = cell("0.10.6", "Separate", 300, 370)
+        val nested = cell("0.1.4.0", "Nested", 300, 380)
+        val labels = screen(cell("0.1.1", "4:08", 150, 210), cell("0.1.2", "海浪", 10, 140), other, nested)
+        assertEquals(listOf("海浪", "4:08"), labels.readRow("海浪"))
+        assertNull(labels.readRow("Separate"))
+        assertNull(labels.readRow("Nested"))
+        assertNull(screen(song).readRow("Sea Glass"))
+        assertNull(screen(song, other).readRow("Sea Glass"))
+    }
+
+    @Test fun neverChoosesBetweenMatchingLabels() {
+        val duplicate = cell("0.2.1", "sea glass", 0, 130, 75, 98)
+        for (copy in listOf(duplicate, duplicate.copy(available = false), duplicate.copy(editor = true))) {
+            assertNull(screen(number, song, duration, copy).readRow("Sea Glass"))
+        }
+    }
+
+    @Test fun unclearGeometryOrMissingSiblingsStopTheRead() {
+        for (value in listOf(
+            duration.copy(left = 259), duration.copy(left = 300), duration.copy(top = 58, bottom = 78),
+            duration.copy(top = 65, bottom = 130), duration.copy(left = 610, right = 650),
+            duration.copy(node = duration.node.copy(path = "0.1.7"))
+        )) assertNull(screen(number, song, value).readRow("Sea Glass"))
+    }
+
+    @Test fun aPartialPrivateOrInteractiveCellCannotBecomeARowAnswer() {
+        for (value in listOf(
+            duration.copy(available = false), duration.copy(label = ""), duration.copy(editor = true),
+            duration.copy(editable = true), duration.copy(clickable = true), duration.copy(longClickable = true),
+            duration.copy(checked = false), duration.copy(caption = song.node),
+            duration.copy(node = duration.node.copy(className = "android.view.View")),
+            duration.copy(label = "Password"), duration.copy(label = "418392"), duration.copy(label = "a@example.org")
+        )) {
+            val tracks = screen(number, song, value)
+            assertNull(tracks.readRow("Sea Glass"))
+            assertNull(tracks.readRow(value.label))
+        }
+        assertNull(screen(number, song.copy(label = "24"), duration).readRow("02"))
+    }
+}
