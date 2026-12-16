@@ -156,6 +156,8 @@ Select **18 × 4**, **5 miles** or **72 F** in an Android app. Choose **Freedive
 
 Common distances, weights, speeds and temperatures work without a target unit. Select the full phrase, such as **5 miles to m**, to choose the output unit yourself.
 
+For meeting times, select **9 am in Vancouver to Tokyo** or **北京时间 09:00 是温哥华几点？**. You can include a date, as in **2027-01-02 09:00 London to New York**. The dialog shows both local dates and UTC offsets. For a repeated hour, it lists the possible offsets. Include one in your selection to disambiguate, such as **2024-11-03 01:30 UTC-05:00 New York to London**. A city name alone cannot trigger a lookup.
+
 Freedive skips selections and pasted commands that arrive with superscripts, subscripts, crossed-out text or embedded images. Removing that formatting could change the calculation. Full-width numbers and nonbreaking spaces work. For repeated division, use `÷` or put spaces around each slash. Compact dates like `20/12/1` get no answer.
 
 Android shares the selected text with Freedive when you choose the action. The answer appears locally in a read-only dialog. **Close** leaves the source text unchanged. The dialog accepts short calculations and conversions only. It cannot execute a selected command or read phone status.

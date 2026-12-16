@@ -2,9 +2,9 @@
     <item type="id" name="selection_answer" />
     <item type="id" name="selection_close" />
     <string name="selection_action">Freedive Math</string>
-    <string name="selection_note">Calculated on this device. Your selected text stays unchanged.</string>
-    <string name="selection_unsupported">Select a calculation or unit conversion</string>
-    <string name="selection_examples">Try selecting just “18 × 4” or “5 miles to km” in the original app.</string>
+    <string name="selection_note">Processed on this device. Your selected text stays unchanged.</string>
+    <string name="selection_unsupported">Select a calculation, unit conversion or meeting time</string>
+    <string name="selection_examples">Try “18 × 4”, “5 miles to km” or “9 am in Vancouver to Tokyo”.</string>
 
     <style name="SelectionDialog" parent="android:style/Theme.Material.Dialog.NoActionBar">
         <item name="android:windowBackground">@color/ocean</item>
