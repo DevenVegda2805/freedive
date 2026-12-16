@@ -1,32 +1,91 @@
-# Freedive
+<p align="center">
+  <img src="docs/media/manta.gif" width="160" alt="Freedive’s animated manta, modeled and rendered in Blender">
+</p>
 
-Freedive is an open-source Android agent for controlling your phone in natural language. The goal is fast, interruptible interaction that keeps screen content on your device.
+<h3 align="center">Freedive</h3>
 
-**Try the prototype.** Ask “Where is Tide?” to highlight a row. Say or type “Open it”, then confirm to see the details. Change the list before confirming and Freedive discards the old approval.
+<p align="center"><strong>See the next step before you tap.</strong></p>
 
-[The first Android demo](https://github.com/LarryWg/freedive/pull/2) establishes the offline command loop. [The next prototype](https://github.com/LarryWg/freedive/pull/3) adds English and Chinese commands, Android handoffs and two builds.
+<p align="center">An open-source Android assistant for offline voice and text commands in English and Chinese.</p>
 
-| Build | What to try |
-| --- | --- |
-| Typed · Android 8+ | No requested permissions. Find a demo row or preview “打开相机” to open the camera. |
-| Assistant · Android 12+ | Use on-device speech if available. Optionally select Freedive as the digital assistant and ask “Where is Display?” over Android Settings. |
+<p align="center">
+  <a href="https://github.com/LarryWg/freedive/actions/workflows/android.yml"><img height="18" src="https://github.com/LarryWg/freedive/actions/workflows/android.yml/badge.svg?branch=main" alt="Android CI on main"></a>
+  <a href="#quick-start"><img height="18" src="https://img.shields.io/badge/Android-8%2B-17835B?logo=android" alt="Android 8 and up"></a>
+  <a href="build.gradle.kts"><img height="18" src="https://img.shields.io/badge/Kotlin-7155ce?logo=kotlin" alt="Kotlin"></a>
+  <a href="LICENSE"><img height="18" src="https://img.shields.io/badge/MIT-1972b3" alt="MIT license"></a>
+</p>
 
-The cross-app guide highlights labels in one snapshot. It cannot tap a third-party app or execute a multi-step plan. See [build and device instructions](ANDROID.md) for limitations. Check PR status before assuming a feature is on main.
+<p align="center">
+  <a href="https://github.com/LarryWg/freedive/releases/latest/download/Freedive-Assist.apk"><strong>Download Assist · Android 12+</strong></a> ·
+  <a href="https://github.com/LarryWg/freedive/releases/latest/download/Freedive.apk"><strong>Download Typed · Android 8+</strong></a>
+</p>
 
-## Why start here?
+<p align="center">
+  <a href="#quick-start"><strong>Install</strong></a> ·
+  <a href="#design-preview">Demo</a> ·
+  <a href="docs/ANDROID.md">Docs</a> ·
+  <a href=".github/CONTRIBUTING.md">Contribute</a>
+</p>
 
-- **Make the common case cheap.** Match an explicit command to a visible target without starting a model.
-- **Show the decision.** Preview the target, allow cancellation and check the screen again before acting.
-- **Measure the outcome.** Separate a verified screen change from a request handed to another app. Publish failures alongside latency.
+<p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
 
-## Project guide
+<br>
 
-| To… | Start with |
-| --- | --- |
-| Build the first release or pick up a task | [Milestones and acceptance tests](ROADMAP.md) |
-| Coordinate agents and understand the execution contract | [Project memory](AGENTS.md) |
-| Compare Freefall, Android agents, runtimes and benchmarks | [Research notes](RESEARCH.md) |
-| Open a focused PR | [Contributing](CONTRIBUTING.md) |
-| Report a privacy or security concern | [Security](SECURITY.md) |
+<p align="center">
+  <a href="docs/media/guide.mp4?raw=true"><img src="docs/media/freedive.png" width="100%" alt="Watch the design preview. Freedive between Android Settings and the Playlists confirmation screen"></a>
+</p>
 
-[MIT license](LICENSE). No account, server, root access or model download is planned for the first demo.
+## Design preview
+
+These screenshots and recordings show a development build. [See the released Android app](docs/ANDROID.md#verify-an-action-across-two-apps). The manta, squid cursor, hand-drawn marks, sketches, and inline answers are still in development. [Quick start](#quick-start) covers what you can try on the main branch today.
+
+<p align="center">
+  <a href="docs/media/home.png"><img src="docs/media/home.png" width="23%" alt="Freedive home with Tide and Reef practice cards"></a>
+  <a href="docs/media/point.png"><img src="docs/media/point.png" width="23%" alt="A curved arrow points to Battery in Android Settings"></a>
+  <a href="docs/media/answer.png"><img src="docs/media/answer.png" width="23%" alt="The answer 43.2 appears above Settings"></a>
+  <a href="docs/media/playlist.png"><img src="docs/media/playlist.png" width="23%" alt="Freedive asks for confirmation before opening Weekend in Playlists"></a>
+</p>
+
+
+<p align="center">
+  <a href="docs/media/guide.gif">
+    <img src="docs/media/guide.gif" width="300" alt="Freedive circles Apps, draws a wave, then shows a calculation over Android Settings">
+  </a>
+</p>
+
+## Quick start
+
+Ask where to find a setting, preview an action, or start a timer. Freedive runs on your phone without an account or a model download.
+
+Choose **one** APK on your phone.
+
+- [Freedive Assist](https://github.com/LarryWg/freedive/releases/latest/download/Freedive-Assist.apk) for **Android 12+** includes typing, optional voice input and screen guidance.
+- [Freedive](https://github.com/LarryWg/freedive/releases/latest/download/Freedive.apk) for **Android 8+** is the typed version. It requests no permissions.
+
+Open the downloaded APK and tap **Install**. If Android asks, temporarily allow installs from your browser or file manager, then turn that permission off after installation. [Release notes and checksums](https://github.com/LarryWg/freedive/releases/latest) · [Build from source](docs/ANDROID.md#build-or-install)
+
+### Try your first command
+
+1. Tap **Where is Tide?** to highlight Tide in the practice list.
+2. Tap **Open it**, check the preview, then tap **Confirm**. You should see *High water at noon*.
+3. Try **Open Reef** and tap **Change list** before confirming. The old approval is cancelled. Ask for Tide again and Freedive refuses to guess between the two Tide cards.
+
+Explore the [command catalog and timer](docs/ANDROID.md#quick-tools), [launcher shortcuts](docs/ANDROID.md#launch-shortcuts), or [offline suggestions](docs/ANDROID.md#offline-suggestions).
+
+### Freedive Assist · Android 12+
+
+Follow the [assistant setup guide](docs/ANDROID.md#optional-assistant) to enable voice or select Freedive Assist as your digital assistant. Both are optional. With the assistant selected, open Android Settings and ask `Where is Display?` while the label is visible.
+
+For a verified action across two apps, install the optional [Playlists demo](https://github.com/LarryWg/freedive/releases/latest/download/Playlists.apk). Tap **Ask assistant**, enter `Where is Weekend?`, then choose **Open it** and **Confirm**. Freedive checks that the right playlist opened.
+
+## What stays in your control
+
+- **Screen access.** Android can share labels and layout when you invoke the assistant. Freedive keeps one snapshot in memory and requests no screenshots. It cannot tap other apps.
+- **Local commands.** The [parser](src/main/kotlin/dev/freedive/Commands.kt) and [destination suggestions](benchmarks/README.md) run on your device. None of the three apps requests Internet access or an accessibility service.
+- **Approval.** `打开相机` previews a request to open the camera. Only **Confirm** hands it to Android. Editing, leaving the app, or tapping **Stop** cancels a pending preview.
+
+## Contribute
+
+A good first contribution is a [command test](src/test/kotlin/dev/freedive) that covers a successful request and one that should stop. See the [build and test commands](docs/ANDROID.md#build-or-install), [roadmap](docs/ROADMAP.md), and [contribution guide](.github/CONTRIBUTING.md).
+
+[Research](docs/RESEARCH.md) · [Conventions](AGENTS.md) · [Security](.github/SECURITY.md) · [MIT license](LICENSE)

@@ -15,6 +15,58 @@ def shell(*args, timeout=20):
     ).strip()
 
 
+def wait_for_activity(*, launched):
+    # Return only the foreground category and lock state from the emulator.
+    query = """{
+        dumpsys activity activities
+        dumpsys window displays | grep 'mCurrentFocus='
+    } | awk '
+        /topResumedActivity=.*ActivityRecord/ { active = 1 }
+        /topResumedActivity=.*FallbackHome/ { boot = 1 }
+        /topResumedActivity=/ && index($0, " dev.freedive/.MainActivity ") { target = 1 }
+        /mKeyguardShowing=false/ { unlocked = 1 }
+        /mKeyguardShowing=true|mKeyguardGoingAway=true/ { locked = 1 }
+        /mCurrentFocus=.*Application Not Responding:/ { blocked = 1 }
+        /mCurrentFocus=.*Application Not Responding: com[.]android[.]systemui/ { systemui = 1 }
+        END {
+            if (blocked) {
+                print (systemui ? "system-ui-anr" : "anr")
+                exit
+            }
+            print (boot ? "boot" : target ? "target" : active ? "other" : "none"),
+                  (locked ? "locked" : unlocked ? "unlocked" : "unknown")
+        }'"""
+    stage = "after launch" if launched else "before launch"
+    deadline = time.monotonic() + 15
+    state = "unknown"
+    while (remaining := deadline - time.monotonic()) > 0:
+        try:
+            observed = shell(query, timeout=min(5, remaining))
+        except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
+            observed = ""
+        if observed in ("system-ui-anr", "anr"):
+            raise AssertionError(f"Android error dialog {stage} ({observed})")
+        known = re.fullmatch(r"(boot|target|other|none) (unlocked|locked|unknown)", observed)
+        state = observed if known else "unknown"
+        if state == "target unlocked" or (not launched and state == "other unlocked"):
+            return
+        time.sleep(.25)
+    raise AssertionError(f"Android not ready {stage} ({state})")
+
+
+def launch_typed(activity):
+    wait_for_activity(launched=False)
+    try:
+        result = shell("am", "start", "-W", "-S", "-n", activity)
+    except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
+        raise AssertionError("Android activity launch did not complete") from None
+    if "Status: ok" not in result.splitlines():
+        raise AssertionError("Android did not report a successful launch")
+    print("Launch status OK.", flush=True)
+    wait_for_activity(launched=True)
+    print("Freedive resumed and unlocked.", flush=True)
+
+
 def snapshot(package="dev.freedive", rotation=None, *, check=None):
     # Keep transient XML on the disposable emulator. Never print a UI dump.
     failures = Counter()
@@ -41,7 +93,14 @@ def snapshot(package="dev.freedive", rotation=None, *, check=None):
         if tree.tag != "hierarchy" or current not in range(4) or window is None:
             reason = "invalid UI snapshot"
         elif window.get("package") != package:
-            reason = "app window unavailable"
+            category = {
+                "com.android.systemui": "system UI",
+                "com.android.permissioncontroller": "permission controller",
+                "com.google.android.permissioncontroller": "permission controller",
+                "com.android.launcher3": "launcher",
+                "com.google.android.apps.nexuslauncher": "launcher",
+            }.get(window.get("package"), "other")
+            reason = f"app window unavailable ({category})"
         elif rotation is not None and current != rotation:
             reason = "rotation did not settle"
         else:
@@ -122,40 +181,52 @@ def expect(status, ready=False, nodes=None):
 
 def command_field(node):
     return (node is not None and node.get("resource-id") == "dev.freedive:id/command"
-            and node.get("enabled") == "true" and node.get("focusable") == "true")
+            and node.get("enabled") == "true" and node.get("focusable") == "true"
+            and "text" in node.attrib)
 
 
 def input_text(node):
     # UI Automator can expose the empty field's hint as its text.
-    text = node.get("text", "")
+    text = node.attrib["text"]
     return "" if text == "Try “Open Reef”" else text
 
 
-def input_page(expected, stage, *, focused=True):
+def input_page(expected, stage, *, focused=True, previous=""):
     def check(nodes):
         field = visible(nodes, "EditText")
         if not command_field(field):
             return f"command input unavailable {stage}"
         if focused and field.get("focused") != "true":
             return f"command input unfocused {stage}"
-        if input_text(field) != expected:
-            return f"command text mismatch {stage}"
+        actual = input_text(field)
+        if actual != expected:
+            if not actual:
+                state = "empty"
+            elif previous and actual.startswith(previous):
+                state = "stale"
+            elif (expected or previous).startswith(actual):
+                state = "partial"
+            else:
+                state = "changed"
+            return f"command text mismatch {stage} ({state})"
 
     return snapshot(check=check)[1]
 
 
 def type_command(command, preview=True, *, first=False):
+    entry = "first entry" if first else "replacement"
     nodes = input_page("", "at startup", focused=False) if first else None
     field, _ = find("EditText", nodes=nodes)
     if not command_field(field):
         raise AssertionError("Command input unavailable before tap")
     previous = input_text(field)
     touch(field)
-    input_page(previous, "before typing")
+    input_page(previous, f"before typing {entry}")
     if previous:
         shell("input", "keyevent", "KEYCODE_MOVE_END", *(["KEYCODE_DEL"] * len(previous)))
+        input_page("", "after clearing for replacement", previous=previous)
     shell("input", "text", command.replace(" ", "%s"))
-    nodes = input_page(command, "after typing")
+    nodes = input_page(command, f"after typing {entry}", previous=previous)
     if not preview:
         return nodes
     shell("input", "keyevent", "KEYCODE_ENTER")
@@ -213,7 +284,7 @@ def main():
         raise RuntimeError("Use a disposable emulator")
     print("Typed demo on emulator API", shell("getprop", "ro.build.version.sdk"), flush=True)
     activity = "dev.freedive/.MainActivity"
-    shell("am", "start", "-W", "-S", "-n", activity)
+    launch_typed(activity)
     for i, command in enumerate(("open Tide", "Please open Tide")):
         type_command(command, first=i == 0)
         confirm_tide()

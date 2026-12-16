@@ -1,12 +1,14 @@
 package dev.freedive.playlist
 
 import android.app.DirectAction
+import android.app.LocaleConfig
 import android.content.Intent
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Parcel
 import android.view.View
 import android.widget.TextView
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -53,6 +55,13 @@ class PlaylistActivityTest {
             beforeDraw()
         }
         return response.get(3, TimeUnit.SECONDS).getBoolean("accepted")
+    }
+
+    @SdkSuppress(minSdkVersion = 33)
+    @Test fun androidOffersBothAppLanguages() {
+        val config = LocaleConfig(activity)
+        assertEquals(LocaleConfig.STATUS_SUCCESS, config.status)
+        assertEquals("en,zh-CN", config.supportedLocales?.toLanguageTags())
     }
 
     @Test fun openAndBackSurviveParceling() {
@@ -106,6 +115,15 @@ class PlaylistActivityTest {
         val open = actions().single()
         assertFalse(perform(open) {
             activity.requireViewById<TextView>(R.id.weekend_detail).text = "Wrong playlist"
+        })
+        assertTrue(actions().isEmpty())
+        assertFalse(perform(open))
+    }
+
+    @Test fun sameTitleWithWrongMixCannotVerify() {
+        val open = actions().single()
+        assertFalse(perform(open) {
+            activity.requireViewById<TextView>(R.id.last_track).setText(R.string.morning_light)
         })
         assertTrue(actions().isEmpty())
         assertFalse(perform(open))

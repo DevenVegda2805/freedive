@@ -102,12 +102,19 @@ private val mapForms = listOf(
 )
 private val mapInstruction = Regex(
     """\b(search|set|start|confirm|grant|call|pay|buy|share|navigate|tap|install)\b""" +
-        """|搜索|设置|倒计时|确认|授权|拨打|付款|购买|分享|导航|点击|安装|或"""
+        """|\b(instead|rather +than|excluding|followed +by|plus|versus)\b""" +
+        """|搜索|设置|倒计时|确认|授权|拨打|付款|购买|分享|导航|点击|安装|或""" +
+        """|之后|之前|随后|顺便|发消息|发短信|打电话|而非|改为|换成"""
+)
+
+// A standalone conjunction or two names can signal a list. Keep 和 inside names such as 和平公园.
+private val joinedPlaces = Regex(
+    """ [和与跟]|[和与跟] |[a-zA-Z0-9][和与跟][a-zA-Z0-9]|.{2}(?:和(?!平)|与|跟).{2}"""
 )
 
 private fun validPlace(place: String) = requestedLabel(place) != null &&
     place.any { it.isLetter() } && place.last().isLetterOrDigit() &&
-    '_' !in place && !mapInstruction.containsMatchIn(place.lowercase())
+    '_' !in place && !mapInstruction.containsMatchIn(place.lowercase()) && !joinedPlaces.containsMatchIn(place)
 
 private val calendarPrefix = Regex(
     """^(?:(?:the )?calendar(?: (?:on|for))? |日历 *)""",

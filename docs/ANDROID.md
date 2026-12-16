@@ -2,7 +2,7 @@
 
 Freedive understands a small English and Chinese command grammar. It can guide you to a label, open a demo item or cooperating playlist, or ask Android to open an app or Settings page. It does not generate plans, tap arbitrary apps or change settings.
 
-| Debug APK | Device | Capabilities |
+| APK | Device | Capabilities |
 | --- | --- | --- |
 | typed | Android 8+ | No requested permissions. Local list guidance, follow-ups and confirmed Android handoffs. |
 | assistant | Android 12+ | Adds optional microphone access and a user-selected digital assistant for one-screen guidance. Separate application ID ending in .assistant. |
@@ -11,6 +11,10 @@ Freedive understands a small English and Chinese command grammar. It can guide y
 None of the three apps requests Internet or accessibility access. Android and destination apps control their own network access. The launcher labels are Freedive, Freedive Assist and Playlists.
 
 ## Build or install
+
+For a phone, download a signed APK from [GitHub Releases](https://github.com/LarryWg/freedive/releases/latest). Choose Freedive Assist for Android 12+ or Freedive for typing on Android 8+. If a debug build with the same package name is installed, switching signatures requires uninstalling that build and losing its local data.
+
+### Build from source
 
 Use JDK 17 and Android SDK Platform 35 with Build Tools 35.0.0. Set ANDROID_HOME or use an untracked local.properties file. The first build downloads dependencies and checks the Gradle 8.11.1 distribution against its pinned SHA-256. On Windows, use `gradlew.bat` in place of `./gradlew`.
 
@@ -23,6 +27,23 @@ python3 -m unittest -q test_smoke
 ```
 
 GitHub Actions also packages all three apps in the **freedive-debug** artifact after the host tests and permission checks pass. Debug keys can differ across builds.
+
+### Publish an update
+
+1. Increase `freediveVersionCode` and set `freediveVersionName` in [gradle.properties](../gradle.properties). The three apps share these values. Debug builds append `-dev`.
+2. From a clean checkout, run the checks below. The APKs under `build/outputs/apk/{typed,assistant}/release/` and `playlist/build/outputs/apk/release/` are unsigned.
+3. Sign with the original release key using Android Build Tools `apksigner sign`. Keep the key and its password outside the repository. Use `apksigner verify --print-certs` to compare the certificate with the previous release.
+4. Check permissions with `aapt dump permissions` and test installation over the previous release on a disposable emulator. Run `python3 smoke.py` with the signed typed app installed.
+5. Keep the asset names below so the README links work. Run the checksum command in the folder with the signed APKs. Attach those three APKs and `SHA256SUMS` to the matching GitHub release tag.
+
+```sh
+python3 -m unittest discover -q
+./gradlew testTypedReleaseUnitTest testAssistantReleaseUnitTest :playlist:testReleaseUnitTest assembleRelease :playlist:assembleRelease lintTypedRelease lintAssistantRelease :playlist:lintRelease
+```
+
+```sh
+shasum -a 256 Freedive-Assist.apk Freedive.apk Playlists.apk > SHA256SUMS
+```
 
 ## Try a command
 
@@ -51,6 +72,8 @@ Choose **Browse commands** to search in either language. A result fills in an ed
 | Calendar | Open calendar on 2027-05-18 | 打开日历 2027-05-18 | Show the chosen day in the calendar. No event is created. |
 | Settings | Open storage settings | 打开存储设置 | Open Android storage settings. No files are modified. |
 
+Search for one place at a time. Omit alternative places, exclusions and follow-up instructions. Check the complete query before sharing it with a map app.
+
 Timers accept a positive whole number of seconds, minutes or hours, up to 24 hours. If an active timer ends or is paused while replacing it, preview again. Calendar dates must exist. Map searches accept one plain place name. To test refusal, try `Search maps for Tide then open camera`.
 
 ## Offline conversions
@@ -63,11 +86,11 @@ Length, mass, volume, temperature, speed and storage work locally. Specify **US 
 
 Try **Take me to the camera** or **带我去相机**. If there is one supported suggestion, tap it to see a new preview. Only Confirm can hand off to Android. Editing, leaving the app or tapping Stop clears the suggestion. Try **Take me to camera and settings** to see a refusal.
 
-See the [synthetic evaluation](benchmarks/README.md) for per-language results, misses and limitations.
+See the [synthetic evaluation](../benchmarks/README.md) for per-language results, misses and limitations.
 
 ## Optional assistant
 
-Choose English or Simplified Chinese in the Android app language settings on Android 13 or later. On older versions use the device language. The command parser always accepts both languages.
+On Android 13 or later, choose English or Simplified Chinese separately for Freedive, Freedive Assist and Playlists in Android’s app language settings. The sample playlist keeps the name Weekend in both languages. On older versions use the device language. The command parser always accepts both languages.
 
 1. Launch the assistant build. The speech selector offers the device default, US English and Mandarin for the current process. It also reports whether Android provides an on-device engine. Language packs can still be missing. With an engine available, tap **Speak** to request microphone access. Tap again and say “Open camera”. Only a final transcript can produce a preview. Stop cancels listening. Recognition times out after 12 seconds. If your device has no on-device speech engine or language pack, type instead.
 2. Tap **Choose digital assistant** to open Android settings. Note the current default before selecting Freedive Assist and accepting Android’s prompt. Use the system assistant gesture on a non-sensitive screen with a distinct label, for example Settings. Enable screen context in Android if required.
@@ -80,7 +103,13 @@ Android may expose app text and layout to the selected assistant. Freedive disab
 
 With Freedive Assist selected, install Playlists and open it. Tap **Ask assistant**, ask “Where is Weekend?” and choose **Open it**. The first tap previews the action. Only **Confirm** can open the playlist. Look for **Verified** and tap **Done** to inspect the track list. Return to the library, add a duplicate and repeat. The guide must refuse to choose a row.
 
-Only the cooperating Playlists activity offers this action. The assistant rechecks the activity and playlist revision, requests the action once, then checks that the rendered detail offers Back for the same revision. Other apps get label guidance only. Stop cancels pending work and cannot undo an action already received by Playlists.
+<p align="center">
+  <img src="media/v0.1.0/ask.png" width="30%" alt="Ask Freedive Assist where Weekend is">
+  <img src="media/v0.1.0/find.png" width="30%" alt="Weekend is highlighted with an Open it button">
+  <img src="media/v0.1.0/confirm.png" width="30%" alt="Review the playlist and choose Confirm, Edit or Stop">
+</p>
+
+Only the cooperating Playlists activity offers this action. The assistant rechecks the activity and playlist revision, requests the action once, then checks that the rendered detail offers Back for the same revision. Playlists checks the title, mix subtitle and last track against its current state before reporting success. Other apps get label guidance only. Stop cancels pending work and cannot undo an action already received by Playlists.
 
 For automated tests, use an English disposable API 35 emulator with all three apps installed, screen context enabled and Freedive Assist selected. Install the test packages too.
 

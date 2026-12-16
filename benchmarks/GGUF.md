@@ -98,7 +98,7 @@ Freeze the settings before switching to `--split heldout`. Report the model dige
 
 ## Qwen3 pilot
 
-One development pass preceded one held-out pass per server. Both servers answered all 202 requests without protocol errors. Neither configuration met the [app evaluation criteria](../RESEARCH.md#evaluation-protocol). On the Android emulator the model got 20/30 development destinations right and proposed a destination on 33/42 refusals.
+One development pass preceded one held-out pass per server. Both servers answered all 202 requests without protocol errors. Neither configuration met the [app evaluation criteria](../docs/RESEARCH.md#evaluation-protocol). On the Android emulator the model got 20/30 development destinations right and proposed a destination on 33/42 refusals.
 
 | Held-out condition | Correct | Wrong | Missed | False proposals | English p50 / p95 | Chinese p50 / p95 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
