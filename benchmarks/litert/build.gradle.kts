@@ -22,6 +22,7 @@ val sharedPlanner by tasks.registering(Sync::class) {
             "dev/freedive/ChineseRequests.kt",
             "dev/freedive/Commands.kt",
             "dev/freedive/EnglishRequests.kt",
+            "dev/freedive/MultilingualRequests.kt",
             "dev/freedive/Suggestions.kt"
         )
         into("kotlin")
