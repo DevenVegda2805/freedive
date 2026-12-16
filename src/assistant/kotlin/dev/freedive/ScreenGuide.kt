@@ -261,9 +261,13 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     }
 
     override fun onDirectActionsInvalidated(activityId: ActivityId) {
-        if (!active || playlist.dispatched || targets.none { it.playlist?.activity == activityId }) return
-        if (Build.VERSION.SDK_INT < 32) return closeGuide()
-        showProgress(R.string.playlist_changed, PlaylistAction.Stage.FINISHED)
+        if (!active || playlist.dispatched) return
+        if (Build.VERSION.SDK_INT < 32) {
+            // Android 12 lacks onInvisible. Even labels without actions belong to the source.
+            if (source == activityId) closeGuide()
+        } else if (targets.any { it.playlist?.activity == activityId }) {
+            showProgress(R.string.playlist_changed, PlaylistAction.Stage.FINISHED)
+        }
     }
 
     private fun toggleLabels() {

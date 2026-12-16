@@ -154,4 +154,17 @@ class GuideFinderTest {
         visible(control("Stop")).click()
         assertTrue(device.wait(Until.gone(field), 3000))
     }
+
+    @Test fun switchingAppsDismissesDuplicateLabels() {
+        visible(By.pkg(fixture).text("Add duplicate")).click()
+        visible(By.pkg(fixture).text("Remove duplicate"))
+        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        visible(control("Labels")).click()
+        visible(control("Weekend × 2"))
+        device.executeShellCommand("am start -W -a android.settings.SETTINGS")
+        assertTrue(device.wait(Until.gone(By.pkg(assistant)), 3000))
+        visible(By.pkg("com.android.settings"))
+        device.pressBack()
+        visible(weekend)
+    }
 }
