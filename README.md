@@ -91,11 +91,11 @@ Open the downloaded APK and tap **Install**. If Android asks, temporarily allow 
 2. Tap **Open it**, check the preview, then tap **Confirm**. You should see *High water at noon*.
 3. Try **Open Reef** and tap **Change list** before confirming. The old approval is cancelled. Ask for Tide again and Freedive refuses to guess between the two Tide cards. Tap **Change list** again to restore a single Tide.
 
-Explore the [command catalog and timer](docs/ANDROID.md#quick-tools), [launcher shortcuts](docs/ANDROID.md#launch-shortcuts), or [offline suggestions](docs/ANDROID.md#offline-suggestions).
+Explore the [command catalog and timer](https://github.com/LarryWg/freedive/blob/v0.1.0/docs/ANDROID.md#quick-tools), [launcher shortcuts](https://github.com/LarryWg/freedive/blob/v0.1.0/docs/ANDROID.md#launch-shortcuts), or [offline suggestions](https://github.com/LarryWg/freedive/blob/v0.1.0/docs/ANDROID.md#offline-suggestions).
 
 ### Freedive Assist · Android 12+
 
-Follow the [assistant setup guide](docs/ANDROID.md#optional-assistant) to enable voice or select Freedive Assist as your digital assistant. Both are optional. With the assistant selected, open Android Settings and ask `Where is Display?` while the label is visible.
+Voice and screen guidance are optional. For screen guidance, tap **Choose digital assistant** in Freedive Assist and follow the [v0.1.0 setup guide](https://github.com/LarryWg/freedive/blob/v0.1.0/docs/ANDROID.md#optional-assistant). Open Android Settings. When **Display** is visible, invoke the assistant, type `Where is Display?` and tap **Find**.
 
 For a verified action across two apps, install the optional [Playlists demo](https://github.com/LarryWg/freedive/releases/latest/download/Playlists.apk). Tap **Ask assistant**, enter `Where is Weekend?` and tap **Find**. Choose **Open it** and **Confirm**. Freedive checks that the right playlist opened.
 

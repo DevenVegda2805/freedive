@@ -99,11 +99,11 @@ Freedive 在手机上运行，无需注册账号或下载模型。你可以问�
 2. 点按 **打开它**，查看预览，再点按 **确认**。你会看到“Tide · 正午涨潮”。
 3. 点按 **打开 Reef**，在确认前点按 **更改列表**。刚才的预览立即失效。此时列表中有两张 Tide 卡片，再问一次 `Tide 在哪？`，Freedive 会提示有多个匹配项。再点一次 **更改列表**，恢复为一张 Tide 卡片。
 
-还可以试试[指令目录和计时器](docs/ANDROID.md#quick-tools)、[桌面快捷方式](docs/ANDROID.md#launch-shortcuts)和[离线指令建议](docs/ANDROID.md#offline-suggestions)。
+还可以试试[指令目录和计时器](https://github.com/LarryWg/freedive/blob/v0.1.0/docs/ANDROID.md#quick-tools)、[桌面快捷方式](https://github.com/LarryWg/freedive/blob/v0.1.0/docs/ANDROID.md#launch-shortcuts)和[离线指令建议](https://github.com/LarryWg/freedive/blob/v0.1.0/docs/ANDROID.md#offline-suggestions)。
 
 ### Freedive 助手 · Android 12+
 
-参照[助手设置指南](docs/ANDROID.md#optional-assistant)，你可以启用语音识别，也可以将 **Freedive 助手** 设为默认数字助理。两者都可选。使用语音需要设备支持本机识别，并安装相应的语言包。
+语音识别和屏幕指引都可选。要使用屏幕指引，请在 **Freedive 助手** 中点按 **选择数字助理**，按照 [v0.1.0 设置指南](https://github.com/LarryWg/freedive/blob/v0.1.0/docs/ANDROID.md#optional-assistant) 将其设为默认数字助理。使用语音需要设备支持本机识别，并安装相应的语言包。
 
 设置好默认数字助理后，打开 Android 设置。看到“显示”时，唤起助理，输入 `显示在哪里？`，点按 **查找**。提问时请使用屏幕上的原文。如果屏幕上写的是 Display，就问 `Where is Display?`。
 
