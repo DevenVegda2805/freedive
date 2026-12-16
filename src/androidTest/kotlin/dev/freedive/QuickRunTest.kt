@@ -25,6 +25,13 @@ internal fun Activity.awaitCommandFocus() {
     throw AssertionError("Command screen did not get window focus")
 }
 
+internal fun Activity.usePreviewMode() {
+    awaitCommandFocus()
+    InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        findViewById<CheckBox>(R.id.quick_run).isChecked = false
+    }
+}
+
 class QuickRunTest {
     @Test fun directTimerStillReviewsReplacementAndSharedData() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

@@ -194,7 +194,7 @@ class SelectionActivityTest {
         val host = instrumentation.startActivitySync(Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         try {
-            instrumentation.waitForIdleSync()
+            host.awaitCommandFocus()
             instrumentation.runOnMainSync {
                 val field = host.findViewById<EditText>(R.id.command)
                 field.setText(SpannableString("10−2").apply {

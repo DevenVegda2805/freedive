@@ -26,7 +26,7 @@ class EditorActionTest {
     @Before fun launch() {
         activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as MainActivity
-        instrumentation.waitForIdleSync()
+        activity.usePreviewMode()
     }
 
     @After fun close() {

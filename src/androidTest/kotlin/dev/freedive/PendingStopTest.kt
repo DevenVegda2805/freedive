@@ -29,7 +29,7 @@ class PendingStopTest {
     @Before fun launch() {
         activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as MainActivity
-        instrumentation.waitForIdleSync()
+        activity.usePreviewMode()
     }
 
     @After fun close() {
@@ -118,7 +118,7 @@ class PendingStopTest {
         val stop = By.res("android", "button3")
         val tools = listOf(R.id.catalog, R.id.timer, R.id.map, R.id.day, R.id.apps, R.id.language)
         for (id in tools) {
-            if (id == R.id.language && BuildConfig.FLAVOR != "assistant") continue
+            if (id == R.id.language && BuildConfig.FLAVOR == "typed") continue
             onMain {
                 query.setText("Set a timer for 5 minutes")
                 view(R.id.preview).performClick()
