@@ -1,6 +1,6 @@
 # Local destination suggestions
 
-The rule parser keeps priority. When it returns no command, [the fallback](../src/main/kotlin/dev/freedive/Suggestions.kt) can suggest a canonical English command such as `Open Camera`. A user must choose the suggestion to preview it and confirm separately. The fallback cannot execute commands or read screen content.
+The rule parser keeps priority. When it returns no command, [the fallback](../src/main/kotlin/dev/freedive/Suggestions.kt) can suggest a canonical English command such as `Open Camera`. In the app, a missing literal Open label can also lead to a [suggestion](FRESH.md#when-a-requested-label-is-absent). A user must choose the suggestion to preview it and confirm separately. The fallback cannot execute commands.
 
 ## Everyday requests
 
@@ -12,9 +12,9 @@ Try `Get me into my Bluetooth preferences` or `带我进入蓝牙偏好设置`. 
 
 `Go to wireless network settings` and `带我进入无线网络页面` suggest Wi-Fi. `Go to network settings` and `带我进网络设置` suggest the broader network page. `Show me Bluetooth preferences` still asks for a label. A request such as `Get me into Bluetooth preferences and turn it off` gets no destination.
 
-We ran the same synthetic requests before the change (`7b754e7`) and after it. The counts include exact parser matches and correct suggestions. Both passes had zero wrong destinations and made no proposals on any refusal.
+We ran the same synthetic requests before the change (`7b754e7`) and after it. The counts include exact parser matches and correct suggestions. Both passes had zero wrong destinations. A negative passes if it produces no fixed destination. For example, `Open Camera roll` can still request a literal label.
 
-| Sample | English before | English after | Chinese before | Chinese after | Requests refused correctly in each pass |
+| Sample | English before | English after | Chinese before | Chinese after | Negatives with no fixed destination in each pass |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Development | 15/15 | 15/15 | 15/15 | 15/15 | 42/42 |
 | Held-out file | 19/25 | 25/25 | 24/25 | 25/25 | 80/80 |
@@ -39,7 +39,7 @@ All 22 destinations have English and Chinese names. The [additional Android case
 | New names, original phrasing | 12/22 | 9/22 | 0/44 | 0/44 |
 | Expanded phrasing | 17/22 | 22/22 | 0/44 | 0/44 |
 
-The first pass used names frozen before the independent synthetic cases were inspected. Subsequent changes used these cases. Treat the second row as a regression check. All five remaining misses start with a form of “Show me”. The existing guide takes priority, so those requests look for a label instead of proposing a destination.
+The first pass used names frozen before the independent synthetic cases were inspected. Subsequent changes used these cases. Treat the second row as a regression check. All five remaining misses start with a form of “Show me”. Four parse as label searches. The fifth, `Show me Date & Time settings`, gives no command. The guide accepts the exact joined label `Date & Time` without the extra word.
 
 On the original held-out file, that earlier expansion covered 19/25 English and 24/25 Chinese requests with no wrong destination and no false proposal on 80 refusals. The files are unchanged. These are repeat measurements on known data.
 
