@@ -61,6 +61,26 @@ class GuidePagesTest {
         if (device.hasObject(By.pkg(fixture))) device.pressBack()
     }
 
+    @Test fun findMatchesAWholeSettingsLabelWithoutApprovingIt() {
+        val label = "Network & internet"
+        val center = visible(By.pkg(fixture).text(label)).visibleCenter
+        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        visible(control("Labels"))
+        visible(field).text = "Where is $label?"
+        visible(control("Find")).click()
+        visible(control("Found in the snapshot. Stop to return to the app."))
+        assertTrue(visible(highlight).visibleBounds.contains(center.x, center.y))
+        assertFalse(device.hasObject(control("Confirm")))
+        for (text in listOf("Find Network & Camera", "Find $label then open camera")) {
+            visible(field).text = text
+            visible(control("Find")).click()
+            visible(By.pkg(assistant).textStartsWith("Try “Where is Search?"))
+            assertFalse(device.hasObject(highlight))
+            assertFalse(device.hasObject(control("Confirm")))
+        }
+        stop()
+    }
+
     @Test fun aPartiallyClippedLabelCannotBeHighlightedOrMarked() {
         browse()
         visible(field).text = "Tile 14"
@@ -133,10 +153,10 @@ class GuidePagesTest {
         visible(next).click()
         visible(control("Weekend × 2"))
         visible(field).text = "Tile"
-        visible(control("Labels 1 to 8 of 15. Tap to highlight."))
+        visible(control("Labels 1 to 8 of 14. Tap to highlight."))
         assertFalse(visible(previous).isEnabled)
         visible(next).click()
-        visible(control("Tile 9"))
+        visible(control("Tile 10"))
         visible(field).text = "Weekend"
         assertFalse(visible(control("Weekend × 2")).isEnabled)
         assertFalse(device.hasObject(next))

@@ -9,6 +9,23 @@ import org.junit.Test
 class GuideLabelsTest {
     private fun guideDraftLabel(text: String) = guideCommand(text).guideLabelName()
 
+    @Test fun settingsQuestionsAndMarksShareOneLiteralTarget() {
+        for (name in listOf(
+            "Network & internet", "Date and time", "Sound & vibration", "Security and privacy", "Wi‑Fi", "声音和振动"
+        )) {
+            assertEquals(name, guideDraftLabel("Find $name"))
+            assertEquals(name, guideDraftLabel("Where is $name?"))
+            assertEquals(name, guideDraftLabel("$name 在哪里？"))
+            assertEquals(name, guideMark("Circle $name")?.label)
+            assertNull(name, suggestCommand("Show me $name"))
+        }
+        for (request in listOf(
+            "Find Maps & Gallery", "Show me Network & internet then stop", "Find Sound & vibration & Music",
+            "Find Network and internet or Camera", "Find Camera and Maps", "Launch Network & internet",
+            "Search maps for Sound & vibration", "Find Network & inter\u200bnet"
+        )) assertNull(request, guideCommand(request))
+    }
+
     @Test fun timerReviewsPreserveTheDurationAndRequireOneFreshApproval() {
         val screen = Screen(1, listOf(Item(1, "Tide")))
         var now = 0L
