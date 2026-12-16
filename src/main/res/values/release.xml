@@ -13,9 +13,9 @@
     <string name="minutes">Minutes</string>
     <string name="hours">Hours</string>
     <string name="duration_error">Enter a whole number from 1 second to 24 hours.</string>
-    <string name="timer_disclosure">This countdown runs only while Freedive is open. Leaving the app stops it.</string>
-    <string name="timer_question">Start a %1$s countdown? Leaving Freedive stops it.</string>
-    <string name="timer_replace">Replace the current timer with %1$s? Leaving Freedive stops it.</string>
+    <string name="timer_disclosure">The screen stays on while the timer runs. Leaving Freedive stops the timer.</string>
+    <string name="timer_question">Start a %1$s countdown? The screen stays on. Leaving Freedive stops the timer.</string>
+    <string name="timer_replace">Replace the timer with %1$s? The screen stays on. Leaving Freedive stops the timer.</string>
     <string name="timer_started">Timer running. Keep Freedive open.</string>
     <string name="timer_on_hold">Timer paused. Resume or tap Stop to clear it.</string>
     <string name="timer_done">Time’s up</string>

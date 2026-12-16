@@ -213,9 +213,10 @@ open class MainActivity : Activity() {
     private fun renderTime() {
         home.root.removeCallbacks(tick)
         val timer = countdown
+        val left = timer?.milliseconds(SystemClock.elapsedRealtime()) ?: 0L
+        home.timerStatus.keepScreenOn = timer != null && !timer.paused && left > 0L
         home.timerRow.visibility = if (timer == null) View.GONE else View.VISIBLE
         if (timer == null) return
-        val left = timer.milliseconds(SystemClock.elapsedRealtime())
         if (left == 0L) {
             countdown = null
             dialogs.timerFinished()

@@ -82,8 +82,10 @@ class PendingStopTest {
             onMain {
                 query.setText("Set a timer for 5 minutes")
                 view(R.id.preview).performClick()
+                assertFalse(view(R.id.timer_status).keepScreenOn)
                 view(R.id.confirm).performClick()
                 assertTrue(view(R.id.timer_status).isShown)
+                assertTrue(view(R.id.timer_status).keepScreenOn)
                 view(id).performClick()
             }
             val button = checkNotNull(device.wait(Until.findObject(stop), 5000)) {
@@ -94,6 +96,7 @@ class PendingStopTest {
             assertTrue(device.wait(Until.gone(stop), 5000))
             onMain {
                 assertFalse(view(R.id.timer_status).isShown)
+                assertFalse(view(R.id.timer_status).keepScreenOn)
                 assertFalse(view(R.id.confirm).isEnabled)
                 assertEquals(activity.getString(R.string.stopped),
                     activity.findViewById<TextView>(R.id.status).text.toString())
