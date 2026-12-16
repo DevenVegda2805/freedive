@@ -2,6 +2,30 @@
 
 The rule parser keeps priority. When it returns no command, [the fallback](../src/main/kotlin/dev/freedive/Suggestions.kt) can suggest a canonical English command such as `Open Camera`. A user must choose the suggestion to preview it and confirm separately. The fallback cannot execute commands or read screen content.
 
+## Everyday requests
+
+Try `Get me into my Bluetooth preferences` or `带我进入蓝牙偏好设置`. Both suggest Bluetooth settings. The same navigation phrases work with all 22 destination names. A settings request needs a recognized topic. For example, `Go to sound options` now suggests Sound settings because it names the same page as `Go to audio options`. The original lookup inherited the ranker's refusal of that wording. `Go to camera settings` still gets no suggestion.
+
+`Go to wireless network settings` and `带我进入无线网络页面` suggest Wi-Fi. `Go to network settings` and `带我进网络设置` suggest the broader network page. `Show me Bluetooth preferences` still asks for a label. A request such as `Get me into Bluetooth preferences and turn it off` gets no destination.
+
+We ran the same synthetic requests before the change (`7b754e7`) and after it. The counts include exact parser matches and correct suggestions. Both passes had zero wrong destinations and made no proposals on any refusal.
+
+| Sample | English before | English after | Chinese before | Chinese after | Requests refused correctly in each pass |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Development | 15/15 | 15/15 | 15/15 | 15/15 | 42/42 |
+| Held-out file | 19/25 | 25/25 | 24/25 | 25/25 | 80/80 |
+| Additional Android cases | 17/22 | 17/22 | 22/22 | 22/22 | 44/44 |
+
+The seven recovered requests include an alarm clock app, sound options, Bluetooth preferences, wireless network pages and “get me into” phrasing. We inspected those misses before changing the grammar. The 50/50 score measures regression coverage on known examples. It does not estimate accuracy on unseen requests. The five Android misses still use “Show me”.
+
+Run the JVM checks and score the two original splits with the Python evaluator.
+
+```sh
+./gradlew --max-workers 1 testTypedDebugUnitTest --tests 'dev.freedive.Suggestion*Test' --info
+python3 -m benchmarks.evaluate --baseline combined --split dev
+python3 -m benchmarks.evaluate --baseline combined --split heldout
+```
+
 ## Android coverage
 
 All 22 destinations have English and Chinese names. The [additional Android cases](../src/test/resources/suggestions-android.tsv) cover the 11 newer destinations. Each has two positive requests and two refusals per language. The parser alone proposed no destination on those rows.
@@ -13,9 +37,7 @@ All 22 destinations have English and Chinese names. The [additional Android case
 
 The first pass used names frozen before the independent synthetic cases were inspected. Subsequent changes used these cases. Treat the second row as a regression check. All five remaining misses start with a form of “Show me”. The existing guide takes priority, so those requests look for a label instead of proposing a destination.
 
-On the original held-out file, the expanded phrasing covers 19/25 English and 24/25 Chinese requests with no wrong destination and no false proposal on 80 refusals. The files are unchanged. These are repeat measurements on known data.
-
-Run `./gradlew testTypedDebugUnitTest --tests dev.freedive.SuggestionsTest --info` to see all three splits and `python3 -m benchmarks.evaluate --baseline combined --split heldout` for the original held-out file.
+On the original held-out file, that earlier expansion covered 19/25 English and 24/25 Chinese requests with no wrong destination and no false proposal on 80 refusals. The files are unchanged. These are repeat measurements on known data.
 
 ## Original synthetic evaluation
 

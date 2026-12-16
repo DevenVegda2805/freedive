@@ -168,6 +168,8 @@ Try **Take me to the camera** or **带我去相机**. If there is one supported 
 
 Suggestions cover all 22 built-in destinations. Try **Go to date and time settings**, **Can I see my contacts?** or **我想看看日历**. “Show me” still searches for a label. “Go to” asks for a destination. Neither phrase can change a setting.
 
+For a more conversational request, try **Get me into my Bluetooth preferences**, **Go to sound options** or **带我进入蓝牙偏好设置**. Ask for **wireless network settings** to get Wi-Fi, or **network settings** for the broader Android page. Adding “and turn it off” leaves you without a suggestion.
+
 See the [synthetic evaluation](../benchmarks/README.md) for per-language results, misses and limitations.
 
 ## Optional assistant

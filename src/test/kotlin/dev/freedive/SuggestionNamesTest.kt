@@ -17,15 +17,16 @@ class SuggestionNamesTest {
         for (wifi in listOf("wifi", "wi-fi")) {
             accepts(Destination.WIFI, wifi, "$wifi settings", "$wifi menu", "$wifi options")
         }
-        accepts(Destination.WIFI, "无线网络", "无线网络设置")
+        accepts(Destination.WIFI, "wireless network settings", "wireless network page", "wi-fi page", "wifi page",
+            "wifi settings page", "无线网络", "无线网络设置", "无线网络页面", "无线网络设置页面")
         accepts(Destination.BLUETOOTH, "bluetooth", "bluetooth settings", "bluetooth options",
-            "蓝牙", "蓝牙设置", "蓝牙选项")
+            "bluetooth preferences", "蓝牙", "蓝牙设置", "蓝牙选项", "蓝牙偏好设置")
         for (label in listOf("display", "screen")) {
             accepts(Destination.DISPLAY, "$label settings", "$label options")
         }
-        accepts(Destination.DISPLAY, "显示设置", "屏幕设置", "显示选项")
-        accepts(Destination.SOUND, "sound settings", "audio settings", "audio options",
-            "声音设置", "声音选项", "音量设置")
+        accepts(Destination.DISPLAY, "screen preferences", "显示设置", "屏幕设置", "显示选项", "屏幕选项")
+        accepts(Destination.SOUND, "sound settings", "sound options", "audio settings", "audio options",
+            "volume settings", "声音设置", "声音选项", "音量设置", "音量选项", "声音设置页面")
         accepts(Destination.BATTERY, "battery saver", "battery saver settings", "battery saver page",
             "省电模式", "省电模式设置")
         accepts(Destination.SETTINGS, "settings", "system settings", "android settings", "phone settings",
@@ -37,7 +38,7 @@ class SuggestionNamesTest {
         for (label in listOf("alarm", "alarms")) {
             accepts(Destination.ALARMS, "$label clock", "$label app")
         }
-        accepts(Destination.ALARMS, "alarms", "闹钟", "闹钟应用")
+        accepts(Destination.ALARMS, "alarms", "alarm clock app", "闹钟", "闹钟应用", "闹钟应用程序")
         accepts(Destination.CALENDAR, "calendar", "calendar app", "日历", "日历应用")
         accepts(Destination.CONTACTS, "contacts", "contacts app", "contact list", "address book",
             "联系人", "通讯录", "联系人应用")
@@ -55,13 +56,27 @@ class SuggestionNamesTest {
         accepts(Destination.ACCESSIBILITY, "accessibility", "accessibility settings", "accessibility options",
             "无障碍", "无障碍设置", "无障碍功能", "辅助功能", "辅助功能设置")
 
-        assertNull(suggestCommand("Go to sound options"))
         assertNull(suggestCommand("Go to web app"))
+    }
+
+    @Test fun pageNamesAndPreferencesKeepTheSettingsTopic() {
+        for (destination in Destination.entries.filter { it.title.endsWith("settings", ignoreCase = true) }) {
+            val expected = "Open ${destination.title}"
+            assertEquals(expected, suggestCommand("Get me into the ${destination.title} page"))
+            assertEquals(expected, suggestCommand("带我进${destination.chineseName}页面"))
+            if (destination == Destination.SETTINGS || destination == Destination.APPS) continue
+            val english = destination.title.removeSuffix(" settings")
+            val chinese = destination.chineseName.removeSuffix("设置")
+            assertEquals(expected, suggestCommand("Go to $english preferences"))
+            assertEquals(expected, suggestCommand("请带我进入${chinese}偏好设置页面"))
+        }
     }
 
     @Test fun nearbyNamesRemainOutsideTheVocabulary() {
         for (query in listOf(
             "Go to display menu", "Go to alarm", "Go to browser browser", "Go to battery settings",
+            "Go to sound", "Go to wireless", "Go to the preferences page", "Get me into the clock settings",
+            "Get me into the camera app settings", "带我进相机设置页面", "请带我进入闹钟设置页面",
             "Go to wıfi options", "Go to WİFI", "Go to camera应用", "进入蓝牙应用", "进入闹钟设置",
             "Go to my files and upload", "Switch to language settings and change language",
             "Go to calendar or contacts", "Take me to contacts to call home", "Go to date and time and photos",
