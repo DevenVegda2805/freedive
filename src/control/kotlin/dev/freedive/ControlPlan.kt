@@ -12,10 +12,10 @@ private val consequential = Regex(
     RegexOption.IGNORE_CASE
 )
 
-private val navigation = setOf(
-    "search", "find", "filter", "show more", "expand", "collapse", "show less",
-    "搜索", "查找", "筛选", "展开", "收起", "buscar", "rechercher", "suchen", "検索"
+internal val searchLabels = setOf(
+    "search", "find", "filter", "搜索", "查找", "筛选", "buscar", "rechercher", "suchen", "検索"
 )
+private val navigation = searchLabels + setOf("show more", "expand", "collapse", "show less", "展开", "收起")
 
 internal fun ControlScreen.decision(step: ControlStep, model: Boolean, quick: Boolean): Decision {
     val allow = if (model || !quick) Decision.REVIEW else Decision.DIRECT
@@ -35,7 +35,7 @@ internal fun ControlScreen.decision(step: ControlStep, model: Boolean, quick: Bo
         is ControlStep.Tap -> if (step.hold || target.label.lowercase() !in navigation) Decision.REVIEW else targetDecision
         is ControlStep.Type -> when {
             privateControl(step.text) -> Decision.MANUAL
-            target.label.lowercase() in navigation && controlLabel(step.text) != null -> targetDecision
+            target.label.lowercase() in searchLabels && controlLabel(step.text) != null -> targetDecision
             else -> Decision.REVIEW
         }
         else -> Decision.REVIEW
@@ -44,6 +44,27 @@ internal fun ControlScreen.decision(step: ControlStep, model: Boolean, quick: Bo
 
 internal fun ControlScreen.sameApp(other: ControlScreen) =
     packageName == other.packageName && windowId == other.windowId
+
+// A changing clock or counter is not proof that the preceding action worked.
+internal fun ControlScreen.canContinue(step: ControlStep, next: ControlStep, after: ControlScreen): Boolean {
+    if (!sameApp(after) || this == after) return false
+    if (next is ControlStep.WaitFor) return true
+    if (resolve(next) == null && after.resolve(next) != null) return true
+    val target = resolve(step) ?: return false
+    val current = after.targets.singleOrNull { it.node == target.node }
+    if (step !is ControlStep.Scroll) {
+        return current == null || current.checked != target.checked || current.selected != target.selected
+    }
+    if (current == null) return false
+    if (current.scrollActions != target.scrollActions) return true
+    val prefix = target.node.path + "."
+    val rows = targets.filter { it.node.path.startsWith(prefix) }
+    val moved = after.targets.filter { it.node.path.startsWith(prefix) }.associateBy { it.node }
+    return rows.any {
+        val visible = moved[it.node]
+        visible == null || visible.left != it.left || visible.top != it.top || visible.available != it.available
+    }
+}
 
 internal enum class LabelMatch { ABSENT, FOUND, UNAVAILABLE }
 

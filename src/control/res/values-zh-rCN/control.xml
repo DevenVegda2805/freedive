@@ -2,7 +2,7 @@
     <string name="control_name">Freedive 控制</string>
     <string name="control_heading">屏幕控制</string>
     <string name="control_subheading">在其他应用中轻点蝠鲼即可输入指令。不启用此功能也能使用 Freedive。</string>
-    <string name="control_disclosure">Android 无障碍服务允许 Freedive 读取其他应用中的可见文本和控件，点按、滚动和填写空白输入框。服务可能接触隐私信息。Freedive 只在请求期间读取屏幕，不保存屏幕文本或截图。</string>
+    <string name="control_disclosure">Android 无障碍服务允许 Freedive 点按、滚动并填写空白输入框。打开蝠鲼面板时会读取当前应用的可见文本和控件，其中可能包含隐私信息。面板打开期间，这些信息仅保存在内存中。执行指令时会重新核对，整个过程不会截屏。</string>
     <string name="control_privacy">除非你选择询问模型，否则指令仅在本机处理。只有目标和你选择分享的标签会发送到你的服务器。可随时停止。</string>
     <string name="control_open_settings">前往无障碍设置</string>
     <string name="control_settings_error">请打开 Android 设置中的无障碍服务并选择 Freedive 控制。</string>

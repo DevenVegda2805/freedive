@@ -184,7 +184,8 @@ internal class ControlRunner(private val service: ControlService, private val pa
         main.postDelayed({
             panel.clicking = false
             val step = plan.current
-            read({ tree.observedAfter(before, step) }) { current ->
+            val next = plan.steps.getOrNull(plan.position + 1)
+            read({ tree.observedAfter(before, step, next) }) { current ->
                 if (current != null && !before.sameApp(current)) return@read fail(R.string.screen_handoff, true)
                 if (current == null) {
                     if (elapsedRealtime() - since < 3_000) verify(before, plan, since)

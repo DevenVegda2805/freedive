@@ -2,7 +2,7 @@
     <string name="control_name">Freedive Control</string>
     <string name="control_heading">Screen controls</string>
     <string name="control_subheading">Tap the manta over an app to give a command. You can still use Freedive without enabling this feature.</string>
-    <string name="control_disclosure">Android Accessibility lets Freedive read visible text and controls in other apps, tap, scroll and fill empty fields. It can see private information. Freedive reads the screen only during a request. It does not save screen text or screenshots.</string>
+    <string name="control_disclosure">Android Accessibility lets Freedive tap, scroll and fill empty fields. Opening the manta reads visible text and controls in the current app, which can include private information. Freedive keeps this in memory while the panel is open and rechecks it during commands. It takes no screenshots.</string>
     <string name="control_privacy">Commands stay on this phone unless you choose Ask model. Only the goal and any labels you choose to share go to your server. You can stop at any step.</string>
     <string name="control_open_settings">Continue to Accessibility settings</string>
     <string name="control_settings_error">Open Accessibility in Android Settings and select Freedive Control.</string>

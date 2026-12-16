@@ -39,16 +39,18 @@ internal class ControlTree(private val service: AccessibilityService) {
         } == true
     }
 
-    fun observedAfter(before: ControlScreen, step: ControlStep): ControlScreen? = inspect { current, scan ->
-        when {
-            !before.sameApp(current) -> current
-            step is ControlStep.Type -> {
-                val field = before.resolve(step) ?: return@inspect null
-                current.takeIf { scan.matches(field, step.text) }
+    fun observedAfter(before: ControlScreen, step: ControlStep, next: ControlStep?): ControlScreen? =
+        inspect { current, scan ->
+            when {
+                !before.sameApp(current) -> current
+                step is ControlStep.Type -> {
+                    val field = before.resolve(step) ?: return@inspect null
+                    current.takeIf { scan.matches(field, step.text) }
+                }
+                next != null -> current.takeIf { before.canContinue(step, next, it) }
+                else -> current.takeUnless { it == before }
             }
-            else -> current.takeUnless { it == before }
         }
-    }
 
     private fun <T> inspect(read: (ControlScreen, Scan) -> T): T? {
         val nodes = mutableListOf<Node>()

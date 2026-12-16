@@ -26,6 +26,19 @@ class ControlPlanTest {
         assertEquals(Decision.MANUAL, screen(button("Buy now")).decision(ControlStep.Tap("Buy now"), true, true))
     }
 
+    @Test fun onlyASearchFieldCanTakeTextWithoutAnExtraStep() {
+        for (label in listOf("Expand", "Collapse", "Show more", "Show less", "展开", "收起")) {
+            val control = button(label)
+            val page = screen(control.copy(editor = true, editable = true, clickable = false))
+            assertEquals(Decision.DIRECT, screen(control).decision(ControlStep.Tap(label), false, true))
+            assertEquals(Decision.REVIEW, page.decision(ControlStep.Type(label, "Sunset"), false, true))
+        }
+        for (label in listOf("Find", "Search", "Filter", "搜索", "Buscar", "検索")) {
+            val page = screen(button(label).copy(editor = true, editable = true, clickable = false))
+            assertEquals(Decision.DIRECT, page.decision(ControlStep.Type(label, "Sunset"), false, true))
+        }
+    }
+
     @Test fun editedFieldsAndDuplicatesAreNotShared() {
         val ui = screen(button("Search"), button("Tide", 2), button("tide", 3), button("Delete", 4),
             button("Hidden", 5).copy(available = false), button("Song", 6).copy(editor = true))
@@ -41,6 +54,33 @@ class ControlPlanTest {
         assertEquals(Decision.MANUAL, ui.decision(ControlStep.Type("Song", "password"), false, true))
         assertEquals(Decision.REVIEW, ui.decision(ControlStep.Back, false, true))
         assertEquals(Decision.REVIEW, ui.decision(ControlStep.Open(Destination.SETTINGS), true, true))
+    }
+
+    @Test fun anUnrelatedChangeCannotEnableAnExistingNextAction() {
+        val search = button("Search")
+        val find = button("Find", 2)
+        val before = screen(search, find, button("One", 3))
+        val after = screen(search, find, button("Two", 3))
+        val tap = ControlStep.Tap("Search")
+        val next = ControlStep.Tap("Find")
+        assertFalse(before.canContinue(tap, next, after))
+        assertTrue(screen(search).canContinue(tap, next, after))
+        assertTrue(before.canContinue(tap, next, screen(find)))
+        assertTrue(before.canContinue(tap, next, screen(search.copy(selected = true), find)))
+        assertFalse(before.canContinue(tap, next, screen(find).copy(windowId = 10)))
+        assertTrue(before.canContinue(tap, ControlStep.WaitFor("Result"), after))
+    }
+
+    @Test fun repeatedScrollNeedsAMovingViewport() {
+        val scroll = ControlStep.Scroll(ScrollDirection.DOWN)
+        val region = button("List").copy(clickable = false, scrollActions = mapOf(scroll.direction to 1))
+        val item = button("Track", 2).copy(node = ControlNode("0.1.0", 4, "TextView", null, null))
+        val before = screen(region, item, button("One", 3))
+        val unrelated = screen(region, item, button("Two", 3))
+        assertFalse(before.canContinue(scroll, scroll, unrelated))
+        assertTrue(before.canContinue(scroll, scroll, screen(region, item.copy(top = -16))))
+        val top = region.copy(scrollActions = mapOf(scroll.direction to 1, ScrollDirection.UP to 2))
+        assertTrue(before.canContinue(scroll, scroll, screen(top, item)))
     }
 
     @Test fun planOnlyAdvancesWhenAskedAndExpires() {
