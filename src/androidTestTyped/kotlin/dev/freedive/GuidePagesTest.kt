@@ -102,7 +102,7 @@ class GuidePagesTest {
     @SdkSuppress(minSdkVersion = 32)
     @Test fun switchingAfterPointingClearsTheGuide() = switchAfterPointing(stopIfVisible = false)
 
-    @SdkSuppress(maxSdkVersion = 31)
+    @SdkSuppress(minSdkVersion = 31, maxSdkVersion = 31)
     @Test fun stopDismissesTheGuideAfterSwitchingOnAndroid12() = switchAfterPointing(stopIfVisible = true)
 
     private fun switchAfterPointing(stopIfVisible: Boolean) {
