@@ -35,7 +35,7 @@ One development pass sends 72 requests. After freezing the prompt and configurat
 
 ## Tested combinations
 
-These Apple silicon runs used Qwen3-0.6B with thinking disabled. Each successful combination completed 72 development and 130 held-out requests without transport or reply errors. None met the [app quality criteria](../RESEARCH.md#evaluation-protocol). A valid label can still be wrong.
+These Apple silicon runs used Qwen3-0.6B with thinking disabled. Each successful combination completed 72 development and 130 held-out requests without transport or reply errors. None met the [app quality criteria](../docs/RESEARCH.md#evaluation-protocol). A valid label can still be wrong.
 
 | Server | Model format | Reply mode tested |
 | --- | --- | --- |
