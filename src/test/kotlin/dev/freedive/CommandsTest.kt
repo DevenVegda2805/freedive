@@ -53,6 +53,23 @@ class CommandsTest {
         )) assertEquals(request, Command.Launch(destination), parseCommand(request))
     }
 
+    @Test fun bareChineseTogglesCannotBecomeNavigationOrAppLookups() {
+        for (request in listOf(
+            "打开蓝牙", "请打开 Wi-Fi", "打开WiFi。", "打开 Bluetooth", "打开无线网络", "打开无线局域网",
+            "打开省电模式", "打开节电模式", "打开 Battery Saver", "打开 Wi Fi",
+            "打开一下手机蓝牙", "请打开 Wi-Fi 吧", "打开蓝牙好吗？"
+        )) {
+            assertNull(request, parseCommand(request))
+            assertNull(request, requestedApp(request))
+            assertNull(request, suggestCommand(request))
+        }
+        assertEquals(Command.Launch(Destination.BLUETOOTH), parseCommand("打开蓝牙设置"))
+        assertEquals(Command.Launch(Destination.WIFI), parseCommand("请打开 Wi-Fi 设置"))
+        assertEquals(Command.Open("蓝牙助手"), parseCommand("打开蓝牙助手"))
+        assertEquals(Command.Open("Wi-Fi Analyzer"), parseCommand("打开 Wi-Fi Analyzer"))
+        assertEquals(Command.Guide("蓝牙"), parseCommand("找到蓝牙"))
+    }
+
     @Test fun qualifiersCannotChangeAQuestionOrHideAnotherInstruction() {
         for (label in listOf("the camera roll", "my camera settings", "my music app archive",
             "the camera section in settings", "sound settings app", "my Tide", "闹钟应用记录", "设置里的相机")) {
