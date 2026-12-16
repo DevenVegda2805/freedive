@@ -7,15 +7,25 @@ import org.junit.Test
 class MultilingualRequestsTest {
     private fun launch(destination: Destination, text: String) {
         assertEquals(text, Command.Launch(destination), multilingualCommand(text))
+        assertEquals(text, Command.Launch(destination), parseCommand(text))
     }
 
     @Test fun oneCommandAtATimeAcrossLanguages() {
         fun check(camera: String, wifi: String, stop: String, refusal: String) {
             launch(Destination.CAMERA, camera)
             launch(Destination.WIFI, wifi)
-            assertEquals(stop, Command.Stop, multilingualCommand(stop))
+            assertEquals(stop, Command.Stop, parseCommand(stop))
+            val session = Session()
+            val screen = Screen(1, emptyList())
+            val open = Action.Handoff(Destination.CAMERA)
+            assertEquals(camera, open, session.preview(camera, screen))
+            assertEquals(camera, open, session.confirm(camera, screen))
+            assertNull(session.confirm(camera, screen))
+            assertEquals(camera, open, session.preview(camera, screen))
+            assertNull(session.preview(stop, screen))
+            assertNull(session.confirm(camera, screen))
             for (text in listOf(refusal, "$camera $stop", "$camera $wifi", "“$camera”")) {
-                assertNull(text, multilingualCommand(text))
+                assertNull(text, parseCommand(text))
             }
         }
 
