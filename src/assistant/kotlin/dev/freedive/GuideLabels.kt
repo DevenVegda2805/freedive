@@ -26,6 +26,15 @@ internal fun guideLabel(value: CharSequence?): String? {
     return value.toString().trim().takeIf { shape.matches(it) && !blocked.containsMatchIn(it) }
 }
 
+internal fun guideDraftLabel(text: CharSequence): String? {
+    if (text.length !in 3..120 || text.any { it.isISOControl() }) return null
+    return when (val command = parseCommand(text.toString())) {
+        is Command.Guide -> command.name
+        is Command.Open -> command.name
+        else -> null
+    }
+}
+
 internal data class GuideChoice(val label: String, val count: Int)
 
 internal fun guideChoices(labels: List<String>, filter: String): List<GuideChoice> {

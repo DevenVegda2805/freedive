@@ -1,6 +1,8 @@
 <resources>
     <string name="guide_search_hint">Where is Search?</string>
     <string name="guide_weekend_hint">Where is Weekend?</string>
+    <string name="find_weekend">Find Weekend</string>
+    <string name="guide_match">Match found. Tap Find to check.</string>
     <string name="guide_labels">Labels</string>
     <string name="guide_back">Back</string>
     <string name="guide_filter">Filter visible labels</string>
