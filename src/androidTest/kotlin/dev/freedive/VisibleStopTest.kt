@@ -9,6 +9,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
@@ -49,9 +50,12 @@ class VisibleStopTest {
                     assertTrue(view(R.id.confirm).isEnabled)
                     if (timer) view(R.id.confirm).performClick()
                 }
-                onMain { scroll.scrollTo(0, Int.MAX_VALUE) }
+                // A direct scroll can snap back to the focused Preview button.
+                val content = By.pkg(context.packageName).clazz(ScrollView::class.java).scrollable(true)
+                requireNotNull(device.wait(Until.findObject(content), 5000)).swipe(Direction.UP, 0.8f)
                 val button = requireNotNull(device.wait(Until.findObject(pinned), 5000))
                 onMain {
+                    assertTrue(scroll.scrollY > 0)
                     val bounds = Rect()
                     assertTrue(view(R.id.pinned_stop).getGlobalVisibleRect(bounds))
                     assertEquals(view(R.id.pinned_stop).height, bounds.height())
