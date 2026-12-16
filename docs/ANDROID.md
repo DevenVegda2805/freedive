@@ -76,7 +76,11 @@ Search for one place at a time. Omit alternative places, exclusions and follow-u
 
 Timers accept a positive whole number of seconds, minutes or hours, up to 24 hours. If an active timer ends or is paused while replacing it, preview again. Calendar dates must exist. Map searches accept one plain place name. To test refusal, try `Search maps for Tide then open camera`.
 
-## Offline conversions
+## Offline answers
+
+Ask **How much battery is left?** or **手机在充电吗？** and press Preview. Freedive can also show available internal storage, time since boot, Android version, local time and today’s date. These answers reflect the phone at the time you ask. Uptime includes sleep. Use **Browse commands** to find examples in either language.
+
+Try **What is 15% of 80?**, **十八乘以四** or **(2 + 3) × 4**. Arithmetic supports decimals, parentheses and the four basic operations. Put spaces around subtraction to distinguish it from a date or phone number. Division by zero, unsupported text and combined requests leave Confirm disabled.
 
 Type **Convert 5 miles to km**, **72华氏度转摄氏度**, **5 ft 8 in to cm** or **1 GiB in MiB** and press Preview. The answer appears immediately. An equals sign marks an exact answer and ≈ marks a rounded result. Confirm stays disabled.
 

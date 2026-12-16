@@ -11,7 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ConversionUiTest {
-    @Test fun conversionsRevokeApprovalAndNeverOfferAnAction() {
+    @Test fun numericAnswersRevokeApprovalAndNeverOfferAnAction() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
@@ -45,6 +45,11 @@ class ConversionUiTest {
 
                 checkAnswer("5 miles to km", "5 mi = 8.04672 km")
                 checkAnswer("72华氏度转摄氏度", "72 °F ≈ 22.2222 °C")
+                checkAnswer("What is 18 times 4?", "18 × 4 = 72")
+                checkAnswer("80的15%是多少？", "15% × 80 = 12")
+                checkAnswer("一除以三", "1 ÷ 3 ≈ 0.333333333333")
+                checkAnswer("1 / 0", activity.getString(R.string.no_match))
+                checkAnswer("1 + 1 then open camera", activity.getString(R.string.no_match))
                 checkAnswer("5 miles to widgets", activity.getString(R.string.no_match))
                 checkAnswer("5公斤转公里", activity.getString(R.string.no_match))
             }

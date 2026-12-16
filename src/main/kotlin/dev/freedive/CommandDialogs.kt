@@ -128,11 +128,20 @@ internal class CommandDialogs(
             rows.add(row to "$english $chinese $aliases")
         }
         add("Set a timer for 5 minutes", "倒计时5分钟", "countdown timer 计时器")
+        add("What is 15% of 80?", "80的15%是多少？", "percentage percent math 百分比")
+        add("What is 18 times 4?", "十八乘以四", "calculate math arithmetic 计算 算术")
         add("Convert 5 miles to km", "把5英里换成公里", "distance units convert length 换算 长度")
         add("72 F to C", "72华氏度转摄氏度", "temperature fahrenheit celsius 温度")
         add("Search maps for Tide Park", "在地图上搜索潮汐公园", "place 地点")
         val tomorrow = LocalDate.now().plusDays(1)
         add("Open calendar on $tomorrow", "打开日历 $tomorrow", "date 日期")
+        add("How much battery is left?", "还剩多少电？", "battery level 电量")
+        add("Is my phone charging?", "手机在充电吗？", "charging status 充电状态")
+        add("How much storage is free?", "还剩多少存储空间？", "free space 剩余空间")
+        add("How long since boot?", "开机多久了？", "uptime 开机时长")
+        add("What Android version am I running?", "安卓版本是多少？")
+        add("What time is it?", "现在几点？", "local time 当前时间")
+        add("What day is it today?", "今天星期几？", "today date 日期")
         for (destination in Destination.entries) {
             add("Open ${destination.title}", "打开${destination.chineseName}", destination.aliases.joinToString(" "))
         }
