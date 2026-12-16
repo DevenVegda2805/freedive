@@ -9,6 +9,38 @@ class SessionTest {
     private val screen = Screen(0, listOf(tide, Item(2, "Reef")))
     private val command = "Open Tide"
 
+    @Test fun bothHintsAndPreviewsExpireWithoutWaitingForUiCallbacks() {
+        var now = 50L
+        val timed = Session { now }
+        timed.preview("find Tide", screen)
+        now += Session.LIFETIME_MS
+        assertNull(timed.preview("Open it", screen))
+        timed.preview(command, screen)
+        now += Session.LIFETIME_MS
+        assertNull(timed.confirm(command, screen))
+        assertFalse(timed.hasPendingWork)
+        timed.preview(command, screen)
+        now += Session.LIFETIME_MS - 1
+        assertEquals(Action.Open(tide), timed.confirm(command, screen))
+    }
+
+    @Test fun timerAndMapNeedOneUnchangedApproval() {
+        val timer = "Set a timer for 5 minutes"
+        val maps = "Search maps for Tide Park"
+        assertEquals(Action.Timer(300), session.preview(timer, screen))
+        assertNull(session.confirm("Set a timer for 6 minutes", screen))
+        assertNull(session.confirm(timer, screen))
+        assertEquals(Action.Timer(300), session.preview("倒计时5分钟", screen))
+        assertEquals(Action.Timer(300), session.confirm("倒计时5分钟", screen))
+        assertNull(session.confirm("倒计时5分钟", screen))
+        val expected = Action.Handoff(MapSearch("Tide Park"))
+        assertEquals(expected, session.preview(maps, screen))
+        assertNull(session.confirm(maps, screen.copy(revision = 1)))
+        session.preview(maps, screen)
+        session.edit()
+        assertNull(session.confirm(maps, screen))
+    }
+
     @Test fun onlyPendingWorkNeedsAPauseMessage() {
         assertFalse(session.hasPendingWork)
         session.preview("find Tide", screen)

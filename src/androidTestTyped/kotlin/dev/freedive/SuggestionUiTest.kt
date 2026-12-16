@@ -25,7 +25,8 @@ class SuggestionUiTest {
                     val confirm = findViewById<View>(R.id.confirm)
                     val suggestion = findViewById<TextView>(R.id.suggestion)
                     val status = findViewById<TextView>(R.id.status)
-                    val example = "Open Camera"
+                    val chinese = resources.configuration.locales[0].language == "zh"
+                    val example = if (chinese) "打开相机" else "Open Camera"
                     command.setText("Take me to the camera")
                     preview.performClick()
                     assertEquals(getString(R.string.suggestion_help), status.text.toString())
@@ -41,7 +42,7 @@ class SuggestionUiTest {
                     suggestion.performClick()
                     assertFalse(suggestion.isShown)
                     assertEquals(example, command.text.toString())
-                    assertEquals(getString(R.string.handoff_question, "Camera"),
+                    assertEquals(getString(R.string.handoff_question, if (chinese) "相机" else "Camera"),
                         status.text.toString())
                     assertTrue(confirm.isEnabled)
                     command.setText("Open Tide")

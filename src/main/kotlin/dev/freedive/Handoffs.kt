@@ -1,21 +1,54 @@
 package dev.freedive
 
+import android.content.ActivityNotFoundException
+import android.content.ContentUris
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.provider.AlarmClock
+import android.provider.CalendarContract
 import android.provider.MediaStore
 import android.provider.Settings
+import java.time.LocalTime
+import java.time.ZoneId
 
-/** Never pass user or screen text to the receiving app. */
-fun Destination.intent(): Intent = when (this) {
-    Destination.WIFI -> Intent(Settings.ACTION_WIFI_SETTINGS)
-    Destination.BLUETOOTH -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
-    Destination.DISPLAY -> Intent(Settings.ACTION_DISPLAY_SETTINGS)
-    Destination.SOUND -> Intent(Settings.ACTION_SOUND_SETTINGS)
-    Destination.BATTERY -> Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)
-    Destination.SETTINGS -> Intent(Settings.ACTION_SETTINGS)
-    Destination.CAMERA -> Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
-    Destination.ALARMS -> Intent(AlarmClock.ACTION_SHOW_ALARMS)
-    Destination.CALCULATOR -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR)
-    Destination.MAPS -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MAPS)
-    Destination.BROWSER -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER)
+private fun app(category: String) = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, category)
+
+fun PhoneTask.intent(): Intent = when (this) {
+    is MapSearch -> Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(place)}"))
+    is CalendarDay -> {
+        // Local noon avoids midnight daylight saving transitions.
+        val noon = date.atTime(LocalTime.NOON).atZone(ZoneId.systemDefault())
+        if (noon.toLocalDate() != date) throw ActivityNotFoundException()
+        val time = CalendarContract.CONTENT_URI.buildUpon().appendPath("time")
+        val uri = ContentUris.appendId(time, noon.toInstant().toEpochMilli()).build()
+        Intent(Intent.ACTION_VIEW, uri)
+    }
+    is Destination -> when (this) {
+        Destination.WIFI -> Intent(Settings.ACTION_WIFI_SETTINGS)
+        Destination.BLUETOOTH -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+        Destination.DISPLAY -> Intent(Settings.ACTION_DISPLAY_SETTINGS)
+        Destination.SOUND -> Intent(Settings.ACTION_SOUND_SETTINGS)
+        Destination.BATTERY -> Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)
+        Destination.SETTINGS -> Intent(Settings.ACTION_SETTINGS)
+        Destination.CAMERA -> Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+        Destination.ALARMS -> Intent(AlarmClock.ACTION_SHOW_ALARMS)
+        Destination.CALCULATOR -> app(Intent.CATEGORY_APP_CALCULATOR)
+        Destination.MAPS -> app(Intent.CATEGORY_APP_MAPS)
+        Destination.BROWSER -> app(Intent.CATEGORY_APP_BROWSER)
+        Destination.CALENDAR -> app(Intent.CATEGORY_APP_CALENDAR)
+        Destination.CONTACTS -> app(Intent.CATEGORY_APP_CONTACTS)
+        Destination.FILES -> {
+            if (Build.VERSION.SDK_INT < 29) throw ActivityNotFoundException()
+            app(Intent.CATEGORY_APP_FILES)
+        }
+        Destination.GALLERY -> app(Intent.CATEGORY_APP_GALLERY)
+        Destination.MUSIC -> app(Intent.CATEGORY_APP_MUSIC)
+        Destination.APPS -> Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)
+        Destination.NETWORK -> Intent(Settings.ACTION_WIRELESS_SETTINGS)
+        Destination.STORAGE -> Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
+        Destination.LANGUAGE -> Intent(Settings.ACTION_LOCALE_SETTINGS)
+        Destination.DATE_TIME -> Intent(Settings.ACTION_DATE_SETTINGS)
+        Destination.ACCESSIBILITY -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+    }
 }

@@ -1,0 +1,209 @@
+package dev.freedive
+
+import android.content.Intent
+import android.view.View
+import android.view.inspector.WindowInspector
+import android.widget.EditText
+import android.widget.TextView
+import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Condition
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class CommandToolsTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val device = UiDevice.getInstance(instrumentation)
+    private val app = instrumentation.targetContext.packageName
+    private val argument = By.res(app, "argument")
+    private lateinit var activity: MainActivity
+    private val chinese get() = activity.resources.configuration.locales[0].language == "zh"
+    private val command get() = activity.findViewById<EditText>(R.id.command)
+    private val confirm get() = label(R.id.confirm)
+
+    @Before fun launch() {
+        val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        activity = instrumentation.startActivitySync(intent) as MainActivity
+        instrumentation.waitForIdleSync()
+    }
+
+    @After fun close() {
+        instrumentation.runOnMainSync { activity.finish() }
+    }
+
+    private fun onMain(block: () -> Unit) {
+        instrumentation.runOnMainSync { block() }
+        instrumentation.waitForIdleSync()
+    }
+
+    private fun label(id: Int) = activity.findViewById<TextView>(id)
+
+    private fun tap(id: Int) {
+        val button = label(id)
+        assertTrue(button.isEnabled && button.isShown)
+        assertTrue(button.performClick())
+    }
+
+    private fun status(id: Int, vararg args: String) {
+        assertEquals(activity.getString(id, *args), label(R.id.status).text.toString())
+    }
+
+    private fun visible(selector: BySelector) =
+        checkNotNull(device.wait(Until.findObject(selector), 5000)) { "Missing $selector" }
+
+    private fun enterArgument(value: String, error: Int? = null) {
+        visible(argument).text = value
+        visible(By.res("android", "button1")).click()
+        if (error == null) {
+            assertTrue(device.wait(Until.gone(argument), 5000))
+        } else {
+            val expected = activity.getString(error)
+            val rejected = Condition<UiDevice, Boolean> {
+                it.findObject(argument)?.accessibilityNodeInfo?.error?.toString() == expected
+            }
+            assertTrue("Expected input error $expected", device.wait(rejected, 5000))
+            onMain { assertFalse(confirm.isEnabled) }
+        }
+    }
+
+    @Test fun catalogFiltersEnglishAndChinese() {
+        onMain { tap(R.id.catalog) }
+        val query = By.res(app, "catalog_query")
+        val calculator = By.pkg(app).text(if (chinese) "打开计算器" else "Open Calculator")
+        val camera = if (chinese) "打开相机" else "Open Camera"
+        visible(query).text = "no matching entry"
+        visible(By.pkg(app).text(activity.getString(R.string.catalog_empty)))
+        visible(query).text = "calculator"
+        visible(calculator)
+        visible(query).text = "相机"
+        val choice = visible(By.pkg(app).text(camera))
+        assertFalse(device.hasObject(calculator))
+        onMain { assertFalse(confirm.isEnabled) }
+        choice.click()
+        assertTrue(device.wait(Until.gone(query), 5000))
+        onMain {
+            assertEquals(camera, command.text.toString())
+            status(R.string.handoff_question, if (chinese) "相机" else "Camera")
+            assertTrue(confirm.isEnabled)
+            tap(R.id.stop)
+            assertFalse(confirm.isEnabled)
+        }
+    }
+
+    private fun assertCountdown(state: Int, control: Int) {
+        val timer = label(R.id.timer_status)
+        assertTrue(timer.isShown)
+        val value = requireNotNull(Regex("""\d\d:\d\d""").find(timer.text)).value
+        assertEquals(activity.getString(state, value), timer.text.toString())
+        assertEquals(activity.getString(control), label(R.id.timer_control).text.toString())
+        assertFalse(confirm.isEnabled)
+    }
+
+    @Test fun timerRequiresApprovalAndSupportsPauseResumeAndStop() {
+        onMain { tap(R.id.timer) }
+        enterArgument("0", R.string.duration_error)
+        enterArgument("1441", R.string.duration_error)
+        enterArgument("2")
+        onMain {
+            status(R.string.timer_question, "02:00")
+            assertFalse(label(R.id.timer_status).isShown)
+            tap(R.id.confirm)
+            status(R.string.timer_started)
+            assertCountdown(R.string.timer_left, R.string.pause)
+            tap(R.id.timer_control)
+            assertCountdown(R.string.timer_paused, R.string.resume)
+            tap(R.id.timer_control)
+            assertCountdown(R.string.timer_left, R.string.pause)
+            tap(R.id.stop)
+            assertFalse(label(R.id.timer_status).isShown)
+            assertFalse(label(R.id.timer_control).isShown)
+            status(R.string.stopped)
+        }
+    }
+
+    @Test fun leavingCancelsRunningTimer() {
+        onMain {
+            command.setText("倒计时2分钟")
+            tap(R.id.preview)
+            tap(R.id.confirm)
+            assertCountdown(R.string.timer_left, R.string.pause)
+        }
+        device.executeShellCommand("input keyevent KEYCODE_HOME")
+        assertTrue(device.wait(Until.gone(By.res(app, "command")), 5000))
+        onMain {
+            status(R.string.paused)
+            // A background window alone can hide a still-running timer.
+            assertEquals(View.GONE, (label(R.id.timer_status).parent as View).visibility)
+            assertFalse(confirm.isEnabled)
+        }
+    }
+
+    @Test fun pauseRevokesReplacementAndReportsTheCurrentState() {
+        onMain {
+            command.setText("Timer 2 minutes")
+            tap(R.id.preview)
+            tap(R.id.confirm)
+            tap(R.id.timer_control)
+            assertFalse(label(R.id.status).text == activity.getString(R.string.timer_started))
+            tap(R.id.timer_control)
+            status(R.string.timer_started)
+            command.setText("Timer 10 minutes")
+            tap(R.id.preview)
+            status(R.string.timer_replace, "10:00")
+            tap(R.id.timer_control)
+            assertFalse(confirm.isEnabled)
+            assertCountdown(R.string.timer_paused, R.string.resume)
+        }
+    }
+
+    @Test fun aCompletedTimerInvalidatesItsReplacement() {
+        onMain {
+            command.setText("Timer 2 seconds")
+            tap(R.id.preview)
+            tap(R.id.confirm)
+            command.setText("Timer 10 minutes")
+            tap(R.id.preview)
+            assertTrue(confirm.isEnabled)
+        }
+        visible(By.res(app, "timer_status").text(activity.getString(R.string.timer_done)))
+        onMain { assertFalse(confirm.isEnabled) }
+    }
+
+    @SdkSuppress(minSdkVersion = 29)
+    @Test fun aLateDialogClickCannotReplaceAnotherTool() {
+        onMain { tap(R.id.timer) }
+        onMain {
+            val first = WindowInspector.getGlobalWindowViews()
+                .single { it.findViewById<View>(R.id.argument) != null }
+            first.findViewById<EditText>(R.id.argument).setText("5")
+            val oldButton = first.findViewById<View>(android.R.id.button1)
+            tap(R.id.map)
+            oldButton.performClick()
+            assertFalse(confirm.isEnabled)
+        }
+        visible(argument.hint(activity.getString(R.string.place)))
+    }
+
+    @Test fun placeRejectsUnsafeInputAndOnlyPreviews() {
+        onMain { tap(R.id.map) }
+        enterArgument("Tide&q=Reef", R.string.place_error)
+        enterArgument("Tide then open camera", R.string.place_error)
+        enterArgument("Tide Park")
+        onMain {
+            status(R.string.map_question, "Tide Park")
+            assertTrue(confirm.isEnabled)
+            command.append(" West")
+            assertFalse(confirm.isEnabled)
+            status(R.string.preview_first)
+        }
+    }
+}
