@@ -21,6 +21,10 @@ android {
     }
 
     buildTypes {
+        release {
+            // Keep source archives and Git checkouts reproducible.
+            vcsInfo.include = false
+        }
         debug {
             versionNameSuffix = "-dev"
         }

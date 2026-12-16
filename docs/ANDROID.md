@@ -35,6 +35,8 @@ python3 -m unittest -q test_smoke
 
 GitHub Actions also packages the debug builds in the **freedive-debug** artifact after the host tests and permission checks pass. Debug keys can differ across builds.
 
+To compare builds from a Git checkout and a source archive, use the same revision, JDK and Android SDK. Run `./gradlew assembleRelease :playlist:assembleRelease` in each directory. Release builds omit the checkout-specific Git metadata. Compare the unsigned APKs before signing. The download checksums apply to the signed files.
+
 ### Publish an update
 
 1. Increase `freediveVersionCode` and set `freediveVersionName` in [gradle.properties](../gradle.properties). All four apps share these values. Debug builds append `-dev`.
