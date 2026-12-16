@@ -1,4 +1,4 @@
-"""Run on a fresh English API 35 emulator with the typed APK. Set ANDROID_SERIAL if needed."""
+"""Run on a fresh English Android emulator with the typed APK. Set ANDROID_SERIAL if needed."""
 import argparse
 import os
 import re
@@ -16,15 +16,12 @@ def shell(*args, timeout=20):
     ).strip()
 
 
-def wait_for_activity(*, launched):
-    # Return only the foreground category and lock state from the emulator.
-    query = r"""{
-        dumpsys activity activities
-        dumpsys window displays | grep 'mCurrentFocus='
-    } | awk '
-        /topResumedActivity=.*ActivityRecord/ { active = 1 }
-        /topResumedActivity=.*FallbackHome/ { boot = 1 }
-        /topResumedActivity=/ && index($0, " dev.freedive/.MainActivity ") { target = 1 }
+FOREGROUND_FILTER = r"""
+        /^[[:space:]]*(topResumedActivity=|mResumedActivity: *)ActivityRecord/ {
+            active = 1
+            if (index($0, "FallbackHome")) boot = 1
+            if (index($0, " dev.freedive/.MainActivity ")) target = 1
+        }
         /mCurrentFocus=.* dev[.]freedive\/(dev[.]freedive)?[.]MainActivity[} ]/ { focused = 1 }
         /mKeyguardShowing=false/ { unlocked = 1 }
         /mKeyguardShowing=true|mKeyguardGoingAway=true/ { locked = 1 }
@@ -37,7 +34,15 @@ def wait_for_activity(*, launched):
             }
             print (boot ? "boot" : target ? (focused ? "target" : "none") : active ? "other" : "none"),
                   (locked ? "locked" : unlocked ? "unlocked" : "unknown")
-        }'"""
+        }"""
+
+
+def wait_for_activity(*, launched):
+    # Return only the foreground category and lock state from the emulator.
+    query = """{
+        dumpsys activity activities
+        dumpsys window displays | grep 'mCurrentFocus='
+    } | awk '""" + FOREGROUND_FILTER + "'"
     stage = "after launch" if launched else "before launch"
     deadline = time.monotonic() + 15
     state = "unknown"
