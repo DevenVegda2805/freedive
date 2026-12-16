@@ -3,7 +3,7 @@
     <string name="title">Freedive</string>
     <string name="on_device">ON DEVICE</string>
     <string name="input_hint">Try “Open Reef”</string>
-    <string name="initial_hint">Type a command or try an example below.</string>
+    <string name="initial_hint">Try “18 × 4” or “5 miles to km”.</string>
     <string name="preview">Preview</string>
     <string name="confirm">Confirm</string>
     <string name="stop">Stop</string>

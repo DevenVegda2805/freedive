@@ -21,23 +21,42 @@
 </p>
 
 <p align="center">
+  签名正式版 · v0.1.0 · <a href="#试试开发版">从源码构建，体验新功能</a>
+</p>
+
+<p align="center">
   <a href="#快速上手"><strong>安装</strong></a> ·
-  <a href="#设计预览">演示</a> ·
+  <a href="#android-演示">演示</a> ·
   <a href="docs/ANDROID.md">文档</a> ·
   <a href=".github/CONTRIBUTING.md">参与贡献</a>
 </p>
 
 <p align="center"><a href="README.md">English</a> · <strong>简体中文</strong></p>
 
-<br>
+## Android 演示
+
+以下视频均在开启飞行模式的 Android 15 模拟器上录制，使用的是开发版。先在无需权限的文字版中练习标注，再看助手如何在系统设置中指向电池、移动面板并打开歌单。
+
+<p align="center">
+  <a href="docs/media/practice.mp4?raw=true"><img src="docs/media/practice-point.png" width="28%" alt="箭头指向练习列表中的 Reef"></a>
+  <a href="docs/media/screen-guide.mp4?raw=true"><img src="docs/media/point-to-battery.png" width="28%" alt="箭头指向 Android 设置中的电池选项"></a>
+  <a href="docs/media/guide-playlists.mp4?raw=true"><img src="docs/media/guide-playlists.png" width="28%" alt="助手已核实歌单应用打开了 Weekend"></a>
+</p>
+
+<p align="center">
+  <a href="docs/media/practice.mp4?raw=true"><strong>标注练习和实时换算 · 20 秒</strong></a> ·
+  <a href="docs/media/screen-guide.mp4?raw=true"><strong>屏幕指引 · 25 秒</strong></a> ·
+  <a href="docs/media/guide-playlists.mp4?raw=true"><strong>移动面板并打开 Weekend · 21 秒</strong></a>
+</p>
+
+<details>
+<summary>早期设计原型和插图</summary>
 
 <p align="center">
   <a href="docs/media/guide.mp4?raw=true"><img src="docs/media/freedive.png" width="100%" alt="观看设计预览。中间是 Freedive，两侧是 Android 设置和歌单确认界面"></a>
 </p>
 
-## 设计预览
-
-以下截图和录屏来自开发版。[查看已发布版本的实际界面](docs/ANDROID.md#verify-an-action-across-two-apps)。小蝠鲼、鱿鱼光标、手绘标注、屏幕涂鸦和浮动答案仍在开发中。想体验 `main` 分支已有的功能，请看[快速上手](#快速上手)。
+以下截图和录屏展示的是设计原型。当前开发版已经支持[标注屏幕文字和绘图](docs/ANDROID.md#mark-the-screen)，控件和图案与预览有所不同。想试试正式版，请看[快速上手](#快速上手)。要体验最新功能，可以[从源码构建](docs/ANDROID.md#build-from-source)。
 
 <p align="center">
   <a href="docs/media/home.png"><img src="docs/media/home.png" width="23%" alt="Freedive 首页上的 Tide 和 Reef 练习卡片"></a>
@@ -52,17 +71,19 @@
       <a href="docs/media/guide.gif"><img src="docs/media/guide.gif" width="166" alt="Freedive 在 Android 设置界面上圈出 Apps、画出波浪，再显示计算结果"></a>
     </td>
     <td>
-      <p><strong>在同一个界面试试三条指令</strong></p>
+      <p><strong>演示中的三条指令</strong></p>
       <p><code>Circle Apps</code> 会圈出 Android 设置里的 Apps。何时点开，由你决定。</p>
       <p><code>Draw a wave</code> 会在屏幕上画一道波浪。想画一颗星，试试 <code>画星星</code>。</p>
       <p>输入 <code>What is 18% of 240?</code>，答案 <strong>43.2</strong> 就会出现在当前界面上。</p>
-      <p>标注和答案会自动消失。点按铅笔图标可修改指令，点按<strong>停止</strong>可关闭指引。</p>
+      <p>开发版中，点按<strong>编辑</strong>可修改标注指令。先点按<strong>停止</strong>关闭指引，再操作原来的应用。</p>
       <p><a href="docs/media/guide.mp4?raw=true"><strong>观看屏幕指引演示</strong></a> · 22 秒</p>
       <p><a href="docs/media/playlist.mp4?raw=true"><strong>观看打开歌单前的确认流程</strong></a> · 23 秒</p>
       <p><a href="docs/media/cursor.gif"><strong>观看鱿鱼光标演示</strong></a> · 慢动作</p>
     </td>
   </tr>
 </table>
+
+</details>
 
 ## 快速上手
 
@@ -76,17 +97,32 @@ Freedive 在手机上运行，无需注册账号或下载模型。你可以问�
 
 1. 点按 **Tide 在哪？**，练习列表中的 Tide 卡片会高亮显示。
 2. 点按 **打开它**，查看预览，再点按 **确认**。你会看到“Tide · 正午涨潮”。
-3. 点按 **打开 Reef**，在确认前点按 **更改列表**。刚才的预览立即失效。此时列表中有两张 Tide 卡片，再问一次 `Tide 在哪？`，Freedive 会提示有多个匹配项。
+3. 点按 **打开 Reef**，在确认前点按 **更改列表**。刚才的预览立即失效。此时列表中有两张 Tide 卡片，再问一次 `Tide 在哪？`，Freedive 会提示有多个匹配项。再点一次 **更改列表**，恢复为一张 Tide 卡片。
 
-还可以试试[指令目录和计时器](docs/ANDROID.md#quick-tools)、[桌面快捷方式](docs/ANDROID.md#launch-shortcuts)和[离线指令建议](docs/ANDROID.md#offline-suggestions)。
+还可以试试[指令目录和计时器](https://github.com/LarryWg/freedive/blob/v0.1.0/docs/ANDROID.md#quick-tools)、[桌面快捷方式](https://github.com/LarryWg/freedive/blob/v0.1.0/docs/ANDROID.md#launch-shortcuts)和[离线指令建议](https://github.com/LarryWg/freedive/blob/v0.1.0/docs/ANDROID.md#offline-suggestions)。
 
 ### Freedive 助手 · Android 12+
 
-参照[助手设置指南](docs/ANDROID.md#optional-assistant)，你可以启用语音识别，也可以将 **Freedive 助手** 设为默认数字助理。两者都可选。使用语音需要设备支持本机识别，并安装相应的语言包。
+语音识别和屏幕指引都可选。要使用屏幕指引，请在 **Freedive 助手** 中点按 **选择数字助理**，按照 [v0.1.0 设置指南](https://github.com/LarryWg/freedive/blob/v0.1.0/docs/ANDROID.md#optional-assistant) 将其设为默认数字助理。使用语音需要设备支持本机识别，并安装相应的语言包。
 
 设置好默认数字助理后，打开 Android 设置。看到“显示”时，唤起助理，输入 `显示在哪里？`，点按 **查找**。提问时请使用屏幕上的原文。如果屏幕上写的是 Display，就问 `Where is Display?`。
 
 要验证跨应用操作，请另外安装[歌单应用 Playlists](https://github.com/LarryWg/freedive/releases/latest/download/Playlists.apk)。打开 **歌单**，点按 **唤起助理**，输入 `Weekend 在哪里？`，点按 **查找**。找到 Weekend 后，依次点按 **打开它** 和 **确认**。Freedive 会核对打开的歌单是否为 Weekend。
+
+### 试试开发版
+
+以下功能可通过[源码构建](docs/ANDROID.md#build-from-source)体验，已发布的 v0.1.0 暂未包含这些功能。
+
+- 在练习列表点按 **圈出 Tide**，跟着按钮依次体验[六种标注](docs/media/practice.mp4?raw=true)，点按**停止**即可清除。无需更换默认助理。
+- 在[主界面](docs/media/home-live.png)输入 `18 × 4` 或 `5英里转公里`，结果会随输入更新。
+- 输入 `北京时间 09:00 是温哥华几点？` 或 `2027-01-02 北京时间 09:00 是温哥华几点？`，点按**预览**，查看[两地日期和时间](docs/ANDROID.md#offline-answers)。
+- 在其他应用中选中 `３公里` 或 `北京时间 09:00 是温哥华几点？`，从文字菜单中选择 [Freedive 计算](docs/ANDROID.md#calculate-selected-text) 或 **Freedive 助手计算**，查看换算结果。原文会保持不变。
+- 添加[桌面小组件](docs/ANDROID.md#launch-shortcuts)，或通过[本机应用](docs/ANDROID.md#open-an-installed-app)查找已安装的应用。安装歌单应用后，打开 Android 设置，唤起助手。输入 `启动应用 歌单`，应用名以手机上的显示为准。点按**预览**，核对包名后再点按**确认**。
+- 在 Freedive 助手中向下滑到[助理设置](docs/ANDROID.md#optional-assistant)，查看手势唤起、本机语音识别引擎和麦克风权限的状态。无需设置语音即可输入指令。
+- 在设置中唤起助手，输入 `带我去无线网络设置`。查看[Android 12 演示 · 16 秒](docs/media/wifi-handoff.mp4?raw=true)，了解如何从英文建议进入预览，确认后打开 Wi-Fi 设置页。Wi-Fi 开关仍保持关闭。
+- 点按提示旁的箭头，或在箭头上向上或向下滑动，即可[移动引导面板](docs/media/guide-playlists.mp4?raw=true)。已输入的文字会保留。
+- 点按**屏幕文字**，浏览或筛选当前屏幕上的文字。用**查找**旁的左右箭头翻页，点按没有重名的条目即可标出位置。
+- 唤起助手，问 `东京现在几点？` 或 `十八乘以四`，答案会出现在当前应用上方。在设置中试试[圈出应用、指向电池或画一道波浪](docs/ANDROID.md#mark-the-screen)。点按**停止**关闭助手。
 
 ## 你能控制什么
 

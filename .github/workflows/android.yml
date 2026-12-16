@@ -6,22 +6,22 @@ on:
 permissions:
   contents: read
 jobs:
-  debug:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - run: python3 -m unittest discover -q
       - run: >-
           ./gradlew testTypedDebugUnitTest testAssistantDebugUnitTest :playlist:testDebugUnitTest
-          assembleDebug assembleTypedDebugAndroidTest :playlist:assembleDebugAndroidTest
+          assembleDebug assembleTypedDebugAndroidTest assembleAssistantDebugAndroidTest :playlist:assembleDebugAndroidTest
           lintTypedDebug lintAssistantDebug :playlist:lintDebug
       - name: Score the Kotlin baseline on held-out commands
         run: python3 -m benchmarks.evaluate --baseline combined --split heldout
@@ -39,7 +39,7 @@ jobs:
               test -z "$actual"
             fi
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: freedive-debug
           path: |
@@ -47,30 +47,94 @@ jobs:
             build/outputs/apk/assistant/debug/*.apk
             playlist/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: freedive-tests
+          path: |
+            build/outputs/apk/androidTest/typed/debug/*.apk
+            build/outputs/apk/androidTest/assistant/debug/*.apk
+            playlist/build/outputs/apk/androidTest/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+  devices:
+    name: ${{ matrix.suite }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [debug, typed-android-8]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: freedive-*
+          merge-multiple: true
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
+        if: matrix.suite == 'debug'
         with:
           api-level: 35
           arch: x86_64
           profile: pixel_6
+          target: google_apis
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 720x1600 -camera-back none -camera-front none
+          disable-animations: true
+          script: |
+            adb shell wm density 280
+            timeout 150 bash .github/prepare-emulator.sh
+            adb install build/outputs/apk/typed/debug/*.apk
+            python3 smoke.py
+            adb install build/outputs/apk/assistant/debug/*.apk
+            adb install playlist/build/outputs/apk/debug/*.apk
+            adb install build/outputs/apk/androidTest/typed/debug/*.apk
+            adb install build/outputs/apk/androidTest/assistant/debug/*.apk
+            adb install playlist/build/outputs/apk/androidTest/debug/*.apk
+            adb shell cmd role add-role-holder android.app.role.ASSISTANT dev.freedive.assistant
+            python3 smoke.py --check-assistant
+            adb shell am instrument -w -r -e playlist true -e notClass dev.freedive.InteractionTimingTest,dev.freedive.SuggestionTimingTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner | tee typed-tests.log
+            test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' typed-tests.log)" = 0
+            grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.DemoOutcomeTest[[:space:]]*$' typed-tests.log
+            grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.SuggestionUiTest[[:space:]]*$' typed-tests.log
+            grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.CommandToolsTest[[:space:]]*$' typed-tests.log
+            grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.HandoffIntentTest[[:space:]]*$' typed-tests.log
+            grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.QuickAccessTest[[:space:]]*$' typed-tests.log
+            grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.ConversionUiTest[[:space:]]*$' typed-tests.log
+            grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.PlaylistGuideTest[[:space:]]*$' typed-tests.log
+            grep -qE '^INSTRUMENTATION_STATUS: test=switchingAfterPointingClearsTheGuide[[:space:]]*$' typed-tests.log
+            grep -E '^OK \([1-9][0-9]* tests?\)' typed-tests.log
+            adb shell am instrument -w -r -e notClass dev.freedive.InteractionTimingTest dev.freedive.assistant.test/androidx.test.runner.AndroidJUnitRunner | tee assistant-tests.log
+            test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' assistant-tests.log)" = 0
+            grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.SpeechChoiceTest[[:space:]]*$' assistant-tests.log
+            grep -qE '^INSTRUMENTATION_STATUS: test=stopDiscardsAPartialAndBothQueuedAndLateResults[[:space:]]*$' assistant-tests.log
+            grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.QuickAccessTest[[:space:]]*$' assistant-tests.log
+            grep -E '^OK \([1-9][0-9]* tests?\)' assistant-tests.log
+            adb shell am instrument -w -r -e playlist true dev.freedive.playlist.test/androidx.test.runner.AndroidJUnitRunner | tee playlist-tests.log
+            test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' playlist-tests.log)" = 0
+            grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.playlist\.GuideCaptureTest[[:space:]]*$' playlist-tests.log
+            grep -E '^OK \([1-9][0-9]* tests?\)' playlist-tests.log
+      - uses: reactivecircus/android-emulator-runner@v2
+        if: matrix.suite == 'typed-android-8'
+        with:
+          api-level: 26
+          arch: x86_64
+          target: google_apis
+          profile: pixel_2
           disable-animations: true
           script: |
             adb install build/outputs/apk/typed/debug/*.apk
-            python3 smoke.py
             adb install build/outputs/apk/androidTest/typed/debug/*.apk
-            adb shell am instrument -w -e class dev.freedive.DemoOutcomeTest,dev.freedive.SuggestionUiTest,dev.freedive.CommandToolsTest,dev.freedive.HandoffIntentTest,dev.freedive.QuickAccessTest,dev.freedive.ConversionUiTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner | tee typed-tests.log
-            grep -E '^dev\.freedive\.DemoOutcomeTest:\.+[[:space:]]*$' typed-tests.log
-            grep -E '^dev\.freedive\.SuggestionUiTest:\.+[[:space:]]*$' typed-tests.log
-            grep -E '^dev\.freedive\.CommandToolsTest:\.+[[:space:]]*$' typed-tests.log
-            grep -E '^dev\.freedive\.HandoffIntentTest:\.+[[:space:]]*$' typed-tests.log
-            grep -E '^dev\.freedive\.QuickAccessTest:\.+[[:space:]]*$' typed-tests.log
-            grep -E '^dev\.freedive\.ConversionUiTest:\.+[[:space:]]*$' typed-tests.log
-            grep -E '^OK \([1-9][0-9]* tests?\)' typed-tests.log
-            adb install playlist/build/outputs/apk/debug/*.apk
-            adb install playlist/build/outputs/apk/androidTest/debug/*.apk
-            adb shell am instrument -w dev.freedive.playlist.test/androidx.test.runner.AndroidJUnitRunner | tee playlist-tests.log
-            grep -E '^OK \([1-9][0-9]* tests?\)' playlist-tests.log
+            adb shell am instrument -w -r -e notClass dev.freedive.InteractionTimingTest,dev.freedive.SuggestionTimingTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner | tee typed-26.log
+            test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' typed-26.log)" = 0
+            grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.VisibleStopTest[[:space:]]*$' typed-26.log
+            grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.CommandToolsTest[[:space:]]*$' typed-26.log
+            grep -E '^OK \([1-9][0-9]* tests?\)' typed-26.log

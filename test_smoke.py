@@ -7,6 +7,23 @@ from xml.etree.ElementTree import Element, tostring
 import smoke
 
 
+@patch("smoke.time.sleep", lambda _: None)
+@patch("smoke.shell")
+class AssistantTest(unittest.TestCase):
+    def test_waits_for_android_to_publish_the_selected_service(self, shell):
+        shell.side_effect = ["", "other/.Voice", "dev.freedive.assistant/dev.freedive.DiveService"]
+        smoke.wait_for_assistant()
+        for call in shell.call_args_list:
+            self.assertEqual(call.args, ("settings", "get", "secure", "voice_interaction_service"))
+
+    def test_wrong_service_fails_without_printing_the_component(self, shell):
+        shell.return_value = "dev.freedive.assistant/.PrivateService"
+        with patch("smoke.time.monotonic", side_effect=[0, 1, 15]):
+            with self.assertRaisesRegex(AssertionError, "not selected") as error:
+                smoke.wait_for_assistant()
+        self.assertNotIn("PrivateService", str(error.exception))
+
+
 def confirm(**attrs):
     return Element("node", {
         "class": "android.widget.Button", "text": "Confirm", "bounds": "[20,40][160,90]",
@@ -129,6 +146,41 @@ def input_page(text="", focused=False, **attrs):
         "text": text, **attrs,
     })
     return '<hierarchy rotation="0">' + tostring(field, encoding="unicode") + '</hierarchy>'
+
+
+class ForegroundTest(unittest.TestCase):
+    def category(self, *lines):
+        return subprocess.run(
+            ["awk", smoke.FOREGROUND_FILTER], input="\n".join(lines) + "\n",
+            text=True, capture_output=True, check=True,
+        ).stdout.strip()
+
+    def test_activity_formats_require_matching_focus(self):
+        for prefix in ("    mResumedActivity: ", "    topResumedActivity="):
+            record = prefix + "ActivityRecord{abc u0 dev.freedive/.MainActivity t1}"
+            focus = "mCurrentFocus=Window{def u0 dev.freedive/dev.freedive.MainActivity}"
+            other = "mCurrentFocus=Window{def u0 home/.Launcher}"
+            unlocked = "mKeyguardShowing=false"
+            self.assertEqual(self.category(record, unlocked), "none unlocked")
+            self.assertEqual(self.category(record, other, unlocked), "none unlocked")
+            self.assertEqual(self.category(focus, unlocked), "none unlocked")
+            self.assertEqual(self.category(record, focus, unlocked), "target unlocked")
+            self.assertEqual(self.category(record, focus, unlocked, "mKeyguardGoingAway=true"),
+                             "target locked")
+
+    def test_boot_and_unrelated_records_never_match(self):
+        self.assertEqual(self.category("mResumedActivity: ActivityRecord{abc u0 home/.FallbackHome t1}",
+                                       "mKeyguardShowing=false"), "boot unlocked")
+        self.assertEqual(self.category("mFocusedApp=ActivityRecord{abc u0 dev.freedive/.MainActivity t1}",
+                                       "mKeyguardShowing=false"), "none unlocked")
+        self.assertEqual(self.category("mResumedActivity: ActivityRecord{abc u0 home/.Launcher t1}",
+                                       "mKeyguardShowing=true"), "other locked")
+
+    def test_error_dialog_wins_over_a_resumed_activity(self):
+        record = "mResumedActivity: ActivityRecord{abc u0 dev.freedive/.MainActivity t1}"
+        dialog = "mCurrentFocus=Window{def u0 Application Not Responding: "
+        self.assertEqual(self.category(record, dialog + "com.android.systemui}"), "system-ui-anr")
+        self.assertEqual(self.category(record, dialog + "example}"), "anr")
 
 
 @patch("smoke.time.sleep", lambda _: None)

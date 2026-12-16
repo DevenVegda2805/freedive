@@ -75,6 +75,7 @@ class PlaylistActivity : Activity() {
     override fun onPause() {
         resumed = false
         state = state.invalidate()
+        voiceInteractor?.notifyDirectActionsChanged()
         if (replacing) {
             cancelReplacement()
             screen.render(state, false)

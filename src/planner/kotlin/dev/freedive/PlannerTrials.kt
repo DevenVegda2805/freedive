@@ -17,6 +17,9 @@ internal val benchmarkDestinations = listOf(
 private fun Command.fixedDestination(): Destination? =
     if (this is Command.Launch) benchmarkDestinations.singleOrNull { it == destination } else null
 
+private fun ParsedRequest.offlineDestination(): Destination? =
+    (command ?: suggestCommand()?.let(::parseCommand))?.fixedDestination()
+
 private val hidden = Regex("""[\p{C}\p{Zl}\p{Zp}]""")
 
 private fun validInput(request: String) =
@@ -25,8 +28,7 @@ private fun validInput(request: String) =
 internal object OfflinePlanner : DestinationPlanner {
     override fun suggest(request: String, isCancelled: () -> Boolean): Destination? {
         if (isCancelled() || !validInput(request)) return null
-        val command = parseCommand(request) ?: suggestCommand(request)?.let(::parseCommand)
-        return command?.fixedDestination()?.takeUnless { isCancelled() }
+        return ParsedRequest(request).offlineDestination()?.takeUnless { isCancelled() }
     }
 }
 
@@ -38,9 +40,10 @@ internal class PlannerTrials {
     @Synchronized fun start(request: String): Trial? {
         cancel()
         if (!validInput(request)) return null
-        val command = parseCommand(request)
-        val exact = if (command == null) null else command.fixedDestination() ?: return null
-        return Trial(request, exact).also { active = it }
+        val parsed = ParsedRequest(request)
+        val command = parsed.command
+        if (command != null && command.fixedDestination() == null) return null
+        return Trial(parsed).also { active = it }
     }
 
     @Synchronized fun cancel() {
@@ -54,17 +57,17 @@ internal class PlannerTrials {
         return result.also { cancel() }
     }
 
-    inner class Trial internal constructor(private val request: String, private val exact: Destination?) {
+    inner class Trial internal constructor(private val request: ParsedRequest) {
         private val started = AtomicBoolean()
 
         private fun isCancelled() = active !== this
 
         fun run(planner: DestinationPlanner = OfflinePlanner) {
             if (isCancelled() || !started.compareAndSet(false, true)) return
-            val destination = exact ?: OfflinePlanner.suggest(request, ::isCancelled) ?: return
+            val destination = request.offlineDestination() ?: return
             // Only a supported paraphrase can opt into a second opinion.
-            if (exact == null && planner !== OfflinePlanner) {
-                if (isCancelled() || planner.suggest(request, ::isCancelled) != destination) return
+            if (request.command == null && planner !== OfflinePlanner) {
+                if (isCancelled() || planner.suggest(request.text, ::isCancelled) != destination) return
             }
             synchronized(this@PlannerTrials) {
                 if (!isCancelled()) result = destination

@@ -1,8 +1,8 @@
 <resources>
     <string name="catalog">浏览指令</string>
     <string name="catalog_title">指令</string>
-    <string name="catalog_hint">用中文或英文搜索</string>
-    <string name="catalog_help">选择指令进行预览。确认前可以修改。</string>
+    <string name="catalog_hint">搜索指令</string>
+    <string name="catalog_help">可用中文或英文搜索。操作需确认后才会执行。</string>
     <string name="close">关闭</string>
     <string name="catalog_empty">没有匹配的指令。试试“相机”或“maps”。</string>
     <string name="timer">计时器</string>
@@ -13,9 +13,9 @@
     <string name="minutes">分钟</string>
     <string name="hours">小时</string>
     <string name="duration_error">请输入 1 秒至 24 小时之间的整数时长。</string>
-    <string name="timer_disclosure">倒计时仅在当前页面运行。离开即停止。</string>
-    <string name="timer_question">开始 %1$s 倒计时？离开应用即停止。</string>
-    <string name="timer_replace">将计时器改为 %1$s？离开应用即停止。</string>
+    <string name="timer_disclosure">倒计时期间屏幕常亮，离开应用即停止计时。</string>
+    <string name="timer_question">开始 %1$s 倒计时？计时期间屏幕常亮，离开应用即停止。</string>
+    <string name="timer_replace">将倒计时改为 %1$s？计时期间屏幕常亮，离开应用即停止。</string>
     <string name="timer_started">正在计时，请保持应用在前台。</string>
     <string name="timer_on_hold">计时已暂停。可继续计时，或点按“停止”清除。</string>
     <string name="timer_done">时间到</string>
@@ -24,7 +24,7 @@
     <string name="pause">暂停</string>
     <string name="resume">继续</string>
     <string name="place">地点或地标</string>
-    <string name="place_error">请输入一个地点名称，可用文字、数字或空格。</string>
+    <string name="place_error">请只输入一个地点。</string>
     <string name="map_question">搜索“%1$s”？地图应用会收到这段文字，并可能联网。</string>
     <string name="calendar_question">在日历中打开 %1$s？</string>
 </resources>

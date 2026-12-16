@@ -57,18 +57,69 @@ class CommandToolsTest {
         assertEquals(activity.getString(id, *args), label(R.id.status).text.toString())
     }
 
+    @Test fun commonDestinationNamesPreviewTheFixedPageAndStopRevokesIt() = onMain {
+        for ((request, target) in listOf(
+            "Open my alarms" to Destination.ALARMS,
+            "Open the Contacts app" to Destination.CONTACTS,
+            "Open my web browser" to Destination.BROWSER,
+            "Open the battery saver settings" to Destination.BATTERY,
+            "打开 Wi-Fi 设置。" to Destination.WIFI,
+            "打开手机设置" to Destination.SETTINGS,
+            "打开系统设置里的应用管理" to Destination.APPS,
+            "打开系统语言设置" to Destination.LANGUAGE,
+            "启动计算器" to Destination.CALCULATOR
+        )) {
+            command.setText(request)
+            tap(R.id.preview)
+            status(R.string.handoff_question, target.displayName(activity))
+            assertTrue(confirm.isEnabled)
+            assertFalse(label(R.id.suggestion).isShown)
+            tap(R.id.stop)
+            assertFalse(confirm.isEnabled)
+        }
+    }
+
+    @Test fun bareChineseTogglesCannotPreviewOrOfferAnApp() = onMain {
+        for ((request, target) in listOf(
+            "打开蓝牙设置" to Destination.BLUETOOTH,
+            "请打开 Wi-Fi 设置" to Destination.WIFI,
+            "Open Bluetooth" to Destination.BLUETOOTH,
+            "Open Wi-Fi" to Destination.WIFI
+        )) {
+            command.setText(request)
+            tap(R.id.preview)
+            status(R.string.handoff_question, target.displayName(activity))
+            assertTrue(request, confirm.isEnabled)
+        }
+        for (request in listOf("打开蓝牙", "请打开 Wi-Fi", "打开无线网络", "打开省电模式")) {
+            command.setText(request)
+            tap(R.id.preview)
+            assertFalse(request, confirm.isEnabled)
+            assertFalse(request, label(R.id.suggestion).isShown)
+            status(R.string.no_match)
+        }
+    }
+
     private fun visible(selector: BySelector) =
         checkNotNull(device.wait(Until.findObject(selector), 5000)) { "Missing $selector" }
 
     private fun enterArgument(value: String, error: Int? = null) {
+        val message = By.res(app, "argument_error")
         visible(argument).text = value
+        assertTrue(device.wait(Until.gone(message), 3000))
         visible(By.res("android", "button1")).click()
         if (error == null) {
             assertTrue(device.wait(Until.gone(argument), 5000))
         } else {
             val expected = activity.getString(error)
+            val bounds = visible(message.text(expected)).visibleBounds
+            for (id in listOf("button1", "button2")) {
+                val button = visible(By.res("android", id))
+                assertTrue(button.isEnabled && bounds.bottom <= button.visibleBounds.top)
+            }
             val rejected = Condition<UiDevice, Boolean> {
-                it.findObject(argument)?.accessibilityNodeInfo?.error?.toString() == expected
+                val node = it.findObject(argument)?.accessibilityNodeInfo
+                node?.isContentInvalid == true && node.error?.toString() == expected
             }
             assertTrue("Expected input error $expected", device.wait(rejected, 5000))
             onMain { assertFalse(confirm.isEnabled) }
@@ -102,6 +153,7 @@ class CommandToolsTest {
     private fun assertCountdown(state: Int, control: Int) {
         val timer = label(R.id.timer_status)
         assertTrue(timer.isShown)
+        assertEquals(state == R.string.timer_left, timer.keepScreenOn)
         val value = requireNotNull(Regex("""\d\d:\d\d""").find(timer.text)).value
         assertEquals(activity.getString(state, value), timer.text.toString())
         assertEquals(activity.getString(control), label(R.id.timer_control).text.toString())
@@ -116,6 +168,7 @@ class CommandToolsTest {
         onMain {
             status(R.string.timer_question, "02:00")
             assertFalse(label(R.id.timer_status).isShown)
+            assertFalse(label(R.id.timer_status).keepScreenOn)
             tap(R.id.confirm)
             status(R.string.timer_started)
             assertCountdown(R.string.timer_left, R.string.pause)
@@ -125,7 +178,35 @@ class CommandToolsTest {
             assertCountdown(R.string.timer_left, R.string.pause)
             tap(R.id.stop)
             assertFalse(label(R.id.timer_status).isShown)
+            assertFalse(label(R.id.timer_status).keepScreenOn)
             assertFalse(label(R.id.timer_control).isShown)
+            status(R.string.stopped)
+        }
+    }
+
+    @Test fun spokenTimersStillNeedAnUnchangedApproval() {
+        onMain {
+            command.setText("Start a twenty-five minute timer")
+            tap(R.id.preview)
+            status(R.string.timer_question, "25:00")
+            assertTrue(confirm.isEnabled)
+            assertFalse(label(R.id.timer_status).isShown)
+
+            command.setText("倒计时五分钟然后打开相机")
+            assertFalse(confirm.isEnabled)
+            tap(R.id.preview)
+            status(R.string.no_match)
+            assertFalse(confirm.isEnabled)
+            assertFalse(label(R.id.timer_status).isShown)
+
+            command.setText("设一个两分钟的计时器")
+            tap(R.id.preview)
+            status(R.string.timer_question, "02:00")
+            assertFalse(label(R.id.timer_status).isShown)
+            tap(R.id.confirm)
+            assertCountdown(R.string.timer_left, R.string.pause)
+            tap(R.id.stop)
+            assertFalse(label(R.id.timer_status).isShown)
             status(R.string.stopped)
         }
     }
@@ -143,6 +224,7 @@ class CommandToolsTest {
             status(R.string.paused)
             // A background window alone can hide a still-running timer.
             assertEquals(View.GONE, (label(R.id.timer_status).parent as View).visibility)
+            assertFalse(label(R.id.timer_status).keepScreenOn)
             assertFalse(confirm.isEnabled)
         }
     }
@@ -159,9 +241,14 @@ class CommandToolsTest {
             command.setText("Timer 10 minutes")
             tap(R.id.preview)
             status(R.string.timer_replace, "10:00")
+            assertTrue(label(R.id.timer_status).keepScreenOn)
             tap(R.id.timer_control)
             assertFalse(confirm.isEnabled)
             assertCountdown(R.string.timer_paused, R.string.resume)
+            tap(R.id.preview)
+            assertFalse(label(R.id.timer_status).keepScreenOn)
+            tap(R.id.confirm)
+            assertCountdown(R.string.timer_left, R.string.pause)
         }
     }
 
@@ -175,7 +262,10 @@ class CommandToolsTest {
             assertTrue(confirm.isEnabled)
         }
         visible(By.res(app, "timer_status").text(activity.getString(R.string.timer_done)))
-        onMain { assertFalse(confirm.isEnabled) }
+        onMain {
+            assertFalse(confirm.isEnabled)
+            assertFalse(label(R.id.timer_status).keepScreenOn)
+        }
     }
 
     @SdkSuppress(minSdkVersion = 29)
@@ -193,11 +283,33 @@ class CommandToolsTest {
         visible(argument.hint(activity.getString(R.string.place)))
     }
 
+    @Test fun addingCityOrEntranceToANameKeepsTheExactPlace() {
+        onMain {
+            for (name in listOf("颐和园", "北京颐和园东门", "呼和浩特", "内蒙古呼和浩特", "和平公园", "平安公园")) {
+                command.setText("在地图上搜索$name")
+                tap(R.id.preview)
+                status(R.string.map_question, name)
+                assertTrue(name, confirm.isEnabled)
+            }
+            command.setText("在地图上搜索颐和园和雍和宫")
+            tap(R.id.preview)
+            assertFalse(confirm.isEnabled)
+        }
+    }
+
     @Test fun aMultiplePlaceRequestRevokesThePreviousApproval() {
         onMain {
             for (text in listOf(
                 "在地图上搜索潮汐公园和珊瑚公园",
+                "在地图上搜索潮汐公园和平安公园",
+                "在地图上搜索潮汐公园and珊瑚礁公园",
+                "在地图上搜索颐和园还有雍和宫",
+                "在地图上搜索颐和园另外设一个两分钟的计时器",
                 "在地图上搜索潮汐公园之后发消息",
+                "在地图上搜索潮汐公园同时启动应用歌单",
+                "Search maps for Tide Park as well as Reef Park",
+                "Search for Tide Park timer five minutes on maps",
+                "Search maps for Tide Park while launching app Playlists",
                 "Search maps for Tide Park instead of Reef Park"
             )) {
                 command.setText("在地图上搜索和平公园")
@@ -207,7 +319,19 @@ class CommandToolsTest {
                 command.setText(text)
                 tap(R.id.preview)
                 assertFalse(text, confirm.isEnabled)
-                status(R.string.no_match)
+                status(R.string.place_error)
+            }
+        }
+    }
+
+    @Test fun batterySaverPreviewNamesThePageThatWillOpen() {
+        onMain {
+            for (text in listOf("打开省电模式设置", "打开电池设置", "Open battery settings")) {
+                command.setText(text)
+                tap(R.id.preview)
+                status(R.string.handoff_question, if (chinese) "省电模式设置" else "Battery saver settings")
+                assertTrue(confirm.isEnabled)
+                tap(R.id.stop)
             }
         }
     }
@@ -216,6 +340,10 @@ class CommandToolsTest {
         onMain { tap(R.id.map) }
         enterArgument("Tide&q=Reef", R.string.place_error)
         enterArgument("Tide then open camera", R.string.place_error)
+        enterArgument("Tide Park as well as Reef Park", R.string.place_error)
+        enterArgument("颐和园另外设一个两分钟的计时器", R.string.place_error)
+        enterArgument("Tide Park actually forget it", R.string.place_error)
+        enterArgument("潮汐公园算了吧", R.string.place_error)
         enterArgument("Tide Park")
         onMain {
             status(R.string.map_question, "Tide Park")

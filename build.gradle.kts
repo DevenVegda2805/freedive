@@ -25,9 +25,15 @@ android {
     sourceSets {
         getByName("test").java.srcDir("src/planner/kotlin")
         getByName("androidTest").java.srcDir("src/planner/kotlin")
+        getByName("androidTestTyped").assets.srcDir("src/test/resources")
     }
 
     buildFeatures { buildConfig = true }
+
+    // Keep both languages available in airplane mode.
+    bundle {
+        language { enableSplit = false }
+    }
 
     defaultConfig {
         applicationId = "dev.freedive"

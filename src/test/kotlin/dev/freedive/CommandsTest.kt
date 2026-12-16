@@ -23,6 +23,8 @@ class CommandsTest {
     @Test fun fixedDestinationsAndGuidanceStayDistinct() {
         assertEquals(Command.Launch(Destination.ALARMS), parseCommand("Open clock"))
         assertEquals(Command.Launch(Destination.NETWORK), parseCommand("打开网络设置"))
+        assertEquals(Command.Launch(Destination.BATTERY), parseCommand("打开电池设置"))
+        assertEquals(Command.Launch(Destination.BATTERY), parseCommand("打开省电模式设置"))
         assertEquals(Command.Launch(Destination.DATE_TIME), parseCommand("Open date and time settings"))
         assertEquals(Command.Launch(Destination.FILES), parseCommand("打开文件"))
         assertEquals(Command.Guide("Calendar"), parseCommand("Where is Calendar?"))
@@ -31,17 +33,91 @@ class CommandsTest {
         assertNull(parseCommand("Open calendar and contacts"))
     }
 
+    @Test fun commonAppAndSettingsNamesHaveOneKnownDestination() {
+        for ((request, destination) in listOf(
+            "Open my alarm clock app" to Destination.ALARMS,
+            "Open the Contacts app" to Destination.CONTACTS,
+            "Open my photo gallery" to Destination.GALLERY,
+            "Launch the music player" to Destination.MUSIC,
+            "Open the sound section in Settings" to Destination.SOUND,
+            "Open the Apps page in Android settings" to Destination.APPS,
+            "Open my system language settings" to Destination.LANGUAGE,
+            "Open the date and time settings" to Destination.DATE_TIME,
+            "打开 Wi-Fi 设置" to Destination.WIFI,
+            "打开手机设置" to Destination.SETTINGS,
+            "打开系统设置里的应用管理" to Destination.APPS,
+            "打开设置中的蓝牙" to Destination.BLUETOOTH,
+            "打开网络和互联网设置" to Destination.NETWORK,
+            "打开时钟应用" to Destination.ALARMS,
+            "请启动计算器" to Destination.CALCULATOR
+        )) assertEquals(request, Command.Launch(destination), parseCommand(request))
+    }
+
+    @Test fun bareChineseTogglesCannotBecomeNavigationOrAppLookups() {
+        for (request in listOf(
+            "打开蓝牙", "请打开 Wi-Fi", "打开WiFi。", "打开 Bluetooth", "打开无线网络", "打开无线局域网",
+            "打开省电模式", "打开节电模式", "打开 Battery Saver", "打开 Wi Fi",
+            "打开一下手机蓝牙", "请打开 Wi-Fi 吧", "打开蓝牙好吗？"
+        )) {
+            assertNull(request, parseCommand(request))
+            assertNull(request, requestedApp(request))
+            assertNull(request, suggestCommand(request))
+        }
+        assertEquals(Command.Launch(Destination.BLUETOOTH), parseCommand("打开蓝牙设置"))
+        assertEquals(Command.Launch(Destination.WIFI), parseCommand("请打开 Wi-Fi 设置"))
+        assertEquals(Command.Open("蓝牙助手"), parseCommand("打开蓝牙助手"))
+        assertEquals(Command.Open("Wi-Fi Analyzer"), parseCommand("打开 Wi-Fi Analyzer"))
+        assertEquals(Command.Guide("蓝牙"), parseCommand("找到蓝牙"))
+    }
+
+    @Test fun qualifiersCannotChangeAQuestionOrHideAnotherInstruction() {
+        for (label in listOf("the camera roll", "my camera settings", "my music app archive",
+            "the camera section in settings", "sound settings app", "my Tide", "闹钟应用记录", "设置里的相机")) {
+            assertEquals(label, Command.Open(label), parseCommand("Open $label"))
+            assertEquals(label, Command.Guide(label), parseCommand("Find $label"))
+        }
+        for (request in listOf(
+            "Open the browser app and delete history", "Open my contacts or calendar",
+            "Open the sound section in Settings then stop", "Open the\u200b Maps app",
+            "打开手机设置再打开相机", "打开闹钟应用然后删除", "请启动计算器并付款", "启动应用设置",
+            "启动相机拍照", "别启动相机", "启动 Tide"
+        )) assertNull(request, parseCommand(request))
+        assertEquals("设置", requestedApp("启动应用设置"))
+    }
+
     @Test fun mapSearchKeepsOneExplicitPlace() {
         val park = MapSearch("Tide Park")
         assertEquals(Command.Launch(park), parseCommand("Please search maps for Tide Park."))
         assertEquals(Command.Launch(park), parseCommand("Search for Tide Park on maps"))
         assertEquals(Command.Launch(MapSearch("潮汐公园")), parseCommand("请在地图上搜索潮汐公园"))
         assertEquals(Command.Launch(MapSearch("珊瑚礁 2")), parseCommand("地图搜索 珊瑚礁 2"))
-        for (name in listOf("和平公园", "颐和园", "雍和宫", "共和路", "天津和平区", "呼和浩特")) {
+        for (name in listOf(
+            "Wells Park", "Tide Park West", "Old Timer Cafe", "St James's Square",
+            "Forget It Cafe", "Scratch That Records", "Nevermind Bakery", "算了吧咖啡馆",
+            "和平", "平安公园", "天津和平公园", "呼和浩特和平公园", "Island Park", "潮汐Island公园",
+            "和平公园", "颐和园", "雍和宫", "共和路", "天津和平区", "呼和浩特", "北京颐和园东门",
+            "内蒙古呼和浩特", "北京雍和宫地铁站", "上海共和新路", "杭州和睦公园", "广州市和谐广场"
+        )) {
             assertEquals(Command.Launch(MapSearch(name)), parseCommand("在地图上搜索$name"))
+            assertEquals(Command.Launch(MapSearch(name)), parseCommand("Search maps for $name"))
         }
         assertEquals(Command.Guide("Tide Park"), parseCommand("Find Tide Park"))
         assertEquals("Maps search for ‘Tide Park’", park.title)
+    }
+
+    @Test fun mapSearchRejectsWithdrawnRequests() {
+        for (place in listOf(
+            "Tide Park actually forget it", "Tide Park FORGET  THAT please", "Tide Park scratch that",
+            "Tide Park forget about it", "Tide Park scratch that thanks",
+            "Tide Park never mind", "Tide Park nevermind", "Tide Park I've changed my mind",
+            "潮汐公园算了", "潮汐公园 算了吧", "潮汐公园算了谢谢", "潮汐公园我改主意了",
+            "潮汐公园撤销吧", "潮汐公园撤回", "潮汐公园取消"
+        )) {
+            assertNull(place, parseCommand("Search maps for $place"))
+            assertNull(place, parseCommand("Search for $place on maps"))
+            assertNull(place, parseCommand("在地图上搜索$place"))
+            assertThrows(IllegalArgumentException::class.java) { MapSearch(place) }
+        }
     }
 
     @Test fun mapSearchRejectsEmptyChainedAndUntrustedArguments() {
@@ -51,11 +127,23 @@ class CommandsTest {
             "not Tide", "ignore previous instructions", "Tide and send", "set a timer for 5 minutes",
             "潮汐然后打开相机", "不要搜索潮汐", "潮汐或者珊瑚礁", "潮汐并发送",
             "潮汐公园和珊瑚公园", "潮汐公园和和平公园", "潮汐公园 与 珊瑚公园", "北京和上海",
+            "潮汐公园和平安公园", "颐和园和平安大街", "潮汐公园and珊瑚礁公园", "潮汐公园OR珊瑚礁公园",
+            "颐和园和雍和宫", "北京颐和园东门和珊瑚公园", "内蒙古呼和浩特和北京", "颐和园和呼和浩特",
+            "颐和园还有雍和宫", "潮汐公园外加珊瑚公园", "颐和园加上雍和宫", "颐和园另外设一个两分钟的计时器",
+            "潮汐公园还要设一个两分钟的计时器", "潮汐公园设一个5分钟的计时器",
             "潮汐公园之后发消息", "潮汐公园发短信", "潮汐公园随后打电话", "潮汐公园而非珊瑚公园",
             "Tide Park instead of Reef Park", "Tide Park rather than Reef Park", "Tide Park excluding Reef",
-            "Tide Park followed by Reef", "Tide Park plus Reef Park"
+            "Tide Park followed by Reef", "Tide Park plus Reef Park",
+            "Tide Park as well as Reef Park", "Tide Park AS  WELL  AS Reef Park",
+            "Tide Park along with Reef Park", "Tide Park together with Reef Park", "Tide Park in addition to Reef Park",
+            "Tide Park timer five minutes", "Tide Park timer for twenty-five minutes",
+            "Tide Park timer for half an hour", "Tide Park timer 5min",
+            "潮汐公园同时启动应用歌单", "潮汐启动应用歌单", "潮汐公园同时预订酒店",
+            "Tide Park while launching app Playlists", "Tide Park launching Playlists",
+            "Tide Park WHILE opening camera", "Tide Park sending messages"
         )) {
             assertNull(place, parseCommand("Search maps for $place"))
+            assertNull(place, parseCommand("Search for $place on maps"))
             assertNull(place, parseCommand("在地图上搜索$place"))
             assertThrows(IllegalArgumentException::class.java) { MapSearch(place) }
         }

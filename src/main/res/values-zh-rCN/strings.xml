@@ -3,7 +3,7 @@
     <string name="title">Freedive</string>
     <string name="on_device">本机运行</string>
     <string name="input_hint">试试“打开 Reef”</string>
-    <string name="initial_hint">输入指令，或试试下方的示例。</string>
+    <string name="initial_hint">试试“十八乘以四”或“5英里转公里”。</string>
     <string name="preview">预览</string>
     <string name="confirm">确认</string>
     <string name="stop">停止</string>

@@ -1,4 +1,5 @@
-"""Run on a fresh English API 35 emulator with the typed APK. Set ANDROID_SERIAL if needed."""
+"""Run on a fresh English Android emulator with the typed APK. Set ANDROID_SERIAL if needed."""
+import argparse
 import os
 import re
 import subprocess
@@ -15,15 +16,13 @@ def shell(*args, timeout=20):
     ).strip()
 
 
-def wait_for_activity(*, launched):
-    # Return only the foreground category and lock state from the emulator.
-    query = """{
-        dumpsys activity activities
-        dumpsys window displays | grep 'mCurrentFocus='
-    } | awk '
-        /topResumedActivity=.*ActivityRecord/ { active = 1 }
-        /topResumedActivity=.*FallbackHome/ { boot = 1 }
-        /topResumedActivity=/ && index($0, " dev.freedive/.MainActivity ") { target = 1 }
+FOREGROUND_FILTER = r"""
+        /^[[:space:]]*(topResumedActivity=|mResumedActivity: *)ActivityRecord/ {
+            active = 1
+            if (index($0, "FallbackHome")) boot = 1
+            if (index($0, " dev.freedive/.MainActivity ")) target = 1
+        }
+        /mCurrentFocus=.* dev[.]freedive\/(dev[.]freedive)?[.]MainActivity[} ]/ { focused = 1 }
         /mKeyguardShowing=false/ { unlocked = 1 }
         /mKeyguardShowing=true|mKeyguardGoingAway=true/ { locked = 1 }
         /mCurrentFocus=.*Application Not Responding:/ { blocked = 1 }
@@ -33,9 +32,17 @@ def wait_for_activity(*, launched):
                 print (systemui ? "system-ui-anr" : "anr")
                 exit
             }
-            print (boot ? "boot" : target ? "target" : active ? "other" : "none"),
+            print (boot ? "boot" : target ? (focused ? "target" : "none") : active ? "other" : "none"),
                   (locked ? "locked" : unlocked ? "unlocked" : "unknown")
-        }'"""
+        }"""
+
+
+def wait_for_activity(*, launched):
+    # Return only the foreground category and lock state from the emulator.
+    query = """{
+        dumpsys activity activities
+        dumpsys window displays | grep 'mCurrentFocus='
+    } | awk '""" + FOREGROUND_FILTER + "'"
     stage = "after launch" if launched else "before launch"
     deadline = time.monotonic() + 15
     state = "unknown"
@@ -279,9 +286,28 @@ def check_handoff():
     expect("Handed off to Android. No change verified.")
 
 
+def wait_for_assistant():
+    # Android can publish the service after the role command returns.
+    deadline = time.monotonic() + 15
+    while (remaining := deadline - time.monotonic()) > 0:
+        service = shell("settings", "get", "secure", "voice_interaction_service", timeout=remaining)
+        if service == "dev.freedive.assistant/dev.freedive.DiveService":
+            return
+        time.sleep(.25)
+    raise AssertionError("Freedive Assist was not selected in time")
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check-assistant", action="store_true",
+                        help="Check the selected voice service without running the typed demo.")
+    args = parser.parse_args()
     if not any(shell("getprop", prop) == "1" for prop in ("ro.kernel.qemu", "ro.boot.qemu")):
         raise RuntimeError("Use a disposable emulator")
+    if args.check_assistant:
+        wait_for_assistant()
+        print("Freedive Assist selected.")
+        return
     print("Typed demo on emulator API", shell("getprop", "ro.build.version.sdk"), flush=True)
     activity = "dev.freedive/.MainActivity"
     launch_typed(activity)
