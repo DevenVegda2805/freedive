@@ -7,6 +7,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GuideLabelsTest {
+    @Test fun draftsUseOnlyLiteralLabelsInBothLanguages() {
+        for (text in listOf("Where is Weekend?", "Please open Weekend", "Weekend 在哪里？", "打开 Weekend")) {
+            assertEquals(text, "Weekend", guideDraftLabel(text))
+        }
+        assertEquals("显示", guideDraftLabel("显示在哪里？"))
+        assertEquals("潮汐", guideDraftLabel("打开潮汐"))
+    }
+
+    @Test fun draftsIgnoreOtherCommandsControlsAndLongInput() {
+        for (text in listOf(
+            "", "Weekend", "open it", "打开它", "Stop", "停止", "Open camera", "打开设置",
+            "Open Weekend then open camera", "不要打开 Weekend", "Find Weekend\n",
+            "Find " + " ".repeat(120) + "Weekend"
+        )) assertNull(text, guideDraftLabel(text))
+    }
+
     @Test fun rejectFieldSubtreesBeforeLookingAtText() {
         assertTrue(isGuideField("android.widget.EditText", null, 0))
         assertTrue(isGuideField("android.widget.MultiAutoCompleteTextView", null, 0))

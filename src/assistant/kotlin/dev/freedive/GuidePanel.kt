@@ -24,7 +24,7 @@ import android.widget.TextView
 import kotlin.math.roundToInt
 
 internal class GuidePanel(private val context: Context) {
-    enum class Mode { ASK, LABELS, HINT, CHECKING, PREVIEW, DONE }
+    enum class Mode { ASK, SHORTCUT, LABELS, HINT, CHECKING, PREVIEW, DONE }
 
     private val mint = Color.rgb(119, 235, 208)
     private val ink = Color.rgb(6, 22, 32)
@@ -121,7 +121,8 @@ internal class GuidePanel(private val context: Context) {
         val controls = LinearLayout(context)
         // Open it and Confirm occupy different positions, even during a rapid double tap.
         for (control in listOf(speak, approve, primary, edit, stop, done)) {
-            controls.addView(control, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
+            val weight = if (control == primary) 1.4f else 1f
+            controls.addView(control, LinearLayout.LayoutParams(0, WRAP_CONTENT, weight).apply {
                 setMargins(dp(2), dp(6), dp(2), 0)
             })
         }
@@ -142,7 +143,7 @@ internal class GuidePanel(private val context: Context) {
         val preview = next == Mode.PREVIEW
         val finished = next == Mode.DONE
         val working = next == Mode.CHECKING
-        if (next == Mode.ASK || browsing || finished) box.visibility = View.GONE
+        if (next == Mode.ASK || next == Mode.SHORTCUT || browsing || finished) clearHighlight()
         if (finished || !hasLabels) position(Gravity.BOTTOM)
         if (!browsing) chips.removeAllViews()
         strip.visible(browsing)
@@ -156,6 +157,7 @@ internal class GuidePanel(private val context: Context) {
         primary.visible(!preview && !finished)
         primary.isEnabled = !working
         primary.setText(when (next) {
+            Mode.SHORTCUT -> R.string.find_weekend
             Mode.HINT -> R.string.open_it
             Mode.CHECKING -> R.string.checking
             else -> R.string.find
@@ -199,19 +201,25 @@ internal class GuidePanel(private val context: Context) {
         }
     }
 
-    fun highlight(screenBounds: Rect): Boolean {
+    fun clearHighlight() {
+        box.visibility = View.GONE
+    }
+
+    fun highlight(screenBounds: Rect, draft: Boolean = false): Boolean {
         val origin = IntArray(2)
         layer.getLocationOnScreen(origin)
         val bounds = Rect(screenBounds)
         bounds.offset(-origin[0], -origin[1])
         if (!bounds.intersect(0, 0, layer.width, layer.height)) return false
-        position(if (bounds.centerY() > layer.height / 2) Gravity.TOP else Gravity.BOTTOM)
+        // A draft must leave the keyboard and Stop button in place.
+        if (!draft) position(if (bounds.centerY() > layer.height / 2) Gravity.TOP else Gravity.BOTTOM)
         bounds.inset(-dp(6), -dp(6))
         if (!bounds.intersect(0, 0, layer.width, layer.height)) return false
         box.layoutParams = FrameLayout.LayoutParams(bounds.width(), bounds.height()).apply {
             leftMargin = bounds.left
             topMargin = bounds.top
         }
+        box.alpha = if (draft) 0.8f else 1f
         box.visibility = View.VISIBLE
         return true
     }
