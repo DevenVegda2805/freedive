@@ -3,8 +3,8 @@ package dev.freedive
 import java.io.File
 
 private fun resolve(request: String, suggestions: Boolean): Any? {
-    val command = parseCommand(request)
-    return if (command == null && suggestions) suggestCommand(request) else command
+    val parsed = ParsedRequest(request)
+    return if (parsed.command == null && suggestions) parsed.suggestCommand() else parsed.command
 }
 
 fun main(args: Array<String>) {

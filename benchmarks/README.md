@@ -66,7 +66,7 @@ The first lookup listed those 65 accepted names explicitly. This removes the cos
 
 ## Host timing pilot
 
-Both variants used [the same parser](https://github.com/LarryWg/freedive/blob/dfcf1278894e5d9962fa8e7fe50253a6cab2bda6/src/main/kotlin/dev/freedive/Commands.kt) and [timing driver](SuggestionsBenchmark.kt) on an Apple M5 with 16 GB RAM, macOS 26.5.1, Temurin 17.0.21.1 and Kotlin 2.1.20. The table reports p50 / p95 for the parser plus fallback, including abstentions.
+Both variants used [the same parser](https://github.com/LarryWg/freedive/blob/dfcf1278894e5d9962fa8e7fe50253a6cab2bda6/src/main/kotlin/dev/freedive/Commands.kt) and [timing driver](https://github.com/LarryWg/freedive/blob/dfcf1278894e5d9962fa8e7fe50253a6cab2bda6/benchmarks/SuggestionsBenchmark.kt) on an Apple M5 with 16 GB RAM, macOS 26.5.1, Temurin 17.0.21.1 and Kotlin 2.1.20. The table reports p50 / p95 for the parser plus fallback, including abstentions.
 
 | Condition | Samples per variant | TF-IDF | Lookup |
 | --- | ---: | ---: | ---: |
@@ -82,20 +82,20 @@ The [earlier timing pilot and its reproduction steps](https://github.com/LarryWg
 
 ## Reproduce
 
-Use a checkout containing `dfcf127` and `e97fdd7`, the Android SDK, JDK 17 and Kotlin CLI 2.1.20. Run from the repository root. Use the original lookup and vocabulary test to reproduce the timing comparison.
+The [current driver](SuggestionsBenchmark.kt) parses each request once. To reproduce the original table, use a checkout containing `dfcf127` and `e97fdd7`, the Android SDK, JDK 17 and Kotlin CLI 2.1.20. Run from the repository root. Use the original driver, lookup and vocabulary test for this comparison.
 
 ```sh
 out=$(mktemp -d)
 git archive dfcf1278894e5d9962fa8e7fe50253a6cab2bda6 | tar -x -C "$out"
 testfile=src/test/kotlin/dev/freedive/SuggestionNamesTest.kt
 lookup=e97fdd7923c97436b1926525f6b0909525ad9236
-git show "$lookup:$testfile" > "$out/$testfile"
+git show "${lookup}:$testfile" > "$out/$testfile"
 ./gradlew -p "$out" testTypedDebugUnitTest --tests 'dev.freedive.Suggestion*Test' --info
 
 src=src/main/kotlin/dev/freedive
 kotlinc "$out/$src/Commands.kt" "$out/$src/Suggestions.kt" "$out/benchmarks/SuggestionsBenchmark.kt" \
   -jvm-target 17 -include-runtime -d "$out/original.jar"
-git show "$lookup:$src/Suggestions.kt" > "$out/$src/Suggestions.kt"
+git show "${lookup}:$src/Suggestions.kt" > "$out/$src/Suggestions.kt"
 ./gradlew -p "$out" testTypedDebugUnitTest --tests 'dev.freedive.Suggestion*Test' --info
 kotlinc "$out/$src/Commands.kt" "$out/$src/Suggestions.kt" "$out/benchmarks/SuggestionsBenchmark.kt" \
   -jvm-target 17 -include-runtime -d "$out/lookup.jar"
@@ -117,4 +117,38 @@ c32b68d47d9b3449e2ec1cdf88c58b7c30c8ab4409e9a16ff7a993f4a8861b9c  Suggestions.kt
 b799ca6528b484d6345cecb48e9f9fcbef095a0c6bfa69da7cc7aa1a7cacb955  SuggestionsBenchmark.kt
 8dde1d9cf669b02324b47617b4a83b41e3dea774d1680858e7bd7b7469845ed3  suggestions-dev.tsv
 1089f8acc55b52b12ba64dad77bbab4c4260774af2e4775d140acb9bf55cfad0  suggestions-heldout.tsv
+```
+
+## Reusing a parsed request
+
+Preview now binds the original text and its parsed command in a single immutable request. A parser miss used to parse the original text three times in the UI and twice in the host timing driver. Both paths now parse it once. A generated suggestion still gets checked separately and needs a new preview and approval.
+
+This second experiment compares the lookup on both sides using the expanded parser from `4563668`. It uses the same shared Apple M5, JDK and Kotlin versions as the host pilot. The driver times parsing and suggestions only. It excludes UI work, conversion checks and confirmation.
+
+| Condition | Previous p50 / p95 | Shared parse p50 / p95 |
+| --- | ---: | ---: |
+| Warm English with fallback | 3.58 / 9.42 µs | 2.46 / 8.23 µs |
+| Warm Chinese with fallback | 3.48 / 9.52 µs | 2.75 / 6.77 µs |
+| Warm English rules only | 2.04 / 8.94 µs | 2.13 / 9.77 µs |
+| Warm Chinese rules only | 1.73 / 5.31 µs | 1.33 / 5.23 µs |
+| First English request with fallback | 31.94 / 56.57 ms | 30.91 / 56.53 ms |
+
+Warm cells are the median p50 and median p95 over 30 paired runs, each with 30 warm-up and 30 measured passes. Each language had 1,950 timed requests per run. With fallback enabled, the new median was lower in 24 of 30 pairs for each language. English rules-only timing rose slightly. Cold samples varied with host load. These figures do not measure interaction latency on Android.
+
+To reproduce, run from the repository root. Use a fresh directory for this comparison. Compile each revision with its own driver, then repeat each pair of Java commands 30 times, reversing order on alternate rounds.
+
+```sh
+out=$(mktemp -d)
+for revision in 45636682f00176cc7feffc5805c47f625b56183c 24451cd69b59da49149c4f21ede8b8bd5f5d6dfc
+do
+  for file in src/main/kotlin/dev/freedive/Commands.kt src/main/kotlin/dev/freedive/Suggestions.kt benchmarks/SuggestionsBenchmark.kt
+  do
+    git show "${revision}:$file" > "$out/${file##*/}"
+  done
+  kotlinc "$out"/*.kt -jvm-target 17 -include-runtime -d "$out/$revision.jar"
+done
+java -jar "$out/45636682f00176cc7feffc5805c47f625b56183c.jar"
+java -jar "$out/24451cd69b59da49149c4f21ede8b8bd5f5d6dfc.jar"
+java -jar "$out/45636682f00176cc7feffc5805c47f625b56183c.jar" combined
+java -jar "$out/24451cd69b59da49149c4f21ede8b8bd5f5d6dfc.jar" combined
 ```

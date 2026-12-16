@@ -35,7 +35,8 @@ class SuggestionTimingTest {
         // Resolve one request before loading the fixture or warming the parser.
         val request = "Take me to the camera"
         val start = SystemClock.elapsedRealtimeNanos()
-        val first = parseCommand(request) ?: suggestCommand(request)
+        val parsed = ParsedRequest(request)
+        val first = parsed.command ?: parsed.suggestCommand()
         val firstNs = SystemClock.elapsedRealtimeNanos() - start
         check(first == "Open Camera")
         report("first_ns=$firstNs")
@@ -58,7 +59,10 @@ class SuggestionTimingTest {
         val passes = 30
         val samples = LongArray(cases.size * passes)
         repeat(passes) {
-            for (row in cases) parseCommand(row.text) ?: suggestCommand(row.text)
+            for (row in cases) {
+                val parsed = ParsedRequest(row.text)
+                if (parsed.command == null) parsed.suggestCommand()
+            }
         }
 
         var exact = 0
@@ -66,8 +70,9 @@ class SuggestionTimingTest {
         for (index in samples.indices) {
             val row = cases[index % cases.size]
             val start = SystemClock.elapsedRealtimeNanos()
-            val command = parseCommand(row.text)
-            val suggestion = if (command == null) suggestCommand(row.text) else null
+            val parsed = ParsedRequest(row.text)
+            val command = parsed.command
+            val suggestion = if (command == null) parsed.suggestCommand() else null
             samples[index] = SystemClock.elapsedRealtimeNanos() - start
 
             // Check every result outside the timed region, including all refusal rows.

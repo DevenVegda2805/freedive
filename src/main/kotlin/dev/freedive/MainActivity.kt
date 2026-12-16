@@ -288,7 +288,8 @@ open class MainActivity : Activity() {
         if (field.text.hasAmbiguousFormatting()) return clearPreview(R.string.no_match)
         val command = field.text.toString()
         if (isAppRequest(command)) return previewApp(command, selected)
-        val action = session.preview(command, screen)
+        val request = ParsedRequest(command)
+        val action = session.preview(request, screen)
         home.ready(action is Action.Open || action is Action.Handoff || action is Action.Timer)
         if (action != null) home.root.postDelayed(expire, Session.LIFETIME_MS)
         clearDetail((action as? Action.Point)?.item ?: (action as? Action.Open)?.item)
@@ -304,7 +305,7 @@ open class MainActivity : Activity() {
                 else R.string.timer_replace, durationLabel(action.seconds))
             is Action.Open -> getString(R.string.open_question, action.item.label)
             null -> {
-                val parsed = parseCommand(command)
+                val parsed = request.command
                 if (parsed == Command.Stop) return stop(R.string.stopped)
                 if (parsed is Command.Open && command.none { it.isISOControl() }) {
                     val app = lookupSuggestion(parsed)
@@ -318,7 +319,7 @@ open class MainActivity : Activity() {
                     practiceMark(command)?.let { return home.drawPractice(it, screen) }
                     val answer = offlineAnswer(this, command)
                     if (answer != null) return home.showAnswer(answer)
-                    val suggested = suggestCommand(command)
+                    val suggested = request.suggestCommand()
                     if (suggested != null) return showSuggestion(suggested)
                 }
                 val name = ((parsed as? Command.Guide)?.name ?: (parsed as? Command.Open)?.name)

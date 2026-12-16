@@ -42,14 +42,16 @@ class Session(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
         hint = null
     }
 
-    fun preview(command: String, screen: Screen): Action? {
+    fun preview(command: String, screen: Screen): Action? = preview(ParsedRequest(command), screen)
+
+    internal fun preview(request: ParsedRequest, screen: Screen): Action? {
         val time = now()
         val previous = hint?.takeIf { time - createdAt in 0 until LIFETIME_MS }
         cancel()
         createdAt = time
-        if (isAppRequest(command)) return null
+        if (isAppRequest(request.text)) return null
         val snapshot = screen.copy(visible = screen.visible.toList())
-        val action = when (val parsed = parseCommand(command)) {
+        val action = when (val parsed = request.command) {
             is Command.Guide -> {
                 val target = snapshot.unique(demoLabel(parsed.name)) ?: return null
                 hint = snapshot to target
@@ -64,7 +66,7 @@ class Session(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
             is Command.Open -> Action.Open(snapshot.unique(demoLabel(parsed.name)) ?: return null)
             else -> return null
         }
-        pending = Preview(command, snapshot, action)
+        pending = Preview(request.text, snapshot, action)
         return action
     }
 

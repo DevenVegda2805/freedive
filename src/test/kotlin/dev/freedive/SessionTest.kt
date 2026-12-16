@@ -9,6 +9,38 @@ class SessionTest {
     private val screen = Screen(0, listOf(tide, Item(2, "Reef")))
     private val command = "Open Tide"
 
+    @Test fun previewReusesTheParsedTaskAndBindsApprovalToTheOriginalText() {
+        val text = "  Search maps for Tide Park! "
+        val request = ParsedRequest(text)
+        val task = (request.command as Command.Launch).destination
+        val preview = session.preview(request, screen) as Action.Handoff
+        assertSame(task, preview.destination)
+        assertNull(request.suggestCommand())
+        assertNull(session.confirm("Search maps for Tide Park", screen))
+        assertNull(session.confirm(text, screen))
+        assertEquals(preview, session.preview(ParsedRequest(text), screen))
+        assertEquals(preview, session.confirm(text, screen))
+        assertNull(session.confirm(text, screen))
+    }
+
+    @Test fun switchingToAFallbackOrStopRevokesApproval() {
+        val fallback = ParsedRequest("Take me to the camera")
+        session.preview(command, screen)
+        assertNull(session.preview(fallback, screen))
+        val suggestion = requireNotNull(fallback.suggestCommand())
+        assertEquals("Open Camera", suggestion)
+        assertFalse(session.hasPendingWork)
+        assertNull(session.confirm(command, screen))
+        assertNull(session.confirm(suggestion, screen))
+
+        assertEquals(Action.Handoff(Destination.CAMERA), session.preview(ParsedRequest(suggestion), screen))
+        val stop = ParsedRequest("请取消")
+        assertNull(session.preview(stop, screen))
+        assertEquals(Command.Stop, stop.command)
+        assertNull(stop.suggestCommand())
+        assertNull(session.confirm(suggestion, screen))
+    }
+
     @Test fun bothHintsAndPreviewsExpireWithoutWaitingForUiCallbacks() {
         var now = 50L
         val timed = Session { now }
