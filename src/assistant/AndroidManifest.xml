@@ -5,6 +5,12 @@
         <intent><action android:name="android.speech.RecognitionService" /></intent>
     </queries>
     <application>
+        <activity android:name="dev.freedive.GuideActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:noHistory="true"
+            android:excludeFromRecents="true" />
         <activity android:name="dev.freedive.DestinationReview"
             android:exported="false"
             android:taskAffinity="${applicationId}.review"
