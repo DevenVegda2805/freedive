@@ -6,6 +6,7 @@
     <string name="find_weekend">查找 Weekend</string>
     <string name="guide_match">已匹配。点按“查找”核对。</string>
     <string name="guide_review">在 Freedive 中预览“%1$s”。</string>
+    <string name="guide_suggestion">你是想“%1$s”吗？</string>
     <string name="guide_review_app">在 Freedive 中查找应用“%1$s”。</string>
     <string name="guide_review_timer">在 Freedive 中预览 %1$s 倒计时。</string>
     <string name="guide_review_failed">无法打开预览。请在 Freedive 中重试。</string>

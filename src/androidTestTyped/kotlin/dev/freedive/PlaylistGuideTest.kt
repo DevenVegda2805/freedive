@@ -229,6 +229,60 @@ class PlaylistGuideTest {
         visible(By.pkg(assistant).text("Preview")).click()
     }
 
+    @Test fun aSuggestionMustBeChosenBeforeItsSeparatePreview() {
+        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        visible(shortcut)
+        val find = By.pkg(assistant).text("Find")
+        val preview = By.pkg(assistant).text("Preview")
+        visible(field).text = "Take me to the camera"
+        visible(find).click()
+        visible(By.pkg(assistant).text("Did you mean “Open Camera”?"))
+        visible(preview)
+        assertFalse(device.hasObject(approve))
+        visible(field).text = "Take me to camera and maps"
+        visible(find).click()
+        visible(By.textStartsWith("Try “Where is Search?"))
+        assertFalse(device.hasObject(preview))
+        visible(field).text = "带我去日历"
+        visible(find).click()
+        visible(By.pkg(assistant).text("Did you mean “Open Calendar”?"))
+        assertFalse(device.hasObject(approve))
+        visible(preview).click()
+        visible(By.res(assistant, "command").text("Open Calendar"))
+        visible(By.res(assistant, "status").text("Open Calendar in Android?"))
+        assertTrue(visible(By.res(assistant, "confirm")).isEnabled)
+        visible(By.res(assistant, "stop")).click()
+        assertFalse(visible(By.res(assistant, "confirm")).isEnabled)
+        device.pressBack()
+        visible(By.res(fixture, "weekend_title"))
+    }
+
+    @Test fun labelsAndMissingScreensCannotOfferPhoneSuggestions() {
+        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        val labels = By.pkg(assistant).text("Labels")
+        val find = By.pkg(assistant).text("Find")
+        val preview = By.pkg(assistant).text("Preview")
+        visible(labels).click()
+        visible(field).text = "Take me to the camera"
+        visible(find).click()
+        assertFalse(device.hasObject(preview))
+        visible(By.pkg(assistant).text("Back")).click()
+        visible(field).text = "Take me to the camera"
+        visible(find).click()
+        visible(preview)
+        stop()
+        device.executeShellCommand("am start -W -n dev.freedive/.MainActivity")
+        visible(By.pkg("dev.freedive").text("Practice list"))
+        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        visible(By.textStartsWith("No readable labels"))
+        visible(field).text = "Take me to the camera"
+        visible(find).click()
+        visible(By.textStartsWith("No readable labels"))
+        assertFalse(device.hasObject(preview))
+        assertFalse(device.hasObject(approve))
+        stop()
+    }
+
     @Test fun explicitAppReviewShowsThePackageAndRequiresFreshConfirmation() {
         device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
         visible(shortcut)
