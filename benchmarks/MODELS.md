@@ -1,5 +1,7 @@
 # Compare destination predictors
 
+See [measured results and contribution instructions](RESULTS.md) for the Kotlin, ONNX and self-hosted comparisons.
+
 Use the same synthetic English and Chinese requests for every backend. The [development split](../src/test/resources/suggestions-dev.tsv) contains 72 examples. Tune on those first, then freeze the model, prompt and thresholds before using the 130 [held-out requests](../src/test/resources/suggestions-heldout.tsv). Keep results from the two splits separate.
 
 ## Run the Kotlin baselines
