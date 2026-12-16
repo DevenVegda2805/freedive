@@ -2,6 +2,7 @@ package dev.freedive
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.text.Normalizer
 
@@ -53,6 +54,22 @@ class MultilingualRequestsTest {
             "Podemos abrir a câmera e gravar?", "カメラを開かないで", "지도 앱을 열지 마",
             "Bisa buka aplikasi rahasia?", "Покажи, где находятся настройки Wi-Fi и камеры"
         )) assertNull(goal, suggestCommand(goal))
+    }
+
+    @Test fun translatedQuestionsAndCommandsNeverProposeTheWrongDestination() {
+        for (split in listOf("languages", "followup")) {
+            val source = requireNotNull(javaClass.getResourceAsStream("/planner-$split.tsv"))
+            val hits = source.bufferedReader().useLines { rows ->
+                rows.drop(1).count { row ->
+                    val (id, _, expected, request) = row.split('\t')
+                    val action = parseCommand(request) ?: suggestCommand(request)?.let(::parseCommand)
+                    val destination = (action as? Command.Launch)?.destination as? Destination
+                    if (destination != null) assertEquals("$split/$id", expected, destination.name)
+                    destination != null
+                }
+            }
+            assertTrue("$split matched $hits of 48", hits >= if (split == "languages") 39 else 12)
+        }
     }
 
     @Test fun translatedStopsAreCanonicalWholeCommands() {

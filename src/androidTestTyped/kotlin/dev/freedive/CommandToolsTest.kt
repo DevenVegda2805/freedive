@@ -150,6 +150,31 @@ class CommandToolsTest {
         }
     }
 
+    @Test fun catalogShowsTheTranslatedCommandAndKeepsItInReview() {
+        onMain { tap(R.id.catalog) }
+        val query = By.res(app, "catalog_query")
+        val spanish = By.pkg(app).text("abre la cámara")
+        visible(query).text = "cámara"
+        visible(spanish)
+        visible(query).text = "電卓"
+        visible(By.pkg(app).text("電卓を開いて"))
+        assertFalse(device.hasObject(spanish))
+        visible(query).text = "لا تفتح الكاميرا"
+        visible(By.pkg(app).text(activity.getString(R.string.catalog_empty)))
+        visible(query).text = "КАЛЬКУЛЯТОР"
+        val choice = visible(By.pkg(app).text("открой калькулятор"))
+        onMain { assertFalse(confirm.isEnabled) }
+        choice.click()
+        assertTrue(device.wait(Until.gone(query), 5000))
+        onMain {
+            assertEquals("открой калькулятор", command.text.toString())
+            status(R.string.handoff_question, Destination.CALCULATOR.displayName(activity))
+            assertTrue(confirm.isEnabled)
+            tap(R.id.stop)
+            assertFalse(confirm.isEnabled)
+        }
+    }
+
     private fun assertCountdown(state: Int, control: Int) {
         val timer = label(R.id.timer_status)
         assertTrue(timer.isShown)
