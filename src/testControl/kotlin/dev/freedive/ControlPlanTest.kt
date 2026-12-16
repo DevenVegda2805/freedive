@@ -49,12 +49,25 @@ class ControlPlanTest {
         assertTrue(plan.valid(100))
         assertFalse(plan.valid(100 + Session.LIFETIME_MS))
         assertFalse(plan.last)
-        plan.advance()
+        plan.advance(screen(button("Search")))
         assertTrue(plan.last)
-        assertThrows(IllegalStateException::class.java) { plan.advance() }
+        assertThrows(IllegalStateException::class.java) { plan.advance(screen()) }
         assertThrows(IllegalArgumentException::class.java) {
             ControlPlan(listOf(ControlStep.Home, ControlStep.Tap("Find")), false, true, 100)
         }
+    }
+
+    @Test fun laterActionsRememberExactlyWhichFieldsWereFilled() {
+        val song = button("Song").copy(editor = true, editable = true, clickable = false)
+        val artist = song.copy(label = "Artist", node = song.node.copy(path = "0.2"))
+        val plan = ControlPlan(listOf(ControlStep.Type("Song", "Sea Glass"),
+            ControlStep.Type("Artist", "Tide"), ControlStep.Tap("Find")), false, true, 100)
+        plan.advance(screen(song, artist))
+        val afterFirstField = plan.entries
+        plan.advance(screen(artist))
+        assertEquals(listOf("Sea Glass"), afterFirstField.map { it.text })
+        assertEquals(listOf(song, artist), plan.entries.map { it.target })
+        assertEquals(listOf("Sea Glass", "Tide"), plan.entries.map { it.text })
     }
 
     @Test fun checkableControlsNeverRunFromTheNavigationList() {

@@ -53,6 +53,8 @@ internal fun ControlScreen.shareableLabels(): List<String> {
     }.map { it.label }.take(PLANNER_MAX_LABELS)
 }
 
+internal class VerifiedEntry(val target: ControlTarget, val text: String)
+
 internal class ControlPlan(
     steps: List<ControlStep>,
     val model: Boolean,
@@ -60,6 +62,8 @@ internal class ControlPlan(
     val started: Long
 ) {
     val steps = steps.toList()
+    var entries = emptyList<VerifiedEntry>()
+        private set
     var position = 0
         private set
     val current get() = steps[position]
@@ -74,8 +78,12 @@ internal class ControlPlan(
 
     fun valid(now: Long) = now - started in 0 until Session.LIFETIME_MS
 
-    fun advance() {
+    fun advance(before: ControlScreen) {
         check(!last)
+        val step = current
+        if (step is ControlStep.Type) {
+            entries = entries + VerifiedEntry(checkNotNull(before.resolve(step)), step.text)
+        }
         position++
     }
 }

@@ -95,6 +95,21 @@ class ControlDemoTest {
         assertFalse(device.hasObject(By.pkg(playlist).text("4:08")))
     }
 
+    @Test fun editingTheVerifiedFieldCancelsTheNextStep() {
+        tap("screen_quick")
+        enter("Tap Search then type “Sea Glass” into “Song” then tap Find")
+        tap("screen_approve")
+        visible(view("screen_progress").textContains("2 of 3"))
+        tap("screen_approve")
+        visible(view("screen_progress").textContains("3 of 3"))
+        assertEquals("Sea Glass", visible(song()).text)
+        visible(song()).text = "Golden Hour"
+        assertEquals("Golden Hour", visible(song()).text)
+        tap("screen_approve")
+        visible(view("screen_progress").textStartsWith("Android declined"))
+        assertFalse(device.hasObject(By.pkg(playlist).text("3:42")))
+    }
+
     @Test fun rejectsMissingTargetAndAnInvalidSecondCommand() {
         enter("Tap Search then send a message")
         visible(view("screen_progress").textStartsWith("No exact command"))

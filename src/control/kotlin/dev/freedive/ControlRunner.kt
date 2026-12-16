@@ -48,7 +48,7 @@ internal class ControlRunner(private val service: ControlService, private val pa
     }
 
     fun start() {
-        read(tree::snapshot) { screen ->
+        read(tree::initialScreen) { screen ->
             if (screen == null) return@read fail(R.string.screen_unavailable, true)
             origin = screen
             panel.showScreen(screen)
@@ -163,7 +163,7 @@ internal class ControlRunner(private val service: ControlService, private val pa
                 panel.clicking = step is Tap || step is TapAt
                 val job = generation
                 read({
-                    tree.perform(screen, step) { job == generation && plan.valid(elapsedRealtime()) }
+                    tree.perform(screen, step, plan.entries) { job == generation && plan.valid(elapsedRealtime()) }
                 }) { accepted ->
                     if (!accepted) fail(R.string.screen_not_accepted, true)
                     else verify(screen, plan, elapsedRealtime())
@@ -176,14 +176,10 @@ internal class ControlRunner(private val service: ControlService, private val pa
         main.postDelayed({
             panel.clicking = false
             val step = plan.current
-            read({
-                val current = tree.snapshot()
-                val changed = if (step is Type) tree.verifyText(before, step) else current != before
-                current to changed
-            }) { (current, observed) ->
+            read({ tree.observedAfter(before, step) }) { current ->
                 if (current != null && !before.sameApp(current)) return@read fail(R.string.screen_handoff, true)
-                if (current == null || !observed) {
-                    if (elapsedRealtime() - since < 1_500) verify(before, plan, since)
+                if (current == null) {
+                    if (elapsedRealtime() - since < 3_000) verify(before, plan, since)
                     else fail(R.string.screen_unverified, true)
                     return@read
                 }
@@ -193,7 +189,7 @@ internal class ControlRunner(private val service: ControlService, private val pa
                     val message = if (step is Type) R.string.screen_verified else R.string.screen_finished
                     finish(service.getString(message, plan.position + 1, plan.steps.size))
                 } else {
-                    plan.advance()
+                    plan.advance(before)
                     // A moving target must settle before the next action.
                     main.postDelayed({
                         read(tree::snapshot) { fresh ->

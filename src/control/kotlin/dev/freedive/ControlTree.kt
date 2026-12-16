@@ -18,19 +18,36 @@ internal class ControlTree(private val service: AccessibilityService) {
 
     fun snapshot(): ControlScreen? = inspect { screen, _ -> screen }
 
-    fun perform(screen: ControlScreen, step: ControlStep, running: () -> Boolean): Boolean {
+    fun initialScreen(): ControlScreen? {
+        val windowId = try {
+            active { it.id }
+        } catch (_: RuntimeException) {
+            null
+        } ?: return null
+        // The overlay can invalidate Android's first read while it attaches.
+        val screen = snapshot() ?: snapshot()
+        return screen?.takeIf { it.windowId == windowId }
+    }
+
+    fun perform(
+        screen: ControlScreen, step: ControlStep, entries: List<VerifiedEntry>, running: () -> Boolean
+    ): Boolean {
         val target = screen.resolve(step) ?: return false
         return inspect { current, scan ->
-            current == screen && running() && scan.perform(target, step, running)
+            current == screen && running() && entries.all { scan.matches(it.target, it.text) } &&
+                scan.perform(target, step, running)
         } == true
     }
 
-    fun verifyText(screen: ControlScreen, step: ControlStep.Type): Boolean {
-        val target = screen.resolve(step) ?: return false
-        return inspect { current, scan ->
-            current.windowId == screen.windowId && current.packageName == screen.packageName &&
-                scan.matches(target, step.text)
-        } == true
+    fun observedAfter(before: ControlScreen, step: ControlStep): ControlScreen? = inspect { current, scan ->
+        when {
+            !before.sameApp(current) -> current
+            step is ControlStep.Type -> {
+                val field = before.resolve(step) ?: return@inspect null
+                current.takeIf { scan.matches(field, step.text) }
+            }
+            else -> current.takeUnless { it == before }
+        }
     }
 
     private fun <T> inspect(read: (ControlScreen, Scan) -> T): T? {
@@ -82,7 +99,7 @@ private class Scan(
     private val nodes: MutableList<Node>,
     private val fresh: Boolean
 ) {
-    private val deadline = SystemClock.elapsedRealtime() + 1_200
+    private val deadline = SystemClock.elapsedRealtime() + 2_000
     private val targets = mutableListOf<ControlTarget>()
     private val byId = mutableMapOf<ControlNode, Node>()
 
@@ -196,7 +213,12 @@ private class Scan(
     }
 
     fun matches(target: ControlTarget, expected: String): Boolean {
+        val current = targets.singleOrNull { it.node == target.node } ?: return false
+        if (!current.editor || !current.available) return false
         val node = refreshed(target.node)
+        val bounds = Rect().also(node::getBoundsInScreen)
+        if (bounds != Rect(target.left, target.top, target.right, target.bottom)) return false
+        if (node.hintText?.isNotBlank() == true && controlLabel(node.hintText) != target.label) return false
         return node.isEditable && !node.isShowingHintText && node.text?.toString() == expected
     }
 }
