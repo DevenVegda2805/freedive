@@ -34,7 +34,7 @@ open class MainActivity : Activity() {
     }
 
     private val session = Session(SystemClock::elapsedRealtime)
-    private val voice by lazy { LocalVoice(this) }
+    internal open val voice by lazy { LocalVoice(this) }
     private val dialogs by lazy {
         CommandDialogs(this, ::submit, { countdown != null }) { stop(R.string.stopped) }
     }

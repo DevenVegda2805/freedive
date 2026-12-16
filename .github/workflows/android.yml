@@ -115,6 +115,7 @@ jobs:
             adb shell am instrument -w -r -e notClass dev.freedive.InteractionTimingTest dev.freedive.assistant.test/androidx.test.runner.AndroidJUnitRunner | tee assistant-tests.log
             test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' assistant-tests.log)" = 0
             grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.SpeechChoiceTest[[:space:]]*$' assistant-tests.log
+            grep -qE '^INSTRUMENTATION_STATUS: test=stopDiscardsAPartialAndBothQueuedAndLateResults[[:space:]]*$' assistant-tests.log
             grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.QuickAccessTest[[:space:]]*$' assistant-tests.log
             grep -E '^OK \([1-9][0-9]* tests?\)' assistant-tests.log
             adb shell am instrument -w -r -e playlist true dev.freedive.playlist.test/androidx.test.runner.AndroidJUnitRunner | tee playlist-tests.log
