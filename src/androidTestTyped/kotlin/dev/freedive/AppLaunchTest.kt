@@ -153,6 +153,10 @@ class AppLaunchTest {
             tap(R.id.preview)
             assertTrue(lookup.isShown)
             for ((text, reason) in listOf(
+                "Open a private tab in Chrome" to R.string.no_match,
+                "Open Chrome in incognito" to R.string.no_match,
+                "Open camera to take a video" to R.string.no_match,
+                "打开地图搜咖啡店" to R.string.no_match,
                 "Open the browser in a new private tab" to R.string.no_match,
                 "打开相机给我拍张照" to R.string.no_match,
                 "打开地图搜一下附近的地铁站" to R.string.no_match,
