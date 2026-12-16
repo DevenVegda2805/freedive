@@ -115,6 +115,8 @@ Calendar dates must exist. Map searches accept one plain place name. To test ref
 
 Ask **How much battery is left?** or **手机在充电吗？** and press Preview. Freedive can also show available internal storage, time since boot, Android version, local time and today’s date. These answers reflect the phone at the time you ask. Uptime includes sleep. Use **Browse commands** to find examples in either language.
 
+For a world clock, ask **What time is it in Tokyo?**, **温哥华现在几点？**, **Time in America/Toronto** or **UTC time**. The answer gives the local date, 24-hour time and UTC offset. Freedive uses the phone’s clock and time zone database. No location access is needed. The [city list](../src/main/kotlin/dev/freedive/WorldClock.kt) includes 56 cities and UTC. Use a city name instead of an ambiguous abbreviation like CST.
+
 Try **What is 15% of 80?**, **十八乘以四** or **(2 + 3) × 4**. Arithmetic supports decimals, parentheses and the four basic operations. Put spaces around subtraction to distinguish it from a date or phone number. For repeated division, try **1000 / 50 / 2** or use **÷** if the numbers resemble a date. Division by zero, unsupported text and combined requests leave Confirm disabled.
 
 Type **Convert 5 miles to km**, **72华氏度转摄氏度**, **5 ft 8 in to cm** or **1 GiB in MiB** and press Preview. The answer appears immediately. An equals sign marks an exact answer and ≈ marks a rounded result. Confirm stays disabled.

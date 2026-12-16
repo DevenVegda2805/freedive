@@ -13,6 +13,7 @@ import android.os.StatFs
 import android.os.SystemClock
 import android.text.format.DateFormat
 import android.text.format.Formatter
+import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -103,8 +104,8 @@ private fun timeSinceBoot(locale: Locale): String {
 }
 
 internal fun deviceAnswer(context: Context, text: String): String? {
-    val question = deviceQuestion(text) ?: return null
     val locale = context.resources.configuration.locales[0]
+    val question = deviceQuestion(text) ?: return worldClockAnswer(text, Instant.now(), locale)
     val answer = try {
         when (question) {
             DeviceQuestion.BATTERY, DeviceQuestion.CHARGING -> context.batteryAnswer(question)
