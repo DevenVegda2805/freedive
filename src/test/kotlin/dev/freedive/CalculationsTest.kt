@@ -44,6 +44,14 @@ class CalculationsTest {
             "+49-12345678", "+49 - 12345678", "12345678-1", "1 point 12 34 + 5", "3 + 2..")
     }
 
+    @Test fun distinguishesSpacedDivisionFromDatesAndPaths() {
+        answer("1000 ÷ 50 ÷ 2 = 10", "1000 / 50 / 2", "What is 1000 / 50 / 2?", "请计算1000 / 50 / 2")
+        answer("64 ÷ 32 ÷ 10 = 0.2", "64 / 32 / 10")
+        refuse("2026 / 12 / 16", "12 / 31 / 2026", "31 / 12 / 2026", "请计算2026 / 2 / 30",
+            "2026/12/16 / 2", "1 / 12/16/2026", "2026/12 / 2", "1000/50/2", "1000 / 50/2",
+            "1000/50 / 2", "/1000/50/2", "1000 - 50 - 2", "555 - 50 - 1234", "1000 / 50 / 0")
+    }
+
     @Test fun percentagesAreAnExplicitFractionOfOneNumber() {
         answer("15% × 80 = 12", "What is 15% of 80?", "fifteen percent of eighty",
             "80的15%是多少？", "请问八十的百分之十五是多少？", "80 的 15％")
