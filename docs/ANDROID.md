@@ -37,11 +37,17 @@ GitHub Actions also packages the debug builds in the **freedive-debug** artifact
 
 To compare builds from a Git checkout and a source archive, use the same revision, JDK and Android SDK. Run `./gradlew assembleRelease :playlist:assembleRelease` in each directory. Release builds omit the checkout-specific Git metadata. Compare the unsigned APKs before signing. The download checksums apply to the signed files.
 
+To check a signed download against your own build, put Android Build Tools 35.0.0 on your PATH. We used [apksigcopier](https://github.com/obfusk/apksigcopier) 1.1.1 with Python 3.12. The command copies the public signature onto a temporary copy of your unsigned build, then checks that signature. No private key is needed.
+
+```sh
+apksigcopier compare --unsigned Freedive-Control.apk build/outputs/apk/control/release/freedive-control-release-unsigned.apk
+```
+
 ### Publish an update
 
 1. Increase `freediveVersionCode` and set `freediveVersionName` in [gradle.properties](../gradle.properties). All four apps share these values. Debug builds append `-dev`.
 2. From a clean checkout, run the checks below. The APKs under `build/outputs/apk/{typed,assistant,control}/release/` and `playlist/build/outputs/apk/release/` are unsigned.
-3. Sign with the original release key using Android Build Tools `apksigner sign`. Keep the key and its password outside the repository. Use `apksigner verify --print-certs` to compare the certificate with the previous release.
+3. Check alignment with `zipalign -c -P 16 4`. Sign the aligned APKs with the original release key using Android Build Tools 35.0.0 and `apksigner sign --alignment-preserved true` to preserve the archive layout. Keep the key and its password outside the repository. Use `apksigner verify --print-certs` to compare the certificate with the previous release.
 4. Check permissions with `aapt dump permissions` and test installation over the previous release on a disposable emulator. Run `python3 smoke.py` with the signed Typed app installed. Select Assist as the default assistant before running the same command with the option `--check-assistant`. Test Control against a synthetic app and check the refusal paths. Document device coverage in the release notes.
 5. Keep the asset names below so the README links work. Run the checksum command in the folder with the signed APKs. Attach all four signed APKs and `SHA256SUMS` to the matching GitHub release tag.
 
