@@ -1,18 +1,40 @@
-<h1 align="center">
-  <img src="docs/media/freedive.png" width="100%" alt="Freedive">
-</h1>
-
 <p align="center">
-  <a href="docs/media/guide.mp4?raw=true"><strong>▶ Watch preview</strong></a> ·
-  <a href="#quick-start">Quick start</a> ·
-  <a href="ANDROID.md">Android guide</a>
+  <img src="docs/media/manta.gif" width="160" alt="Freedive’s animated manta, modeled and rendered in Blender">
 </p>
 
-**Freedive** is an open-source Android assistant that runs on your phone. Ask where to find a setting, preview an action, or start a timer in English or Chinese. The prototype works offline without an account or a model download.
+<h3 align="center">Freedive</h3>
+
+<p align="center"><strong>See the next step before you tap.</strong></p>
+
+<p align="center">An open-source Android assistant for offline voice and text commands in English and Chinese.</p>
+
+<p align="center">
+  <a href="https://github.com/LarryWg/freedive/actions/workflows/android.yml"><img height="18" src="https://github.com/LarryWg/freedive/actions/workflows/android.yml/badge.svg?branch=main" alt="Android CI on main"></a>
+  <a href="#quick-start"><img height="18" src="https://img.shields.io/badge/Android-8%2B-17835B?logo=android" alt="Android 8 and up"></a>
+  <a href="build.gradle.kts"><img height="18" src="https://img.shields.io/badge/Kotlin-7155ce?logo=kotlin" alt="Kotlin"></a>
+  <a href="LICENSE"><img height="18" src="https://img.shields.io/badge/MIT-1972b3" alt="MIT license"></a>
+</p>
+
+<br>
+
+<p align="center">
+  <a href="#quick-start"><strong>Install</strong></a> ·
+  <a href="#design-preview">Demo</a> ·
+  <a href="ANDROID.md">Docs</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
+
+<p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
+
+<br>
+
+<p align="center">
+  <a href="docs/media/guide.mp4?raw=true"><img src="docs/media/freedive.png" width="100%" alt="Watch the design preview. Freedive between Android Settings and the Playlists confirmation screen"></a>
+</p>
 
 ## Design preview
 
-The screenshots and recordings show a development build. The manta, hand-drawn marks, sketches, and inline answers are still in development. [Quick start](#quick-start) covers what you can try on the main branch today.
+The screenshots and recordings show a development build. The manta, squid cursor, hand-drawn marks, sketches, and inline answers are still in development. [Quick start](#quick-start) covers what you can try on the main branch today.
 
 <p align="center">
   <a href="docs/media/home.png"><img src="docs/media/home.png" width="23%" alt="Freedive home with Tide and Reef practice cards"></a>
@@ -34,11 +56,14 @@ The screenshots and recordings show a development build. The manta, hand-drawn m
       <p>Results clear automatically. Tap the pencil to edit or <strong>Stop</strong> to close the guide.</p>
       <p><a href="docs/media/guide.mp4?raw=true"><strong>Watch the guide</strong></a> · 22 seconds</p>
       <p><a href="docs/media/playlist.mp4?raw=true"><strong>Watch playlist approval</strong></a> · 23 seconds</p>
+      <p><a href="docs/media/cursor.gif"><strong>See the squid cursor</strong></a> · Slow motion</p>
     </td>
   </tr>
 </table>
 
 ## Quick start
+
+Ask where to find a setting, preview an action, or start a timer. Freedive runs on your phone without an account or a model download.
 
 Use JDK 17, Android SDK Platform 35, and Build Tools 35.0.0. Set `ANDROID_HOME` to your SDK directory and connect a device or start an emulator. The wrapper downloads Gradle 8.11.1 on first use.
 
@@ -77,10 +102,5 @@ For a verified action across two apps, install [Playlists](ANDROID.md#verify-an-
 ## Contribute
 
 A good first contribution is a [command test](src/test/kotlin/dev/freedive) that covers a successful request and one that should stop. See the [build and test commands](ANDROID.md#build-or-install), [roadmap](ROADMAP.md), and [contribution guide](CONTRIBUTING.md).
-
-<p align="center">
-  <a href="docs/media/manta.gif"><img src="docs/media/manta.gif" width="158" alt="The manta from the design preview swims through its listening animation"></a><br>
-  <sub>Freedive’s manta, modeled and rendered in Blender.</sub>
-</p>
 
 [Research](RESEARCH.md) · [Conventions](AGENTS.md) · [Security](SECURITY.md) · [MIT license](LICENSE)

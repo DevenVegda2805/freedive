@@ -1,0 +1,110 @@
+<p align="center">
+  <img src="docs/media/manta.gif" width="160" alt="Freedive 的小蝠鲼动画，使用 Blender 建模和渲染">
+</p>
+
+<h3 align="center">Freedive</h3>
+
+<p align="center"><strong>先看清下一步，再决定是否继续。</strong></p>
+
+<p align="center">开源 Android 助手，支持中英文语音和文字指令，可离线使用。</p>
+
+<p align="center">
+  <a href="https://github.com/LarryWg/freedive/actions/workflows/android.yml"><img height="18" src="https://github.com/LarryWg/freedive/actions/workflows/android.yml/badge.svg?branch=main" alt="main 分支的 Android 持续集成状态"></a>
+  <a href="#快速上手"><img height="18" src="https://img.shields.io/badge/Android-8%2B-17835B?logo=android" alt="Android 8 及以上版本"></a>
+  <a href="build.gradle.kts"><img height="18" src="https://img.shields.io/badge/Kotlin-7155ce?logo=kotlin" alt="Kotlin"></a>
+  <a href="LICENSE"><img height="18" src="https://img.shields.io/badge/MIT-1972b3" alt="MIT 许可证"></a>
+</p>
+
+<br>
+
+<p align="center">
+  <a href="#快速上手"><strong>安装</strong></a> ·
+  <a href="#设计预览">演示</a> ·
+  <a href="ANDROID.md">文档</a> ·
+  <a href="CONTRIBUTING.md">参与贡献</a>
+</p>
+
+<p align="center"><a href="README.md">English</a> · <strong>简体中文</strong></p>
+
+<br>
+
+<p align="center">
+  <a href="docs/media/guide.mp4?raw=true"><img src="docs/media/freedive.png" width="100%" alt="观看设计预览。中间是 Freedive，两侧是 Android 设置和歌单确认界面"></a>
+</p>
+
+## 设计预览
+
+以下截图和录屏来自开发版。小蝠鲼、鱿鱼光标、手绘标注、屏幕涂鸦和浮动答案仍在开发中。想体验 `main` 分支已有的功能，请看[快速上手](#快速上手)。
+
+<p align="center">
+  <a href="docs/media/home.png"><img src="docs/media/home.png" width="23%" alt="Freedive 首页上的 Tide 和 Reef 练习卡片"></a>
+  <a href="docs/media/point.png"><img src="docs/media/point.png" width="23%" alt="弧形箭头指向 Android 设置中的电池选项"></a>
+  <a href="docs/media/answer.png"><img src="docs/media/answer.png" width="23%" alt="计算结果 43.2 浮现在设置界面上"></a>
+  <a href="docs/media/playlist.png"><img src="docs/media/playlist.png" width="23%" alt="在 Playlists 中打开 Weekend 歌单前，Freedive 请你确认"></a>
+</p>
+
+<table>
+  <tr>
+    <td width="38%" align="center">
+      <a href="docs/media/guide.gif"><img src="docs/media/guide.gif" width="166" alt="Freedive 在 Android 设置界面上圈出 Apps、画出波浪，再显示计算结果"></a>
+    </td>
+    <td>
+      <p><strong>在同一个界面试试三条指令</strong></p>
+      <p><code>Circle Apps</code> 会圈出 Android 设置里的 Apps。何时点开，由你决定。</p>
+      <p><code>Draw a wave</code> 会在屏幕上画一道波浪。想画一颗星，试试 <code>画星星</code>。</p>
+      <p>输入 <code>What is 18% of 240?</code>，答案 <strong>43.2</strong> 就会出现在当前界面上。</p>
+      <p>标注和答案会自动消失。点按铅笔图标可修改指令，点按<strong>停止</strong>可关闭指引。</p>
+      <p><a href="docs/media/guide.mp4?raw=true"><strong>观看屏幕指引演示</strong></a> · 22 秒</p>
+      <p><a href="docs/media/playlist.mp4?raw=true"><strong>观看打开歌单前的确认流程</strong></a> · 23 秒</p>
+      <p><a href="docs/media/cursor.gif"><strong>观看鱿鱼光标演示</strong></a> · 慢动作</p>
+    </td>
+  </tr>
+</table>
+
+## 快速上手
+
+Freedive 在手机上运行，无需注册账号或下载模型。你可以问某个设置在哪里，也可以输入 `倒计时 5 分钟`，预览并确认后开始计时。离开应用时，倒计时会停止。
+
+准备好 JDK 17、Android SDK Platform 35 和 Build Tools 35.0.0。将 `ANDROID_HOME` 指向 SDK 目录，连接手机或启动模拟器。首次运行时，Gradle Wrapper 会自动下载 Gradle 8.11.1。
+
+以下步骤以简体中文界面为例。Android 13 及以上版本可以在系统设置中单独选择每个应用的语言。更早的版本跟随系统语言。
+
+### Freedive · Android 8+
+
+在项目根目录运行以下命令，安装文字输入版。这个版本不申请任何权限。
+
+```sh
+./gradlew installTypedDebug
+```
+
+1. 点按 **Tide 在哪？**，练习列表中的 Tide 卡片会高亮显示。
+2. 点按 **打开它**，查看预览，再点按 **确认**。你会看到“Tide · 正午涨潮”。
+3. 点按 **打开 Reef**，在确认前点按 **更改列表**。刚才的预览立即失效。此时列表中有两张 Tide 卡片，再问一次 `Tide 在哪？`，Freedive 会提示有多个匹配项。
+
+还可以试试[指令目录和计时器](ANDROID.md#quick-tools)、[桌面快捷方式](ANDROID.md#launch-shortcuts)和[离线指令建议](ANDROID.md#offline-suggestions)。
+
+### Freedive 助手 · Android 12+
+
+如需使用本机语音识别，或想让 Freedive 在其他应用中标出文字的位置，请安装助手版。
+
+```sh
+./gradlew installAssistantDebug
+```
+
+参照[助手设置指南](ANDROID.md#optional-assistant)，你可以启用语音识别，也可以将 **Freedive 助手** 设为默认数字助理。两者都可选。使用语音需要设备支持本机识别，并安装相应的语言包。
+
+设置好默认数字助理后，打开 Android 设置。看到“显示”时，唤起助理，输入 `显示在哪里？`，点按 **查找**。提问时请使用屏幕上的原文。如果屏幕上写的是 Display，就问 `Where is Display?`。
+
+要验证跨应用操作，请运行 `./gradlew :playlist:installDebug`，安装配套的[歌单应用 Playlists](ANDROID.md#verify-an-action-across-two-apps)。打开 **歌单**，点按 **唤起助理**，输入 `Weekend 在哪里？`，点按 **查找**。找到 Weekend 后，依次点按 **打开它** 和 **确认**。Freedive 会核对打开的歌单是否为 Weekend。
+
+## 你能控制什么
+
+- **屏幕访问。** 唤起助理时，Android 可以向 Freedive 提供当前界面的文字和布局。Freedive 只在内存中保留这一份界面信息，不请求屏幕截图，也无法代你点击其他应用。
+- **本机处理。** [指令解析](src/main/kotlin/dev/freedive/Commands.kt)和[指令建议](benchmarks/README.md)都在手机上完成。三个应用都不申请联网权限，也不使用无障碍服务。接收请求的其他应用可能会联网。
+- **操作确认。** 输入 `打开相机` 后，点按 **预览** 查看操作。只有点按 **确认**，Freedive 才会把请求交给 Android。修改指令、离开应用或点按 **停止** 都会取消待确认的操作。
+
+## 参与贡献
+
+第一次贡献代码，可以从[指令测试](src/test/kotlin/dev/freedive)入手。比如，验证 `打开相机` 能生成预览，而 `不要打开相机` 不会触发操作。另请参阅[构建与测试命令](ANDROID.md#build-or-install)、[路线图](ROADMAP.md)和[贡献指南](CONTRIBUTING.md)。
+
+[研究笔记](RESEARCH.md) · [项目约定](AGENTS.md) · [安全说明](SECURITY.md) · [MIT 许可证](LICENSE)
