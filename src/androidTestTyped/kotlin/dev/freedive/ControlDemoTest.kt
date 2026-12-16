@@ -86,6 +86,29 @@ class ControlDemoTest {
         assertFalse(device.hasObject(view("screen_approve")))
     }
 
+    @Test fun planWaitsForTheVisibleResult() {
+        enter("Tap Search then type “Sea Glass” into “Song” then tap Find then wait for “4:08”")
+        visible(view("screen_approve"))
+        assertTrue(status().orEmpty().contains("Wait for “4:08”"))
+        tap("screen_approve")
+        visible(view("screen_progress").text("4 of 4 · Found “4:08”."))
+        visible(By.pkg(playlist).text("4:08"))
+        assertEquals("Sea Glass", visible(song()).text)
+        assertFalse(device.hasObject(view("screen_approve")))
+    }
+
+    @Test fun stopCancelsOneWaitAndTheNextWaitExpiresIndependently() {
+        enter("Wait for Narwhal")
+        visible(view("screen_progress").textContains("Wait for “Narwhal”"))
+        tap("screen_cancel")
+        tap("control_handle")
+        enter("Wait for Dolphin")
+        visible(view("screen_progress").text("Did not see “Dolphin” within 5 seconds."))
+        visible(By.pkg(playlist).text("Search"))
+        assertFalse(device.hasObject(song()))
+        assertFalse(device.hasObject(view("screen_approve")))
+    }
+
     @Test fun stopDuringReviewLeavesTheFieldEmpty() {
         enter("Tap Search then type “Sea Glass” into “Song” then tap Find")
         visible(view("screen_approve"))

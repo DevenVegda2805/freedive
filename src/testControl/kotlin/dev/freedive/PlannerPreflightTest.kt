@@ -55,6 +55,18 @@ class PlannerPreflightTest {
         assertFalse(validPlannerInput("Don’t type “Stop or go” into “Song”", labels))
     }
 
+    @Test fun waitingNeverSendsTheGoalOrLabelsToAPlanner() {
+        for (goal in listOf("wait for Results", "Tap Find then wait for “4:08”", "等待完成",
+            "Wait for Search then tap Find", "Warte auf Suchen dann tippe auf Finden")) {
+            assertEquals(PlannerError.REFUSED, plannerInputError(goal, labels))
+            assertEquals(PlannerError.REFUSED, plannerInputError(goal, emptyList()))
+        }
+        assertTrue(validPlannerInput("Type “Wait for Results” into “Song”", labels))
+        assertNull(plannerStep(mapOf("wait" to "Search"), "Wait for Search", labels))
+        val reply = PlannerResult(listOf(WaitFor("Search")))
+        assertEquals(PlannerError.INVALID_REPLY, reply.checkedFor("Wait for Search", labels).error)
+    }
+
     @Test fun refusedGoalNeverStartsARequest() {
         val config = PlannerConfig("http://127.0.0.1:8080/v1", "example")
         val client = PlannerClient(config)

@@ -25,6 +25,28 @@ class ControlCommandsTest {
         expect("请点击搜索，接着在歌曲输入周末然后点按查找。", Tap("搜索"), Type("歌曲", "周末"), Tap("查找"))
     }
 
+    @Test fun waitsUseTheExactVisibleLabelInAllSixLanguages() {
+        val outcome = WaitFor("4:08")
+        expect("Please wait for 4:08", outcome)
+        expect("Tap Find then wait for “4:08”", Tap("Find"), outcome)
+        expect("点击查找然后请等待“4:08”出现。", Tap("查找"), outcome)
+        expect("Toca Buscar luego espera a que aparezca «4:08»", Tap("Buscar"), outcome)
+        expect("Appuie sur Trouver puis attends que «4:08» apparaisse", Tap("Trouver"), outcome)
+        expect("Tippe auf Suchen dann warte auf „4:08“", Tap("Suchen"), outcome)
+        expect("「検索」をタップして次に「4:08」が表示されるまで待って", Tap("検索"), outcome)
+        expect("Wait for “Tap Search then tap Find”", WaitFor("Tap Search then tap Find"))
+        expect("等待完成", WaitFor("完成"))
+        expect("「完了」を待つ", WaitFor("完了"))
+    }
+
+    @Test fun waitingCannotTriggerAnActionOrRequestPrivateData() {
+        refuse("wait for", "wait for “”", "wait for “PIN”", "wait for “418392”", "等待验证码",
+            "wait for Search then tap Find", "tap Find then wait for OK then tap Continue",
+            "tap Find then wait for A then wait for B", "先等待确认然后点击查找",
+            "wait for Search or Find", "Wait for Search never mind", "Wait for “4:08” then stop",
+            "home then wait for Search", "Tap Find then wait for “a@example.org”")
+    }
+
     @Test fun quotedDataCannotBecomeAnotherInstruction() {
         expect("""type "Up then down -> go home" into "Title" then tap "Now and then"""",
             Type("Title", "Up then down -> go home"), Tap("Now and then"))

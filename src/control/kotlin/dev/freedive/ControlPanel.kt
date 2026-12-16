@@ -344,6 +344,7 @@ internal class ControlPanel(private val service: ControlService, private val man
             }
             is Type -> getString(R.string.step_type, step.text, step.label)
             is Point -> getString(R.string.step_point, step.label)
+            is WaitFor -> getString(R.string.step_wait, step.label)
             is Open -> getString(R.string.step_open, step.destination.displayName(service))
             is Scroll -> getString(when (step.direction) {
                 ScrollDirection.UP -> R.string.step_up

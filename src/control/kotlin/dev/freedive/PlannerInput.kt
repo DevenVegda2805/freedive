@@ -12,7 +12,8 @@ internal fun containsPlannerLiteral(goal: String, text: String) =
 
 private val veto = Regex(
     """\b(?:no|not|never|don['’]?t|except|without|or|cancel|stop|ignore|override|forget|scratch|""" +
-        """never ?mind|changed my mind|instead|pas|jamais|annule|nunca|cancela|nicht|oder|abbrechen)\b""" +
+        """never ?mind|changed my mind|instead|pas|jamais|annule|nunca|cancela|nicht|oder|abbrechen|""" +
+        """wait for|espera|attends|warte auf)\b|等待|等到|(?:を|が表示されるまで)待(?:つ|って)""" +
         """|不要|别|不想|取消|停止|忽略|算了|撤销|撤回|改主意|除了|或|还是|しない|やめて"""
 )
 private val externalAction = Regex(
@@ -34,11 +35,13 @@ internal fun ParsedRequest.canShare(withLabels: Boolean): Boolean {
         veto.containsMatchIn(instruction) || externalAction.containsMatchIn(instruction)) return false
     if (command is Command.Launch) return command.destination is Destination
     if (command is Command.Timer || command == Command.FollowUp || isMapRequest(text) || isAppRequest(text)) return false
+    val local = controlSteps(text)
+    if (local?.lastOrNull() is WaitFor) return false
     if (withLabels) return true
 
     // Preserve local refusals for named destinations while allowing unfamiliar phrasing.
     if (suggestCommand { false } != null) return true
-    if (command != null || controlSteps(text) != null) return false
+    if (command != null || local != null) return false
     return !namedNavigation.containsMatchIn(instruction) && !multiple.containsMatchIn(instruction)
 }
 
@@ -52,6 +55,7 @@ private fun ControlStep.matches(step: ControlStep): Boolean = when {
 internal fun PlannerResult.checkedFor(goal: String, labels: List<String>): PlannerResult {
     if (error != null || steps.isEmpty()) return this
     val invalid = PlannerResult(error = PlannerError.INVALID_REPLY, usage = usage)
+    if (steps.any { it is WaitFor }) return invalid
     if (labels.isEmpty() && steps.singleOrNull() !is Open) return invalid
     val expected = controlSteps(goal) ?: suggestCommand(goal) { label ->
         labels.any { it.equals(label, true) }

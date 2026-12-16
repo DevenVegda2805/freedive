@@ -74,6 +74,9 @@ internal class ControlRunner(private val service: ControlService, private val pa
         val job = generation
         val started = elapsedRealtime()
         main.postDelayed({ fail(R.string.preview_expired, true) }, Session.LIFETIME_MS)
+        if (model == null && steps?.singleOrNull() is WaitFor) {
+            return advance(before, ControlPlan(requireNotNull(steps), false, quick, started))
+        }
         // Release keyboard focus before checking the underlying window.
         main.postDelayed({
             read(tree::snapshot) { fresh ->
@@ -157,6 +160,7 @@ internal class ControlRunner(private val service: ControlService, private val pa
                 finish(service.getString(R.string.screen_marked, target.label))
                 panel.mark(target)
             }
+            is WaitFor -> observe(screen, plan, step, position)
             is Open, Back, Home, Recents -> navigate(step)
             else -> {
                 panel.working(position)
@@ -190,6 +194,7 @@ internal class ControlRunner(private val service: ControlService, private val pa
                     finish(service.getString(message, plan.position + 1, plan.steps.size))
                 } else {
                     plan.advance(before)
+                    if (plan.current is WaitFor) return@read advance(current, plan)
                     // A moving target must settle before the next action.
                     main.postDelayed({
                         read(tree::snapshot) { fresh ->
@@ -200,6 +205,35 @@ internal class ControlRunner(private val service: ControlService, private val pa
                 }
             }
         }, 200)
+    }
+
+    private fun observe(before: ControlScreen, plan: ControlPlan, step: WaitFor, position: String) {
+        panel.working(position)
+        val deadline = plan.waitDeadline(elapsedRealtime())
+        fun timeout() {
+            if (!plan.valid(elapsedRealtime())) return fail(R.string.preview_expired, true)
+            finish(service.getString(R.string.screen_wait_timeout, step.label), true)
+        }
+        fun check() {
+            if (elapsedRealtime() >= deadline) return timeout()
+            read(tree::snapshot) { current ->
+                if (elapsedRealtime() >= deadline) return@read timeout()
+                if (current == null || !before.sameApp(current)) return@read fail(R.string.screen_changed, true)
+                when (current.match(step)) {
+                    LabelMatch.ABSENT -> main.postDelayed({ check() }, 200)
+                    LabelMatch.UNAVAILABLE -> fail(R.string.screen_missing, true)
+                    LabelMatch.FOUND -> {
+                        origin = current
+                        panel.changed(current)
+                        val result = service.getString(R.string.screen_found, step.label)
+                        finish(service.getString(R.string.screen_progress, plan.position + 1, plan.steps.size, result))
+                    }
+                }
+            }
+        }
+        // Expire even if a read is still in flight. Stop cancels both callbacks.
+        main.postDelayed({ timeout() }, (deadline - elapsedRealtime()).coerceAtLeast(0))
+        main.postDelayed({ check() }, 220)
     }
 
     private fun navigate(step: ControlStep) {

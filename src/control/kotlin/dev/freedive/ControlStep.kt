@@ -13,6 +13,7 @@ internal sealed interface ControlStep {
     data class Type(val label: String, val text: String) : ControlStep
     data class Scroll(val direction: ScrollDirection) : ControlStep
     data class Point(val label: String) : ControlStep
+    data class WaitFor(val label: String) : ControlStep
     data class Open(val destination: Destination) : ControlStep
     data object Back : ControlStep
     data object Home : ControlStep
@@ -20,3 +21,13 @@ internal sealed interface ControlStep {
     data object Inspect : ControlStep
     data object Stop : ControlStep
 }
+
+// An observation can finish a local plan but cannot trigger another step.
+internal fun List<ControlStep>.validSequence(model: Boolean): Boolean =
+    size in 1..MAX_STEPS && indices.all { index ->
+        when (val step = get(index)) {
+            is ControlStep.WaitFor -> !model && index == lastIndex && controlLabel(step.label) == step.label
+            is ControlStep.Tap, is ControlStep.Type, is ControlStep.Scroll, is ControlStep.TapAt -> true
+            else -> size == 1
+        }
+    }
