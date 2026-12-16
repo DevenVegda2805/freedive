@@ -127,7 +127,18 @@ private fun meetingAnswer(question: String, instant: Instant, locale: Locale): S
 
     // Never shift a skipped hour or silently choose one occurrence of a repeated hour.
     val requested = part("offset")?.let { ZoneOffset.of(it) }
-    val offset = zone.rules.getValidOffsets(time).singleOrNull { requested == null || requested == it } ?: return null
+    val valid = zone.rules.getValidOffsets(time)
+    if (valid.isEmpty()) {
+        return if (locale.language == "zh") "${source.chinese}的时钟跳过了这个时间。\n请选择其他时间。"
+            else "${source.english} skips this local time.\nChoose a different time."
+    }
+    if (valid.size > 1 && requested == null) {
+        val choices = valid.map { "UTC" + it.id.replace("Z", "+00:00") }
+        return if (locale.language == "zh")
+            "${source.chinese}的这个时间出现两次。\n请在时间后加上 ${choices.joinToString(" 或 ")}。"
+        else "This time occurs twice in ${source.english}.\nAdd ${choices.joinToString(" or ")} after the time."
+    }
+    val offset = valid.singleOrNull { requested == null || requested == it } ?: return null
     val from = ZonedDateTime.ofStrict(time, offset, zone)
     val to = from.withZoneSameInstant(ZoneId.of(target.zone))
     if (to.year !in 1..9999 || to.second != 0) return null

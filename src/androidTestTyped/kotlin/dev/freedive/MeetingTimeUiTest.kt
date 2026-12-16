@@ -5,7 +5,6 @@ import android.view.View
 import android.widget.EditText
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,7 +42,11 @@ class MeetingTimeUiTest {
                     assertFalse(activity.findViewById<View>(R.id.suggestion).isShown)
                 }
                 ask("2024-11-03 01:30 New York to London")
-                assertEquals(activity.getString(R.string.no_match), status.text.toString())
+                assertTrue(status.text.contains(if (chinese) "UTC-04:00 或 UTC-05:00" else "UTC-04:00 or UTC-05:00"))
+                assertFalse(status.text.contains("London") || status.text.contains("伦敦"))
+                assertFalse(confirm.isEnabled)
+                ask("2024-03-10 02:30 New York to London")
+                assertTrue(status.text.contains(if (chinese) "跳过" else "skips this local time"))
                 assertFalse(confirm.isEnabled)
             }
         } finally {

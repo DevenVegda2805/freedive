@@ -114,6 +114,7 @@ Freedive 在手机上运行，无需注册账号或下载模型。你可以问�
 
 - 在练习列表点按 **圈出 Tide**，跟着按钮依次体验[六种标注](docs/media/practice.mp4?raw=true)，点按**停止**即可清除。无需更换默认助理。
 - 在[主界面](docs/media/home-live.png)输入 `18 × 4` 或 `5英里转公里`，结果会随输入更新。
+- 输入 `北京时间 09:00 是温哥华几点？`，查看[两地日期和时间](docs/ANDROID.md#offline-answers)。查询其他日期时，在指令开头加上年月日，如 `2026-01-02`。
 - 在其他应用中选中 `３公里`，从文字菜单中选择 [Freedive 计算](docs/ANDROID.md#calculate-selected-text) 或 **Freedive 助手计算**，查看换算结果。原文会保持不变。
 - 添加[桌面小组件](docs/ANDROID.md#launch-shortcuts)，或通过[本机应用](docs/ANDROID.md#open-an-installed-app)查找已安装的应用。也可以用系统手势唤起助手，输入 `启动应用 歌单`，核对包名后再点按**确认**。
 - 唤起助手，问 `东京现在几点？` 或 `十八乘以四`，答案会出现在当前应用上方。在设置中试试[圈出应用、指向电池或画一道波浪](docs/ANDROID.md#mark-the-screen)。点按**停止**关闭助手。

@@ -52,10 +52,13 @@ class MeetingTimeTest {
 
     @Test fun daylightSavingRequiresOneValidSourceOffset() {
         for (time in listOf("02:30", "02:30 UTC-05:00", "02:30 UTC-04:00")) {
-            assertNull(answer("2024-03-10 $time New York to London"))
+            assertEquals("New York skips this local time.\nChoose a different time.",
+                answer("2024-03-10 $time New York to London"))
         }
-        assertNull(answer("2024-11-03 01:30 New York to London"))
-        assertNull(answer("2024-11-03 纽约时间01:30是伦敦几点"))
+        assertEquals("This time occurs twice in New York.\nAdd UTC-04:00 or UTC-05:00 after the time.",
+            answer("2024-11-03 01:30 New York to London"))
+        assertEquals("纽约的这个时间出现两次。\n请在时间后加上 UTC-04:00 或 UTC-05:00。",
+            answer("2024-11-03 纽约时间01:30是伦敦几点", Locale.CHINA))
         assertNull(answer("2024-11-03 01:30 UTC-03:00 New York to London"))
         assertNull(answer("2024-01-02 09:00 UTC-04:00 New York to London"))
         for ((offset, hour) in listOf("-04:00" to "05", "-05:00" to "06")) {
