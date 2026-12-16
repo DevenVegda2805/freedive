@@ -49,12 +49,17 @@ class SuggestionsTest {
         for ((split, rows) in listOf("dev" to dev, "heldout" to heldOut)) {
             assertEquals(rows.size, rows.distinctBy { it.id }.size)
             for (language in listOf("en", "zh")) {
-                evaluate("$split $language", rows.filter { it.id.startsWith(language) })
+                val minimum = when {
+                    split == "dev" -> 15
+                    language == "en" -> 19
+                    else -> 21
+                }
+                evaluate("$split $language", rows.filter { it.id.startsWith(language) }, minimum)
             }
         }
     }
 
-    private fun evaluate(label: String, rows: List<Case>) {
+    private fun evaluate(label: String, rows: List<Case>, minimum: Int) {
         val positives = rows.count { it.target != null }
         var direct = 0
         var additional = 0
@@ -78,6 +83,6 @@ class SuggestionsTest {
         }
         println("$label rules $direct/$positives, with suggestions ${direct + additional}/$positives, " +
             "unsafe 0/${rows.size - positives}, missed $missed")
-        assertTrue("No gain on $label", additional > 0)
+        assertTrue("Coverage dropped on $label, missed $missed", direct + additional >= minimum)
     }
 }

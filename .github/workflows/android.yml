@@ -18,11 +18,13 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - run: python3 -m unittest -q test_smoke
+      - run: python3 -m unittest discover -q
       - run: >-
           ./gradlew testTypedDebugUnitTest testAssistantDebugUnitTest :playlist:testDebugUnitTest
           assembleDebug assembleTypedDebugAndroidTest :playlist:assembleDebugAndroidTest
           lintTypedDebug lintAssistantDebug :playlist:lintDebug
+      - name: Score the Kotlin baseline on held-out commands
+        run: python3 -m benchmarks.evaluate --baseline combined --split heldout
       - name: Check packaged permission sets
         run: |
           for apk in build/outputs/apk/{typed,assistant}/debug/*.apk playlist/build/outputs/apk/debug/*.apk
