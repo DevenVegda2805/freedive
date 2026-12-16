@@ -153,6 +153,15 @@ class AppLaunchTest {
             tap(R.id.preview)
             assertTrue(lookup.isShown)
             for ((text, reason) in listOf(
+                "Open a private tab in Chrome" to R.string.no_match,
+                "Open Chrome in incognito" to R.string.no_match,
+                "Open camera to take a video" to R.string.no_match,
+                "打开地图搜咖啡店" to R.string.no_match,
+                "Open the browser in a new private tab" to R.string.no_match,
+                "打开相机给我拍张照" to R.string.no_match,
+                "打开地图搜一下附近的地铁站" to R.string.no_match,
+                "Launch app Browser in a private window" to R.string.app_missing,
+                "启动应用地图搜一下公园" to R.string.app_missing,
                 "Open Playlists timer five minutes" to R.string.no_match,
                 "打开歌单同时设一个两分钟的计时器" to R.string.no_match,
                 "Open Playlists as well as Photos" to R.string.no_match,

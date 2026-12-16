@@ -8,11 +8,13 @@ import org.junit.Test
 class FreshRequestsTest {
     private data class Request(val id: String, val family: String, val expected: Destination?, val text: String)
 
-    @Test fun english() = checkRequests("english", 21, 20)
-    @Test fun chinese() = checkRequests("chinese", 22, 21)
+    @Test fun english() = checkRequests("fresh-english", mapOf("direct" to 21, "everyday" to 20))
+    @Test fun chinese() = checkRequests("fresh-chinese", mapOf("direct" to 22, "everyday" to 21))
+    @Test fun validationEnglish() = checkRequests("validation-en", mapOf("casual" to 14, "spoken" to 3))
+    @Test fun validationChinese() = checkRequests("validation-zh", mapOf("casual" to 16, "spoken" to 3))
 
-    private fun checkRequests(language: String, directMinimum: Int, everydayMinimum: Int) {
-        val file = requireNotNull(javaClass.getResourceAsStream("/fresh-$language.tsv"))
+    private fun checkRequests(name: String, minimums: Map<String, Int>) {
+        val file = requireNotNull(javaClass.getResourceAsStream("/$name.tsv"))
         val rows = file.bufferedReader().useLines { lines ->
             lines.drop(1).map { line ->
                 val (id, family, expected, text) = line.split('\t')
@@ -22,13 +24,9 @@ class FreshRequestsTest {
         assertEquals(88, rows.distinctBy { it.id }.size)
         assertEquals(88, rows.distinctBy { it.text }.size)
         val families = rows.groupBy { it.family }
-        assertEquals(setOf("direct", "everyday", "no-intent", "unsupported"), families.keys)
+        assertEquals(minimums.keys + setOf("no-intent", "unsupported"), families.keys)
         for ((family, sample) in families) {
-            val minimum = when (family) {
-                "direct" -> directMinimum
-                "everyday" -> everydayMinimum
-                else -> null
-            }
+            val minimum = minimums[family]
             assertEquals(22, sample.size)
             if (minimum == null) assertTrue(sample.all { it.expected == null })
             else assertEquals(Destination.entries.toSet(), sample.map { it.expected }.toSet())
@@ -51,13 +49,22 @@ class FreshRequestsTest {
                     }
                     expected != null -> misses.add(id)
                     else -> {
-                        assertNull(id, parsed)
                         assertNull(id, requestedApp(text))
+                        if (name.startsWith("fresh-")) assertNull(id, parsed)
+                        when (parsed) {
+                            is Command.Open -> {
+                                assertEquals(id, "unsupported", family)
+                                assertNull(id, lookupSuggestion(parsed))
+                            }
+                            is Command.Guide -> assertEquals(id, "unsupported", family)
+                            else -> assertNull(id, parsed)
+                        }
+                        assertNull(id, Session { 0 }.preview(text, Screen(1, emptyList())))
                     }
                 }
             }
-            println("$language $family exact $exact suggestions $suggestions misses $misses")
-            if (minimum != null) assertTrue("$language $family $misses", exact + suggestions >= minimum)
+            println("$name $family exact $exact suggestions $suggestions misses $misses")
+            if (minimum != null) assertTrue("$name $family $misses", exact + suggestions >= minimum)
         }
     }
 }

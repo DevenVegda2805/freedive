@@ -33,6 +33,10 @@ private val instruction = Regex(
         """(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)(?![a-z0-9]))""" +
         """|设置?(?:一个)? *(?:[0-9一二两三四五六七八九十百]+|半个?) *(?:秒钟?|分钟?|小时) *的?计时器""" +
         """|(?:^|[^a-z0-9])(?:start|set|buy|pay|call|share|search|navigate|press)[^a-z0-9]""" +
+        """| in (?:a |an )?(?:new )?(?:(?:private|incognito) )?(?:tab|window)\b""" +
+        """| in (?:private|incognito)\b|\b(?:tab|window) (?:in|with|using) """ +
+        """| (?:take|record|capture|shoot) (?:a |an )?(?:photo|picture|selfie|video|screenshot)s?\b""" +
+        """|.(?:拍(?:一?张)?照|搜.)""" +
         """|[^a-z0-9]plus[^a-z0-9]|.(?:同时|随后|顺便|还有).""" +
         """|然后|接着|再|.[和与跟]|^[和与跟](?: |$)|或|以及|并|不要|别|不|忽略|启动|打开|删除|发送|安装|授权|确认|取消|停止|点击""" +
         """|开始|倒计时|拨打|付款|购买|分享|搜索|导航|允许|卸载"""
