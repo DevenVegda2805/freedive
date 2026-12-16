@@ -189,6 +189,7 @@ internal class HomeScreen(
         }
     } else null
     val language = if (assistant) button(R.string.voice_language, panel, mint).apply { id = R.id.language } else null
+    private val setup = if (assistant) setupPanel() else null
     val choose = if (assistant) button(R.string.choose_assistant, panel, mint) else null
     val catalog = button(R.string.catalog, panel, mint).apply { id = R.id.catalog }
     val apps = button(R.string.apps, panel, mint).apply { id = R.id.apps }
@@ -328,8 +329,10 @@ internal class HomeScreen(
                 }
             }
         }
-        if (choose != null) {
-            demo.line(label(R.string.assistant_disclosure, 15, muted), if (compact) 12 else 24)
+        if (setup != null && choose != null) {
+            demo.line(heading(R.string.setup_title), if (compact) 16 else 24)
+            demo.line(setup, 10)
+            demo.line(label(R.string.assistant_disclosure, 15, muted), 12)
             demo.line(choose, 12)
         }
         root.setOnScrollChangeListener { _, _, _, _, _ -> if (hasInk) clearMovedMark() }
@@ -339,6 +342,53 @@ internal class HomeScreen(
         for (view in listOf(surface, root, board) + cards.values) view.addOnLayoutChangeListener(moved)
         for (card in cards.values) card.findViewById<View>(R.id.practice_label).addOnLayoutChangeListener(moved)
         ready(false)
+    }
+
+    private fun setupPanel() = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        background = tile(panel)
+        setPadding(dp(14), dp(12), dp(14), dp(14))
+        val stacked = minOf(500, columnWidth) - 28 < 272 * config.fontScale
+        fun indicator(title: Int, valueId: Int) {
+            with(row(if (childCount == 0) 0 else 8, stacked)) {
+                // Shared layout tests also construct this panel on Android 8.
+                @Suppress("ObsoleteSdkInt")
+                if (Build.VERSION.SDK_INT >= 28) isScreenReaderFocusable = true
+                cell(label(title, 15, muted))
+                cell(label(R.string.setup_unknown, 15).apply {
+                    id = valueId
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                }, 0f)
+            }
+        }
+        indicator(R.string.setup_gesture, R.id.setup_gesture)
+        indicator(R.string.setup_speech, R.id.setup_speech)
+        indicator(R.string.setup_mic, R.id.setup_mic)
+        line(label(R.string.setup_type, 15), 14)
+        line(label(R.string.setup_voice_try, 15).apply {
+            id = R.id.setup_voice_tip
+            visibility = View.GONE
+        }, 5)
+    }
+
+    fun showSetup(assigned: Boolean?, speech: Boolean, microphone: Boolean) {
+        val card = setup ?: return
+        fun status(id: Int, enabled: Boolean?, yes: Int, no: Int) {
+            val value = card.findViewById<TextView>(id)
+            value.setText(when (enabled) {
+                true -> yes
+                false -> no
+                null -> R.string.setup_unknown
+            })
+            value.setTextColor(if (enabled == true) mint else Color.WHITE)
+        }
+        status(R.id.setup_gesture, assigned, R.string.setup_assigned, R.string.setup_unassigned)
+        status(R.id.setup_speech, speech, R.string.setup_detected, R.string.setup_missing)
+        status(R.id.setup_mic, microphone, R.string.setup_granted, R.string.setup_denied)
+        card.findViewById<TextView>(R.id.setup_voice_tip).apply {
+            visibility = if (speech) View.VISIBLE else View.GONE
+            setText(if (microphone) R.string.setup_voice_try else R.string.setup_voice_permission)
+        }
     }
 
     fun clearInk() {

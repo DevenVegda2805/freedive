@@ -2,8 +2,8 @@ package dev.freedive
 
 import android.Manifest
 import android.app.Activity
-import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Rect
@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
+import android.service.voice.VoiceInteractionService
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
@@ -445,6 +446,24 @@ open class MainActivity : Activity() {
         }
     }
 
+    private fun gestureAssigned(): Boolean? = try {
+        // The service class exists only in the assistant build.
+        VoiceInteractionService.isActiveService(this, ComponentName(this, "dev.freedive.DiveService"))
+    } catch (_: SecurityException) {
+        null
+    }
+
+    private fun refreshSetup() {
+        if (!assistant) return
+        val microphone = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        home.showSetup(gestureAssigned(), voice.isAvailable(), microphone)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshSetup()
+    }
+
     private fun chooseAssistant() {
         if (!assistant) return
         stop(R.string.assistant_intro)
@@ -463,9 +482,8 @@ open class MainActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 2 && assistant && Build.VERSION.SDK_INT >= 29) {
-            val selected = getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT)
-            home.status.setText(if (selected) R.string.assistant_selected else R.string.assistant_intro)
+        if (requestCode == 2 && assistant) {
+            home.status.setText(if (gestureAssigned() == true) R.string.assistant_selected else R.string.assistant_intro)
         }
     }
 
@@ -492,7 +510,10 @@ open class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, grants: IntArray) {
         super.onRequestPermissionsResult(code, permissions, grants)
-        if (code == 1) home.status.setText(if (grants.firstOrNull() == PackageManager.PERMISSION_GRANTED)
-            R.string.microphone_allowed else R.string.microphone_denied)
+        if (code == 1) {
+            refreshSetup()
+            home.status.setText(if (grants.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+                R.string.microphone_allowed else R.string.microphone_denied)
+        }
     }
 }
