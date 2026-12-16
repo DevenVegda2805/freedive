@@ -61,6 +61,19 @@ class AppRequestTest {
         }
     }
 
+    @Test fun aNameCanStartWithHeButCannotJoinTwoApps() {
+        for (label in listOf("和平笔记", "和风日历")) {
+            val app = playlists.copy(label = label)
+            assertTrue(eligibleApp(label, app.packageName))
+            assertEquals(label, requestedApp("启动应用$label"))
+            assertEquals(app, resolveApp(label, listOf(app)))
+        }
+        for (label in listOf("和", "和 歌单", "和平笔记和相机", "歌单和相机", "日历与相机", "歌单跟相机")) {
+            assertNull(label, requestedApp("启动应用$label"))
+            assertFalse(label, eligibleApp(label, playlists.packageName))
+        }
+    }
+
     @Test fun matchingIsExactAndRequiresOneComponent() {
         assertEquals(playlists, resolveApp("playlists", listOf(playlists, playlists)))
         assertNull(resolveApp("Play", listOf(playlists)))
