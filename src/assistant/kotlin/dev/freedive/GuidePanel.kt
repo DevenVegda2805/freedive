@@ -5,12 +5,15 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
@@ -19,9 +22,11 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 internal class GuidePanel(private val context: Context) {
@@ -32,6 +37,7 @@ internal class GuidePanel(private val context: Context) {
     private val slate = Color.rgb(20, 47, 60)
     val compact = context.resources.configuration.run { screenWidthDp < 300 * fontScale }
     private var placement = Gravity.BOTTOM
+    private var preferred = Gravity.BOTTOM
     private fun dp(value: Int) = (value * context.resources.displayMetrics.density).roundToInt()
 
     private fun tile(tint: Int, radius: Int = 14) = GradientDrawable().apply {
@@ -79,8 +85,53 @@ internal class GuidePanel(private val context: Context) {
     val status = TextView(context).apply {
         setTextColor(Color.WHITE)
         textSize = 15f
-        setPadding(dp(4), 0, dp(4), dp(8))
+        setPadding(dp(4), dp(8), dp(4), dp(8))
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+    private val grip = object : ImageButton(context) {
+        private val slop = ViewConfiguration.get(context).scaledTouchSlop
+        private var downX = 0f
+        private var downY = 0f
+        private var dragged = false
+
+        init {
+            id = R.id.guide_move
+            setImageResource(R.drawable.guide_move)
+            background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF),
+                InsetDrawable(tile(slate, 12), dp(4), dp(6), dp(4), dp(6)), null)
+            setPadding(0, 0, 0, 0)
+            setOnClickListener { moveTo(if (placement == Gravity.BOTTOM) Gravity.TOP else Gravity.BOTTOM) }
+        }
+
+        override fun performClick() = isEnabled && super.performClick()
+
+        // Hold the gesture here so the scrollable prompt never takes over a drag.
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            if (!isEnabled) return false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    parent.requestDisallowInterceptTouchEvent(true)
+                    downX = event.rawX
+                    downY = event.rawY
+                    dragged = false
+                    isPressed = true
+                }
+                MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> {
+                    val dx = abs(event.rawX - downX)
+                    val dy = event.rawY - downY
+                    if (dx > slop || abs(dy) > slop) dragged = true
+                    if (event.actionMasked == MotionEvent.ACTION_UP && isPressed) {
+                        isPressed = false
+                        if (!dragged) performClick()
+                        else if (abs(dy) > maxOf(dx, slop * 2f)) {
+                            moveTo(if (dy < 0) Gravity.TOP else Gravity.BOTTOM)
+                        }
+                    }
+                }
+                MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> isPressed = false
+            }
+            return true
+        }
     }
     val input = EditText(context).apply {
         setSingleLine()
@@ -128,7 +179,11 @@ internal class GuidePanel(private val context: Context) {
     init {
         val body = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            addView(status)
+            addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(status, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                addView(grip, dp(48), dp(48))
+            })
             addView(query)
             addView(strip, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(6) })
         }
@@ -162,12 +217,22 @@ internal class GuidePanel(private val context: Context) {
         layer.addView(annotation, MATCH_PARENT, MATCH_PARENT)
         layer.addView(box)
         layer.addView(bar)
+        layer.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) = position(preferred)
+            override fun onViewDetachedFromWindow(view: View) {
+                preferred = Gravity.BOTTOM
+                grip.isPressed = false
+            }
+        })
         layer.setOnApplyWindowInsetsListener { _, insets ->
             position(placement, insets)
             insets
         }
         // Wait for the keyboard to close and the bar to take its final position.
         layer.viewTreeObserver.addOnPreDrawListener {
+            if (mode == Mode.ASK && box.visibility == View.VISIBLE && moveOffLabel()) {
+                return@addOnPreDrawListener false
+            }
             val draw = pendingInk
             if (draw != null && layer.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) != true) {
                 pendingInk = null
@@ -186,8 +251,10 @@ internal class GuidePanel(private val context: Context) {
         val preview = next == Mode.PREVIEW
         val finished = next == Mode.DONE
         val working = next == Mode.CHECKING
+        if (finished) preferred = Gravity.BOTTOM
         if (next == Mode.ASK || next == Mode.SHORTCUT || browsing || finished) clearHighlight()
-        if (finished || !hasLabels) position(Gravity.BOTTOM)
+        else updateGrip()
+        bar.setPadding(dp(12), if (marked) dp(10) else dp(2), dp(12), dp(10))
         status.visible(!marked)
         caption.visible(marked)
         caption.text = if (marked) input.text.toString() else ""
@@ -217,6 +284,34 @@ internal class GuidePanel(private val context: Context) {
         visibility = if (show) View.VISIBLE else View.GONE
     }
 
+    private fun updateGrip() {
+        val movable = when (mode) {
+            Mode.ASK, Mode.ANSWER, Mode.SHORTCUT, Mode.LABELS -> box.visibility != View.VISIBLE
+            else -> false
+        }
+        if (!movable) grip.isPressed = false
+        grip.isEnabled = movable
+        grip.visible(movable)
+    }
+
+    private fun moveTo(gravity: Int) {
+        if (!grip.isEnabled || placement == gravity) return
+        preferred = gravity
+        position(gravity)
+    }
+
+    // A draft can meet the chosen edge when the keyboard opens.
+    private fun moveOffLabel(): Boolean {
+        if (box.bottom <= bar.top || box.top >= bar.bottom || box.right <= bar.left || box.left >= bar.right)
+            return false
+        val margins = bar.layoutParams as FrameLayout.LayoutParams
+        val top = if (placement == Gravity.TOP) layer.height - margins.bottomMargin - bar.height
+            else margins.topMargin
+        if (top < box.bottom && top + bar.height > box.top) return false
+        position(if (placement == Gravity.TOP) Gravity.BOTTOM else Gravity.TOP)
+        return true
+    }
+
     fun displayChoices(choices: List<GuideChoice>, select: (String) -> Unit) {
         chips.removeAllViews()
         strip.scrollTo(0, 0)
@@ -239,6 +334,9 @@ internal class GuidePanel(private val context: Context) {
 
     private fun position(gravity: Int, insets: WindowInsets? = layer.rootWindowInsets) {
         placement = gravity
+        grip.rotation = if (gravity == Gravity.BOTTOM) 0f else 180f
+        grip.contentDescription = context.getString(
+            if (gravity == Gravity.BOTTOM) R.string.guide_move_top else R.string.guide_move_bottom)
         val edges = insets?.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
         val keyboard = insets?.getInsets(WindowInsets.Type.ime())?.bottom ?: 0
         val gutter = maxOf(dp(10), (layer.width - dp(540)) / 2)
@@ -249,7 +347,7 @@ internal class GuidePanel(private val context: Context) {
     }
 
     fun showAnswer(answer: String) {
-        position(Gravity.BOTTOM)
+        position(preferred)
         status.text = answerText(answer, mint)
     }
 
@@ -257,6 +355,8 @@ internal class GuidePanel(private val context: Context) {
         pendingInk = null
         annotation.clear()
         box.visibility = View.GONE
+        updateGrip()
+        if (placement != preferred) position(preferred)
     }
 
     private fun localBounds(screenBounds: Rect): Rect {
@@ -286,7 +386,7 @@ internal class GuidePanel(private val context: Context) {
     fun highlight(screenBounds: Rect, draft: Boolean = false): Boolean {
         val bounds = localBounds(screenBounds)
         if (!bounds.intersect(0, 0, layer.width, layer.height)) return false
-        // A draft must leave the keyboard and Stop button in place.
+        // Prefer the chosen edge while editing unless it obscures the label.
         if (!draft) position(if (bounds.centerY() > layer.height / 2) Gravity.TOP else Gravity.BOTTOM)
         bounds.inset(-dp(6), -dp(6))
         if (!bounds.intersect(0, 0, layer.width, layer.height)) return false
@@ -296,6 +396,7 @@ internal class GuidePanel(private val context: Context) {
         }
         box.alpha = if (draft) 0.8f else 1f
         box.visibility = View.VISIBLE
+        updateGrip()
         return true
     }
 }

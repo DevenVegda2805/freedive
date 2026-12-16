@@ -35,17 +35,18 @@
 
 ## Android 演示
 
-两段视频都来自开启飞行模式的 Android 15 模拟器，使用的是开发版。第一段演示无需权限的文字版，第二段演示在系统设置中用手势唤起助手。
+以下视频均在开启飞行模式的 Android 15 模拟器上录制，使用的是开发版。先在无需权限的文字版中练习标注，再看助手如何在系统设置中指向电池、移动面板并打开歌单。
 
 <p align="center">
   <a href="docs/media/practice.mp4?raw=true"><img src="docs/media/practice-point.png" width="28%" alt="箭头指向练习列表中的 Reef"></a>
-  <a href="docs/media/practice.mp4?raw=true"><img src="docs/media/home-live.png" width="28%" alt="输入英里数后实时显示公里数"></a>
   <a href="docs/media/screen-guide.mp4?raw=true"><img src="docs/media/point-to-battery.png" width="28%" alt="箭头指向 Android 设置中的电池选项"></a>
+  <a href="docs/media/guide-playlists.mp4?raw=true"><img src="docs/media/guide-playlists.png" width="28%" alt="助手已核实歌单应用打开了 Weekend"></a>
 </p>
 
 <p align="center">
   <a href="docs/media/practice.mp4?raw=true"><strong>标注练习和实时换算 · 20 秒</strong></a> ·
-  <a href="docs/media/screen-guide.mp4?raw=true"><strong>屏幕指引 · 25 秒</strong></a>
+  <a href="docs/media/screen-guide.mp4?raw=true"><strong>屏幕指引 · 25 秒</strong></a> ·
+  <a href="docs/media/guide-playlists.mp4?raw=true"><strong>移动面板并打开 Weekend · 21 秒</strong></a>
 </p>
 
 <details>
@@ -96,7 +97,7 @@ Freedive 在手机上运行，无需注册账号或下载模型。你可以问�
 
 1. 点按 **Tide 在哪？**，练习列表中的 Tide 卡片会高亮显示。
 2. 点按 **打开它**，查看预览，再点按 **确认**。你会看到“Tide · 正午涨潮”。
-3. 点按 **打开 Reef**，在确认前点按 **更改列表**。刚才的预览立即失效。此时列表中有两张 Tide 卡片，再问一次 `Tide 在哪？`，Freedive 会提示有多个匹配项。
+3. 点按 **打开 Reef**，在确认前点按 **更改列表**。刚才的预览立即失效。此时列表中有两张 Tide 卡片，再问一次 `Tide 在哪？`，Freedive 会提示有多个匹配项。再点一次 **更改列表**，恢复为一张 Tide 卡片。
 
 还可以试试[指令目录和计时器](docs/ANDROID.md#quick-tools)、[桌面快捷方式](docs/ANDROID.md#launch-shortcuts)和[离线指令建议](docs/ANDROID.md#offline-suggestions)。
 
@@ -114,10 +115,11 @@ Freedive 在手机上运行，无需注册账号或下载模型。你可以问�
 
 - 在练习列表点按 **圈出 Tide**，跟着按钮依次体验[六种标注](docs/media/practice.mp4?raw=true)，点按**停止**即可清除。无需更换默认助理。
 - 在[主界面](docs/media/home-live.png)输入 `18 × 4` 或 `5英里转公里`，结果会随输入更新。
-- 输入 `北京时间 09:00 是温哥华几点？`，查看[两地日期和时间](docs/ANDROID.md#offline-answers)。查询其他日期时，在指令开头加上年月日，如 `2026-01-02`。
+- 输入 `北京时间 09:00 是温哥华几点？` 或 `2027-01-02 北京时间 09:00 是温哥华几点？`，点按**预览**，查看[两地日期和时间](docs/ANDROID.md#offline-answers)。
 - 在其他应用中选中 `３公里`，从文字菜单中选择 [Freedive 计算](docs/ANDROID.md#calculate-selected-text) 或 **Freedive 助手计算**，查看换算结果。原文会保持不变。
-- 添加[桌面小组件](docs/ANDROID.md#launch-shortcuts)，或通过[本机应用](docs/ANDROID.md#open-an-installed-app)查找已安装的应用。也可以用系统手势唤起助手，输入 `启动应用 歌单`，核对包名后再点按**确认**。
+- 添加[桌面小组件](docs/ANDROID.md#launch-shortcuts)，或通过[本机应用](docs/ANDROID.md#open-an-installed-app)查找已安装的应用。安装歌单应用后，打开 Android 设置，唤起助手。输入 `启动应用 歌单`，应用名以手机上的显示为准。点按**预览**，核对包名后再点按**确认**。
 - 在 Freedive 助手中向下滑到[助理设置](docs/ANDROID.md#optional-assistant)，查看手势唤起、本机语音识别引擎和麦克风权限的状态。无需设置语音即可输入指令。
+- 点按提示旁的箭头，或在箭头上向上或向下滑动，即可[移动引导面板](docs/media/guide-playlists.mp4?raw=true)。已输入的文字会保留。
 - 唤起助手，问 `东京现在几点？` 或 `十八乘以四`，答案会出现在当前应用上方。在设置中试试[圈出应用、指向电池或画一道波浪](docs/ANDROID.md#mark-the-screen)。点按**停止**关闭助手。
 
 ## 你能控制什么
