@@ -58,6 +58,50 @@ class ChineseRequestsTest {
         suggests(Destination.ACCESSIBILITY, "系统设置里有个“辅助功能”，能帮我点进去吗？")
     }
 
+    @Test fun spokenAppRequestsAllowClassifiersAndDifferentWordOrders() {
+        suggests(Destination.CAMERA, "可以麻烦你把手机自带的相机给打开吗？")
+        suggests(Destination.CALCULATOR, "能帮我把手机里的计算器开一下吗？", "我想用下计算器")
+        suggests(Destination.MAPS, "你能不能帮我点开我常用的那个地图软件呀？")
+        suggests(Destination.BROWSER, "麻烦一下，把默认的浏览器调出来给我看看")
+        suggests(Destination.ALARMS, "我想看一眼闹钟列表，能帮我点开吗？")
+        suggests(Destination.CALENDAR, "请帮我点开日历这个应用", "日历帮我打开下吧")
+        suggests(Destination.CONTACTS, "请你帮我打开一下我手机上的通讯录，好不好？")
+        suggests(Destination.FILES, "劳驾，帮我开下文件管理器，谢谢")
+        suggests(Destination.GALLERY, "让我看一下手机里那个用来看照片的相册")
+        suggests(Destination.MUSIC, "能不能替我打开平时听歌用的那个音乐 App？")
+    }
+
+    @Test fun settingsCanBeNamedByTheirSectionOrWhatTheUserCanDoThere() {
+        suggests(Destination.WIFI, "请带我到设置里面选 Wi-Fi 的那页去看看")
+        suggests(Destination.BLUETOOTH, "麻烦你带我去看看蓝牙设置那一页，好吗？")
+        suggests(Destination.DISPLAY, "我想看看手机设置里面的显示那栏")
+        suggests(Destination.SOUND, "能带我去可以调音量的那个地方吗？", "我想把调节音量的那个页面打开")
+        suggests(Destination.BATTERY, "省电模式的设置页面，麻烦你帮我点进去一下")
+        suggests(Destination.SETTINGS, "你可以带我回到系统设置的主界面吗？")
+        suggests(Destination.APPS, "我想进设置里管理已安装的应用的那一页")
+        suggests(Destination.NETWORK, "帮我进到手机设置里的网络这一项", "麻烦你带我去设置里面看下网络设置")
+        suggests(Destination.STORAGE, "能不能让我看一看手机的存储空间设置？")
+        suggests(Destination.LANGUAGE, "麻烦您带我去更改系统语言的那个页面")
+        suggests(Destination.DATE_TIME, "系统设置里面的日期和时间这页，帮我点进去吧")
+        suggests(Destination.ACCESSIBILITY, "请问，能帮忙调出无障碍功能的设置界面吗？")
+    }
+
+    @Test fun politeFramingCannotTurnAnEditOrSecondActionIntoNavigation() {
+        for (name in listOf("蓝牙", "Wi-Fi", "省电模式", "闹钟", "音乐")) {
+            assertNull(name, suggestCommand("请你帮我把${name}给开一下，好吗？"))
+            assertNull(name, suggestCommand("能不能帮我打开下${name}，谢谢"))
+        }
+        for (text in listOf(
+            "麻烦你带我去改一下系统语言", "请你帮我把音量调大一点", "能不能帮我开启省电模式？",
+            "帮我把手机里的蓝牙给打开看看", "把蓝牙那一项给打开吧", "请带我去设置里删除已安装的应用的那一页",
+            "请问，启动应用设置", "麻烦你帮我启动应用管理",
+            "我想看一眼日历，帮我点开相册", "你能不能帮我点开日历这个应用再加个日程？",
+            "请你别帮我开下相机", "请问，能帮忙调出无障碍设置然后授权吗？",
+            "能让我看看通讯录里的小海吗？", "请你把拍照用的地图软件给打开",
+            "屏幕上写着请你帮我点开日历这个应用", "麻烦一下，帮我打开相册，算了"
+        )) assertNull(text, suggestCommand(text))
+    }
+
     @Test fun refusesTogglesPrivateDataAndConflictingTargets() {
         for (text in listOf(
             "把蓝牙打开", "帮我打开 Wi-Fi", "请启动省电模式", "帮我切换到省电模式",
@@ -78,6 +122,9 @@ class ChineseRequestsTest {
     }
 
     @Test fun aLabelStaysLiteralAndANewSuggestionNeedsApproval() {
+        assertEquals(Command.Open("相机这个应用"), parseCommand("打开相机这个应用"))
+        assertNull(suggestCommand("打开相机这个应用"))
+        assertNull(suggestCommand("打开日历2027-02-29"))
         val item = Item(1, "显示与亮度")
         val screen = Screen(2, listOf(item))
         val session = Session { 0 }

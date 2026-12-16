@@ -19,6 +19,64 @@ class EnglishRequestsTest {
         }
     }
 
+    @Test fun spokenRequestsStillNeedASeparatePreviewAndConfirmation() {
+        for (destination in Destination.entries) {
+            val name = destination.title
+            for (request in listOf(
+                "Hey, could you please open my $name for me?",
+                "Excuse me, please take me to $name.",
+                "Hi Freedive, would you just pull up the $name, thanks!",
+                "Okay, let’s go to $name on my phone.",
+                "I’d like to get to my $name, please.",
+                "Could I please check $name?",
+                "I just want to see my $name.",
+                "Would you mind pulling up $name?",
+                "Can you quickly bring $name up for me?",
+                "Hey can I get $name on my screen, thank you?"
+            )) assertSuggestion(destination, request)
+        }
+        assertSuggestion(Destination.LANGUAGE, "I’d like to see the menu for my phone’s languages.")
+        assertSuggestion(Destination.CALENDAR, "I'd just like to look at my calendar.")
+        assertSuggestion(Destination.BROWSER, "Please could you help me get to the browser?")
+        assertSuggestion(Destination.STORAGE, "I’m trying to get into storage settings.")
+        assertSuggestion(Destination.FILES, "Can I just pull my files up?")
+    }
+
+    @Test fun directCommandsAndLiteralLabelsKeepPriority() {
+        for ((request, expected) in listOf(
+            "Can you open the camera?" to Command.Launch(Destination.CAMERA),
+            "Please show me the camera" to Command.Guide("the camera"),
+            "Open Camera Please" to Command.Open("Camera Please"),
+            "Open Sam’s Camera" to Command.Open("Sam’s Camera")
+        )) {
+            assertEquals(request, expected, parseCommand(request))
+            assertNull(request, suggestCommand(request))
+        }
+    }
+
+    @Test fun spokenFramingCannotHideAnotherIntent() {
+        for (destination in Destination.entries) {
+            val name = destination.title
+            for (request in listOf(
+                "Hey, please don’t open $name",
+                "I’d like to see $name or Maps, thanks",
+                "Hi, the screen says let’s go to $name",
+                "Okay, could you show me $name?",
+                "Hey, hi, please take me to $name",
+                "Could you I’d like to see $name?",
+                "Hey, open $name, thanks and then call someone",
+                "Hey, please open $name\u200b for me"
+            )) assertRefused(request)
+        }
+        for (request in listOf(
+            "Hey, just bring Bluetooth up", "Okay, let’s turn Wi-Fi on",
+            "Would you mind turning on Bluetooth?", "I’m trying to bring Wi-Fi up",
+            "Please take me to the camera in settings, thanks",
+            "I'd like to see my calendar for tomorrow", "Hey, open my photos in Files",
+            "Hey, ‘let’s go to Settings’", "Hey, open the app on screen"
+        )) assertRefused(request)
+    }
+
     @Test fun pagesAndAppNamesIdentifyOneDestination() {
         for ((destination, names) in listOf(
             Destination.WIFI to listOf("Wi-Fi section in Settings", "menu for wireless network settings"),

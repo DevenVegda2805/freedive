@@ -6,7 +6,7 @@ internal fun suggestCommand(text: String): String? = ParsedRequest(text).suggest
 internal fun ParsedRequest.suggestCommand(): String? {
     if (text.length !in 2..80 || command != null) return null
     val request = text.trim(' ')
-    val destination = if (request.all { it.code < 128 }) {
+    val destination = if (request.all { it.code < 128 || it == '’' }) {
         englishDestination(request.lowercase())
     } else {
         chineseDestination(request)
