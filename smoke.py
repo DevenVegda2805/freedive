@@ -18,13 +18,14 @@ def shell(*args, timeout=20):
 
 def wait_for_activity(*, launched):
     # Return only the foreground category and lock state from the emulator.
-    query = """{
+    query = r"""{
         dumpsys activity activities
         dumpsys window displays | grep 'mCurrentFocus='
     } | awk '
         /topResumedActivity=.*ActivityRecord/ { active = 1 }
         /topResumedActivity=.*FallbackHome/ { boot = 1 }
         /topResumedActivity=/ && index($0, " dev.freedive/.MainActivity ") { target = 1 }
+        /mCurrentFocus=.* dev[.]freedive\/(dev[.]freedive)?[.]MainActivity[} ]/ { focused = 1 }
         /mKeyguardShowing=false/ { unlocked = 1 }
         /mKeyguardShowing=true|mKeyguardGoingAway=true/ { locked = 1 }
         /mCurrentFocus=.*Application Not Responding:/ { blocked = 1 }
@@ -34,7 +35,7 @@ def wait_for_activity(*, launched):
                 print (systemui ? "system-ui-anr" : "anr")
                 exit
             }
-            print (boot ? "boot" : target ? "target" : active ? "other" : "none"),
+            print (boot ? "boot" : target ? (focused ? "target" : "none") : active ? "other" : "none"),
                   (locked ? "locked" : unlocked ? "unlocked" : "unknown")
         }'"""
     stage = "after launch" if launched else "before launch"
