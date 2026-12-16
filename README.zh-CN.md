@@ -37,7 +37,7 @@
 
 ## 设计预览
 
-以下截图和录屏展示的是设计原型。小蝠鲼、鱿鱼光标、手绘标注和屏幕涂鸦仍在开发中。想试试正式版，请看[快速上手](#快速上手)。要体验最新功能，可以[从源码构建](docs/ANDROID.md#build-from-source)。
+以下截图和录屏展示的是设计原型。当前开发版已经支持[标注屏幕文字和绘图](docs/ANDROID.md#mark-the-screen)，控件和图案与预览有所不同。想试试正式版，请看[快速上手](#快速上手)。要体验最新功能，可以[从源码构建](docs/ANDROID.md#build-from-source)。
 
 <p align="center">
   <a href="docs/media/home.png"><img src="docs/media/home.png" width="23%" alt="Freedive 首页上的 Tide 和 Reef 练习卡片"></a>
@@ -94,7 +94,7 @@ Freedive 在手机上运行，无需注册账号或下载模型。你可以问�
 
 - 在其他应用中选中 `３公里`，从文字菜单中选择 [Freedive 计算](docs/ANDROID.md#calculate-selected-text) 或 **Freedive 助手计算**，查看换算结果。原文会保持不变。
 - 添加[桌面小组件](docs/ANDROID.md#launch-shortcuts)，或通过[本机应用](docs/ANDROID.md#open-an-installed-app)查找已安装的应用，核对后再打开。
-- 唤起助手，问 `东京现在几点？` 或 `十八乘以四`，答案会出现在当前应用上方。点按**屏幕文字**查找屏幕上的控件，点按**停止**关闭助手。
+- 唤起助手，问 `东京现在几点？` 或 `十八乘以四`，答案会出现在当前应用上方。在设置中试试[圈出应用、指向电池或画一道波浪](docs/ANDROID.md#mark-the-screen)。点按**停止**关闭助手。
 
 ## 你能控制什么
 
