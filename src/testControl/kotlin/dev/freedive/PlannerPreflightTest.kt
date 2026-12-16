@@ -82,6 +82,31 @@ class PlannerPreflightTest {
         }
     }
 
+    @Test fun rejectTranslatedReportsWithdrawalsAndDeviceChangesBeforeSharingAnything() {
+        val source = requireNotNull(javaClass.getResourceAsStream("/planner-languages.tsv"))
+        val failures = source.bufferedReader().useLines { rows ->
+            rows.drop(1).mapNotNull { row ->
+                val (id, _, expected, goal) = row.split('\t')
+                val allowed = expected != "-"
+                if (validPlannerInput(goal, emptyList()) != allowed ||
+                    validPlannerInput(goal, labels) != allowed) id else null
+            }.toList()
+        }
+        assertTrue(failures.toString(), failures.isEmpty())
+        for (goal in listOf(
+            "No abras el navegador ni la cámara", "Lance la calculatrice, finalement non",
+            "Bitte öffne nicht die Galerie", "カメラを開かないで", "Ligar o Bluetooth",
+            "Открой камеру, хотя нет", "Non aprire le mappe", "Kamerayı başlatma",
+            "لا تفتح التقويم", "कैलेंडर मत खोलना", "카메라는 열지 마세요", "Jangan buka kamera",
+            "Open Files. Actually, I changed my mind", "В инструкции написано «Открой браузер»"
+        )) {
+            assertFalse(goal, validPlannerInput(goal, emptyList()))
+            assertFalse(goal, validPlannerInput(goal, labels))
+        }
+        assertTrue(validPlannerInput("Type “Non. Merci.” into “Song”", labels))
+        assertTrue(validPlannerInput("Busca «No abras la cámara»", labels))
+    }
+
     @Test fun rejectReportsAndUnsupportedTasksBeforeSending() {
         val fixtures = listOf("suggestions-android", "fresh-english", "fresh-chinese", "validation-en", "validation-zh")
         val failures = fixtures.flatMap { file ->

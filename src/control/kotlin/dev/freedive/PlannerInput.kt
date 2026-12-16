@@ -27,6 +27,35 @@ private val namedNavigation = Regex(
         """|打开|启动|进入|带我去|调出|关闭|切换?[到至]|前往|跳到|转到|我想(?:看|用)|在哪|找到"""
 )
 
+// An indirect request can describe a command without asking us to carry it out.
+private val reported = Regex(
+    """[.!?。！？؟।…]+ *[^ .!?。！？؟।…]|""" +
+        """(?<![\p{L}\p{M}\p{N}])(?:says?|said|told|writes?|saying|text reads|manual|tutorial|instructions?|""" +
+        """dice|dijo|guía|frase|dit|tutoriel|phrase|notice|anleitung|steht|sagt|""" +
+        """diz|disse|instruções|инструкции|написано|сказал[аи]?|фраза|guida|manuale|""" +
+        """kılavuz\p{L}*|yazıyor|عبارة|دليل|مكتوب|लिखा|निर्देशों|panduan|tertulis)(?![\p{L}\p{M}\p{N}])|""" +
+        """と書|に書|と言|説明書|写着|提到|他说|她说|설명서|적혀|라고 (?:했|하)"""
+)
+private val translatedVeto = Regex(
+    """(?<![\p{L}\p{M}\p{N}])(?:ni|jamás|tampoco|déjalo|olvídalo|non|ne|aucun|aucune|sans|laisse tomber|""" +
+        """nein|nie|keine[smnr]?|vergiss|weder|ohne|não|nunca|nem|desisti|deixa pra lá|""" +
+        """не|нет|ни|никогда|передумал[аи]?|забудь|lascia perdere|annulla|senza|""" +
+        """açma\p{L}*|başlatma\p{L}*|vazgeç\p{L}*|yok|hayır|لا|ليس|لن|تراجع\p{L}*|""" +
+        """मत|नहीं|रहने दो|jangan|tidak|janganlah|bukan|tak|""" +
+        """nikdy|μην|نه|نکن|älä|huwag|לא|नको|nu vreau|inte|不要|না|வேண்டாம்|""" +
+        """не треба|đừng|không|مت|نہیں)(?![\p{L}\p{M}\p{N}])|""" +
+        """開かない|しなくて|しない|ないで|やっぱり|取り消|やめ|지 마|지마|말고|취소|하지 않|อย่า|ไม่ต้อง"""
+)
+private val deviceChange = Regex(
+    """(?<![\p{L}\p{M}\p{N}])(?:enable|disable|mute|unmute|turn (?:on|off)|switch (?:on|off)|""" +
+        """(?:des)?activar?|enciende|apagar?|(?:dés)?activer?|éteins|allume|baisse|""" +
+        """schalt(?:e|en)|deaktiviere|aktiviere|lig(?:ue|ar)|deslig(?:ue|ar)|ative|desative|""" +
+        """включи\p{L}*|выключи\p{L}*|отключи\p{L}*|(?:dis)?attiva|spegni|accendi|abbassa|alza|""" +
+        """kapat|indir|artır|azalt|أوقف|شغل|فعّل|عطّل|बंद|चालू|कर दो|""" +
+        """(?:non)?aktifkan|matikan|nyalakan|hidupkan)(?![\p{L}\p{M}\p{N}])|""" +
+        """にして|に変え|オンに|オフに|を消して|켜 ?줘|꺼 ?줘|줄여 ?줘|높여 ?줘"""
+)
+
 private val locationQuestion = Regex(
     """^(?:where (?:do i|can i|is|are)|how (?:do|can) i (?:find|get to|reach)|""" +
         """(?:please )?(?:can|could|would) you (?:please )?(?:show|take|help) me|""" +
@@ -60,7 +89,8 @@ internal fun ParsedRequest.canShare(withLabels: Boolean): Boolean {
     if (local?.any { it is WaitFor || it is ReadRow || it is Search || it is ScrollUntil } == true) return false
     if (local != null) return withLabels
     // In “Role para baixo”, para is a preposition.
-    if (containsTranslatedStop(instruction)) return false
+    if (containsTranslatedStop(instruction) || translatedVeto.containsMatchIn(instruction) ||
+        reported.containsMatchIn(instruction) || deviceChange.containsMatchIn(instruction)) return false
     if (suggestCommand { false } != null) return true
     if (command != null) return withLabels && command is Command.Guide
 
