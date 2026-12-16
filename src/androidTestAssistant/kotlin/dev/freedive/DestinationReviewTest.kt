@@ -32,6 +32,19 @@ class DestinationReviewTest {
             .putExtra("destination", Destination.CAMERA.name)
             .putExtra("confirm", true)
         assertBlank(launch)
+        assertBlank(Intent(context, MainActivity::class.java).putExtra("seconds", 120))
+    }
+
+    @Test fun privateTimerReviewCarriesOnlySecondsAndCannotReplayFromHistory() {
+        val request = DestinationReview.intent(context, Command.Timer(120))
+        val activity = checkNotNull(request.resolveActivityInfo(context.packageManager, 0))
+        assertFalse(activity.exported)
+        assertEquals(DestinationReview::class.java.name, activity.name)
+        assertNull(request.data)
+        assertNull(request.clipData)
+        assertEquals(setOf("seconds"), request.extras?.keySet())
+        assertEquals(120, request.getIntExtra("seconds", 0))
+        assertBlank(request.addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
     }
 
     @Test fun restoringAReviewDoesNotRecreateApproval() {

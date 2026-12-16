@@ -273,11 +273,17 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     private fun showPrompt() {
         val text = panel.input.text
         val draft = guideCommand(text)
-        val destination = (draft as? Command.Launch)?.destination as? Destination
-        if (destination != null && targets.isNotEmpty()) {
+        val review = when (draft) {
+            is Command.Timer -> ui.getString(R.string.guide_review_timer, durationLabel(draft.seconds))
+            is Command.Launch -> (draft.destination as? Destination)?.let {
+                ui.getString(R.string.guide_review, it.displayName(ui))
+            }
+            else -> null
+        }
+        if (review != null && targets.isNotEmpty()) {
             hint = null
             panel.primary.setText(R.string.preview)
-            panel.status.text = ui.getString(R.string.guide_review, destination.displayName(ui))
+            panel.status.text = review
         } else if (text.isEmpty() && weekend() != null) {
             show(Mode.SHORTCUT)
             panel.status.setText(R.string.guide_playlist)
@@ -378,10 +384,9 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         resetAction()
         val previous = hint
         hint = null
-        if (command is Command.Launch && command.destination is Destination) {
-            if (targets.isEmpty()) return panel.status.setText(R.string.guide_empty)
-            return review(command.destination)
-        }
+        if (command is Command.Timer) return review(DestinationReview.intent(context, command))
+        if (command is Command.Launch && command.destination is Destination)
+            return review(DestinationReview.intent(context, command.destination))
         val name = when (command) {
             is Command.Guide -> command.name
             is Command.Open -> command.name
@@ -409,10 +414,11 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         } else panel.status.setText(R.string.guide_only)
     }
 
-    private fun review(destination: Destination) {
+    private fun review(request: Intent) {
+        if (targets.isEmpty()) return panel.status.setText(R.string.guide_empty)
         if (!current || !panel.layer.isAttachedToWindow || source == null) return closeGuide()
         try {
-            startAssistantActivity(DestinationReview.intent(context, destination))
+            startAssistantActivity(request)
         } catch (_: ActivityNotFoundException) {
             return panel.status.setText(R.string.guide_review_failed)
         } catch (_: SecurityException) {

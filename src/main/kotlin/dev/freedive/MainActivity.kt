@@ -24,6 +24,8 @@ import java.util.concurrent.Future
 
 open class MainActivity : Activity() {
     protected fun previewDestination(destination: Destination) = submit(destination.example(this))
+    protected fun previewTimer(timer: Command.Timer) =
+        submit(timer.example(resources.configuration.locales[0].language == "zh"))
 
     private val session = Session(SystemClock::elapsedRealtime)
     private val voice by lazy { LocalVoice(this) }

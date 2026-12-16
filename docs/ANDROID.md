@@ -144,7 +144,10 @@ On Android 13 or later, choose English or Simplified Chinese separately for Free
 3. Type or speak “Where is Display?” using a visible label. An exact, unique match gets a temporary outline while you type or speak. Tap **Find** to submit a typed question. Speech submits only the final transcript. Editing cancels speech and any pending approval. **Stop** closes the guide. Invoke again after a screen change.
 4. Tap **Labels** to browse up to eight matching labels. Filter by part of a name and tap a unique result to highlight it. Duplicates are disabled. Choosing a label never opens it. For a playlist action, return to the command field and ask for the song list by name.
 5. On a screen with readable labels, type “Open Wi-Fi settings” or “打开相机” and tap **Preview**. A final spoken command can also open this review. Freedive shows the requested destination in its own app. **Stop** discards the preview and **Confirm** requests the Android handoff. Only built-in destinations are supported here.
-6. Restore the previous assistant under Android’s default apps settings. Microphone access can be revoked independently.
+6. For a local countdown, type “Timer 5 min” and tap **Preview**, or say “Set a timer for 5 minutes”. Only the duration goes to Freedive. Edit and preview again if needed. **Confirm** starts the timer. **Stop** or leaving Freedive ends it.
+
+   输入“倒计时5分钟”并点按**预览**，也可以说出指令。核对时长后点按**确认**开始倒计时。点按**停止**或离开 Freedive 即可结束倒计时。
+7. Restore the previous assistant under Android’s default apps settings. Microphone access can be revoked independently.
 
 Android may expose app text and layout to the selected assistant. Freedive disables screenshot context and uses a single assist structure in memory. It skips editable, blocked, transformed and known sensitive fields and declines multi-window snapshots. These filters cannot identify all private text. Use the guide on non-sensitive screens. Some apps omit labels. Coordinates can be inaccurate with custom layouts, keyboards or scrolling. The session clears on dismissal, screen lock or after 45 seconds. No screen text becomes an instruction.
 

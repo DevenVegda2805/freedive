@@ -9,6 +9,36 @@ import org.junit.Test
 class GuideLabelsTest {
     private fun guideDraftLabel(text: String) = guideCommand(text).guideLabelName()
 
+    @Test fun timerReviewsPreserveTheDurationAndRequireOneFreshApproval() {
+        val screen = Screen(1, listOf(Item(1, "Tide")))
+        var now = 0L
+        val session = Session { now }
+        for ((text, seconds) in listOf(
+            "Timer 1 second" to 1, "倒计时90秒" to 90, "Set a timer for 5 minutes" to 300,
+            "倒计时2小时" to 7200, "Timer 86400 seconds" to 86400
+        )) {
+            assertNull(text, guideDraftLabel(text))
+            val timer = guideCommand(text) as Command.Timer
+            assertEquals(seconds, timer.seconds)
+            for (chinese in listOf(false, true)) {
+                val request = timer.example(chinese)
+                assertEquals(Action.Timer(seconds), session.preview(request, screen))
+                now += Session.LIFETIME_MS
+                assertNull(session.confirm(request, screen))
+                session.preview(request, screen)
+                assertEquals(Action.Timer(seconds), session.confirm(request, screen))
+                assertNull(session.confirm(request, screen))
+            }
+        }
+    }
+
+    @Test fun timerReviewsRejectIncompleteOutOfRangeOrChainedInput() {
+        for (text in listOf(
+            "Timer 5", "Timer 0 seconds", "Timer 86401 seconds", "倒计时25小时",
+            "Timer 1 minute\n", "Timer 2 minutes then open camera", "倒计时5分钟然后打开相机"
+        )) assertNull(text, guideCommand(text))
+    }
+
     @Test fun onlyExplicitPhoneCommandsChooseABuiltInDestination() {
         for (destination in Destination.entries) {
             for (text in listOf("Open ${destination.title}", "打开${destination.chineseName}")) {
