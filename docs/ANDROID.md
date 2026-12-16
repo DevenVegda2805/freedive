@@ -200,6 +200,8 @@ If the guide covers the part you need, tap the arrow beside the prompt or swipe 
 
 If a label is cut off, tap **Stop**, scroll until you can see the entire label and invoke Assist again. A partially visible duplicate still counts as a second match.
 
+On Android 12 (API 31), an app switch can leave the previous screen's labels visible until you dismiss the guide or its 45 seconds expire. Press **Stop** before switching apps. Playlists signals changes after discovery and rechecks its action before opening a list. Other apps do not provide that check.
+
 Android may expose app text and layout to the selected assistant. Freedive disables screenshot context and uses a single assist structure in memory. It skips editable, blocked, transformed and known sensitive fields and declines multi-window snapshots. These filters cannot identify all private text. Use the guide on non-sensitive screens. Some apps omit labels. Coordinates can be inaccurate with custom layouts, keyboards or scrolling. The session clears on dismissal, screen lock or after 45 seconds. No screen text becomes an instruction.
 
 ### Mark the screen
@@ -240,7 +242,7 @@ To run just the guide and fixture tests, use the same disposable emulator and ap
 adb install -r build/outputs/apk/androidTest/typed/debug/*.apk
 adb install -r playlist/build/outputs/apk/androidTest/debug/*.apk
 adb shell am instrument -w dev.freedive.playlist.test/androidx.test.runner.AndroidJUnitRunner
-adb shell am instrument -w -e playlist true -e class dev.freedive.GuideFinderTest,dev.freedive.PlaylistGuideTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner
+adb shell am instrument -w -e playlist true -e class dev.freedive.GuideFinderTest,dev.freedive.GuidePagesTest,dev.freedive.GuideMoveTest,dev.freedive.GuideInkTest,dev.freedive.PlaylistGuideTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 The tests use synthetic labels, force-stop the fixture and switch apps. Restore your previous assistant after testing. Voice accuracy and gesture behavior still need a physical phone.
