@@ -295,10 +295,8 @@ class MainActivity : Activity() {
                 if (parsed == Command.Stop) return stop(R.string.stopped)
                 if (parsed == null) {
                     if (isMapRequest(command)) return clearPreview(R.string.place_error)
-                    convertUnits(command)?.let {
-                        home.status.text = it
-                        return
-                    }
+                    val answer = convertUnits(command) ?: calculate(command) ?: deviceAnswer(this, command)
+                    if (answer != null) return home.status.setText(answer)
                     val suggested = suggestCommand(command)
                     if (suggested != null) return showSuggestion(suggested)
                 }

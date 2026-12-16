@@ -86,11 +86,23 @@ Search for one place at a time. For example, `在地图上搜索北京颐和园�
 
 Timers accept a positive whole number of seconds, minutes or hours, up to 24 hours. If an active timer ends or is paused while replacing it, preview again. Calendar dates must exist. Map searches accept one plain place name. To test refusal, try `Search maps for Tide then open camera`.
 
-## Offline conversions
+## Offline answers
+
+Ask **How much battery is left?** or **手机在充电吗？** and press Preview. Freedive can also show available internal storage, time since boot, Android version, local time and today’s date. These answers reflect the phone at the time you ask. Uptime includes sleep. Use **Browse commands** to find examples in either language.
+
+Try **What is 15% of 80?**, **十八乘以四** or **(2 + 3) × 4**. Arithmetic supports decimals, parentheses and the four basic operations. Put spaces around subtraction to distinguish it from a date or phone number. Division by zero, unsupported text and combined requests leave Confirm disabled.
 
 Type **Convert 5 miles to km**, **72华氏度转摄氏度**, **5 ft 8 in to cm** or **1 GiB in MiB** and press Preview. The answer appears immediately. An equals sign marks an exact answer and ≈ marks a rounded result. Confirm stays disabled.
 
 Length, mass, volume, temperature, speed and storage work locally. Specify **US gallon** or **imperial gallon**. Capitalization matters for symbols such as **MB** (megabytes) and **Mb** (megabits). Incompatible units, ambiguous names and multiple instructions get no answer.
+
+## Calculate selected text
+
+Select **18 × 4**, **5 miles** or **72 F** in an Android app. Choose **Freedive Math** or **Freedive Assist Math** from the text selection menu. Some apps put these actions under **More** or replace the menu entirely.
+
+Common distances, weights, speeds and temperatures work without a target unit. Select the full phrase, such as **5 miles to m**, to choose the output unit yourself.
+
+Android shares the selected text with Freedive when you choose the action. The answer appears locally in a read-only dialog. **Close** leaves the source text unchanged. The dialog accepts short calculations and conversions only. It cannot execute a selected command or read phone status.
 
 ## Offline suggestions
 

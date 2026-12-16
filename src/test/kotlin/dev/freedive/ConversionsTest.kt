@@ -5,6 +5,22 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ConversionsTest {
+    @Test fun selectedQuantitiesGetAnExplicitCounterpartOnlyInTheSelectionMenu() {
+        for ((quantity, target) in listOf(
+            "5 miles" to "km", "5公里" to "mi", "6 ft" to "m", "2米" to "ft",
+            "1 in" to "cm", "10厘米" to "in", "5 pounds" to "kg", "2公斤" to "lb",
+            "60 mph" to "km/h", "90 km/h" to "mph", "72°F" to "°C", "0摄氏度" to "°F"
+        )) {
+            val expected = requireNotNull(convertUnits("$quantity to $target"))
+            assertEquals(quantity, expected, convertSelectedUnits(quantity))
+            assertNull(quantity, convertUnits(quantity))
+        }
+        assertEquals("5 mi = 8046.72 m", convertSelectedUnits("5 miles to m"))
+        for (invalid in listOf("5", "5 gallons", "5 miles then open Camera", "2 kg or 4 kg", "-1 kg")) {
+            assertNull(invalid, convertSelectedUnits(invalid))
+        }
+    }
+
     private fun answer(expected: String, vararg requests: String) {
         for (request in requests) assertEquals(request, expected, convertUnits(request))
     }
