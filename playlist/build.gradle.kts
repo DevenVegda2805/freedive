@@ -7,6 +7,10 @@ android {
     namespace = "dev.freedive.playlist"
     compileSdk = 35
 
+    bundle {
+        language { enableSplit = false }
+    }
+
     defaultConfig {
         applicationId = "dev.freedive.playlist"
         minSdk = 31

@@ -27,8 +27,9 @@ class SuggestionsExportTest {
             repeat(Math.addExact(warmups, repeats)) { pass ->
                 for ((id, text) in rows) {
                     val start = System.nanoTime()
-                    val command = parseCommand(text)
-                    val suggestion = if (combined && command == null) suggestCommand(text) else null
+                    val request = ParsedRequest(text)
+                    val command = request.command
+                    val suggestion = if (combined && command == null) request.suggestCommand() else null
                     val elapsed = System.nanoTime() - start
                     if (pass < warmups) continue
                     val launch = when {

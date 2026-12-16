@@ -2,8 +2,8 @@ package dev.freedive
 
 import android.Manifest
 import android.app.Activity
-import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Rect
@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
+import android.service.voice.VoiceInteractionService
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
@@ -19,11 +20,42 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
 
-class MainActivity : Activity() {
+open class MainActivity : Activity() {
+    private val chinese get() = resources.configuration.locales[0].language == "zh"
+    protected fun previewDestination(destination: Destination) = submit(destination.example(this))
+    protected fun previewTimer(timer: Command.Timer) = submit(timer.example(chinese))
+
+    protected fun previewPlace(place: String) {
+        val command = if (chinese) "在地图上搜索$place" else "Search maps for $place"
+        val target = (parseCommand(command) as? Command.Launch)?.destination
+        if (target is MapSearch && target.place == place) submit(command)
+    }
+
+    protected fun previewCalendarDay(date: String) {
+        val command = if (chinese) "打开日历 $date" else "Open calendar on $date"
+        val target = (parseCommand(command) as? Command.Launch)?.destination
+        if (target is CalendarDay && target.date.toString() == date) submit(command)
+    }
+
+    protected fun previewInstalledApp(name: String) {
+        val command = getString(R.string.launch_app, name)
+        if (requestedApp(command) != name) return finish()
+        submit(command)
+    }
+
     private val session = Session(SystemClock::elapsedRealtime)
-    private val voice by lazy { LocalVoice(this) }
-    private val dialogs by lazy { CommandDialogs(this, ::submit) }
+    internal open val voice by lazy { LocalVoice(this) }
+    private var microphoneNeedsReview = false
+    private val dialogs by lazy {
+        CommandDialogs(this, ::submit, { countdown != null }) { stop(R.string.stopped) }
+    }
+    private val directory by lazy { AppDirectory(applicationContext) }
+    private val reader = Executors.newSingleThreadExecutor()
+    private var lookup: Future<*>? = null
+    private var requestId = 0L
     private val items = listOf(Item(1, "Tide"), Item(2, "Reef"))
     private val withDuplicate = items + Item(3, "Tide")
     private var screen = Screen(0, items)
@@ -34,8 +66,11 @@ class MainActivity : Activity() {
     private var countdown: Countdown? = null
     private val tick = Runnable { renderTime() }
     private val expire = Runnable {
-        if (session.hasPendingWork || home.suggestion.isShown) clearPreview(R.string.preview_expired)
+        if (hasPendingRequest()) clearPreview(R.string.preview_expired)
     }
+
+    private fun hasPendingRequest() = session.hasPendingWork || home.suggestion.isShown || home.hasInk ||
+        voice.isListening || verifying != null || lookup != null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -49,23 +84,21 @@ class MainActivity : Activity() {
         home = HomeScreen(this, withDuplicate, assistant, ::submit)
         with(home) {
             renderList(screen, null)
-            input.setOnEditorActionListener { _, id, _ ->
-                if (id == EditorInfo.IME_ACTION_GO) {
-                    preview()
-                    true
-                } else false
-            }
+            input.onEditorSubmit(EditorInfo.IME_ACTION_GO) { preview() }
             input.addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
                 override fun afterTextChanged(s: Editable?) {
                     if (filling) return
                     voice.cancel()
-                    session.edit()
-                    hideSuggestion()
+                    // Live results use only text. Device questions still wait for Preview.
+                    val answer = if (s != null && s.length in 3..120 && !s.hasAmbiguousFormatting())
+                        mathAnswer(s.toString()) else null
+                    if (answer == null) session.edit() else session.cancel()
+                    clearPendingControls(keepHintDeadline = session.hasPendingWork)
                     ready(false)
                     clearDetail()
-                    status.setText(R.string.preview_first)
+                    if (answer == null) status.setText(R.string.preview_first) else showAnswer(answer)
                 }
             })
             speak?.setOnClickListener { listen() }
@@ -78,6 +111,7 @@ class MainActivity : Activity() {
                 }
             }
             catalog.setOnClickListener { openTool(dialogs::catalog) }
+            apps.setOnClickListener { browseApps() }
             timer.setOnClickListener { openTool(dialogs::timer) }
             day.setOnClickListener { openTool(dialogs::date) }
             map.setOnClickListener { openTool(dialogs::place) }
@@ -98,7 +132,8 @@ class MainActivity : Activity() {
                 clearPreview(R.string.changed)
             }
             choose?.setOnClickListener { chooseAssistant() }
-            setContentView(root)
+            keepStopVisible { hasPendingRequest() || countdown != null }
+            setContentView(surface)
         }
         if (state == null) openEntry(intent)
     }
@@ -164,16 +199,20 @@ class MainActivity : Activity() {
         home.root.viewTreeObserver.addOnPreDrawListener(check)
     }
 
-    private fun hideSuggestion() {
+    private fun clearPendingControls(keepHintDeadline: Boolean = false) {
+        requestId++
+        home.clearInk()
+        lookup?.cancel(true)
+        lookup = null
         home.suggestion.visibility = View.GONE
         home.suggestion.setOnClickListener(null)
-        home.root.removeCallbacks(expire)
+        if (!keepHintDeadline) home.root.removeCallbacks(expire)
     }
 
     private fun clearPreview(reason: Int) {
         voice.cancel()
         session.cancel()
-        hideSuggestion()
+        clearPendingControls()
         home.ready(false)
         clearDetail()
         home.status.setText(reason)
@@ -188,15 +227,17 @@ class MainActivity : Activity() {
     private fun renderTime() {
         home.root.removeCallbacks(tick)
         val timer = countdown
+        val left = timer?.milliseconds(SystemClock.elapsedRealtime()) ?: 0L
+        home.timerStatus.keepScreenOn = timer != null && !timer.paused && left > 0L
         home.timerRow.visibility = if (timer == null) View.GONE else View.VISIBLE
         if (timer == null) return
-        val left = timer.milliseconds(SystemClock.elapsedRealtime())
         if (left == 0L) {
             countdown = null
             if (session.isTimerPreview) clearPreview(R.string.preview_expired)
             home.timerStatus.setText(R.string.timer_done)
             home.timerControl.setText(R.string.close)
-            home.timerStatus.announceForAccessibility(home.timerStatus.text)
+            val notice = dialogs.timerFinished() ?: home.timerStatus
+            notice.announceForAccessibility(notice.text)
             if (showingTimerStatus()) home.status.setText(R.string.initial_hint)
             return
         }
@@ -210,9 +251,15 @@ class MainActivity : Activity() {
     private fun showingTimerStatus() = home.status.text == getString(R.string.timer_started) ||
         home.status.text == getString(R.string.timer_on_hold)
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Android can show the notification shade without pausing this activity.
+        if (!hasFocus && ::home.isInitialized && hasPendingRequest()) clearPreview(R.string.paused)
+    }
+
     override fun onPause() {
         dialogs.dismiss()
-        if (session.hasPendingWork || voice.isListening || verifying != null || home.suggestion.isShown) {
+        if (hasPendingRequest()) {
             stop(R.string.paused)
         } else if (countdown != null) {
             countdown = null
@@ -222,7 +269,14 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
-    private fun submit(text: String) {
+    override fun onDestroy() {
+        reader.shutdownNow()
+        super.onDestroy()
+    }
+
+    private fun submit(text: String) = fillAndPreview(text, null)
+
+    private fun fillAndPreview(text: String, selected: LaunchableApp?) {
         // The following preview invalidates any old approval in the same UI event.
         filling = true
         try {
@@ -232,24 +286,30 @@ class MainActivity : Activity() {
         } finally {
             filling = false
         }
-        preview()
+        preview(selected)
     }
 
-    private fun preview() {
+    private fun preview(selected: LaunchableApp? = null) {
         voice.cancel()
-        hideSuggestion()
+        clearPendingControls()
         val field = home.input
         if (field.hasFocus() && (Build.VERSION.SDK_INT < 30 ||
                 field.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true)) {
             getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0)
         }
+        // On Android 8, clearFocus can immediately focus the editor again.
+        if (field.hasFocus() && !home.preview.requestFocus()) home.surface.requestFocus()
         home.root.scrollTo(0, 0)
+        if (field.text.hasAmbiguousFormatting()) return clearPreview(R.string.no_match)
         val command = field.text.toString()
-        val action = session.preview(command, screen)
+        if (isAppRequest(command)) return previewApp(command, selected)
+        val request = ParsedRequest(command)
+        val action = session.preview(request, screen)
         home.ready(action is Action.Open || action is Action.Handoff || action is Action.Timer)
         if (action != null) home.root.postDelayed(expire, Session.LIFETIME_MS)
         clearDetail((action as? Action.Point)?.item ?: (action as? Action.Open)?.item)
         home.status.text = when (action) {
+            is LaunchApp -> getString(R.string.app_question, action.target.label, action.target.packageName)
             is Action.Point -> getString(R.string.found, action.item.label)
             is Action.Handoff -> when (val target = action.destination) {
                 is MapSearch -> getString(R.string.map_question, target.place)
@@ -260,14 +320,25 @@ class MainActivity : Activity() {
                 else R.string.timer_replace, durationLabel(action.seconds))
             is Action.Open -> getString(R.string.open_question, action.item.label)
             null -> {
-                val parsed = parseCommand(command)
+                val parsed = request.command
                 if (parsed == Command.Stop) return stop(R.string.stopped)
-                if (parsed == null) {
-                    convertUnits(command)?.let {
-                        home.status.text = it
-                        return
+                if (parsed is Command.Open && command.none { it.isISOControl() }) {
+                    val suggested = request.suggestCommand { label ->
+                        screen.visible.any { it.label.equals(demoLabel(label), true) }
                     }
-                    val suggested = suggestCommand(command)
+                    if (suggested != null) return showSuggestion(suggested)
+                    val app = lookupSuggestion(parsed)
+                    if (app != null && screen.visible.none { it.label.equals(app, true) }) {
+                        return offerPreview(getString(R.string.launch_app, app),
+                            getString(R.string.app_lookup, app), R.string.app_lookup_help)
+                    }
+                }
+                if (parsed == null) {
+                    if (isMapRequest(command)) return clearPreview(R.string.place_error)
+                    practiceMark(command)?.let { return home.drawPractice(it, screen) }
+                    val answer = offlineAnswer(this, command)
+                    if (answer != null) return home.showAnswer(answer)
+                    val suggested = request.suggestCommand()
                     if (suggested != null) return showSuggestion(suggested)
                 }
                 val name = ((parsed as? Command.Guide)?.name ?: (parsed as? Command.Open)?.name)
@@ -281,22 +352,91 @@ class MainActivity : Activity() {
         }
     }
 
+    // Reading launcher labels can block on the package manager.
+    private fun <T> readApps(read: AppDirectory.() -> T, ready: (T) -> Unit) {
+        clearPreview(R.string.app_checking)
+        home.root.scrollTo(0, 0)
+        val id = requestId
+        val started = SystemClock.elapsedRealtime()
+        home.root.postDelayed(expire, Session.LIFETIME_MS)
+        lookup = reader.submit {
+            val result = directory.read()
+            runOnUiThread {
+                if (id != requestId || isFinishing || isDestroyed) return@runOnUiThread
+                lookup = null
+                home.root.removeCallbacks(expire)
+                if (SystemClock.elapsedRealtime() - started >= Session.LIFETIME_MS) {
+                    clearPreview(R.string.preview_expired)
+                } else ready(result)
+            }
+        }
+    }
+
+    private fun browseApps() {
+        readApps(AppDirectory::entries) { entries ->
+            if (entries.isEmpty()) return@readApps clearPreview(R.string.app_missing)
+            home.status.setText(R.string.initial_hint)
+            dialogs.apps(entries) { chosen ->
+                fillAndPreview(getString(R.string.launch_app, chosen.label), chosen)
+            }
+        }
+    }
+
+    private fun previewApp(command: String, selected: LaunchableApp?) {
+        val name = requestedApp(command) ?: return clearPreview(R.string.app_missing)
+        readApps(AppDirectory::entries) { entries ->
+            val target = resolveApp(name, entries)
+            if (target == null) {
+                val ambiguous = entries.count { it.label.equals(name, true) } > 1
+                return@readApps clearPreview(if (ambiguous) R.string.app_ambiguous else R.string.app_missing)
+            }
+            if ((selected != null && target != selected) || command != home.input.text.toString() ||
+                session.previewApp(command, screen, target) == null) {
+                return@readApps clearPreview(R.string.app_changed)
+            }
+            home.status.text = getString(R.string.app_question, target.label, target.packageName)
+            home.root.postDelayed(expire, Session.LIFETIME_MS)
+            home.ready(true)
+        }
+    }
+
     private fun showSuggestion(suggestion: String) {
         val target = (parseCommand(suggestion) as? Command.Launch)?.destination as? Destination
             ?: return clearPreview(R.string.no_match)
         val example = target.example(this)
-        home.status.setText(R.string.suggestion_help)
-        home.suggestion.text = getString(R.string.suggestion, example)
-        home.suggestion.setOnClickListener { submit(example) }
+        offerPreview(example, getString(R.string.suggestion, example), R.string.suggestion_help)
+    }
+
+    private fun offerPreview(example: String, label: String, explanation: Int) {
+        val offeredAt = SystemClock.elapsedRealtime()
+        val owner = requestId
+        home.status.setText(explanation)
+        home.suggestion.text = label
+        home.suggestion.setOnClickListener {
+            if (owner != requestId) return@setOnClickListener
+            if (SystemClock.elapsedRealtime() - offeredAt >= Session.LIFETIME_MS) {
+                clearPreview(R.string.preview_expired)
+            } else submit(example)
+        }
         home.suggestion.visibility = View.VISIBLE
         home.root.postDelayed(expire, Session.LIFETIME_MS)
     }
 
     private fun dispatch() {
-        hideSuggestion()
+        if (home.input.text.hasAmbiguousFormatting()) return clearPreview(R.string.preview_expired)
+        clearPendingControls()
         home.ready(false)
         when (val action = session.confirm(home.input.text.toString(), screen)) {
             null, is Action.Point -> clearPreview(R.string.preview_expired)
+            is LaunchApp -> {
+                val command = home.input.text.toString()
+                val revision = screen
+                readApps({ checkedIntent(action.target) }) { launch ->
+                    if (launch == null || revision != screen || command != home.input.text.toString() ||
+                        !hasWindowFocus()) return@readApps clearPreview(R.string.app_changed)
+                    handoff(action.target.label) { launch }
+                }
+            }
             is Action.Timer -> {
                 val now = SystemClock.elapsedRealtime()
                 if (countdown?.milliseconds(now) == 0L) {
@@ -307,7 +447,7 @@ class MainActivity : Activity() {
                 home.status.setText(R.string.timer_started)
                 renderTime()
             }
-            is Action.Handoff -> handoff(action.destination)
+            is Action.Handoff -> handoff(action.destination.displayName(this)) { action.destination.intent() }
             is Action.Open -> {
                 val item = screen.unique(action.item.label) ?: return stop(R.string.item_unavailable)
                 showDetail(item)
@@ -315,15 +455,46 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun handoff(destination: PhoneTask) {
+    private fun handoff(name: String, intent: () -> Intent) {
         try {
-            startActivity(destination.intent())
+            startActivity(intent())
             home.status.setText(R.string.handoff_result)
         } catch (_: ActivityNotFoundException) {
-            home.status.text = getString(R.string.handoff_unavailable, destination.displayName(this))
+            home.status.text = getString(R.string.handoff_unavailable, name)
         } catch (_: SecurityException) {
             stop(R.string.handoff_blocked)
         }
+    }
+
+    private fun gestureAssigned(): Boolean? = try {
+        // The service class exists only in the assistant build.
+        VoiceInteractionService.isActiveService(this, ComponentName(this, "dev.freedive.DiveService"))
+    } catch (_: SecurityException) {
+        null
+    }
+
+    private fun hasMicrophonePermission() =
+        checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    private fun refreshSetup(permissionResult: Boolean = false) {
+        if (!assistant) return
+        val microphone = hasMicrophonePermission()
+        if (microphone) microphoneNeedsReview = false
+        home.showSetup(gestureAssigned(), voice.isAvailable(), microphone, microphoneNeedsReview)
+        val status = home.status.text
+        if (permissionResult || status == getString(R.string.setup_voice_review) ||
+            status == getString(R.string.microphone_denied)) {
+            home.status.setText(when {
+                microphone -> R.string.microphone_allowed
+                microphoneNeedsReview -> R.string.setup_voice_review
+                else -> R.string.microphone_denied
+            })
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshSetup()
     }
 
     private fun chooseAssistant() {
@@ -344,27 +515,30 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 2 && assistant && Build.VERSION.SDK_INT >= 29) {
-            val selected = getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT)
-            home.status.setText(if (selected) R.string.assistant_selected else R.string.assistant_intro)
+        if (requestCode == 2 && assistant) {
+            home.status.setText(if (gestureAssigned() == true) R.string.assistant_selected else R.string.assistant_intro)
         }
     }
 
+    internal open fun requestMicrophone() {
+        requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+    }
+
     private fun listen() {
+        if (!voice.isAvailable()) return clearPreview(R.string.voice_absent)
+        if (!hasMicrophonePermission()) {
+            if (microphoneNeedsReview) return clearPreview(R.string.setup_voice_review)
+            clearPreview(R.string.preview_first)
+            requestMicrophone()
+            return
+        }
+        // Only a ready recognizer can continue a hint with “Open it”.
         voice.cancel()
         session.edit()
-        hideSuggestion()
+        clearPendingControls()
         home.ready(false)
         clearDetail()
         voice.language = VoicePreference.language
-        if (!voice.isAvailable()) {
-            home.status.setText(R.string.voice_absent)
-            return
-        }
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
-            return
-        }
         home.status.setText(R.string.voice_listening)
         voice.start({ home.status.text = it }, ::submit) {
             session.cancel()
@@ -374,7 +548,11 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, grants: IntArray) {
         super.onRequestPermissionsResult(code, permissions, grants)
-        if (code == 1) home.status.setText(if (grants.firstOrNull() == PackageManager.PERMISSION_GRANTED)
-            R.string.microphone_allowed else R.string.microphone_denied)
+        if (code != 1 || !assistant) return
+        // Android also returns false before the first request.
+        microphoneNeedsReview = permissions.firstOrNull() == Manifest.permission.RECORD_AUDIO &&
+            grants.firstOrNull() == PackageManager.PERMISSION_DENIED &&
+            !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)
+        refreshSetup(permissionResult = true)
     }
 }

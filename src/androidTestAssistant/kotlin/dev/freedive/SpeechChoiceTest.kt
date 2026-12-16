@@ -42,6 +42,20 @@ class SpeechChoiceTest {
                 val state = activity.findViewById<TextView>(R.id.status).text.toString()
                 assertTrue(state == activity.getString(R.string.voice_absent) ||
                     state == activity.getString(R.string.language_changed))
+                if (state == activity.getString(R.string.voice_absent)) {
+                    val command = activity.findViewById<EditText>(R.id.command)
+                    val preview = activity.findViewById<View>(R.id.preview)
+                    val status = activity.findViewById<TextView>(R.id.status)
+                    command.setText("Where is Tide?")
+                    preview.performClick()
+                    assertEquals(activity.getString(R.string.found, "Tide"), status.text.toString())
+                    activity.findViewById<View>(R.id.speak).performClick()
+                    assertEquals(activity.getString(R.string.voice_absent), status.text.toString())
+                    command.setText("Open it")
+                    preview.performClick()
+                    assertFalse(confirm.isEnabled)
+                    assertEquals(activity.getString(R.string.find_first), status.text.toString())
+                }
             }
         } finally {
             instrumentation.runOnMainSync {

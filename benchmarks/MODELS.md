@@ -1,5 +1,7 @@
 # Compare destination predictors
 
+See [measured results and contribution instructions](RESULTS.md) for the Kotlin, ONNX and self-hosted comparisons.
+
 Use the same synthetic English and Chinese requests for every backend. The [development split](../src/test/resources/suggestions-dev.tsv) contains 72 examples. Tune on those first, then freeze the model, prompt and thresholds before using the 130 [held-out requests](../src/test/resources/suggestions-heldout.tsv). Keep results from the two splits separate.
 
 ## Run the Kotlin baselines
@@ -14,6 +16,8 @@ python3 -m benchmarks.evaluate --baseline combined --split heldout --warmups 30 
 ```
 
 `rules` reports only direct launches. `combined` also tries the offline ranker on a parser miss and reparses any suggestion to identify its destination. A guide, Stop or a free label produces no destination. Nothing is dispatched. Gradle logs go to stderr. Stdout contains a single JSON report. The CLI exits with 1 after reporting wrong destinations, unsafe predictions or backend errors, and 2 for configuration or export failures.
+
+For Android latency, [run the instrumentation benchmark](DEVICE.md) and record the device, API level, process memory and thermal state separately from host results.
 
 ## Evaluate another model
 

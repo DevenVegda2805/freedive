@@ -17,7 +17,13 @@ plugins {
 val sharedPlannerDir = layout.buildDirectory.dir("generated/planner")
 val sharedPlanner by tasks.registering(Sync::class) {
     from("../../src/main/kotlin") {
-        include("dev/freedive/Commands.kt", "dev/freedive/Suggestions.kt")
+        include(
+            "dev/freedive/AppRequest.kt",
+            "dev/freedive/ChineseRequests.kt",
+            "dev/freedive/Commands.kt",
+            "dev/freedive/EnglishRequests.kt",
+            "dev/freedive/Suggestions.kt"
+        )
         into("kotlin")
     }
     from("../../src/planner/kotlin") { into("kotlin") }

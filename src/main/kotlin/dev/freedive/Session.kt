@@ -10,6 +10,8 @@ sealed interface Action {
     data class Timer(val seconds: Int) : Action
 }
 
+internal data class LaunchApp(val target: LaunchableApp) : Action
+
 internal fun demoLabel(name: String): String = when (name) {
     "潮汐" -> "Tide"
     "珊瑚礁" -> "Reef"
@@ -40,13 +42,16 @@ class Session(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
         hint = null
     }
 
-    fun preview(command: String, screen: Screen): Action? {
+    fun preview(command: String, screen: Screen): Action? = preview(ParsedRequest(command), screen)
+
+    internal fun preview(request: ParsedRequest, screen: Screen): Action? {
         val time = now()
         val previous = hint?.takeIf { time - createdAt in 0 until LIFETIME_MS }
         cancel()
         createdAt = time
+        if (isAppRequest(request.text)) return null
         val snapshot = screen.copy(visible = screen.visible.toList())
-        val action = when (val parsed = parseCommand(command)) {
+        val action = when (val parsed = request.command) {
             is Command.Guide -> {
                 val target = snapshot.unique(demoLabel(parsed.name)) ?: return null
                 hint = snapshot to target
@@ -61,7 +66,17 @@ class Session(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
             is Command.Open -> Action.Open(snapshot.unique(demoLabel(parsed.name)) ?: return null)
             else -> return null
         }
-        pending = Preview(command, snapshot, action)
+        pending = Preview(request.text, snapshot, action)
+        return action
+    }
+
+    internal fun previewApp(command: String, screen: Screen, target: LaunchableApp): LaunchApp? {
+        cancel()
+        val name = requestedApp(command) ?: return null
+        if (resolveApp(name, listOf(target)) != target) return null
+        createdAt = now()
+        val action = LaunchApp(target)
+        pending = Preview(command, screen.copy(visible = screen.visible.toList()), action)
         return action
     }
 
