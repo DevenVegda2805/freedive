@@ -98,7 +98,7 @@ Try **Open Playlists** or **打开歌单** using the app name shown on your phon
 
 Tap **My apps** and search for a name or package. Selecting one opens a preview with its name and package ID. Or type **Launch app Playlists** or **启动应用 歌单** with the exact launcher name on this phone and press Preview. Check the package before tapping Confirm.
 
-Freedive asks Android for visible launchable apps only when you use this feature. It keeps the results in memory. A duplicate label stays disabled even if a package filter hides the other copy. Some names with special characters or instruction-like text are deliberately unavailable. Use the Android launcher for these.
+Freedive asks Android for visible launchable apps only when you use this feature. It keeps the results in memory. A duplicate label stays disabled even if a package filter hides the other copy. Ask for one app at a time. For example, **Open Playlists timer five minutes** offers no lookup. Some names with special characters or instruction-like text are deliberately unavailable. Use the Android launcher for these.
 
 Editing, opening notifications or pressing Stop revokes approval. Freedive checks the app again before starting it. Android takes over at that point.
 
