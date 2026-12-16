@@ -97,7 +97,7 @@ class ControlModelDemoTest {
             }
             assertTrue(visible(view("screen_progress")).text.orEmpty().contains("Model suggestion"))
             assertFalse(device.hasObject(By.res(playlist, "song")))
-            visible(view("screen_approve")).click()
+            device.tapControlApproval(control)
             visible(By.res(playlist, "song"))
             assertTrue(device.wait(Until.gone(view("screen_approve")), 5_000))
         } finally {

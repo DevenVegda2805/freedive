@@ -11,6 +11,7 @@ import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Condition
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
@@ -22,6 +23,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
+
+// The button can appear in the accessibility tree before the panel expands.
+internal fun UiDevice.tapControlApproval(control: String) {
+    val approval = By.res(control, "screen_approve").enabled(true)
+    val panel = By.res(control, "screen_panel")
+    var last: Rect? = null
+    val settled = Condition<UiDevice, UiObject2?> { ui ->
+        val button = ui.findObject(approval)
+        val bounds = button?.visibleBounds
+        val ready = bounds != null && !bounds.isEmpty && bounds == last &&
+            ui.findObject(panel)?.visibleBounds?.contains(bounds) == true
+        last = bounds
+        if (ready) button else null
+    }
+    checkNotNull(wait(settled, 15_000)) { "Approval did not settle inside the panel" }.click()
+}
 
 // Run from the independent Typed test APK so neither app under test is restarted.
 @SdkSuppress(minSdkVersion = 31)
@@ -156,7 +173,7 @@ class ControlDemoTest {
         visible(view("screen_approve"))
         assertTrue(status().orEmpty().contains("Weekend"))
         visible(By.pkg("dev.freedive").text("Ready"))
-        tap("screen_approve")
+        device.tapControlApproval(control)
         visible(By.pkg("dev.freedive").text("Added Blue Reef"))
         assertTrue(device.wait(Until.gone(view("screen_approve")), 5000))
     }
@@ -165,7 +182,7 @@ class ControlDemoTest {
     fun changingTheDropTargetCancelsTheNativeDrag() {
         openDragBoard(moveTarget = true)
         enter("Drag “Blue Reef” to “Weekend”")
-        tap("screen_approve")
+        device.tapControlApproval(control)
         visible(By.pkg("dev.freedive").text("Cancelled move"))
         assertFalse(device.hasObject(By.pkg("dev.freedive").text("Added Blue Reef")))
         assertFalse(device.hasObject(view("screen_approve")))
@@ -179,7 +196,7 @@ class ControlDemoTest {
         visible(view("screen_approve"))
         assertTrue(status().orEmpty().contains("Song"))
         assertFalse(visible(song()).text == "Sea Glass")
-        tap("screen_approve")
+        device.tapControlApproval(control)
         reopen()
         assertEquals("Sea Glass", visible(song()).text)
         enter("Type here Reef")
@@ -278,7 +295,7 @@ class ControlDemoTest {
         visible(view("screen_approve"))
         assertTrue(status().orEmpty().contains("Sea Glass"))
         assertFalse(visible(song()).text == "Sea Glass")
-        tap("screen_approve")
+        device.tapControlApproval(control)
         visible(By.pkg(playlist).text("4:08"))
         reopen()
         enter("Read the row for “Sea Glass”")
@@ -434,7 +451,7 @@ class ControlDemoTest {
         assertTrue(preview.visibleBounds.left >= inset && preview.visibleBounds.right <= device.displayWidth - inset)
         visible(view("screen_approve"))
         assertFalse(visible(song()).text == "Sea Glass")
-        tap("screen_approve")
+        device.tapControlApproval(control)
         visible(By.pkg(playlist).text("4:08"))
         assertEquals("Sea Glass", visible(song()).text)
         visible(view("control_handle"))
@@ -446,7 +463,7 @@ class ControlDemoTest {
         enter("Tap Search then type “Sea Glass” into “Song” then tap Find then wait for “4:08”")
         visible(view("screen_approve"))
         assertTrue(status().orEmpty().contains("Wait for “4:08”"))
-        tap("screen_approve")
+        device.tapControlApproval(control)
         visible(view("screen_progress").text("4 of 4 · Found “4:08”."))
         visible(By.pkg(playlist).text("4:08"))
         assertEquals("Sea Glass", visible(song()).text)
@@ -490,7 +507,7 @@ class ControlDemoTest {
         visible(view("screen_approve"))
         assertTrue(status().orEmpty().contains("Search” · #$number"))
         assertFalse(device.hasObject(song()))
-        tap("screen_approve")
+        device.tapControlApproval(control)
         visible(song())
         reopen()
         assertFalse(visible(view("screen_text")).text == "Tap number $number")
@@ -524,14 +541,14 @@ class ControlDemoTest {
         enter("Tap Search then type “Sea Glass” into “Song” then tap Find")
         val preview = visible(view("screen_progress")).text.orEmpty()
         assertTrue(preview, preview.contains("1 of 3"))
-        tap("screen_approve")
+        device.tapControlApproval(control)
         visible(view("screen_progress").textContains("2 of 3"))
-        tap("screen_approve")
+        device.tapControlApproval(control)
         visible(view("screen_progress").textContains("3 of 3"))
         assertEquals("Sea Glass", visible(song()).text)
         visible(song()).text = "Golden Hour"
         assertEquals("Golden Hour", visible(song()).text)
-        tap("screen_approve")
+        device.tapControlApproval(control)
         visible(view("screen_progress").textStartsWith("Android declined"))
         assertFalse(device.hasObject(By.pkg(playlist).text("3:42")))
     }
@@ -541,7 +558,7 @@ class ControlDemoTest {
         visible(view("screen_approve"))
         assertTrue(status().orEmpty().contains("Weekend"))
         assertFalse(device.hasObject(By.pkg(playlist).text("Tracks")))
-        tap("screen_approve")
+        device.tapControlApproval(control)
         visible(By.pkg(playlist).text("Tracks"))
         visible(view("screen_progress").textStartsWith("2 of 2"))
     }
@@ -550,7 +567,7 @@ class ControlDemoTest {
         enter("Toque em “Search” → Digite “Sea Glass” em “Song” → Toque em “Find”")
         visible(view("screen_approve"))
         assertTrue(status().orEmpty().contains("Sea Glass"))
-        tap("screen_approve")
+        device.tapControlApproval(control)
         visible(By.pkg(playlist).text("4:08"))
         assertEquals("Sea Glass", visible(song()).text)
         visible(view("control_handle"))
