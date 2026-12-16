@@ -1,6 +1,6 @@
 # Time offline suggestions on Android
 
-Run the [typed instrumentation test](../src/androidTestTyped/kotlin/dev/freedive/SuggestionTimingTest.kt) on a test phone or emulator with the [Android build prerequisites](../ANDROID.md). It runs on the device without opening an activity, reading screen content or dispatching an action. Both request languages run regardless of the device locale.
+Run the [typed instrumentation test](../src/androidTestTyped/kotlin/dev/freedive/SuggestionTimingTest.kt) on a test phone or emulator with the [Android build prerequisites](../docs/ANDROID.md). It runs on the device without opening an activity, reading screen content or dispatching an action. Both request languages run regardless of the device locale.
 
 ```sh
 git rev-parse HEAD
@@ -38,7 +38,8 @@ do
   mkdir "$out/$rev"
   git archive "$rev" | tar -xf - -C "$out/$rev"
   cp "$testfile" "$out/$rev/$testfile"
-  cp build.gradle.kts "$out/$rev/"
+  mkdir -p "$out/$rev/src/androidTestTyped/assets"
+  cp "$out/$rev"/src/test/resources/suggestions-*.tsv "$out/$rev/src/androidTestTyped/assets/"
   ./gradlew -p "$out/$rev" assembleTypedDebug assembleTypedDebugAndroidTest
 done
 ```
