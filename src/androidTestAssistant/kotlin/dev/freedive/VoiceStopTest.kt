@@ -198,6 +198,32 @@ class VoiceStopTest {
         }
     }
 
+    @Test fun onlyTheFinalTranscriptCanPreviewAPersonalPhrase() {
+        activity.awaitCommandFocus()
+        val phrase = "ਮੇਰਾ ਕੈਲਕੁਲੇਟਰ"
+        val target = Destination.CALCULATOR
+        val phrases = PersonalPhrases(context)
+        assertTrue(phrases.add(phrase, target))
+        try {
+            assertFalse(phrases.add(phrase, Destination.WIFI))
+            assertEquals(target, PersonalPhrases(context)[phrase])
+            instrumentation.runOnMainSync {
+                activity.findViewById<CheckBox>(R.id.quick_run).isChecked = true
+                tap(R.id.speak)
+                latest.events.partial(phrase)
+                assertFalse(confirm.isEnabled)
+                latest.events.result(phrase)
+                latest.deliverLateResult()
+                assertTrue(confirm.isEnabled)
+                assertEquals(context.getString(R.string.handoff_question, target.displayName(context)), status)
+                tap(R.id.stop)
+                assertFalse(confirm.isEnabled)
+            }
+        } finally {
+            phrases.forget(phrase)
+        }
+    }
+
     @Test fun runWhileListeningMustNotLaunchAnOldTimer() {
         activity.awaitCommandFocus()
         instrumentation.runOnMainSync {

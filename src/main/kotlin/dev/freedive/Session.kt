@@ -63,7 +63,7 @@ class Session(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
 
     fun preview(command: String, screen: Screen): Action? = preview(ParsedRequest(command), screen)
 
-    internal fun preview(request: ParsedRequest, screen: Screen): Action? {
+    internal fun preview(request: ParsedRequest, screen: Screen, phrase: Destination? = null): Action? {
         val time = now()
         val previous = hint?.target?.takeIf { time - createdAt in 0 until LIFETIME_MS }
         cancel()
@@ -83,7 +83,8 @@ class Session(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
             is Command.Launch -> Action.Handoff(parsed.destination)
             is Command.Timer -> Action.Timer(parsed.seconds)
             is Command.Open -> Action.Open(snapshot.unique(demoLabel(parsed.name)) ?: return null)
-            else -> return null
+            null -> Action.Handoff(phrase ?: return null)
+            Command.Stop -> return null
         }
         pending = Preview(request.text, snapshot, action)
         return action

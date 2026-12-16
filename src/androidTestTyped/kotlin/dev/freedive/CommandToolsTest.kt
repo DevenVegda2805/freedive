@@ -3,6 +3,7 @@ package dev.freedive
 import android.content.Intent
 import android.view.View
 import android.view.inspector.WindowInspector
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.TextView
 import androidx.test.filters.SdkSuppress
@@ -123,6 +124,55 @@ class CommandToolsTest {
             }
             assertTrue("Expected input error $expected", device.wait(rejected, 5000))
             onMain { assertFalse(confirm.isEnabled) }
+        }
+    }
+
+    @Test fun aPersonalPhraseOnlyPreviewsItsDestinationAndCanBeForgotten() {
+        val phrase = "Ireki pantailaren ezarpenak"
+        val target = Destination.DISPLAY.displayName(activity)
+        val editor = By.res(app, "phrase_text")
+        val save = By.res("android", "button1")
+        val remove = By.res(app, "phrase_remove").descContains(phrase)
+        fun openPhrases() {
+            onMain { tap(R.id.catalog) }
+            visible(By.res(app, "catalog_query"))
+            visible(By.res("android", "button1")).click()
+            visible(editor)
+        }
+        fun closePhrases() {
+            visible(By.res("android", "button2")).click()
+            assertTrue(device.wait(Until.gone(editor), 5000))
+            activity.awaitCommandFocus()
+        }
+        openPhrases()
+        visible(editor).text = phrase
+        visible(By.res(app, "phrase_destination")).click()
+        visible(By.text(target)).click()
+        visible(save).click()
+        visible(remove)
+        closePhrases()
+        try {
+            onMain {
+                activity.findViewById<CheckBox>(R.id.quick_run).isChecked = true
+                command.setText(phrase)
+                tap(R.id.preview)
+                status(R.string.handoff_question, target)
+                assertTrue(confirm.isEnabled)
+                command.append("!")
+                assertFalse(confirm.isEnabled)
+                tap(R.id.preview)
+                assertFalse(confirm.isEnabled)
+            }
+        } finally {
+            openPhrases()
+            visible(remove).click()
+            assertTrue(device.wait(Until.gone(remove), 5000))
+            closePhrases()
+        }
+        onMain {
+            command.setText(phrase)
+            tap(R.id.preview)
+            assertFalse(confirm.isEnabled)
         }
     }
 

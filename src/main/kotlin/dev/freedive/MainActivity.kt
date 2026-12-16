@@ -47,6 +47,7 @@ open class MainActivity : Activity() {
     }
 
     private val session = Session(SystemClock::elapsedRealtime)
+    private val phrases by lazy { PersonalPhrases(this) }
     internal open val voice by lazy { LocalVoice(this) }
     private var microphoneNeedsReview = false
     private val dialogs by lazy {
@@ -322,7 +323,8 @@ open class MainActivity : Activity() {
         if (direct && !hasWindowFocus()) return clearPreview(R.string.paused)
         if (isAppRequest(command)) return previewApp(command, selected, direct)
         val request = ParsedRequest(command)
-        val action = session.preview(request, screen)
+        val phrase = if (request.command == null) phrases[command] else null
+        val action = session.preview(request, screen, phrase)
         clearDetail((action as? Action.Point)?.item ?: (action as? Action.Open)?.item)
         if (direct && action != null && action.canRunDirectly(request.command, countdown != null)) {
             dispatch()

@@ -166,6 +166,7 @@ internal class CommandDialogs(
         }
         val rows = mutableListOf<Example>()
         val dialog = AlertDialog.Builder(activity).setTitle(R.string.catalog_title).setView(content)
+            .setPositiveButton(R.string.phrases, null)
             .setNegativeButton(R.string.close, null).create()
         fun add(english: String, chinese: String, aliases: String = "", target: Destination? = null) {
             val example = if (zh) chinese else english
@@ -242,6 +243,84 @@ internal class CommandDialogs(
             }
         })
         show(dialog)
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            if (current === dialog && dialog.isShowing) phrases()
+        }
+    }
+
+    private fun phrases() {
+        val saved = PersonalPhrases(activity)
+        val content = column()
+        val input = field(R.string.phrase_hint, R.id.phrase_text)
+        val choices = listOf(activity.getString(R.string.phrase_destination)) +
+            Destination.entries.map { it.displayName(activity) }
+        val destination = Spinner(activity).apply {
+            id = R.id.phrase_destination
+            minimumHeight = dp(52)
+            adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_item, choices).apply {
+                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            }
+        }
+        val help = TextView(activity).apply {
+            setText(R.string.phrase_help)
+            setPadding(0, dp(8), 0, dp(12))
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        val rows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(input)
+        content.addView(destination)
+        content.addView(help)
+        content.addView(rows)
+        val pane = ScrollView(activity).apply { addView(content) }
+        val dialog = AlertDialog.Builder(activity).setTitle(R.string.phrases).setView(pane)
+            .setPositiveButton(R.string.phrase_save, null)
+            .setNegativeButton(R.string.close, null).create()
+
+        fun refresh() {
+            rows.removeAllViews()
+            for ((name, target) in saved.entries) {
+                val row = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
+                row.addView(TextView(activity).apply {
+                    val label = target?.displayName(activity) ?: activity.getString(R.string.phrase_inactive)
+                    text = activity.getString(R.string.phrase_detail, name, label)
+                    setTextColor(Color.WHITE)
+                    setPadding(0, dp(8), dp(6), dp(8))
+                }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                row.addView(Button(activity, null, android.R.attr.borderlessButtonStyle).apply {
+                    id = R.id.phrase_remove
+                    setText(R.string.phrase_remove)
+                    isAllCaps = false
+                    setTextColor(Color.rgb(255, 178, 179))
+                    contentDescription = activity.getString(R.string.phrase_forget, name)
+                    setOnClickListener {
+                        if (current === dialog && dialog.isShowing && row.parent === rows) {
+                            saved.forget(name)
+                            rows.removeView(row)
+                            help.setText(R.string.phrase_help)
+                        }
+                    }
+                })
+                rows.addView(row)
+            }
+        }
+        refresh()
+        show(dialog)
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            if (current !== dialog || !dialog.isShowing) return@setOnClickListener
+            val target = Destination.entries.getOrNull(destination.selectedItemPosition - 1)
+            when {
+                target == null -> help.setText(R.string.phrase_destination)
+                input.text.hasAmbiguousFormatting() || !saved.add(input.text.toString(), target) ->
+                    help.setText(R.string.phrase_invalid)
+                else -> {
+                    input.text.clear()
+                    destination.setSelection(0)
+                    help.setText(R.string.phrase_saved)
+                    refresh()
+                }
+            }
+            pane.scrollTo(0, 0)
+        }
     }
 
     fun date() {
