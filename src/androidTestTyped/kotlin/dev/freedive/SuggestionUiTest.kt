@@ -56,7 +56,13 @@ class SuggestionUiTest {
                         "Go to date and time settings" to Destination.DATE_TIME,
                         "Get me into my Bluetooth preferences" to Destination.BLUETOOTH,
                         "Go to sound options" to Destination.SOUND,
+                        "Can you pull up the WiFi menu for me?" to Destination.WIFI,
+                        "Let's bring up my music player" to Destination.MUSIC,
+                        "Can I get the calculator up on my screen?" to Destination.CALCULATOR,
                         "带我进入无线网络页面" to Destination.WIFI,
+                        "能不能帮我把“声音设置”调出来？" to Destination.SOUND,
+                        "帮我把那个计算器调出来吧" to Destination.CALCULATOR,
+                        "带我去选手机显示语言的地方吧" to Destination.LANGUAGE,
                         "能带我进网络设置页面吗？" to Destination.NETWORK,
                         "我想看看日历" to Destination.CALENDAR,
                         "能带我去辅助功能设置吗？" to Destination.ACCESSIBILITY

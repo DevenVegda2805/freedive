@@ -33,6 +33,41 @@ class CommandsTest {
         assertNull(parseCommand("Open calendar and contacts"))
     }
 
+    @Test fun commonAppAndSettingsNamesHaveOneKnownDestination() {
+        for ((request, destination) in listOf(
+            "Open my alarm clock app" to Destination.ALARMS,
+            "Open the Contacts app" to Destination.CONTACTS,
+            "Open my photo gallery" to Destination.GALLERY,
+            "Launch the music player" to Destination.MUSIC,
+            "Open the sound section in Settings" to Destination.SOUND,
+            "Open the Apps page in Android settings" to Destination.APPS,
+            "Open my system language settings" to Destination.LANGUAGE,
+            "Open the date and time settings" to Destination.DATE_TIME,
+            "打开 Wi-Fi 设置" to Destination.WIFI,
+            "打开手机设置" to Destination.SETTINGS,
+            "打开系统设置里的应用管理" to Destination.APPS,
+            "打开设置中的蓝牙" to Destination.BLUETOOTH,
+            "打开网络和互联网设置" to Destination.NETWORK,
+            "打开时钟应用" to Destination.ALARMS,
+            "请启动计算器" to Destination.CALCULATOR
+        )) assertEquals(request, Command.Launch(destination), parseCommand(request))
+    }
+
+    @Test fun qualifiersCannotChangeAQuestionOrHideAnotherInstruction() {
+        for (label in listOf("the camera roll", "my camera settings", "my music app archive",
+            "the camera section in settings", "sound settings app", "my Tide", "闹钟应用记录", "设置里的相机")) {
+            assertEquals(label, Command.Open(label), parseCommand("Open $label"))
+            assertEquals(label, Command.Guide(label), parseCommand("Find $label"))
+        }
+        for (request in listOf(
+            "Open the browser app and delete history", "Open my contacts or calendar",
+            "Open the sound section in Settings then stop", "Open the\u200b Maps app",
+            "打开手机设置再打开相机", "打开闹钟应用然后删除", "请启动计算器并付款", "启动应用设置",
+            "启动相机拍照", "别启动相机", "启动 Tide"
+        )) assertNull(request, parseCommand(request))
+        assertEquals("设置", requestedApp("启动应用设置"))
+    }
+
     @Test fun mapSearchKeepsOneExplicitPlace() {
         val park = MapSearch("Tide Park")
         assertEquals(Command.Launch(park), parseCommand("Please search maps for Tide Park."))

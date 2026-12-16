@@ -100,6 +100,8 @@ Each shortcut opens a screen. It clears any previous approval, ignores supplied 
 
 ## Open an installed app
 
+For common Android destinations, try **Open my alarms**, **Open the Contacts app**, **打开 Wi-Fi 设置** or **启动计算器**. Check the named destination and tap **Confirm** or **Stop**. You can also ask for a Settings page by name, such as **Open the sound section in Settings** or **打开系统设置里的应用管理**.
+
 Try **Open Playlists** or **打开歌单** using the app name shown on your phone. For an unfamiliar label, tap **Look up** to check for an exact match on this device. The suggestion itself never reads the list of apps. Check the package in the preview before confirming.
 
 Tap **My apps** and search for a name or package. Selecting one opens a preview with its name and package ID. Or type **Launch app Playlists** or **启动应用 歌单** with the exact launcher name on this phone and press Preview. Check the package before tapping Confirm.
@@ -173,6 +175,10 @@ With Assist on a readable screen, type the same request and tap **Find**, or spe
 Suggestions cover all 22 built-in destinations. Try **Go to date and time settings**, **Can I see my contacts?** or **我想看看日历**. “Show me” still searches for a label. “Go to” asks for a destination. Neither phrase can change a setting.
 
 For a more conversational request, try **Get me into my Bluetooth preferences**, **Go to sound options** or **带我进入蓝牙偏好设置**. Ask for **wireless network settings** to get Wi-Fi, or **network settings** for the broader Android page. Adding “and turn it off” leaves you without a suggestion.
+
+You can name the page in a longer question. Try **Can you pull up the WiFi menu for me?** or **Can I get the calculator up on my screen?** For settings, include the word “menu” or “settings” when a short request could mean turning something on.
+
+中文也可以用口语提问。试试**帮我把那个计算器调出来吧**或**带我去选手机显示语言的地方吧**。先查看建议，点按后再确认。要查看蓝牙设置，可以说**帮我进入蓝牙设置**。Freedive 不会替你开关蓝牙。
 
 See the [synthetic evaluation](../benchmarks/README.md) for per-language results, misses and limitations.
 

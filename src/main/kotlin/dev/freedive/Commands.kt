@@ -12,26 +12,28 @@ enum class Destination(
     val chineseName: String,
     internal vararg val aliases: String
 ) : PhoneTask {
-    WIFI("Wi-Fi settings", "无线网络设置", "wi-fi", "wifi", "wifi settings", "wi-fi设置", "wifi设置"),
+    WIFI("Wi-Fi settings", "无线网络设置", "wi-fi", "wifi", "wifi settings", "wi-fi设置", "wifi设置",
+        "wi-fi 设置", "wifi 设置", "无线局域网设置"),
     BLUETOOTH("Bluetooth settings", "蓝牙设置", "bluetooth", "蓝牙"),
     DISPLAY("Display settings", "显示设置"),
     SOUND("Sound settings", "声音设置"),
     BATTERY("Battery saver settings", "省电模式设置", "battery settings", "电池设置"),
-    SETTINGS("Settings", "设置", "android settings", "系统设置"),
-    CAMERA("Camera", "相机", "the camera"),
-    CALCULATOR("Calculator", "计算器", "the calculator"),
+    SETTINGS("Settings", "设置", "android settings", "system settings", "phone settings", "系统设置", "手机设置"),
+    CAMERA("Camera", "相机", "照相机"),
+    CALCULATOR("Calculator", "计算器"),
     MAPS("Maps", "地图"),
-    BROWSER("Browser", "浏览器", "the browser"),
-    ALARMS("Alarms", "闹钟", "clock", "the clock", "时钟"),
-    CALENDAR("Calendar", "日历", "the calendar"),
-    CONTACTS("Contacts", "联系人", "通讯录"),
+    BROWSER("Browser", "浏览器", "web browser", "网页浏览器"),
+    ALARMS("Alarms", "闹钟", "clock", "alarm clock", "时钟"),
+    CALENDAR("Calendar", "日历"),
+    CONTACTS("Contacts", "联系人", "address book", "通讯录"),
     FILES("Files", "文件", "file manager", "文件管理器"),
-    GALLERY("Gallery", "相册", "photos", "图库"),
+    GALLERY("Gallery", "相册", "photos", "photo gallery", "图库"),
     MUSIC("Music", "音乐", "music player", "音乐播放器"),
     APPS("App settings", "应用设置", "apps settings", "manage apps", "应用管理"),
-    NETWORK("Network settings", "网络设置", "wireless settings"),
-    STORAGE("Storage settings", "存储设置", "storage", "存储空间"),
-    LANGUAGE("Language settings", "语言设置", "languages", "语言"),
+    NETWORK("Network settings", "网络设置", "wireless settings", "network and internet settings",
+        "网络和互联网设置", "网络与互联网设置"),
+    STORAGE("Storage settings", "存储设置", "storage", "存储空间", "存储空间设置"),
+    LANGUAGE("Language settings", "语言设置", "languages", "system language settings", "语言", "系统语言设置"),
     DATE_TIME("Date and time settings", "日期和时间设置", "date & time settings", "日期和时间"),
     ACCESSIBILITY("Accessibility settings", "无障碍设置", "accessibility", "辅助功能设置")
 }
@@ -79,9 +81,34 @@ private val destinations = buildMap {
     }
 }
 
+private val settingsPages = setOf(
+    Destination.WIFI, Destination.BLUETOOTH, Destination.DISPLAY, Destination.SOUND, Destination.BATTERY,
+    Destination.APPS, Destination.NETWORK, Destination.STORAGE, Destination.LANGUAGE, Destination.DATE_TIME,
+    Destination.ACCESSIBILITY
+)
+private val article = Regex("""^(?:the|my) """)
+private val settingsSection = Regex("""(.+) (?:section|page) in (?:android |system |phone )?settings""")
+private val chineseSection = Regex("""(?:系统|手机)?设置(?:里|中)的?(.+)""")
+
+private fun namedDestination(name: String): Destination? {
+    destinations[name]?.let { return it }
+    val target = name.replaceFirst(article, "")
+    destinations[target]?.let { return it }
+    val app = when {
+        target.endsWith(" app") -> target.removeSuffix(" app")
+        target.endsWith("应用") -> target.removeSuffix("应用")
+        else -> null
+    }
+    if (app != null) return destinations[app]?.takeUnless { it in settingsPages }
+    val english = settingsSection.matchEntire(target)?.groupValues?.get(1)
+    val page = if (english != null) "$english settings"
+        else chineseSection.matchEntire(target)?.groupValues?.get(1) ?: return null
+    return destinations[page]?.takeIf { it in settingsPages }
+}
+
 // A label such as 请假记录 can start with 请.
 private val politePrefix = Regex(
-    """^(?:please +|can you +|could you +|请(?=打开|找到|停$|停止$|取消$))""",
+    """^(?:please +|can you +|could you +|请(?=打开|启动|找到|停$|停止$|取消$))""",
     RegexOption.IGNORE_CASE
 )
 private val openPrefixes = listOf("open ", "launch ", "打开")
@@ -212,10 +239,15 @@ fun parseCommand(text: String): Command? {
         return if (validPlace(place)) Command.Launch(MapSearch(place)) else null
     }
 
+    if (phrase.startsWith("启动")) {
+        if (isAppRequest(text)) return null
+        val app = namedDestination(key.removePrefix("启动").trim()) ?: return null
+        return if (app in settingsPages) null else Command.Launch(app)
+    }
     val prefix = openPrefixes.firstOrNull { phrase.startsWith(it, ignoreCase = true) }
     if (prefix != null) {
         val target = phrase.drop(prefix.length).trim()
-        destinations[target.lowercase()]?.let { return Command.Launch(it) }
+        namedDestination(target.lowercase())?.let { return Command.Launch(it) }
         calendarPrefix.find(target)?.let { return calendarRequest(target.drop(it.value.length).trim()) }
         return requestedLabel(target)?.let { Command.Open(it) }
     }
