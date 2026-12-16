@@ -57,6 +57,8 @@ class AppRequestTest {
             "a private tab in Chrome", "Chrome in incognito", "Firefox in private",
             "a private window with Browser", "a tab using Browser", "camera to take a video",
             "Camera to record videos", "Camera to capture a selfie", "Camera to shoot pictures",
+            "Camera to record a short video", "Camera to take two photos",
+            "Camera to take 3 pictures", "Camera to capture a wide-angle selfie",
             "Recorder to take a screenshot", "地图搜咖啡店", "地图搜一搜图书馆", "地图搜狗公园",
             "相机给我拍张照", "相机拍一张照片", "相机拍照", "地图搜一下附近的车站", "地图搜附近的公园"
         )) {

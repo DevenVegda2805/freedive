@@ -109,6 +109,8 @@ class CommandsTest {
         for (place in listOf(
             "Tide Park actually forget it", "Tide Park FORGET  THAT please", "Tide Park scratch that",
             "Tide Park forget about it", "Tide Park scratch that thanks",
+            "Tide Park forget it thank you", "Tide Park scratch that THANK  YOU",
+            "潮汐公园算了吧谢谢你", "潮汐公园撤销 谢谢您",
             "Tide Park never mind", "Tide Park nevermind", "Tide Park I've changed my mind",
             "潮汐公园算了", "潮汐公园 算了吧", "潮汐公园算了谢谢", "潮汐公园我改主意了",
             "潮汐公园撤销吧", "潮汐公园撤回", "潮汐公园取消"
