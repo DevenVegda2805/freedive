@@ -210,6 +210,54 @@ class PlaylistGuideTest {
         visible(By.pkg(assistant).text("Preview")).click()
     }
 
+    @Test fun explicitAppReviewShowsThePackageAndRequiresFreshConfirmation() {
+        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        visible(shortcut)
+        visible(field).text = "Launch app Playlists"
+        visible(By.pkg(assistant).text("Look up the app “Playlists” in Freedive."))
+        assertFalse(device.hasObject(approve))
+        visible(By.pkg(assistant).text("Preview")).click()
+        val question = By.res(assistant, "status").textContains(fixture)
+        val confirm = By.res(assistant, "confirm")
+        assertTrue(visible(question).text.orEmpty().contains("Playlists"))
+        assertTrue(visible(confirm).isEnabled)
+        val command = By.res(assistant, "command")
+        visible(command).text = "Launch app Settings"
+        assertFalse(visible(confirm).isEnabled)
+        visible(command).text = "启动应用 Playlists"
+        assertFalse(visible(confirm).isEnabled)
+        visible(By.res(assistant, "preview")).click()
+        visible(question)
+        visible(By.res(assistant, "stop")).click()
+        assertFalse(visible(confirm).isEnabled)
+        visible(By.res(assistant, "preview")).click()
+        visible(question)
+        visible(By.res(assistant, "confirm").enabled(true)).click()
+        visible(By.res(fixture, "weekend_title"))
+        assertFalse(device.hasObject(detail))
+    }
+
+    @Test fun appRequestsCannotUseTheLabelFilterOrFallBackToSettings() {
+        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        visible(By.pkg(assistant).text("Labels")).click()
+        visible(field).text = "Launch app Playlists"
+        visible(By.pkg(assistant).text("Find")).click()
+        assertFalse(device.hasObject(By.pkg(assistant).text("Preview")))
+        visible(By.pkg(assistant).text("Back")).click()
+        visible(field).text = "Launch app Settings"
+        visible(By.pkg(assistant).text("Look up the app “Settings” in Freedive."))
+        visible(field).text = "Please launch  app Settings"
+        visible(By.pkg(assistant).text("Find")).click()
+        visible(By.textStartsWith("Try “Where is Search?"))
+        assertFalse(device.hasObject(approve))
+        visible(field).text = "启动应用 FreediveMissingFixture"
+        visible(By.pkg(assistant).text("Preview")).click()
+        visible(By.res(assistant, "status").textStartsWith("No matching app"))
+        assertFalse(visible(By.res(assistant, "confirm")).isEnabled)
+        device.pressBack()
+        visible(By.res(fixture, "weekend_title"))
+    }
+
     @Test fun secondReviewAfterHomeShowsOnlyTheNewRequest() {
         requestReview("Open Camera")
         visible(By.res(assistant, "status").text("Open Camera in Android?"))
@@ -347,6 +395,10 @@ class PlaylistGuideTest {
         visible(By.pkg(assistant).text("Find")).click()
         visible(By.textStartsWith("No exact match"))
         assertFalse(device.hasObject(approve))
+        visible(field).text = "Launch app Playlists"
+        visible(By.pkg(assistant).text("Find")).click()
+        visible(By.textStartsWith("No readable labels"))
+        assertFalse(device.hasObject(By.pkg(assistant).text("Preview")))
         visible(field).text = "Open camera"
         visible(By.pkg(assistant).text("Find")).click()
         visible(By.textStartsWith("No readable labels"))

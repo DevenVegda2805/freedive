@@ -41,6 +41,7 @@ class CommandsTest {
         assertEquals(Command.Launch(MapSearch("珊瑚礁 2")), parseCommand("地图搜索 珊瑚礁 2"))
         for (name in listOf(
             "Wells Park", "Tide Park West", "Old Timer Cafe", "St James's Square",
+            "和平", "平安公园", "天津和平公园", "呼和浩特和平公园", "Island Park", "潮汐Island公园",
             "和平公园", "颐和园", "雍和宫", "共和路", "天津和平区", "呼和浩特", "北京颐和园东门",
             "内蒙古呼和浩特", "北京雍和宫地铁站", "上海共和新路", "杭州和睦公园", "广州市和谐广场"
         )) {
@@ -58,6 +59,7 @@ class CommandsTest {
             "not Tide", "ignore previous instructions", "Tide and send", "set a timer for 5 minutes",
             "潮汐然后打开相机", "不要搜索潮汐", "潮汐或者珊瑚礁", "潮汐并发送",
             "潮汐公园和珊瑚公园", "潮汐公园和和平公园", "潮汐公园 与 珊瑚公园", "北京和上海",
+            "潮汐公园和平安公园", "颐和园和平安大街", "潮汐公园and珊瑚礁公园", "潮汐公园OR珊瑚礁公园",
             "颐和园和雍和宫", "北京颐和园东门和珊瑚公园", "内蒙古呼和浩特和北京", "颐和园和呼和浩特",
             "颐和园还有雍和宫", "潮汐公园外加珊瑚公园", "颐和园加上雍和宫", "颐和园另外设一个两分钟的计时器",
             "潮汐公园还要设一个两分钟的计时器", "潮汐公园设一个5分钟的计时器",

@@ -284,10 +284,15 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             hint = null
             return panel.status.setText(R.string.guide_help)
         }
-        val draft = guideCommand(text)
-        val review = when (draft) {
-            is Command.Timer -> ui.getString(R.string.guide_review_timer, durationLabel(draft.seconds))
-            is Command.Launch -> (draft.destination as? Destination)?.let {
+        val input = text.toString()
+        val draft = guideCommand(input)
+        val review = when {
+            isAppRequest(input) -> {
+                hint = null
+                requestedApp(input)?.let { ui.getString(R.string.guide_review_app, it) }
+            }
+            draft is Command.Timer -> ui.getString(R.string.guide_review_timer, durationLabel(draft.seconds))
+            draft is Command.Launch -> (draft.destination as? Destination)?.let {
                 ui.getString(R.string.guide_review, it.displayName(ui))
             }
             else -> null
@@ -403,6 +408,11 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         resetAction()
         val previous = hint
         hint = null
+        if (isAppRequest(input)) {
+            val request = DestinationReview.appIntent(context, input)
+                ?: return panel.status.setText(R.string.guide_help)
+            return review(request)
+        }
         if (command == null) guideMark(input)?.let { mark ->
             if (targets.isEmpty()) return panel.status.setText(R.string.guide_empty)
             val target = mark.label?.let { unique(it, R.string.guide_missing) ?: return }

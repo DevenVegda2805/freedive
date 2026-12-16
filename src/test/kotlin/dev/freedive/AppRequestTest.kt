@@ -49,12 +49,14 @@ class AppRequestTest {
             "歌单 timer half an hour", "Playlists timer for 5 min",
             "歌单同时设一个两分钟的计时器", "歌单设一个两分钟的计时器", "Playlists设置半小时计时器",
             "Playlists as well as Photos", "Playlists followed by Photos", "歌单同时相机",
+            "Playlists plus Camera", "Playlists PLUS Camera", "歌单还有相机", "歌单 还有 相机",
             "Maps along with Photos", "Books together with Clock", "歌单随后相机", "歌单顺便查天气"
         )) {
             assertNull(name, lookupSuggestion(Command.Open(name)))
             assertNull(name, requestedApp("Launch app $name"))
             assertNull(name, requestedApp("启动应用$name"))
             assertFalse(name, eligibleApp(name, playlists.packageName))
+            assertNull(name, resolveApp(name, listOf(playlists.copy(label = name))))
         }
     }
 
@@ -64,6 +66,7 @@ class AppRequestTest {
         }
         for (text in listOf(
             "launch app", " Launch app Settings\n", "Please launch  app Settings", "launch app\tSettings",
+            "Launch \u00a0app Settings", "Could you launch \u202fapp Settings?",
             "could you launch app settings?", "can you launch \u3000app Settings", "launch app Playlists and Music",
             "启动应用", "请启动应用\t设置", "启动应用歌单然后打开相机"
         )) {

@@ -156,6 +156,10 @@ class AppLaunchTest {
                 "Open Playlists timer five minutes" to R.string.no_match,
                 "打开歌单同时设一个两分钟的计时器" to R.string.no_match,
                 "Open Playlists as well as Photos" to R.string.no_match,
+                "打开歌单还有相机" to R.string.no_match,
+                "Open Playlists plus Camera" to R.string.no_match,
+                "启动应用歌单还有相机" to R.string.app_missing,
+                "Launch app Playlists plus Camera" to R.string.app_missing,
                 "Launch app Playlists timer for five minutes" to R.string.app_missing,
                 "启动应用歌单同时设一个两分钟的计时器" to R.string.app_missing
             )) {
