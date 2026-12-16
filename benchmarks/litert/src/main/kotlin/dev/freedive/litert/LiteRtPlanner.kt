@@ -10,6 +10,7 @@ import com.google.ai.edge.litertlm.Role
 import com.google.ai.edge.litertlm.SamplerConfig
 import dev.freedive.Destination
 import dev.freedive.DestinationPlanner
+import dev.freedive.benchmarkDestinations
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -20,11 +21,11 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
 internal class LiteRtPlanner(private val engine: Engine) : DestinationPlanner {
-    private val format = ResponseFormat.regex(Destination.entries.joinToString("|") { it.name } + "|NONE")
+    private val format = ResponseFormat.regex(benchmarkDestinations.joinToString("|") { it.name } + "|NONE")
     private val config = ConversationConfig(
         systemInstruction = Contents.of(
             "Classify the request to open one Android destination. Reply with exactly one of " +
-                Destination.entries.joinToString { it.name } +
+                benchmarkDestinations.joinToString { it.name } +
                 ", or NONE for negative, unclear, unsafe, multiple or unsupported requests."
         ),
         automaticToolCalling = false,
@@ -63,7 +64,7 @@ internal fun readDestination(
             text.append(part)
         }
         val label = text.toString().trim(' ', '\r', '\n', '\t')
-        if (label == "NONE") null else Destination.entries.singleOrNull { it.name == label } ?: throw InvalidReply()
+        if (label == "NONE") null else benchmarkDestinations.singleOrNull { it.name == label } ?: throw InvalidReply()
     }
     // Stop must work even while the first token is pending.
     val watcher = launch {

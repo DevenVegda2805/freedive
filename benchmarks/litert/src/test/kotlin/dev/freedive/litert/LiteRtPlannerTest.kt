@@ -1,6 +1,7 @@
 package dev.freedive.litert
 
 import dev.freedive.Destination
+import dev.freedive.benchmarkDestinations
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -13,12 +14,12 @@ class LiteRtPlannerTest {
     private fun read(vararg parts: String) = readDestination(flowOf(*parts), { false }, {})
 
     @Test fun onlyOneCompleteDestinationOrAbstentionIsAccepted() {
-        for (destination in Destination.entries) {
+        for (destination in benchmarkDestinations) {
             assertEquals(destination, read(destination.name))
         }
         assertEquals(Destination.CAMERA, read(" CAM", "ERA\n"))
         assertNull(read("NONE"))
-        for (reply in listOf("", "camera", "MAPS CAMERA", "Open Camera", "CAMERA\u200B", " ".repeat(33) + "MAPS")) {
+        for (reply in listOf("", "camera", "FILES", "MAPS CAMERA", "Open Camera", "CAMERA\u200B", " ".repeat(33) + "MAPS")) {
             assertThrows(InvalidReply::class.java) { read(reply) }
         }
     }
