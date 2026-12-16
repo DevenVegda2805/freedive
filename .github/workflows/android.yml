@@ -6,9 +6,9 @@ on:
 permissions:
   contents: read
 jobs:
-  debug:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -47,12 +47,39 @@ jobs:
             build/outputs/apk/assistant/debug/*.apk
             playlist/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: freedive-tests
+          path: |
+            build/outputs/apk/androidTest/typed/debug/*.apk
+            build/outputs/apk/androidTest/assistant/debug/*.apk
+            playlist/build/outputs/apk/androidTest/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+  devices:
+    name: ${{ matrix.suite }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [debug, typed-android-8]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: freedive-*
+          merge-multiple: true
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
+        if: matrix.suite == 'debug'
         with:
           api-level: 35
           arch: x86_64
@@ -63,6 +90,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 720x1600 -camera-back none -camera-front none
           disable-animations: true
           script: |
+            timeout 150 bash .github/prepare-emulator.sh
             adb shell wm density 280
             adb install build/outputs/apk/typed/debug/*.apk
             python3 smoke.py
@@ -91,25 +119,8 @@ jobs:
             adb shell am instrument -w -r dev.freedive.playlist.test/androidx.test.runner.AndroidJUnitRunner | tee playlist-tests.log
             test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' playlist-tests.log)" = 0
             grep -E '^OK \([1-9][0-9]* tests?\)' playlist-tests.log
-  typed-android-8:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew assembleTypedDebug assembleTypedDebugAndroidTest
-      - name: Enable emulator acceleration
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
+        if: matrix.suite == 'typed-android-8'
         with:
           api-level: 26
           arch: x86_64
