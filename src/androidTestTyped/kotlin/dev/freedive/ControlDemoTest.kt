@@ -156,6 +156,26 @@ class ControlDemoTest {
         assertFalse(device.hasObject(By.pkg(playlist).text("3:42")))
     }
 
+    @Test fun aNamedPlaylistOpensOnlyAfterReview() {
+        enter("Tap Weekend then wait for Tracks")
+        visible(view("screen_approve"))
+        assertTrue(status().orEmpty().contains("Weekend"))
+        assertFalse(device.hasObject(By.pkg(playlist).text("Tracks")))
+        tap("screen_approve")
+        visible(By.pkg(playlist).text("Tracks"))
+        visible(view("screen_progress").textStartsWith("2 of 2"))
+    }
+
+    @Test fun portugueseCommandsUseTheSameLiveFields() {
+        enter("Toque em “Search” → Digite “Sea Glass” em “Song” → Toque em “Find”")
+        visible(view("screen_approve"))
+        assertTrue(status().orEmpty().contains("Sea Glass"))
+        tap("screen_approve")
+        visible(By.pkg(playlist).text("4:08"))
+        assertEquals("Sea Glass", visible(song()).text)
+        visible(view("screen_progress").textStartsWith("3 of 3"))
+    }
+
     @Test fun rejectsMissingTargetAndAnInvalidSecondCommand() {
         enter("Tap Search then send a message")
         visible(view("screen_progress").textStartsWith("No exact command"))
