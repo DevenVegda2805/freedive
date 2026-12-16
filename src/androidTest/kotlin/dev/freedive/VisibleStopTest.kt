@@ -49,9 +49,16 @@ class VisibleStopTest {
                     assertTrue(view(R.id.confirm).isEnabled)
                     if (timer) view(R.id.confirm).performClick()
                 }
-                onMain { scroll.scrollTo(0, Int.MAX_VALUE) }
+                // Move focus with the page so Preview cannot pull the list back up.
+                onMain {
+                    scroll.isSmoothScrollingEnabled = false
+                    scroll.fullScroll(View.FOCUS_DOWN)
+                }
                 val button = requireNotNull(device.wait(Until.findObject(pinned), 5000))
                 onMain {
+                    val row = view(R.id.stop).parent as View
+                    assertTrue(scroll.scrollY > 0)
+                    assertFalse(row.getGlobalVisibleRect(Rect()))
                     val bounds = Rect()
                     assertTrue(view(R.id.pinned_stop).getGlobalVisibleRect(bounds))
                     assertEquals(view(R.id.pinned_stop).height, bounds.height())
