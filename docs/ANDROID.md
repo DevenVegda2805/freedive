@@ -105,7 +105,9 @@ Choose **Browse commands** to search in either language. A result fills in an ed
 
 Search for one place at a time. For example, `在地图上搜索北京颐和园东门` keeps the full landmark name. `在地图上搜索颐和园和雍和宫` asks you to choose one. Matching uses a small set of language rules, so an unfamiliar name may need a street address instead. Check the complete query before sharing it with a map app.
 
-Timers accept a positive whole number of seconds, minutes or hours, up to 24 hours. If an active timer ends or is paused while replacing it, preview again. Calendar dates must exist. Map searches accept one plain place name. To test refusal, try `Search maps for Tide then open camera`.
+Timers accept a positive whole number of seconds, minutes or hours, up to 24 hours. You can spell out one through one hundred or ask for half an hour. Try **Start a twenty-five minute timer**, **设一个两分钟的计时器** or **倒计时半小时**. If an active timer ends or is paused while replacing it, preview again.
+
+Calendar dates must exist. Map searches accept one plain place name. To test refusal, try `Search maps for Tide then open camera`.
 
 ## Offline answers
 

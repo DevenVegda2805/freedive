@@ -3,27 +3,6 @@ package dev.freedive
 import java.math.BigDecimal
 import java.math.RoundingMode
 
-private val numberWords = buildMap {
-    val small = ("zero one two three four five six seven eight nine ten eleven twelve thirteen " +
-        "fourteen fifteen sixteen seventeen eighteen nineteen").split(' ')
-    val tens = "twenty thirty forty fifty sixty seventy eighty ninety".split(' ')
-    val digits = "零一二三四五六七八九"
-    for (n in 0..99) {
-        val ones = n % 10
-        val english = if (n < 20) small[n] else tens[n / 10 - 2] + if (ones == 0) "" else " ${small[ones]}"
-        val chinese = when {
-            n < 10 -> digits[n].toString()
-            n < 20 -> "十"
-            else -> "${digits[n / 10]}十"
-        } + if (n >= 10 && ones != 0) digits[ones].toString() else ""
-        put(english, n.toString())
-        put(chinese, n.toString())
-    }
-    put("两", "2")
-    put("one hundred", "100")
-    put("一百", "100")
-}
-
 private val numberShape = Regex("""(?:(?:0|[1-9][0-9]{0,8})(?:\.[0-9]{1,9})?|\.[0-9]{1,9})""")
 private val sign = Regex("""^(?:negative |minus |positive |[+-]|负|正)""")
 private val tensHyphen = Regex("""\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)-(?=[a-z])""")

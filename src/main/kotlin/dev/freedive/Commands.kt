@@ -141,27 +141,52 @@ private fun calendarRequest(value: String): Command.Launch? {
     return if (day.year == 0) null else Command.Launch(CalendarDay(day))
 }
 
-private const val QUANTITY = "([1-9][0-9]{0,4})"
-private const val DURATION = "$QUANTITY[- ]?(seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h)"
-private const val CHINESE_DURATION = "$QUANTITY *(秒钟?|分钟?|小时)"
+internal val numberWords = buildMap {
+    val small = ("zero one two three four five six seven eight nine ten eleven twelve thirteen " +
+        "fourteen fifteen sixteen seventeen eighteen nineteen").split(' ')
+    val tens = "twenty thirty forty fifty sixty seventy eighty ninety".split(' ')
+    val digits = "零一二三四五六七八九"
+    for (n in 0..99) {
+        val ones = n % 10
+        val english = if (n < 20) small[n] else tens[n / 10 - 2] + if (ones == 0) "" else " ${small[ones]}"
+        val chinese = when {
+            n < 10 -> digits[n].toString()
+            n < 20 -> "十"
+            else -> "${digits[n / 10]}十"
+        } + if (n >= 10 && ones != 0) digits[ones].toString() else ""
+        put(english, n.toString())
+        put(chinese, n.toString())
+    }
+    put("两", "2")
+    put("one hundred", "100")
+    put("一百", "100")
+}
+
+private const val QUANTITY = "[1-9][0-9]{0,4}"
+private const val SPOKEN_QUANTITY = "[a-z]+(?:[- ][a-z]+)?(?=[- ])"
+private const val DURATION = "($QUANTITY|$SPOKEN_QUANTITY)[- ]?(seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h)"
+private const val CHINESE_DURATION = "($QUANTITY|[一二两三四五六七八九十百]{1,3}) *(秒钟?|分钟?|小时)"
 private val timerForms = listOf(
-    Regex("(?:(?:set|start) (?:a )?)?timer (?:for )?$DURATION"),
-    Regex("(?:set|start) (?:a )?$DURATION timer"),
-    Regex("请?(?:开始|设置)?倒计时 *$CHINESE_DURATION"),
-    Regex("请?(?:设置|开始)(?:一个)? *$CHINESE_DURATION *的?(?:倒计时|计时器)")
+    Regex("(?:(?:set|start) (?:a )?)?timer (?:for )?(?:(half an hour)|$DURATION)"),
+    Regex("(?:set|start) (?:a )?(?:(half[- ]hour)|$DURATION) timer"),
+    Regex("请?(?:开始|设置)?倒计时 *(?:(半个?小时)|$CHINESE_DURATION)"),
+    // Keep 一个 away from 半小时. 一个半小时 can mean 90 minutes.
+    Regex("请?(?:设置?|开始)(?: *(半个?小时)|(?:一个)? *$CHINESE_DURATION) *的?(?:倒计时|计时器)")
 )
 
 private fun timerRequest(phrase: String): Command.Timer? {
     val match = timerForms.firstNotNullOfOrNull { it.matchEntire(phrase) } ?: return null
-    val (count, unit) = match.destructured
+    val (halfHour, amount, unit) = match.destructured
+    if (halfHour.isNotEmpty()) return Command.Timer(30 * 60)
+    val count = amount.toIntOrNull() ?: numberWords[amount.replace('-', ' ')]?.toInt() ?: return null
     val scale = when (unit.first()) {
         'h', '小' -> 3600
         'm', '分' -> 60
         's', '秒' -> 1
         else -> return null
     }
-    val seconds = count.toInt() * scale
-    return if (seconds <= MAX_TIMER_SECONDS) Command.Timer(seconds) else null
+    val seconds = count * scale
+    return if (seconds in 1..MAX_TIMER_SECONDS) Command.Timer(seconds) else null
 }
 
 fun parseCommand(text: String): Command? {
