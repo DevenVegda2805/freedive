@@ -34,6 +34,12 @@ GitHub Actions also packages all three apps in the **freedive-debug** artifact a
 
 On a disposable English API 35 emulator with the typed APK installed, run `python3 smoke.py`. With multiple emulators, select one with `ANDROID_SERIAL=emulator-5554 python3 smoke.py`, substituting its serial from `adb devices`. The test cold-starts Freedive, checks the rendered detail and Confirm button, edits a preview, backgrounds the app, rotates the display and opens Wi-Fi settings without toggling Wi-Fi. It restores the rotation policy and removes temporary UI dumps. Normal use requires no adb connection.
 
+## Launch shortcuts
+
+Long-press the Freedive or Freedive Assist icon and choose the timer, command catalog or place search. For a blank command, edit Android’s Quick Settings tiles and add **New command**. Unlock the phone when asked.
+
+Each shortcut opens a screen. It clears any previous approval, ignores supplied command text and leaves confirmation to you.
+
 ## Quick tools
 
 Choose **Browse commands** to search in either language. A result fills in an editable example. The list includes 22 Android destinations. Files needs Android 10 or later. Availability varies by phone. The app checks approvals again at confirmation and discards them after 45 seconds.
