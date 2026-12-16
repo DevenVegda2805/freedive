@@ -15,6 +15,7 @@ import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.PowerManager
 import android.os.SystemClock
 import android.service.voice.VoiceInteractionService
@@ -40,12 +41,13 @@ class DiveSessions : VoiceInteractionSessionService() {
 }
 
 private data class Target(val label: String, val box: Rect, val playlist: PlaylistTarget?)
+private val playlistActivity = ComponentName(PLAYLIST_PACKAGE, "$PLAYLIST_PACKAGE.PlaylistActivity")
 
 private fun AssistStructure.targets(activity: VoiceInteractionSession.ActivityId, display: Int?): List<Target> {
     if (windowNodeCount != 1) return emptyList()
     val window = getWindowNodeAt(0)
     if (display != null && window.displayId != display) return emptyList()
-    val playlist = activityComponent == ComponentName(PLAYLIST_PACKAGE, "$PLAYLIST_PACKAGE.PlaylistActivity")
+    val playlist = activityComponent == playlistActivity
     val out = mutableListOf<Target>()
     var budget = 1500
 
@@ -217,15 +219,48 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     override fun onHandleAssist(state: AssistState) {
         if (!active || panel.mode == Mode.DONE) return
         if (!current) return closeGuide()
-        targets = try {
-            if (source == null && state.count == 1 && state.isFocused)
-                state.assistStructure?.targets(state.activityId, panel.layer.display?.displayId).orEmpty()
-            else emptyList()
+        if (Build.VERSION.SDK_INT == 31 && stopWatching != null) return closeGuide()
+        var playlistScreen = false
+        val labels = try {
+            if (source == null && state.count == 1 && state.isFocused) {
+                val structure = state.assistStructure
+                playlistScreen = structure?.activityComponent == playlistActivity
+                structure?.targets(state.activityId, panel.layer.display?.displayId).orEmpty()
+            } else emptyList()
         } catch (_: RuntimeException) {
             emptyList()
         }
         source = state.activityId
         hint = null
+        if (Build.VERSION.SDK_INT == 31 && playlistScreen && labels.isNotEmpty()) {
+            watchPlaylist(state.activityId, labels)
+        } else showTargets(labels)
+    }
+
+    // Android 12 attaches the activity's VoiceInteractor on the first action query.
+    private fun watchPlaylist(activity: ActivityId, labels: List<Target>) {
+        val signal = CancellationSignal()
+        val expiry = Runnable { closeGuide() }
+        stopWatching = {
+            panel.layer.removeCallbacks(expiry)
+            signal.cancel()
+        }
+        panel.layer.postDelayed(expiry, 3000)
+        try {
+            requestDirectActions(activity, signal, context.mainExecutor) {
+                if (signal.isCanceled) return@requestDirectActions
+                panel.layer.removeCallbacks(expiry)
+                stopWatching = null
+                if (!current || source != activity) return@requestDirectActions closeGuide()
+                showTargets(labels)
+            }
+        } catch (_: RuntimeException) {
+            closeGuide()
+        }
+    }
+
+    private fun showTargets(labels: List<Target>) {
+        targets = labels
         if (targets.isEmpty()) {
             resetAction()
             panel.status.setText(R.string.guide_empty)
@@ -263,9 +298,13 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     }
 
     override fun onDirectActionsInvalidated(activityId: ActivityId) {
-        if (!active || playlist.dispatched || targets.none { it.playlist?.activity == activityId }) return
-        if (Build.VERSION.SDK_INT < 32) return closeGuide()
-        showProgress(R.string.playlist_changed, PlaylistAction.Stage.FINISHED)
+        if (!active || playlist.dispatched) return
+        if (Build.VERSION.SDK_INT < 32) {
+            // Android 12 lacks onInvisible. Even labels without actions belong to the source.
+            if (source == activityId) closeGuide()
+        } else if (targets.any { it.playlist?.activity == activityId }) {
+            showProgress(R.string.playlist_changed, PlaylistAction.Stage.FINISHED)
+        }
     }
 
     private fun toggleLabels() {
