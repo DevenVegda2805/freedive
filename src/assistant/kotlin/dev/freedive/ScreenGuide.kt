@@ -343,15 +343,11 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         } else showPrompt()
     }
 
-    private fun updateChoices() {
+    private fun updateChoices(offset: Int = 0) {
         if (!current) return closeGuide()
-        val choices = guideChoices(targets.map { it.label }, panel.input.text.toString())
-        panel.status.setText(when {
-            choices.isEmpty() -> R.string.guide_choices_empty
-            choices.all { it.count > 1 } -> R.string.guide_ambiguous
-            else -> R.string.guide_choices
-        })
-        panel.displayChoices(choices, ::highlightLabel)
+        if (panel.mode != Mode.LABELS) return
+        val page = guideChoices(targets.map { it.label }, panel.input.text.toString(), offset)
+        panel.displayChoices(page, ::updateChoices, ::highlightLabel)
     }
 
     // A discovered label can only point. It never enters the editor or parser.

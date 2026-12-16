@@ -40,8 +40,16 @@ internal fun Command?.guideLabelName(): String? = when (this) {
 
 internal data class GuideChoice(val label: String, val count: Int)
 
-internal fun guideChoices(labels: List<String>, filter: String): List<GuideChoice> {
-    if (filter.length > 80) return emptyList()
+private const val PAGE_SIZE = 8
+
+internal data class GuidePage(val choices: List<GuideChoice>, val offset: Int, val total: Int) {
+    val end = offset + choices.size
+    val previous = (offset - PAGE_SIZE).takeIf { it >= 0 }
+    val next = end.takeIf { it < total }
+}
+
+internal fun guideChoices(labels: List<String>, filter: String, offset: Int = 0): GuidePage {
+    if (filter.length > 80) return GuidePage(emptyList(), 0, 0)
     val query = filter.trim()
     val counts = sortedMapOf<String, Int>(String.CASE_INSENSITIVE_ORDER)
     val matches = mutableListOf<String>()
@@ -51,11 +59,14 @@ internal fun guideChoices(labels: List<String>, filter: String): List<GuideChoic
         if (count == 0) matches += label
         counts[label] = count + 1
     }
-    return matches.sortedBy {
+    // Rank and count the entire snapshot before slicing it into pages.
+    val start = offset.takeIf { it in matches.indices && it % PAGE_SIZE == 0 } ?: 0
+    val choices = matches.sortedBy {
         when {
             it.equals(query, true) -> 0
             it.startsWith(query, true) -> 1
             else -> 2
         }
-    }.take(8).map { GuideChoice(it, counts.getValue(it)) }
+    }.drop(start).take(PAGE_SIZE).map { GuideChoice(it, counts.getValue(it)) }
+    return GuidePage(choices, start, matches.size)
 }
