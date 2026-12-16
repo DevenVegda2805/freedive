@@ -102,7 +102,10 @@ private class Scan(
         val row = describe(node, id, bounds, active && clip.contains(bounds))
         byId[id] = node
         val index = targets.size
-        if (row.label.isNotEmpty() || row.clickable || row.longClickable || row.scrollable) {
+        // Keep unreadable siblings in the count when evaluating a container.
+        val named = row.editor || !node.text.isNullOrBlank() || !node.contentDescription.isNullOrBlank() ||
+            !node.hintText.isNullOrBlank() || row.label.isNotEmpty()
+        if (named || row.actionable || row.checked != null) {
             require(index < 160)
             targets.add(row)
         }
@@ -114,13 +117,9 @@ private class Scan(
         }
 
         // Many Android rows expose a title inside an otherwise unnamed button.
-        if (row.label.isEmpty() && (row.clickable || row.longClickable) &&
-            node.text.isNullOrBlank() && node.contentDescription.isNullOrBlank()) {
+        if (!named && (row.clickable || row.longClickable)) {
             val children = targets.subList(index + 1, targets.size)
-            val title = children.firstOrNull() ?: return
-            if (!title.available || title.label.isBlank() || children.any {
-                it.clickable || it.longClickable || it.editor || it.scrollable
-            }) return
+            val title = controlCaption(children) ?: return
             targets[index] = row.copy(label = title.label, caption = title.node)
             children.removeAt(0)
         }
@@ -138,14 +137,7 @@ private class Scan(
         val actions = node.actionList.map { it.id }
         val editor = node.isEditor() || Node.ACTION_SET_TEXT in actions
         val empty = editor && emptyEditor(node.text, node.hintText, node.isShowingHintText)
-        val label = if (editor) {
-            // Never use the field's text as a label, even when Android shows a hint.
-            val name = node.hintText ?: associatedLabel(node) ?: node.contentDescription.takeIf { empty }
-            require(!privateControl(name?.toString()))
-            controlLabel(name)
-        } else {
-            controlLabel(node.text?.takeIf { it.isNotBlank() } ?: node.contentDescription)
-        }
+        val label = node.controlName(editor, empty, associatedLabel(node))
         return ControlTarget(
             label.orEmpty(), id, bounds.left, bounds.top, bounds.right, bounds.bottom,
             available = available,
@@ -162,11 +154,11 @@ private class Scan(
     private fun associatedLabel(node: Node): CharSequence? {
         val label = node.labeledBy ?: return null
         nodes.add(label)
-        require(fresh || label.refresh())
+        require(label.refresh())
         checkReadable(label)
-        if (!label.isVisibleToUser || label.isEditor() ||
-            label.actionList.any { it.id == Node.ACTION_SET_TEXT }) return null
-        return label.text ?: label.contentDescription
+        require(label.isVisibleToUser && !label.isEditor() &&
+            label.actionList.none { it.id == Node.ACTION_SET_TEXT })
+        return requireNotNull(controlName(label.text, label.hintText, label.contentDescription, null))
     }
 
     private fun refreshed(id: ControlNode): Node {
@@ -180,13 +172,14 @@ private class Scan(
     fun perform(target: ControlTarget, step: ControlStep, running: () -> Boolean): Boolean {
         val node = refreshed(target.node)
         val bounds = Rect().also(node::getBoundsInScreen)
-        val row = describe(node, target.node, bounds, true)
-        val current = if (target.caption != null) {
-            val title = refreshed(target.caption)
-            require(row.label.isEmpty() && node.text.isNullOrBlank() && node.contentDescription.isNullOrBlank())
-            val label = controlLabel(title.text ?: title.contentDescription) ?: return false
-            row.copy(label = label, caption = target.caption)
-        } else row
+        val current = if (target.caption == null) {
+            describe(node, target.node, bounds, true)
+        } else {
+            // A newly added sibling can make the previous caption ambiguous.
+            val subtree = Scan(pkg, windowId, nodes, fresh = false)
+            subtree.visit(node, target.node.path, bounds, true)
+            subtree.targets.firstOrNull()
+        }
         if (current != target || SystemClock.elapsedRealtime() >= deadline || !running()) return false
         return when (step) {
             is ControlStep.Tap -> node.performAction(if (step.hold) Node.ACTION_LONG_CLICK else Node.ACTION_CLICK)
@@ -225,3 +218,6 @@ private fun scrollActions(actions: List<Int>): Map<ScrollDirection, Int> = build
         if (Node.ACTION_SCROLL_BACKWARD in actions) put(ScrollDirection.UP, Node.ACTION_SCROLL_BACKWARD)
     }
 }
+
+internal fun Node.controlName(editor: Boolean, empty: Boolean, associated: CharSequence?): String? =
+    controlName(if (editor) null else text, hintText, contentDescription, associated, editor, empty)

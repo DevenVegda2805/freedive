@@ -27,13 +27,14 @@ internal fun ControlScreen.decision(step: ControlStep, model: Boolean, quick: Bo
     }
     val target = resolve(step) ?: return Decision.MISSING
     if (step is ControlStep.Point) return if (model) Decision.REVIEW else Decision.DIRECT
-    if (step is ControlStep.Scroll) return allow
+    val targetDecision = if (target.checked != null || target.caption != null) Decision.REVIEW else allow
+    if (step is ControlStep.Scroll) return targetDecision
     if (privateControl(target.label) || consequential.containsMatchIn(target.label)) return Decision.MANUAL
     return when (step) {
-        is ControlStep.Tap -> if (step.hold || target.label.lowercase() !in navigation) Decision.REVIEW else allow
+        is ControlStep.Tap -> if (step.hold || target.label.lowercase() !in navigation) Decision.REVIEW else targetDecision
         is ControlStep.Type -> when {
             privateControl(step.text) -> Decision.MANUAL
-            target.label.lowercase() in navigation && controlLabel(step.text) != null -> allow
+            target.label.lowercase() in navigation && controlLabel(step.text) != null -> targetDecision
             else -> Decision.REVIEW
         }
         else -> Decision.REVIEW
@@ -46,8 +47,9 @@ internal fun ControlScreen.sameApp(other: ControlScreen) =
 internal fun ControlScreen.shareableLabels(): List<String> {
     val counts = targets.groupingBy { it.label.lowercase() }.eachCount()
     return targets.filter { target ->
-        target.available && target.label.isNotBlank() && counts[target.label.lowercase()] == 1 &&
-            (!target.editor || target.editable) && !consequential.containsMatchIn(target.label)
+        target.available && target.actionable && target.caption == null && (!target.editor || target.editable) &&
+            controlLabel(target.label) == target.label && counts[target.label.lowercase()] == 1 &&
+            !consequential.containsMatchIn(target.label)
     }.map { it.label }.take(PLANNER_MAX_LABELS)
 }
 

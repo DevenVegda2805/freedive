@@ -6,6 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class ControlTreeTest {
@@ -92,14 +93,15 @@ class ControlTreeTest {
 
     @Test fun refuseSensitiveFieldsEvenWhenTheViewOmitsItsPasswordFlag() {
         for (variation in listOf(InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
-            InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) {
+            InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, InputType.TYPE_TEXT_VARIATION_PERSON_NAME,
+            InputType.TYPE_TEXT_VARIATION_PHONETIC)) {
             assertTrue(privateInput(InputType.TYPE_CLASS_TEXT or variation or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS))
         }
         assertTrue(privateInput(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD))
         assertFalse(privateInput(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_FILTER))
         assertFalse(privateInput(InputType.TYPE_CLASS_NUMBER))
         for (name in listOf("passwordEntry", "pin_input", "otp", "email", "verification_code", "cvv",
-            "cardNumber", "token", "security_answer", "密码", "验证码", "private_key")) {
+            "cardNumber", "token", "security_answer", "密码", "验证码", "private_key", "fullName", "home_address")) {
             assertTrue(name, privateControl(name))
         }
         for (name in listOf("Song", "Spin", "Search", "Search songs", "search_src_text", "เพลง", "搜索")) {
@@ -108,7 +110,7 @@ class ControlTreeTest {
     }
 
     @Test fun screenDataHasBoundsAndNeverBecomesAnInstruction() {
-        for (value in listOf("", "abc\n", "hi\u202e", "Reef\u200b", "Password", "104857", "a@test.example",
+        for (value in listOf("", "abc\n", "hi\u202e", "Reef\u200b", "Password", "104857", "a@test.example", "123 456",
             "a".repeat(MAX_LABEL + 1), "https://example.org")) assertNull(value, controlLabel(value))
         for (value in listOf("Save", "搜索", "Búsqueda", "हिन्दी", "찾기", "音楽", "Search songs", "A & B")) {
             assertEquals(value, controlLabel(value))
@@ -122,5 +124,46 @@ class ControlTreeTest {
         }
         assertTrue(controlApp("dev.freedive.playlist", "dev.freedive.control"))
         assertTrue(controlApp("org.example.player", "dev.freedive.control"))
+    }
+
+    @Test fun conflictingButtonNamesPreventDispatch() {
+        assertEquals("Search", controlName("Search", null, "search", null))
+        assertThrows(IllegalArgumentException::class.java) {
+            controlName("Search", null, "Send", null)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            controlName("Search", null, null, "Delete")
+        }
+    }
+
+    @Test fun editorHintsDoNotOverrideSensitiveOrConflictingNames() {
+        fun search(description: String?, linked: String?) =
+            controlName(null, "Search", description, linked, editor = true, empty = true)
+        assertEquals("Search", search(null, "Search"))
+        for (other in listOf("Password", "PIN", "Payment", "Send", "验证码", "a@example.org")) {
+            assertThrows(IllegalArgumentException::class.java) { search(other, null) }
+            assertThrows(IllegalArgumentException::class.java) { search(null, other) }
+        }
+        assertNull(controlName(null, null, "Private content", null, editor = true))
+    }
+
+    @Test fun onlyAnUnambiguousCaptionCanNameAButton() {
+        val name = song.copy(label = "Search", clickable = false)
+        val send = name.copy(label = "Send")
+        assertEquals(name, controlCaption(listOf(name)))
+        for (other in listOf(send, name, name.copy(label = "Details"), name.copy(label = ""))) {
+            assertNull(controlCaption(listOf(name, other)))
+        }
+        assertNull(controlCaption(listOf(name.copy(checked = false))))
+        assertNull(controlCaption(listOf(name.copy(available = false))))
+    }
+
+    @Test fun aTitleAndTrackCountRemainReadableWithoutGrantingEitherButtonAccess() {
+        val title = song.copy(label = "Weekend", clickable = false)
+        val subtitle = song.copy(label = "3 tracks · 10 min", clickable = false)
+        val rows = listOf(title, subtitle)
+        assertNull(controlCaption(rows))
+        assertEquals(title, screen(title, subtitle).resolve(ControlStep.Point("Weekend")))
+        assertNull(screen(title, subtitle).resolve(ControlStep.Tap("Weekend")))
     }
 }
