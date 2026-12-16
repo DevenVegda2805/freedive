@@ -61,14 +61,22 @@ class CommandToolsTest {
         checkNotNull(device.wait(Until.findObject(selector), 5000)) { "Missing $selector" }
 
     private fun enterArgument(value: String, error: Int? = null) {
+        val message = By.res(app, "argument_error")
         visible(argument).text = value
+        assertTrue(device.wait(Until.gone(message), 3000))
         visible(By.res("android", "button1")).click()
         if (error == null) {
             assertTrue(device.wait(Until.gone(argument), 5000))
         } else {
             val expected = activity.getString(error)
+            val bounds = visible(message.text(expected)).visibleBounds
+            for (id in listOf("button1", "button2")) {
+                val button = visible(By.res("android", id))
+                assertTrue(button.isEnabled && bounds.bottom <= button.visibleBounds.top)
+            }
             val rejected = Condition<UiDevice, Boolean> {
-                it.findObject(argument)?.accessibilityNodeInfo?.error?.toString() == expected
+                val node = it.findObject(argument)?.accessibilityNodeInfo
+                node?.isContentInvalid == true && node.error?.toString() == expected
             }
             assertTrue("Expected input error $expected", device.wait(rejected, 5000))
             onMain { assertFalse(confirm.isEnabled) }
