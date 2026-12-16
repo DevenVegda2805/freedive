@@ -15,6 +15,47 @@ def shell(*args, timeout=20):
     ).strip()
 
 
+def wait_for_activity(*, launched):
+    # Return only the foreground category and lock state from the emulator.
+    query = """dumpsys activity activities | awk '
+        /topResumedActivity=.*ActivityRecord/ { active = 1 }
+        /topResumedActivity=.*FallbackHome/ { boot = 1 }
+        /topResumedActivity=/ && index($0, " dev.freedive/.MainActivity ") { target = 1 }
+        /mKeyguardShowing=false/ { unlocked = 1 }
+        /mKeyguardShowing=true|mKeyguardGoingAway=true/ { locked = 1 }
+        END {
+            print (boot ? "boot" : target ? "target" : active ? "other" : "none"),
+                  (locked ? "locked" : unlocked ? "unlocked" : "unknown")
+        }'"""
+    stage = "after launch" if launched else "before launch"
+    deadline = time.monotonic() + 15
+    state = "unknown"
+    while (remaining := deadline - time.monotonic()) > 0:
+        try:
+            observed = shell(query, timeout=min(5, remaining))
+        except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
+            observed = ""
+        known = re.fullmatch(r"(boot|target|other|none) (unlocked|locked|unknown)", observed)
+        state = observed if known else "unknown"
+        if state == "target unlocked" or (not launched and state == "other unlocked"):
+            return
+        time.sleep(.25)
+    raise AssertionError(f"Android not ready {stage} ({state})")
+
+
+def launch_typed(activity):
+    wait_for_activity(launched=False)
+    try:
+        result = shell("am", "start", "-W", "-S", "-n", activity)
+    except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
+        raise AssertionError("Android activity launch did not complete") from None
+    if "Status: ok" not in result.splitlines():
+        raise AssertionError("Android did not report a successful launch")
+    print("Launch status OK.", flush=True)
+    wait_for_activity(launched=True)
+    print("Freedive resumed and unlocked.", flush=True)
+
+
 def snapshot(package="dev.freedive", rotation=None, *, check=None):
     # Keep transient XML on the disposable emulator. Never print a UI dump.
     failures = Counter()
@@ -41,7 +82,14 @@ def snapshot(package="dev.freedive", rotation=None, *, check=None):
         if tree.tag != "hierarchy" or current not in range(4) or window is None:
             reason = "invalid UI snapshot"
         elif window.get("package") != package:
-            reason = "app window unavailable"
+            category = {
+                "com.android.systemui": "system UI",
+                "com.android.permissioncontroller": "permission controller",
+                "com.google.android.permissioncontroller": "permission controller",
+                "com.android.launcher3": "launcher",
+                "com.google.android.apps.nexuslauncher": "launcher",
+            }.get(window.get("package"), "other")
+            reason = f"app window unavailable ({category})"
         elif rotation is not None and current != rotation:
             reason = "rotation did not settle"
         else:
@@ -225,7 +273,7 @@ def main():
         raise RuntimeError("Use a disposable emulator")
     print("Typed demo on emulator API", shell("getprop", "ro.build.version.sdk"), flush=True)
     activity = "dev.freedive/.MainActivity"
-    shell("am", "start", "-W", "-S", "-n", activity)
+    launch_typed(activity)
     for i, command in enumerate(("open Tide", "Please open Tide")):
         type_command(command, first=i == 0)
         confirm_tide()
