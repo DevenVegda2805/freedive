@@ -110,6 +110,7 @@ class CommandToolsTest {
     private fun assertCountdown(state: Int, control: Int) {
         val timer = label(R.id.timer_status)
         assertTrue(timer.isShown)
+        assertEquals(state == R.string.timer_left, timer.keepScreenOn)
         val value = requireNotNull(Regex("""\d\d:\d\d""").find(timer.text)).value
         assertEquals(activity.getString(state, value), timer.text.toString())
         assertEquals(activity.getString(control), label(R.id.timer_control).text.toString())
@@ -124,6 +125,7 @@ class CommandToolsTest {
         onMain {
             status(R.string.timer_question, "02:00")
             assertFalse(label(R.id.timer_status).isShown)
+            assertFalse(label(R.id.timer_status).keepScreenOn)
             tap(R.id.confirm)
             status(R.string.timer_started)
             assertCountdown(R.string.timer_left, R.string.pause)
@@ -133,6 +135,7 @@ class CommandToolsTest {
             assertCountdown(R.string.timer_left, R.string.pause)
             tap(R.id.stop)
             assertFalse(label(R.id.timer_status).isShown)
+            assertFalse(label(R.id.timer_status).keepScreenOn)
             assertFalse(label(R.id.timer_control).isShown)
             status(R.string.stopped)
         }
@@ -178,6 +181,7 @@ class CommandToolsTest {
             status(R.string.paused)
             // A background window alone can hide a still-running timer.
             assertEquals(View.GONE, (label(R.id.timer_status).parent as View).visibility)
+            assertFalse(label(R.id.timer_status).keepScreenOn)
             assertFalse(confirm.isEnabled)
         }
     }
@@ -194,9 +198,14 @@ class CommandToolsTest {
             command.setText("Timer 10 minutes")
             tap(R.id.preview)
             status(R.string.timer_replace, "10:00")
+            assertTrue(label(R.id.timer_status).keepScreenOn)
             tap(R.id.timer_control)
             assertFalse(confirm.isEnabled)
             assertCountdown(R.string.timer_paused, R.string.resume)
+            tap(R.id.preview)
+            assertFalse(label(R.id.timer_status).keepScreenOn)
+            tap(R.id.confirm)
+            assertCountdown(R.string.timer_left, R.string.pause)
         }
     }
 
@@ -210,7 +219,10 @@ class CommandToolsTest {
             assertTrue(confirm.isEnabled)
         }
         visible(By.res(app, "timer_status").text(activity.getString(R.string.timer_done)))
-        onMain { assertFalse(confirm.isEnabled) }
+        onMain {
+            assertFalse(confirm.isEnabled)
+            assertFalse(label(R.id.timer_status).keepScreenOn)
+        }
     }
 
     @SdkSuppress(minSdkVersion = 29)
