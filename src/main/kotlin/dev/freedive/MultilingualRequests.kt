@@ -6,6 +6,9 @@ import java.util.Locale
 
 private val spaces = Regex("[ \u00a0\u202f]+")
 
+private val turkishWifi = Regex("""(?<!\p{L})[wW][iIİ][-‑‐]?[fF][iIİ](?=[ \u00a0\u202f])""")
+private val turkishLocale = Locale.forLanguageTag("tr")
+
 internal fun multilingualCommand(text: String): Command? {
     if (text.length !in 2..96) return null
     val request = text.trim(' ', '\u00a0', '\u202f')
@@ -21,7 +24,8 @@ internal fun multilingualCommand(text: String): Command? {
 
     // Turkish capital I and İ have different lowercase forms.
     if ('I' in phrase || 'İ' in phrase) {
-        val turkish = normalizeSpacingAndMarks(phrase.lowercase(Locale.forLanguageTag("tr")))
+        val local = turkishWifi.replace(phrase, "wi-fi")
+        val turkish = normalizeSpacingAndMarks(local.lowercase(turkishLocale))
         if (turkish.endsWith(" aç") || turkish == "iptal" || turkish == "iptal et") return commands[turkish]
     }
     return null

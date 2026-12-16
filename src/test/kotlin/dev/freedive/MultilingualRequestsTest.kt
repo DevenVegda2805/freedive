@@ -93,6 +93,11 @@ class MultilingualRequestsTest {
     @Test fun normalizationIsBoundedAndLocaleIndependent() {
         launch(Destination.CAMERA, "  ABRE   LA   CA\u0301MARA!  ")
         launch(Destination.CAMERA, "KAMERAYI   AÇ")
+        launch(Destination.WIFI, "WI-FI AYARLARINI AÇ")
+        launch(Destination.WIFI, "WIFI AYARLARINI AÇ")
+        launch(Destination.WIFI, "LÜTFEN Wİ-Fİ AYARLARINI AÇ")
+        assertNull(multilingualCommand("WI-FI AYARLARINI AÇMA"))
+        assertNull(multilingualCommand("WIFI AYARLARINI AÇ VE KAPAT"))
         assertEquals(Command.Stop, multilingualCommand("İPTAL ET!"))
         launch(Destination.CAMERA, "カメラを開いて。")
         launch(Destination.CAMERA, "کیمرہ کھولیں۔")
