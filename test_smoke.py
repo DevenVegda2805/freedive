@@ -132,7 +132,7 @@ def input_page(text="", focused=False, **attrs):
 
 
 class StartupTest(unittest.TestCase):
-    def start(self, *pages):
+    def start(self, *pages, command="open Tide", first=True):
         reads = chain(pages, repeat(pages[-1]))
         self.actions = []
 
@@ -144,7 +144,7 @@ class StartupTest(unittest.TestCase):
 
         with patch("smoke.shell", shell), patch("smoke.time.sleep"), \
                 patch("smoke.time.monotonic", side_effect=count(0, 10)):
-            smoke.type_command("open Tide", first=True)
+            smoke.type_command(command, first=first)
 
     def test_window_input_and_dump_failures_are_distinct_and_redacted(self):
         for reason, page in (
@@ -154,6 +154,7 @@ class StartupTest(unittest.TestCase):
             ("app window unavailable", input_page(package="private-screen")),
             ("input unavailable", input_page(**{"resource-id": "private-screen"})),
             ("input unavailable", input_page(enabled="false")),
+            ("input unavailable", input_page().replace('text=""', '')),
             ("text mismatch at startup", input_page("private-screen")),
         ):
             with self.subTest(reason=reason), self.assertRaisesRegex(AssertionError, reason) as error:
@@ -187,3 +188,43 @@ class StartupTest(unittest.TestCase):
                 self.start(input_page(), input_page(focused=True), page)
             self.assertNotIn("Tide", str(error.exception))
             self.assertEqual(self.actions, [("tap", 160, 50), ("text", "open%sTide")])
+
+    def test_replacement_waits_for_empty_focused_field_and_types_once(self):
+        self.start(input_page("open Tide"), input_page("open Tide", True),
+                   input_page("open Ti", True), input_page("Try “Open Reef”", True),
+                   input_page("Please", True), input_page("Please open Tide", True),
+                   command="Please open Tide", first=False)
+        self.assertEqual(self.actions, [
+            ("tap", 160, 50), ("keyevent", "KEYCODE_MOVE_END", *(["KEYCODE_DEL"] * 9)),
+            ("text", "Please%sopen%sTide"), ("keyevent", "KEYCODE_ENTER")
+        ])
+
+    def test_replacement_never_types_over_stale_or_unfocused_input(self):
+        for reason, page in (
+            ("after clearing.*stale", input_page("private", True)),
+            ("after clearing.*partial", input_page("priv", True)),
+            ("unfocused after clearing", input_page()),
+        ):
+            with self.subTest(reason=reason), self.assertRaisesRegex(AssertionError, reason) as error:
+                self.start(input_page("private"), input_page("private", True), page, first=False)
+            self.assertNotIn("priv", str(error.exception))
+            self.assertEqual([action[0] for action in self.actions], ["tap", "keyevent"])
+
+    def test_redacts_first_and_replacement_mismatches_and_never_submits(self):
+        for first, observed, reason in (
+            (True, "", "first.*empty"),
+            (True, "open Ti", "first.*partial"),
+            (True, "Open Tide", "first.*changed"),
+            (False, "private", "replacement.*stale"),
+            (False, "open", "replacement.*partial"),
+            (False, "", "replacement.*empty"),
+        ):
+            previous = "" if first else "private"
+            pages = [input_page(previous), input_page(previous, True)]
+            if not first:
+                pages.append(input_page(focused=True))
+            with self.subTest(reason=reason), self.assertRaisesRegex(AssertionError, reason) as error:
+                self.start(*pages, input_page(observed, True), first=first)
+            self.assertNotRegex(str(error.exception), "private|open|Tide|<node")
+            self.assertEqual([action[0] for action in self.actions],
+                             ["tap", "text"] if first else ["tap", "keyevent", "text"])
