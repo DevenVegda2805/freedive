@@ -67,13 +67,15 @@ class SuggestionUiTest {
                         "带我去选手机显示语言的地方吧" to Destination.LANGUAGE,
                         "麻烦你带我去看看蓝牙设置那一页，好吗？" to Destination.BLUETOOTH,
                         "能帮我把手机里的计算器开一下吗？" to Destination.CALCULATOR,
+                        "那个，能帮我进一下蓝牙的设置页吗？" to Destination.BLUETOOTH,
+                        "带我去设置里那个叫“网络和互联网”的页面" to Destination.NETWORK,
                         "能带我进网络设置页面吗？" to Destination.NETWORK,
                         "我想看看日历" to Destination.CALENDAR,
                         "能带我去辅助功能设置吗？" to Destination.ACCESSIBILITY
                     )) {
                         command.setText(request)
                         preview.performClick()
-                        assertTrue(suggestion.isShown)
+                        assertTrue(request, suggestion.isShown)
                         assertFalse(confirm.isEnabled)
                         suggestion.performClick()
                         assertEquals(target.example(this), command.text.toString())
@@ -85,6 +87,7 @@ class SuggestionUiTest {
                     }
                     for (invalid in listOf(
                         "去日期和时间设置，把时间调快五分钟", "请帮我把蓝牙打开一下",
+                        "那个，帮我把蓝牙打开一下", "带我去设置里那个叫“打开相机”的页面",
                         "Hey, please don’t open Wi-Fi settings", "I’d like to see my calendar or Maps, thanks"
                     )) {
                         command.setText(invalid)
