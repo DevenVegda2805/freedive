@@ -17,9 +17,22 @@ Four direct requests match one of the earlier 290 examples after Unicode NFKC no
 
 Direct requests can miss when a literal label takes priority. For example, “Open my alarms” asks to open a label called “my alarms”. More conversational requests often describe a menu without using its exact name. “Show me” still asks for a label. A label or a suggestion to look up an installed app earns no destination credit.
 
+## After updating the grammar
+
+We used these examples while adding app names, Settings page names and conversational navigation in both languages. Exact commands still take priority. A suggestion only leads to a preview if the user chooses it.
+
+| Language and phrasing | Exact matches | Additional suggestions | Total correct | Missed |
+| --- | ---: | ---: | ---: | ---: |
+| English direct | 20 | 1 | 21/22 | 1 |
+| English everyday | 0 | 20 | 20/22 | 2 |
+| Chinese direct | 17 | 5 | 22/22 | 0 |
+| Chinese everyday | 0 | 21 | 21/22 | 1 |
+
+The updated rules covered **84/88** with zero wrong destinations and **88/88** refusals. This measures regression coverage. Two English misses use “Show me”, one asks for the configured default browser, and one Chinese request combines a date-range question with Calendar. We kept each of those inputs unchanged.
+
 ## Reproduce
 
-The [test](../src/test/kotlin/dev/freedive/FreshRequestsTest.kt) runs the real parser, checks each canonical suggestion by parsing it again and rejects wrong destinations. For negatives it also checks for other parsed commands and explicit app requests. The original minimums guard the first pass. Later changes made with these cases in view are regression results.
+The [test](../src/test/kotlin/dev/freedive/FreshRequestsTest.kt) runs the real parser, checks each canonical suggestion by parsing it again and rejects wrong destinations. For negatives it also checks for other parsed commands and explicit app requests. Use revision `c35db76` to reproduce the first pass.
 
 ```sh
 ./gradlew --max-workers 1 testTypedDebugUnitTest --tests dev.freedive.FreshRequestsTest --info

@@ -172,6 +172,8 @@ For a more conversational request, try **Get me into my Bluetooth preferences**,
 
 You can name the page in a longer question. Try **Can you pull up the WiFi menu for me?** or **Can I get the calculator up on my screen?** For settings, include the word “menu” or “settings” when a short request could mean turning something on.
 
+中文也可以用口语提问。试试**帮我把那个计算器调出来吧**或**带我去选手机显示语言的地方吧**。先查看建议，点按后再确认。要查看蓝牙设置，可以说**帮我进入蓝牙设置**。Freedive 不会替你开关蓝牙。
+
 See the [synthetic evaluation](../benchmarks/README.md) for per-language results, misses and limitations.
 
 ## Optional assistant

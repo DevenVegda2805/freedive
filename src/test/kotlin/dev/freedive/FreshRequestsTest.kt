@@ -9,7 +9,7 @@ class FreshRequestsTest {
     private data class Request(val id: String, val family: String, val expected: Destination?, val text: String)
 
     @Test fun english() = checkRequests("english", 21, 20)
-    @Test fun chinese() = checkRequests("chinese", 21, 0)
+    @Test fun chinese() = checkRequests("chinese", 22, 21)
 
     private fun checkRequests(language: String, directMinimum: Int, everydayMinimum: Int) {
         val file = requireNotNull(javaClass.getResourceAsStream("/fresh-$language.tsv"))
