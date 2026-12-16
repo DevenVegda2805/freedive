@@ -1,12 +1,5 @@
 package dev.freedive
 
-// These are single Settings labels. They still need an exact, unique screen match.
-private val settingsLabels = setOf(
-    "sound & vibration", "sound and vibration", "声音和振动", "显示设置",
-    "network & internet", "network and internet", "网络和互联网",
-    "date & time", "date and time", "日期和时间",
-    "security & privacy", "security and privacy", "安全和隐私"
-)
 private val reference = setOf(
     "it", "this", "that", "them", "these", "those", "both", "all", "everything",
     "它", "它们", "这个", "那个", "这些", "那些", "全部", "所有"
