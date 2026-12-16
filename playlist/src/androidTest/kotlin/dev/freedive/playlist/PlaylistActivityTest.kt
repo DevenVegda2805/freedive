@@ -120,6 +120,15 @@ class PlaylistActivityTest {
         assertFalse(perform(open))
     }
 
+    @Test fun sameTitleWithWrongMixCannotVerify() {
+        val open = actions().single()
+        assertFalse(perform(open) {
+            activity.requireViewById<TextView>(R.id.last_track).setText(R.string.morning_light)
+        })
+        assertTrue(actions().isEmpty())
+        assertFalse(perform(open))
+    }
+
     @Test fun duplicateAndRestoredListRejectPreviousAction() {
         val old = actions().single()
         fun toggle() {

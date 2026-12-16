@@ -86,7 +86,7 @@ internal class PlaylistScreen(private val context: Context, describe: (ViewStruc
     val duplicate = button(R.string.duplicate).apply { id = R.id.toggle_duplicate }
     val replace = button(R.string.replace)
     private val tracks = column()
-    private val lastTrack = label(R.string.last_ferry, 18)
+    private val lastTrack = label(R.string.last_ferry, 18).apply { id = R.id.last_track }
 
     init {
         root.setBackgroundColor(ink)
@@ -172,10 +172,14 @@ internal class PlaylistScreen(private val context: Context, describe: (ViewStruc
         val bounds = Rect()
         if (!title.isShown || !title.isEnabled || title.alpha <= 0 || !open.isEnabled ||
             title.text.toString() != context.getString(R.string.weekend) ||
+            !subtitle.isShown || subtitle.alpha <= 0f ||
+            subtitle.text.toString() != context.getString(if (state.remixed) R.string.remixed else R.string.track_count) ||
             !title.getGlobalVisibleRect(bounds) || bounds.width() != title.width ||
             bounds.height() != title.height || second.isShown) return false
         return if (state.detail) {
-            title.id == R.id.weekend_detail && tracks.isShown && back.isShown && back.isEnabled
+            val expected = if (state.remixed) R.string.morning_light else R.string.last_ferry
+            title.id == R.id.weekend_detail && tracks.isShown && back.isShown && back.isEnabled &&
+                lastTrack.isShown && lastTrack.alpha > 0f && lastTrack.text.toString() == context.getString(expected)
         } else {
             title.id == R.id.weekend_title && open.isClickable && !tracks.isShown
         }
