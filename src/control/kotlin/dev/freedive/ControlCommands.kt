@@ -48,6 +48,15 @@ private val hold = form(
     """(?:(?:long[ -]press|press and hold|mantén pulsado|appuie longuement sur|drücke lange auf) +|长按 *)(.+)"""
 )
 private val point = form("""(?:(?:point to|señala|montre|zeige auf) +|指向 *)(.+)""")
+private val rowForms = listOf(
+    form("""(?:read (?:the )?row (?:for|with)|lee la fila de|lis la ligne de|lies die zeile für) +(.+)"""),
+    Regex("""读取 *(.+?) *所在行"""), Regex("""(.+)の行を読んで""")
+)
+private val searchForms = listOf(
+    form("""(?:search this app for|search here for|cherche dans cette appli|suche in dieser app nach) +(.+)"""),
+    form("""busca +(.+) +en esta app"""),
+    Regex("""在(?:此|这个)应用(?:中)?搜索 *(.+)"""), Regex("""このアプリで(.+)を検索""")
+)
 private val waitFor = listOf(
     form("""attends +que +(.+) +apparaisse"""),
     form("""(?:wait +for|espera +a +que +aparezca|espera +a|espera|attends|warte +auf) +(.+)"""),
@@ -182,6 +191,14 @@ private class ControlRequest(private val inspection: ControlScreen?) {
         tap.matchEntire(body)?.let { return select(it.groupValues[1], point = false) }
         hold.matchEntire(body)?.let { return Tap(label(it.groupValues[1]) ?: return null, hold = true) }
         point.matchEntire(body)?.let { return select(it.groupValues[1], point = true) }
+        for (pattern in rowForms) {
+            val argument = pattern.matchEntire(body)?.groupValues?.get(1) ?: continue
+            return ReadRow(label(argument) ?: return null)
+        }
+        for (pattern in searchForms) {
+            val argument = pattern.matchEntire(body)?.groupValues?.get(1) ?: continue
+            return Search(value(argument, MAX_ENTRY) ?: return null)
+        }
         for (pattern in waitFor) {
             val argument = pattern.matchEntire(body)?.groupValues?.get(1) ?: continue
             return WaitFor(argument.takeIf { visibleTime.matches(it) } ?: label(argument) ?: return null)

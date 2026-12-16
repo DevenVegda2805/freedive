@@ -129,6 +129,7 @@ internal class ControlRunner(private val service: ControlService, private val pa
 
     private fun advance(screen: ControlScreen, plan: ControlPlan) {
         if (!plan.valid(elapsedRealtime())) return fail(R.string.preview_expired, true)
+        if (!plan.prepareSearch(screen)) return fail(R.string.screen_no_search)
         val step = plan.current
         val position = service.getString(R.string.screen_progress, plan.position + 1, plan.steps.size,
             panel.describe(step, screen))
@@ -164,6 +165,10 @@ internal class ControlRunner(private val service: ControlService, private val pa
         when (step) {
             Inspect -> inspect()
             Stop -> service.showHandle()
+            is ReadRow -> {
+                val row = screen.readRow(step.label) ?: return fail(R.string.screen_no_row)
+                finish(row.joinToString(" · "))
+            }
             is WaitFor -> observe(screen, plan, step, position)
             is Open, Back, Home, Recents -> navigate(step)
             else -> {

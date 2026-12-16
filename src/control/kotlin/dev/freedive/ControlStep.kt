@@ -14,6 +14,8 @@ internal sealed interface ControlStep {
     data class Type(val label: String, val text: String) : ControlStep
     data class Scroll(val direction: ScrollDirection) : ControlStep
     data class Point(val label: String) : ControlStep
+    data class ReadRow(val label: String) : ControlStep
+    data class Search(val text: String) : ControlStep
     data class WaitFor(val label: String) : ControlStep
     data class Open(val destination: Destination) : ControlStep
     data object Back : ControlStep
@@ -30,7 +32,7 @@ internal fun List<ControlStep>.validSequence(model: Boolean): Boolean =
     size in 1..MAX_STEPS && indices.all { index ->
         when (val step = get(index)) {
             is ControlStep.WaitFor -> !model && index == lastIndex && controlLabel(step.label) == step.label
-            is ControlStep.Numbered -> !model && size == 1
+            is ControlStep.Numbered, is ControlStep.ReadRow, is ControlStep.Search -> !model && size == 1
             is ControlStep.Tap, is ControlStep.Type, is ControlStep.Scroll, is ControlStep.TapAt -> true
             else -> size == 1
         }

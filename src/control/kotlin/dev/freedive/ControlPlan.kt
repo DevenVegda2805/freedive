@@ -21,6 +21,8 @@ internal fun ControlScreen.decision(step: ControlStep, model: Boolean, quick: Bo
     val allow = if (model || !quick) Decision.REVIEW else Decision.DIRECT
     when (step) {
         ControlStep.Stop, ControlStep.Inspect -> return Decision.DIRECT
+        is ControlStep.ReadRow -> return if (model) Decision.MANUAL else Decision.DIRECT
+        is ControlStep.Search -> return Decision.MISSING
         is ControlStep.WaitFor -> return if (model) Decision.MANUAL else Decision.DIRECT
         ControlStep.Home, ControlStep.Recents, is ControlStep.Open -> return allow
         ControlStep.Back -> return Decision.REVIEW
@@ -49,6 +51,7 @@ internal fun ControlScreen.sameApp(other: ControlScreen) =
 internal fun ControlScreen.canContinue(step: ControlStep, next: ControlStep, after: ControlScreen): Boolean {
     if (!sameApp(after) || this == after) return false
     if (next is ControlStep.WaitFor) return true
+    if (next is ControlStep.Search) return after.searchSteps(next, canOpen = false) != null
     if (resolve(next) == null && after.resolve(next) != null) return true
     val target = resolve(step) ?: return false
     val current = after.targets.singleOrNull { it.node == target.node }
@@ -94,7 +97,8 @@ internal class ControlPlan(
     val quick: Boolean,
     val started: Long
 ) {
-    val steps = steps.toList()
+    var steps = steps.toList()
+        private set
     var entries = emptyList<VerifiedEntry>()
         private set
     var position = 0
@@ -104,6 +108,13 @@ internal class ControlPlan(
 
     init {
         require(steps.validSequence(model))
+    }
+
+    fun prepareSearch(screen: ControlScreen): Boolean {
+        val search = current as? ControlStep.Search ?: return true
+        val form = screen.searchSteps(search, canOpen = position == 0) ?: return false
+        steps = steps.take(position) + form
+        return true
     }
 
     fun valid(now: Long) = now - started in 0 until Session.LIFETIME_MS
