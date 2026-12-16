@@ -25,3 +25,37 @@ Expect `OK (1 test)` plus a first request and two language summaries. Omitting `
 Build and install both APKs from each revision with the same test and fixture. Alternate run order on one device, keep charging and thermal conditions comparable, and record the commit, hardware, API level and number of independent runs. Keep emulator, physical phone and [host JVM](README.md) figures separate. Check coverage before comparing latency. Share aggregate timings only.
 
 The timer covers parsing and, on a miss, the offline fallback. Validation runs after timing. The debug build, Android runtime compilation and other work on the device can affect results. Measure rendering and confirmation separately with [InteractionTimingTest](../src/androidTest/kotlin/dev/freedive/InteractionTimingTest.kt).
+
+## Reproduce the original lookup comparison
+
+Use the two sides of [the lookup change](https://github.com/LarryWg/freedive/pull/25) and the same timing test on each. Start at the repository root. Set `ANDROID_HOME` for the temporary builds and `ANDROID_SERIAL` for one disposable emulator. The app and test installs replace earlier debug versions on that device.
+
+```sh
+out=$(mktemp -d)
+testfile=src/androidTestTyped/kotlin/dev/freedive/SuggestionTimingTest.kt
+for rev in a6ae827be69771d4219507374601e1c0f38e7e74 ff85d841fc3b105488135c275a5cd070c1592523
+do
+  mkdir "$out/$rev"
+  git archive "$rev" | tar -xf - -C "$out/$rev"
+  cp "$testfile" "$out/$rev/$testfile"
+  cp build.gradle.kts "$out/$rev/"
+  ./gradlew -p "$out/$rev" assembleTypedDebug assembleTypedDebugAndroidTest
+done
+```
+
+For each pair, run both builds, reversing their order on alternate rounds. Set `rev` to each hash in turn.
+
+```sh
+adb install -r "$out/$rev"/build/outputs/apk/typed/debug/*.apk
+adb install -r "$out/$rev"/build/outputs/apk/androidTest/typed/debug/*.apk
+adb shell am instrument -w -e class dev.freedive.SuggestionTimingTest \
+  -e benchmark true -e raw true dev.freedive.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Both revisions reparse the original input in the fallback. The parser, held-out fixture and timing test had these SHA-256 digests.
+
+```text
+85cf3660b0b05278d3570e394cb612ba704be12ae3af60a3178e9c8fb154b4f0  Commands.kt
+1089f8acc55b52b12ba64dad77bbab4c4260774af2e4775d140acb9bf55cfad0  suggestions-heldout.tsv
+3b9c5598984f3887cbfa8fe34d509a3aed573bb6a3c5a2cc2670161af1ef7e35  SuggestionTimingTest.kt
+```
