@@ -67,6 +67,42 @@ class PlannerPreflightTest {
         assertEquals(PlannerError.INVALID_REPLY, reply.checkedFor("Wait for Search", labels).error)
     }
 
+    @Test fun destinationRequestsKeepLocalRefusalsWhenAModelIsEnabled() {
+        for (split in listOf("dev", "heldout")) {
+            val cases = requireNotNull(javaClass.getResourceAsStream("/suggestions-$split.tsv"))
+            val failures = cases.bufferedReader().useLines { rows ->
+                rows.drop(1).mapNotNull { row ->
+                    val (id, _, expected, goal) = row.split('\t')
+                    if (validPlannerInput(goal, emptyList()) != (expected != "-")) id else null
+                }.toList()
+            }
+            assertTrue("$split unexpected requests: $failures", failures.isEmpty())
+        }
+    }
+
+    @Test fun rejectReportsAndUnsupportedTasksBeforeSending() {
+        val fixtures = listOf("suggestions-android", "fresh-english", "fresh-chinese", "validation-en", "validation-zh")
+        val failures = fixtures.flatMap { file ->
+            val cases = requireNotNull(javaClass.getResourceAsStream("/$file.tsv"))
+            cases.bufferedReader().useLines { rows ->
+                rows.drop(1).mapNotNull { row ->
+                    val (_, _, expected, goal) = row.split('\t')
+                    if (expected == "-" && validPlannerInput(goal, emptyList())) goal else null
+                }.toList()
+            }
+        }
+        assertTrue(failures.joinToString(" | "), failures.isEmpty())
+    }
+
+    @Test fun labelsCannotTurnANavigationRefusalIntoAProposedClick() {
+        for (goal in listOf(
+            "Switch over to the other one", "Pull up travel settings", "Navigate to something but Maps",
+            "My friend said open the gallery", "Someone wants me to switch to the browser",
+            "I want to use the screen", "Camera", "切到某个页面", "我要前往显示器", "跳到另一个",
+            "切换到闹钟并关闭它", "有人说打开应用", "闹钟"
+        )) assertFalse(goal, validPlannerInput(goal, labels))
+    }
+
     @Test fun refusedGoalNeverStartsARequest() {
         val config = PlannerConfig("http://127.0.0.1:8080/v1", "example")
         val client = PlannerClient(config)
@@ -97,6 +133,18 @@ class PlannerPreflightTest {
         val scroll = PlannerResult(listOf(Scroll(ScrollDirection.UP)))
         assertEquals(PlannerError.INVALID_REPLY, scroll.checkedFor("Montre mes photos", emptyList()).error)
         assertSame(scroll, scroll.checkedFor("Scroll up", labels))
+    }
+
+    @Test fun lookingForALabelNeverAuthorizesAClickOrALaunch() {
+        val lookup = "Find Search"
+        val point = PlannerResult(listOf(Point("Search")))
+        val tap = PlannerResult(listOf(Tap("Search")))
+        val open = PlannerResult(listOf(Open(Destination.BLUETOOTH)))
+        assertSame(point, point.checkedFor(lookup, labels))
+        assertEquals(PlannerError.INVALID_REPLY, tap.checkedFor(lookup, labels).error)
+        assertEquals(PlannerError.INVALID_REPLY, open.checkedFor("Pair my watch", labels).error)
+        assertEquals(PlannerError.REFUSED, plannerInputError("Call 555 123 4567", emptyList()))
+        assertEquals(PlannerError.REFUSED, plannerInputError("Type “45 66 00” into “Song”", labels))
     }
 
     @Test fun modelCannotInterpretTypedDataAsAnInstructionOrModifyThePlan() {

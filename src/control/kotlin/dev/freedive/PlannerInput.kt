@@ -3,7 +3,7 @@ package dev.freedive
 import dev.freedive.ControlStep.*
 import java.text.Normalizer
 
-private val privateData = Regex("""@|://|\p{N}{4}|\b(?:api[ _-]?key|bearer)\b""", RegexOption.IGNORE_CASE)
+private val privateData = Regex("""@|://|\p{N}(?:[ .()\-]*\p{N}){3}|\b(?:api[ _-]?key|bearer)\b""", RegexOption.IGNORE_CASE)
 private val mixedWord = Regex("""[a-z][\u0370-\u052f]|[\u0370-\u052f][a-z]""")
 private val spaces = Regex("""\p{Z}+""")
 private val quoted = Regex(""""[^"]*"|“[^”]*”|„[^“]*“|«[^»]*»|「[^」]*」|『[^』]*』""")
@@ -22,9 +22,24 @@ private val externalAction = Regex(
 )
 private val multiple = Regex("""\b(?:and|then|also|before|after|followed by)\b|→|->|然后|接着|之后|再|同时|和|以及""")
 private val namedNavigation = Regex(
-    """^(?:(?:please|can you|could you) )?(?:open|launch|go to|take me to|bring up|turn on|turn off|toggle)\b""" +
-        """|^(?:请)?(?:帮我)?(?:打开|启动|进入|带我去|调出|关闭)"""
+    """\b(?:open|launch|(?:go|jump|navigate|switch(?: over)?|(?:take|bring|get) me) (?:in)?to|""" +
+        """(?:bring|pull) up|turn on|turn off|toggle|i want to (?:see|use)|show me|find)\b""" +
+        """|打开|启动|进入|带我去|调出|关闭|切换?[到至]|前往|跳到|转到|我想(?:看|用)|在哪|找到"""
 )
+
+private val locationQuestion = Regex(
+    """^(?:where (?:do i|can i|is|are)|how (?:do|can) i (?:find|get to|reach)|""" +
+        """(?:please )?(?:can|could|would) you (?:please )?(?:show|take|help) me|""" +
+        """i(?:['’]d| would) like to (?:see|find|visit))\b""" +
+        """|^(?:请问|请|麻烦)?(?:能不能|可以|能否|怎么|如何|哪里|在哪|我想知道|帮我找|帮我看)"""
+)
+private val englishContext = Regex(
+    """\b(?:the|that|this|my|your|please|i|we|you|they|have|has|had|already|skip|stay|leave|""" +
+        """set|put|make|use|change|turn|switch|connect|pair|reset|take|play|show|""" +
+        """settings|phone|screen|manager|apps|contacts|alarm|storage)\b"""
+)
+private val han = Regex("""\p{IsHan}""")
+private val kana = Regex("""[\p{IsHiragana}\p{IsKatakana}]""")
 
 internal fun ParsedRequest.canShare(withLabels: Boolean): Boolean {
     val normalized = spaces.replace(Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase().trim(), " ")
@@ -37,12 +52,21 @@ internal fun ParsedRequest.canShare(withLabels: Boolean): Boolean {
     if (command is Command.Timer || command == Command.FollowUp || isMapRequest(text) || isAppRequest(text)) return false
     val local = controlSteps(text)
     if (local?.lastOrNull() is WaitFor) return false
-    if (withLabels) return true
-
-    // Preserve local refusals for named destinations while allowing unfamiliar phrasing.
+    if (local != null) return withLabels
     if (suggestCommand { false } != null) return true
-    if (command != null || local != null) return false
-    return !namedNavigation.containsMatchIn(instruction) && !multiple.containsMatchIn(instruction)
+    if (command != null) return withLabels && command is Command.Guide
+
+    // A failed navigation request must not turn into a guess, even with screen access.
+    if (namedNavigation.containsMatchIn(instruction) || Destination.entries.any {
+        it.title.equals(normalized, true) || it.chineseName == normalized || normalized in it.aliases
+    }) return false
+    if (withLabels) return true
+    if (multiple.containsMatchIn(instruction)) return false
+
+    // An action like pairing a device cannot be fulfilled by opening a settings page.
+    val familiar = englishContext.containsMatchIn(normalized) ||
+        (han.containsMatchIn(normalized) && !kana.containsMatchIn(normalized))
+    return !familiar || locationQuestion.containsMatchIn(normalized)
 }
 
 private fun ControlStep.matches(step: ControlStep): Boolean = when {
@@ -57,9 +81,12 @@ internal fun PlannerResult.checkedFor(goal: String, labels: List<String>): Plann
     val invalid = PlannerResult(error = PlannerError.INVALID_REPLY, usage = usage)
     if (steps.any { it is WaitFor }) return invalid
     if (labels.isEmpty() && steps.singleOrNull() !is Open) return invalid
-    val expected = controlSteps(goal) ?: suggestCommand(goal) { label ->
-        labels.any { it.equals(label, true) }
-    }?.let(::controlSteps) ?: return this
+    val parsed = ParsedRequest(goal)
+    if (labels.isNotEmpty() && steps.any { it is Open } && !parsed.canShare(false)) return invalid
+    val expected = when (val command = parsed.command) {
+        is Command.Guide -> listOf(Point(command.name))
+        else -> controlSteps(goal) ?: suggestCommand(goal) { false }?.let(::controlSteps) ?: return this
+    }
     if (steps.size != expected.size || steps.indices.any { !steps[it].matches(expected[it]) }) return invalid
     return this
 }
