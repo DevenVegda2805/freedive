@@ -16,6 +16,7 @@ import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -33,6 +34,7 @@ internal class HomeScreen(
     private val compact = wide || config.screenHeightDp < 870
     private val columnWidth = if (wide) (config.screenWidthDp - 68) / 2 else config.screenWidthDp - 40
     private val stackControls = minOf(500, columnWidth) < 220 * config.fontScale
+    private val artworkHeight = dp(if (compact && !wide) 68 else 82)
     private val ink = context.getColor(R.color.ocean)
     private val panel = Color.rgb(20, 47, 60)
     private val mint = Color.rgb(119, 235, 208)
@@ -119,14 +121,17 @@ internal class HomeScreen(
         addView(ImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             setImageResource(if (item.label == "Tide") R.drawable.tide else R.drawable.reef)
-        }, MATCH_PARENT, dp(if (compact && !wide) 68 else 82))
-        line(TextView(context).apply {
+        }, MATCH_PARENT, artworkHeight)
+        addView(TextView(context).apply {
+            id = R.id.practice_label
             text = item.label
             gravity = Gravity.CENTER
             textSize = 18f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setPadding(0, dp(10), 0, dp(10))
             setTextColor(ColorStateList(arrayOf(selected, normal), intArrayOf(ink, Color.WHITE)))
+        }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
         })
     }
 
@@ -174,7 +179,7 @@ internal class HomeScreen(
         visibility = View.GONE
         setOnClickListener { stop.performClick() }
     }
-    val change = button(R.string.change_list, ink, mint)
+    val change = button(R.string.change_list, ink, mint).apply { id = R.id.change_list }
     val speak = if (assistant) button(R.string.speak, panel, mint).apply {
         id = R.id.speak
         if (config.screenWidthDp >= 360 && config.fontScale <= 1.2f) {
@@ -208,6 +213,20 @@ internal class HomeScreen(
         visibility = View.GONE
     }
     private val cards = items.associateWith(::card)
+    private var nextExample = R.string.circle_tide
+    private val example = button(nextExample, Color.rgb(16, 60, 66), mint).apply {
+        id = R.id.circle_tide
+        textSize = 14f
+        setOnClickListener { submit(context.getString(nextExample)) }
+    }
+    private val board = FrameLayout(context)
+    private val drawing = GuideInk(context).apply {
+        id = R.id.practice_ink
+        contentDescription = context.getString(R.string.practice_ink)
+    }
+    private data class PendingMark(val mark: GuideMark, val card: View?)
+    private var pendingMark: PendingMark? = null
+    val hasInk get() = pendingMark != null || drawing.visibility == View.VISIBLE
 
     init {
         surface.addView(root, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
@@ -281,13 +300,20 @@ internal class HomeScreen(
             if (language != null) line(language, 8)
         }
         with(demo) {
+            val inline = minOf(500, columnWidth) >= 340 * config.fontScale
             with(row(if (compact) 8 else 22)) {
-                cell(heading(R.string.practice))
+                cell(heading(R.string.practice, 19))
+                if (inline) cell(example, 0f)
                 cell(change, 0f)
             }
-            with(row(6)) {
+            if (!inline) line(example, 6)
+            board.addView(LinearLayout(context).apply {
+                if (stackControls) orientation = LinearLayout.VERTICAL
+                isBaselineAligned = false
                 cards.values.forEach { cell(it) }
-            }
+            }, MATCH_PARENT, WRAP_CONTENT)
+            board.addView(drawing, MATCH_PARENT, MATCH_PARENT)
+            line(board, 6)
             with(row(12)) {
                 for (id in listOf(R.string.where_tide, R.string.open_it, R.string.open_reef)) {
                     cell(button(id).apply { setOnClickListener { submit(context.getString(id)) } },
@@ -307,7 +333,82 @@ internal class HomeScreen(
             demo.line(label(R.string.assistant_disclosure, 15, muted), if (compact) 12 else 24)
             demo.line(choose, 12)
         }
+        root.setOnScrollChangeListener { _, _, _, _, _ -> if (hasInk) clearMovedMark() }
+        val moved = View.OnLayoutChangeListener { _, l, t, r, b, oldL, oldT, oldR, oldB ->
+            if (drawing.isShown && (l != oldL || t != oldT || r != oldR || b != oldB)) clearMovedMark()
+        }
+        for (view in listOf(surface, root, board) + cards.values) view.addOnLayoutChangeListener(moved)
+        for (card in cards.values) card.findViewById<View>(R.id.practice_label).addOnLayoutChangeListener(moved)
         ready(false)
+    }
+
+    fun clearInk() {
+        pendingMark = null
+        drawing.clear()
+        if (nextExample != R.string.circle_tide) {
+            nextExample = R.string.circle_tide
+            example.setText(nextExample)
+        }
+    }
+
+    private fun clearMovedMark() {
+        clearInk()
+        status.setText(R.string.practice_cleared)
+    }
+
+    fun drawPractice(mark: GuideMark, screen: Screen) {
+        val card = mark.label?.let { name ->
+            val item = screen.unique(name) ?: return status.setText(
+                if (screen.visible.count { it.label.equals(name, true) } > 1) R.string.ambiguous
+                else R.string.no_match)
+            cards[item] ?: return status.setText(R.string.no_match)
+        }
+        nextExample = when (mark.shape) {
+            InkShape.CIRCLE -> R.string.point_reef
+            InkShape.POINT -> R.string.underline_tide
+            InkShape.UNDERLINE -> R.string.draw_wave
+            InkShape.WAVE -> R.string.draw_star
+            InkShape.STAR -> R.string.draw_heart
+            InkShape.HEART -> R.string.circle_tide
+        }
+        example.setText(nextExample)
+        status.text = context.getString(R.string.practice_hint, context.getString(nextExample))
+        pendingMark = PendingMark(mark, card)
+        root.invalidate()
+    }
+
+    private fun keyboardVisible(): Boolean {
+        val insets = surface.rootWindowInsets ?: return false
+        if (Build.VERSION.SDK_INT >= 30) return insets.isVisible(WindowInsets.Type.ime())
+        @Suppress("DEPRECATION")
+        return insets.systemWindowInsetBottom > insets.stableInsetBottom
+    }
+
+    // Measure only after the keyboard has closed and Stop has settled.
+    private fun placeMark(pending: PendingMark) {
+        pendingMark = null
+        val anchor = pending.card ?: cards.values.first()
+        val safe = Rect(0, 0, anchor.width, anchor.height)
+        val visible = Rect()
+        if (!anchor.isShown || safe.isEmpty || anchor.height > root.height) {
+            return status.setText(R.string.practice_clipped)
+        }
+        if (!anchor.getLocalVisibleRect(visible) || visible != safe) {
+            if (!anchor.requestRectangleOnScreen(safe, true)) return status.setText(R.string.practice_clipped)
+            pendingMark = pending
+            root.postInvalidateOnAnimation()
+            return
+        }
+        val target = pending.card?.let { card ->
+            board.offsetDescendantRectToMyCoords(card, safe)
+            val label = card.findViewById<TextView>(R.id.practice_label)
+            if (!label.isShown || label.text != pending.mark.label) return status.setText(R.string.no_match)
+            Rect(0, label.paddingTop, label.width, label.height - label.paddingBottom).also {
+                board.offsetDescendantRectToMyCoords(label, it)
+            }
+        }
+        if (target == null) safe.set(0, 0, board.width, artworkHeight + dp(12))
+        if (!drawing.drawMark(pending.mark.shape, target, safe)) status.setText(R.string.practice_clipped)
     }
 
     fun keepStopVisible(needed: () -> Boolean) {
@@ -315,7 +416,11 @@ internal class HomeScreen(
         val visible = Rect()
         surface.viewTreeObserver.addOnPreDrawListener {
             val pinned = needed() && (!row.getLocalVisibleRect(visible) || visible.height() < row.height)
-            if (pinned == (pinnedStop.visibility == View.VISIBLE)) return@addOnPreDrawListener true
+            if (pinned == (pinnedStop.visibility == View.VISIBLE)) {
+                val mark = pendingMark
+                if (mark != null && !keyboardVisible()) placeMark(mark)
+                return@addOnPreDrawListener true
+            }
             pinnedStop.visibility = if (pinned) View.VISIBLE else View.GONE
             stop.visibility = if (pinned) View.INVISIBLE else View.VISIBLE
             false
