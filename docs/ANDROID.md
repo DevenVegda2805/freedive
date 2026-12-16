@@ -170,6 +170,8 @@ See the [synthetic evaluation](../benchmarks/README.md) for per-language results
 
 ## Optional assistant
 
+Scroll to **Assistant setup** in Freedive Assist to see which steps your phone supports. **Assigned** means Android has set Freedive as its default assistant. **Detected** means the phone advertises an on-device speech engine. You may still need to install a language pack. **Microphone permission** shows the current grant. Opening this card changes none of these settings. Return from Settings to refresh the checks.
+
 If the phone has no on-device recognizer or needs microphone permission, tapping **Speak** clears any previous hint. Ask for the target again before saying or typing **Open it**.
 
 On Android 13 or later, choose English or Simplified Chinese separately for Freedive, Freedive Assist and Playlists in Android’s app language settings. The sample playlist keeps the name Weekend in both languages. On older versions use the device language. The command parser always accepts both languages.
