@@ -76,10 +76,12 @@ private val measures = buildMap {
     add(Dimension.STORAGE, "TiB", "1099511627776", "tebibyte|tebibytes")
 }
 
+private const val AMOUNT = """[+-]?(?:[0-9]{1,15}(?:\.[0-9]{1,9})?|\.[0-9]{1,9})"""
+private val singleMeasure = Regex("""$AMOUNT ?(.+)""")
 private val conversion = Regex(
     """(?:(?:convert|what is) |请?(?:把|将) ?)?""" +
         """(?:([0-9]{1,8}) ?(?:ft|feet|foot|英尺|'|′) ?)?""" +
-        """([+-]?(?:[0-9]{1,15}(?:\.[0-9]{1,9})?|\.[0-9]{1,9})) ?(.+?)""" +
+        """($AMOUNT) ?(.+?)""" +
         """(?: (?:to|in) | ?(?:换算成|换算为|转换成|转换为|换成|转为|转|等于多少|是多少) ?)(.+?)[?.。？]?""",
     RegexOption.IGNORE_CASE
 )
@@ -91,6 +93,30 @@ private fun unit(name: String): Measure? {
     // Do not confuse mg with Mg or mL with ML.
     if (name.length <= 2 || name.any { it.code >= 128 }) return null
     return measures[name.lowercase()]
+}
+
+// Android may select only the quantity, even in a longer conversion.
+internal fun convertSelectedUnits(text: String): String? {
+    convertUnits(text)?.let { return it }
+    if (text.length !in 2..120 || text.any { it.isISOControl() }) return null
+    val value = text.trim(' ').replace(spaces, " ").replace('−', '-')
+    val name = singleMeasure.matchEntire(value)?.groupValues?.get(1) ?: return null
+    val target = when (unit(name)?.symbol) {
+        "°F" -> "°C"
+        "°C" -> "°F"
+        "mi" -> "km"
+        "km" -> "mi"
+        "ft" -> "m"
+        "m" -> "ft"
+        "in" -> "cm"
+        "cm" -> "in"
+        "lb" -> "kg"
+        "kg" -> "lb"
+        "mph" -> "km/h"
+        "km/h" -> "mph"
+        else -> return null
+    }
+    return convertUnits("$value to $target")
 }
 
 private fun BigDecimal.plain() = stripTrailingZeros().toPlainString()

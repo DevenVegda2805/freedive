@@ -86,6 +86,14 @@ Type **Convert 5 miles to km**, **72华氏度转摄氏度**, **5 ft 8 in to cm**
 
 Length, mass, volume, temperature, speed and storage work locally. Specify **US gallon** or **imperial gallon**. Capitalization matters for symbols such as **MB** (megabytes) and **Mb** (megabits). Incompatible units, ambiguous names and multiple instructions get no answer.
 
+## Calculate selected text
+
+Select **18 × 4**, **5 miles** or **72 F** in an Android app. Choose **Freedive Math** or **Freedive Assist Math** from the text selection menu. Some apps put these actions under **More** or replace the menu entirely.
+
+Common distances, weights, speeds and temperatures work without a target unit. Select the full phrase, such as **5 miles to m**, to choose the output unit yourself.
+
+Android shares the selected text with Freedive when you choose the action. The answer appears locally in a read-only dialog. **Close** leaves the source text unchanged. The dialog accepts short calculations and conversions only. It cannot execute a selected command or read phone status.
+
 ## Offline suggestions
 
 Try **Take me to the camera** or **带我去相机**. If there is one supported suggestion, tap it to see a new preview. Only Confirm can hand off to Android. Editing, leaving the app or tapping Stop clears the suggestion. Try **Take me to camera and settings** to see a refusal.
