@@ -33,6 +33,21 @@ Use the [report fields](MODELS.md#read-the-report) to compare results. An incorr
 
 One development pass sends 72 requests. After freezing the prompt and configuration, repeat with `--split heldout` for 130 requests per pass. Both `--warmups` and `--repeats` count full passes. Report the server revision, model hash, hardware, quantization, cache settings and cold or warm conditions alongside the JSON. Latency includes client parsing, transport and server queuing.
 
+## Tested combinations
+
+These Apple silicon runs used Qwen3-0.6B with thinking disabled. Each successful combination completed 72 development and 130 held-out requests without transport or reply errors. None met the [app quality criteria](../RESEARCH.md#evaluation-protocol). A valid label can still be wrong.
+
+| Server | Model format | Reply mode tested |
+| --- | --- | --- |
+| [SGLang on Metal](https://github.com/sgl-project/sglang/tree/adafc63d8943b4e080b4c7a821b53c8588b0f8cc) | MLX 4-bit | Plain labels |
+| vLLM 0.35.0 with vllm-metal 0.35.0 | MLX 4-bit | Plain labels and JSON schema |
+| Ollama 0.40.22 | GGUF Q8_0 | JSON schema |
+| llama.cpp b13361 | GGUF Q8_0 | JSON schema |
+
+On that SGLang Metal build, `--json-schema` returned HTTP 500 on all 72 development rows. The server logged `Grammar accept_token failed`. Run plain labels as a separate experiment on that build. Do not count failed requests as correct refusals.
+
+## Local checks
+
 Run the local protocol tests without a model or external server.
 
 ```sh
