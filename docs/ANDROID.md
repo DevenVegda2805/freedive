@@ -59,6 +59,8 @@ On a disposable English API 35 emulator with the typed APK installed, run `pytho
 
 Long-press the Freedive or Freedive Assist icon and choose the timer, command catalog or place search. For a blank command, edit Android’s Quick Settings tiles and add **New command**. Unlock the phone when asked.
 
+For all four shortcuts together, long-press an empty spot on your home screen, open **Widgets** and add **Freedive shortcuts**. Each button opens its tool with no command submitted. The widget shows no command history and needs no periodic updates.
+
 Each shortcut opens a screen. It clears any previous approval, ignores supplied command text and leaves confirmation to you.
 
 ## Open an installed app
