@@ -31,6 +31,11 @@ private val ending = Regex(
 private val wifi = Regex(" *[Ww][Ii]-?[Ff][Ii] *")
 private val reason = Regex("""我(?:只是|就)?想(?:自己)?$VIEW(?:一?下)?$TARGET""")
 private val restatement = Regex("""(?:也?就是|我说的是)$TARGET""")
+private val bareToggle = Regex(
+    """(?:一?下 *)?$PHONE? *(?:蓝牙|bluetooth|wi[- ]?fi|无线网络|无线局域网|[省节]电模式|battery saver)"""
+)
+
+internal fun isBareChineseToggle(name: String) = bareToggle.matches(name.replace(ending, "").trimEnd(' '))
 
 internal fun chineseDestination(request: String): Destination? {
     if (isAppRequest(request)) return null

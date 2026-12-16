@@ -79,6 +79,27 @@ class CommandToolsTest {
         }
     }
 
+    @Test fun bareChineseTogglesCannotPreviewOrOfferAnApp() = onMain {
+        for ((request, target) in listOf(
+            "打开蓝牙设置" to Destination.BLUETOOTH,
+            "请打开 Wi-Fi 设置" to Destination.WIFI,
+            "Open Bluetooth" to Destination.BLUETOOTH,
+            "Open Wi-Fi" to Destination.WIFI
+        )) {
+            command.setText(request)
+            tap(R.id.preview)
+            status(R.string.handoff_question, target.displayName(activity))
+            assertTrue(request, confirm.isEnabled)
+        }
+        for (request in listOf("打开蓝牙", "请打开 Wi-Fi", "打开无线网络", "打开省电模式")) {
+            command.setText(request)
+            tap(R.id.preview)
+            assertFalse(request, confirm.isEnabled)
+            assertFalse(request, label(R.id.suggestion).isShown)
+            status(R.string.no_match)
+        }
+    }
+
     private fun visible(selector: BySelector) =
         checkNotNull(device.wait(Until.findObject(selector), 5000)) { "Missing $selector" }
 
