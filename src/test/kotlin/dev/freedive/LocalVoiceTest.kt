@@ -2,6 +2,7 @@ package dev.freedive
 
 import android.speech.SpeechRecognizer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -61,7 +62,9 @@ class LocalVoiceTest {
     @Test fun stopInvalidatesBeforeCleanupAndIgnoresQueuedCallbacks() {
         first.onCancel = { first.events.result("Open Reef") }
         start()
+        assertTrue(voice.isListening)
         voice.cancel()
+        assertFalse(voice.isListening)
         voice.cancel()
         first.events.partial("Open")
         first.events.result("Open camera")

@@ -32,6 +32,7 @@ class LocalVoice internal constructor(private val openInput: () -> VoiceInput?) 
     })
 
     private var active: Utterance? = null
+    val isListening: Boolean get() = active != null
 
     fun start(onPartial: (String) -> Unit, onFinal: (String) -> Unit, onError: (String) -> Unit) {
         cancel()

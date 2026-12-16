@@ -9,6 +9,20 @@ class SessionTest {
     private val screen = Screen(0, listOf(tide, Item(2, "Reef")))
     private val command = "Open Tide"
 
+    @Test fun onlyPendingWorkNeedsAPauseMessage() {
+        assertFalse(session.hasPendingWork)
+        session.preview("find Tide", screen)
+        assertTrue(session.hasPendingWork)
+        session.cancel()
+        assertFalse(session.hasPendingWork)
+        val handoff = "open Wi-Fi settings"
+        session.preview(handoff, screen)
+        assertTrue(session.hasPendingWork)
+        assertEquals(Action.Handoff(Destination.WIFI), session.confirm(handoff, screen))
+        assertFalse(session.hasPendingWork)
+        assertNull(session.confirm(handoff, screen))
+    }
+
     @Test fun uniqueTargetAndSingleUse() {
         assertNull(session.confirm(command, screen))
         assertEquals(Action.Open(tide), session.preview(command, screen))

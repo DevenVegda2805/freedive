@@ -24,6 +24,7 @@ class Session {
     private data class Preview(val command: String, val screen: Screen, val action: Action)
     private var pending: Preview? = null
     private var hint: Pair<Screen, Item>? = null
+    val hasPendingWork: Boolean get() = pending != null || hint != null
 
     fun edit() { pending = null }
 

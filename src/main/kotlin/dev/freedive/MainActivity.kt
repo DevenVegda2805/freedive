@@ -4,11 +4,13 @@ import android.Manifest
 import android.app.Activity
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.*
@@ -185,7 +187,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
-        stop("Session paused. Preview again.")
+        if (session.hasPendingWork || voice.isListening) stop("Session paused. Preview again.")
         super.onPause()
     }
 
@@ -257,7 +259,13 @@ class MainActivity : Activity() {
         when {
             !role.isRoleAvailable(RoleManager.ROLE_ASSISTANT) -> status.text = "Role unavailable."
             role.isRoleHeld(RoleManager.ROLE_ASSISTANT) -> status.text = "Use your assistant gesture over another app."
-            else -> startActivityForResult(role.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT), 2)
+            else -> try {
+                startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
+            } catch (_: ActivityNotFoundException) {
+                stop("Choose Freedive under Default apps in Android Settings.")
+            } catch (_: SecurityException) {
+                stop("Android blocked assistant settings.")
+            }
         }
     }
 
