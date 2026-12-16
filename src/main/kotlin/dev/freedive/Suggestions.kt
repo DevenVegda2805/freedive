@@ -22,7 +22,7 @@ internal fun suggestCommand(text: String): String? {
     return "Open ${destination.title}"
 }
 
-// The original ranker accepted only these names. Keep fallback aliases separate from direct commands.
+// A fallback name must identify one destination with no remaining instruction.
 private fun suggestedDestination(name: String): Destination? = when (name) {
     "wi-fi", "wifi", "wi-fi settings", "wifi settings", "wi-fi options", "wifi options",
     "wi-fi menu", "wifi menu", "无线网络", "无线网络设置" -> Destination.WIFI
@@ -37,5 +37,19 @@ private fun suggestedDestination(name: String): Destination? = when (name) {
     "maps", "map app", "地图", "地图应用" -> Destination.MAPS
     "browser", "web browser", "browser app", "浏览器", "浏览器应用" -> Destination.BROWSER
     "alarms", "alarm clock", "alarms clock", "alarm app", "alarms app", "闹钟", "闹钟应用" -> Destination.ALARMS
+    "calendar", "calendar app", "日历", "日历应用" -> Destination.CALENDAR
+    "contacts", "contacts app", "contact list", "address book", "联系人", "通讯录", "联系人应用" -> Destination.CONTACTS
+    "files", "files app", "file manager", "文件", "文件管理", "文件管理器", "文件应用" -> Destination.FILES
+    "gallery", "photos", "photo gallery", "gallery app", "photos app", "相册", "图库", "照片" -> Destination.GALLERY
+    "music", "music app", "music player", "音乐", "音乐应用", "音乐播放器" -> Destination.MUSIC
+    "app settings", "apps settings", "application settings", "app management", "manage apps",
+    "应用设置", "应用管理", "应用程序设置" -> Destination.APPS
+    "network settings", "wireless settings", "network options", "网络设置", "网络选项" -> Destination.NETWORK
+    "storage", "storage settings", "storage options", "存储设置", "存储空间", "存储" -> Destination.STORAGE
+    "languages", "language settings", "language options", "语言", "语言设置", "语言选项" -> Destination.LANGUAGE
+    "date and time", "date and time settings", "date time settings",
+    "日期和时间", "日期和时间设置", "日期与时间", "日期与时间设置" -> Destination.DATE_TIME
+    "accessibility", "accessibility settings", "accessibility options", "无障碍", "无障碍设置",
+    "无障碍功能", "辅助功能", "辅助功能设置" -> Destination.ACCESSIBILITY
     else -> null
 }

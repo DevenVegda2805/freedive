@@ -59,6 +59,21 @@ class SuggestionsTest {
         }
     }
 
+    @Test fun newAndroidDestinationsKeepTheirOwnPositiveAndRefusalCases() {
+        val rows = cases("android")
+        assertEquals(88, rows.distinctBy { it.id }.size)
+        assertEquals(88, rows.distinctBy { it.text }.size)
+        for (language in listOf("en", "zh")) {
+            val sample = rows.filter { it.id.startsWith(language) }
+            val positives = sample.mapNotNull { it.target }
+            assertEquals(44, sample.size)
+            assertEquals(22, positives.size)
+            assertEquals(11, positives.distinct().size)
+            assertTrue(positives.groupingBy { it }.eachCount().values.all { it == 2 })
+            evaluate("android $language", sample, if (language == "en") 12 else 9)
+        }
+    }
+
     private fun evaluate(label: String, rows: List<Case>, minimum: Int) {
         val positives = rows.count { it.target != null }
         var direct = 0
