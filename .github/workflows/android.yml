@@ -69,7 +69,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [debug, typed-android-8, control-android-12, control-android-15]
+        include:
+          - suite: debug
+            api: 35
+          - suite: typed-android-8
+            api: 26
+          - suite: control-android-12
+            api: 31
+          - suite: control-android-15
+            api: 35
     steps:
       - uses: actions/checkout@v7
         with:
@@ -83,10 +91,25 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Retry interrupted emulator and system image downloads
+        timeout-minutes: 6
+        env:
+          IMAGE: "system-images\x3Bandroid-${{ matrix.api }}\x3Bgoogle_apis\x3Bx86_64"
+        run: |
+          for delay in 0 5 15
+          do
+            sleep "$delay"
+            if "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install emulator "$IMAGE" < <(yes) > /dev/null
+            then
+              exit 0
+            fi
+            echo "::warning::Android SDK download failed for $IMAGE"
+          done
+          exit 1
       - uses: reactivecircus/android-emulator-runner@v2
         if: matrix.suite == 'debug'
         with:
-          api-level: 35
+          api-level: ${{ matrix.api }}
           arch: x86_64
           profile: pixel_6
           target: google_apis
@@ -131,7 +154,7 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@v2
         if: matrix.suite == 'typed-android-8'
         with:
-          api-level: 26
+          api-level: ${{ matrix.api }}
           arch: x86_64
           target: google_apis
           profile: pixel_2
@@ -149,7 +172,7 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@v2
         if: startsWith(matrix.suite, 'control-')
         with:
-          api-level: ${{ matrix.suite == 'control-android-12' && 31 || 35 }}
+          api-level: ${{ matrix.api }}
           arch: x86_64
           target: google_apis
           profile: pixel_6
