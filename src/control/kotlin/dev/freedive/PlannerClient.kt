@@ -73,8 +73,17 @@ internal fun plannerInputError(goal: String, labels: List<String>): PlannerError
 
 internal fun validPlannerInput(goal: String, labels: List<String>) = plannerInputError(goal, labels) == null
 
-internal fun plannerStep(fields: Map<String, String>, goal: String, labels: List<String>): ControlStep? {
-    fun label(name: String) = fields[name]?.takeIf { it in labels }
+internal fun plannerStep(
+    fields: Map<String, String>, goal: String, labels: List<String>, later: ControlStep? = null
+): ControlStep? {
+    // A future screen can only add a target the user already named at this step.
+    fun label(name: String) = fields[name]?.takeIf { candidate ->
+        candidate in labels || when (later) {
+            is ControlStep.Tap -> name == "tap" && !later.hold && candidate == later.label
+            is ControlStep.Type -> name == "type" && candidate == later.label
+            else -> false
+        }
+    }
     if (fields.size == 2) {
         val field = label("type") ?: return null
         val text = fields["text"]?.takeIf { it.isVisibleValue(MAX_ENTRY) } ?: return null

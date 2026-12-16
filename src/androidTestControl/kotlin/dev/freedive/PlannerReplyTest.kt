@@ -43,6 +43,28 @@ class PlannerReplyTest {
         assertEquals(injected, input.getJSONArray("labels").getString(2))
     }
 
+    @Test fun aPlanMayUseLaterLabelsOnlyWhenTheUserSpecifiedThoseActions() {
+        val request = "Tap Search then type “Sea Glass” into “Song” then tap Find"
+        val visible = listOf("Search")
+        fun decodePlan(actions: String, goal: String = request): PlannerResult {
+            val bytes = envelope(actions).toByteArray()
+            return parsePlannerReply(bytes, bytes.size, goal, visible).checkedFor(goal, visible)
+        }
+        val plan = """[{"tap":"Search"},{"type":"Song","text":"Sea Glass"},{"tap":"Find"}]"""
+        assertEquals(controlSteps(request), decodePlan(plan).steps)
+        for (changed in listOf(
+            plan.replace("Find", "Submit"),
+            plan.replace("Song", "Title"),
+            plan.replace("Search", "Find"),
+            plan.replace("Sea Glass", "Golden Hour")
+        )) {
+            assertEquals(PlannerError.INVALID_REPLY, decodePlan(changed).error)
+        }
+        assertEquals(PlannerError.INVALID_REPLY, decodePlan(plan, "Locate “Sea Glass” for me").error)
+        assertEquals(PlannerError.INVALID_REPLY,
+            decodePlan("""[{"tap":"Song"}]""", "Tap Song").error)
+    }
+
     @Test fun acceptsOnlyBoundedCompleteProposalsOrAbstention() {
         val content = """[{"tap":"Buscar"},{"type":"Buscar","text":"Río"},{"scroll":"down"},{"point":"Lista"}]"""
         val result = decode(envelope(content))
