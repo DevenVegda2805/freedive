@@ -309,6 +309,8 @@ class CommandToolsTest {
         enterArgument("Tide then open camera", R.string.place_error)
         enterArgument("Tide Park as well as Reef Park", R.string.place_error)
         enterArgument("颐和园另外设一个两分钟的计时器", R.string.place_error)
+        enterArgument("Tide Park actually forget it", R.string.place_error)
+        enterArgument("潮汐公园算了吧", R.string.place_error)
         enterArgument("Tide Park")
         onMain {
             status(R.string.map_question, "Tide Park")
