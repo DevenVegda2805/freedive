@@ -1,0 +1,227 @@
+package dev.freedive
+
+import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
+import android.graphics.Rect
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.os.SystemClock
+import android.view.Display
+import android.view.accessibility.AccessibilityNodeInfo as Node
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction as Action
+import android.view.accessibility.AccessibilityWindowInfo as Window
+
+internal class ControlTree(private val service: AccessibilityService) {
+    private val lock = service.getSystemService(KeyguardManager::class.java)
+    private val power = service.getSystemService(PowerManager::class.java)
+
+    fun snapshot(): ControlScreen? = inspect { screen, _ -> screen }
+
+    fun perform(screen: ControlScreen, step: ControlStep): Boolean {
+        val target = screen.resolve(step) ?: return false
+        return inspect { current, scan ->
+            current == screen && scan.perform(target, step)
+        } == true
+    }
+
+    fun verifyText(screen: ControlScreen, step: ControlStep.Type): Boolean {
+        val target = screen.resolve(step) ?: return false
+        return inspect { current, scan ->
+            current.windowId == screen.windowId && current.packageName == screen.packageName &&
+                scan.matches(target, step.text)
+        } == true
+    }
+
+    private fun <T> inspect(read: (ControlScreen, Scan) -> T): T? {
+        val nodes = mutableListOf<Node>()
+        return try {
+            val fresh = Build.VERSION.SDK_INT >= 33 && service.clearCache()
+            val scan = active { window ->
+                val root = window.root ?: return@active null
+                nodes.add(root)
+                val pkg = root.packageName?.toString() ?: return@active null
+                if (!controlApp(pkg, service.packageName)) return@active null
+                val bounds = Rect().also(window::getBoundsInScreen)
+                Scan(pkg, window.id, nodes, fresh).apply { visit(root, "0", bounds, true) }
+            } ?: return null
+            val screen = scan.screen()
+            if (Build.VERSION.SDK_INT >= 33) service.clearCache()
+            if (active { it.id } != screen.windowId) return null
+            read(screen, scan)
+        } catch (_: RuntimeException) {
+            // Android can invalidate a window at any point during a read.
+            null
+        } finally {
+            @Suppress("DEPRECATION")
+            if (Build.VERSION.SDK_INT < 33) nodes.forEach { it.recycle() }
+        }
+    }
+
+    private fun <T> active(read: (Window) -> T): T? {
+        if (!power.isInteractive || lock.isKeyguardLocked || lock.isDeviceLocked) return null
+        val windows = service.windows
+        return try {
+            val window = windows.singleOrNull {
+                it.displayId == Display.DEFAULT_DISPLAY && (it.isActive || it.isFocused) &&
+                    it.type != Window.TYPE_ACCESSIBILITY_OVERLAY && it.type != Window.TYPE_INPUT_METHOD
+            } ?: return null
+            if (window.type != Window.TYPE_APPLICATION || window.isInPictureInPictureMode) return null
+            read(window)
+        } finally {
+            @Suppress("DEPRECATION")
+            if (Build.VERSION.SDK_INT < 33) windows.forEach { it.recycle() }
+        }
+    }
+}
+
+// Native nodes live only for the duration of one read.
+private class Scan(
+    private val pkg: String,
+    private val windowId: Int,
+    private val nodes: MutableList<Node>,
+    private val fresh: Boolean
+) {
+    private val deadline = SystemClock.elapsedRealtime() + 1_200
+    private val targets = mutableListOf<ControlTarget>()
+    private val byId = mutableMapOf<ControlNode, Node>()
+
+    fun screen() = ControlScreen(pkg, windowId, targets.toList())
+
+    fun visit(node: Node, path: String, clip: Rect, enabled: Boolean) {
+        // A truncated tree could hide another match.
+        require(nodes.size <= 512 && path.length <= 96 && SystemClock.elapsedRealtime() < deadline)
+        require(fresh || node.refresh())
+        if (!node.isVisibleToUser) return
+        checkReadable(node)
+        val bounds = Rect().also(node::getBoundsInScreen)
+        val visible = Rect(bounds)
+        if (!visible.intersect(clip)) return
+        val id = node.key(path)
+        val active = enabled && node.isEnabled
+        val row = describe(node, id, bounds, active && clip.contains(bounds))
+        byId[id] = node
+        val index = targets.size
+        if (row.label.isNotEmpty() || row.clickable || row.longClickable || row.scrollable) {
+            require(index < 160)
+            targets.add(row)
+        }
+        if (row.editor) return
+        for (i in 0 until node.childCount) {
+            val child = requireNotNull(node.getChild(i))
+            nodes.add(child)
+            visit(child, "$path.$i", visible, active)
+        }
+
+        // Many Android rows expose a title inside an otherwise unnamed button.
+        if (row.label.isEmpty() && (row.clickable || row.longClickable) &&
+            node.text.isNullOrBlank() && node.contentDescription.isNullOrBlank()) {
+            val children = targets.subList(index + 1, targets.size)
+            val title = children.firstOrNull() ?: return
+            if (!title.available || title.label.isBlank() || children.any {
+                it.clickable || it.longClickable || it.editor || it.scrollable
+            }) return
+            targets[index] = row.copy(label = title.label, caption = title.node)
+            children.removeAt(0)
+        }
+    }
+
+    private fun checkReadable(node: Node) {
+        require(node.windowId == windowId && node.packageName?.toString() == pkg)
+        require(!node.isPassword && !privateInput(node.inputType) &&
+            !privateControl(node.viewIdResourceName?.substringAfterLast('/')) &&
+            !privateControl(node.className?.toString()))
+        if (Build.VERSION.SDK_INT >= 34) require(!node.isAccessibilityDataSensitive)
+    }
+
+    private fun describe(node: Node, id: ControlNode, bounds: Rect, available: Boolean): ControlTarget {
+        val actions = node.actionList.map { it.id }
+        val editor = node.isEditor() || Node.ACTION_SET_TEXT in actions
+        val empty = editor && emptyEditor(node.text, node.hintText, node.isShowingHintText)
+        val label = if (editor) {
+            // Never use the field's text as a label, even when Android shows a hint.
+            val name = node.hintText ?: associatedLabel(node) ?: node.contentDescription.takeIf { empty }
+            require(!privateControl(name?.toString()))
+            controlLabel(name)
+        } else {
+            controlLabel(node.text?.takeIf { it.isNotBlank() } ?: node.contentDescription)
+        }
+        return ControlTarget(
+            label.orEmpty(), id, bounds.left, bounds.top, bounds.right, bounds.bottom,
+            available = available,
+            clickable = !editor && node.isClickable && Node.ACTION_CLICK in actions,
+            longClickable = !editor && node.isLongClickable && Node.ACTION_LONG_CLICK in actions,
+            editor = editor,
+            editable = empty && node.isEditable && Node.ACTION_SET_TEXT in actions,
+            checked = node.isChecked.takeIf { node.isCheckable },
+            selected = node.isSelected,
+            scrollActions = if (!editor && node.isScrollable) scrollActions(actions) else emptyMap()
+        )
+    }
+
+    private fun associatedLabel(node: Node): CharSequence? {
+        val label = node.labeledBy ?: return null
+        nodes.add(label)
+        require(fresh || label.refresh())
+        checkReadable(label)
+        if (!label.isVisibleToUser || label.isEditor() ||
+            label.actionList.any { it.id == Node.ACTION_SET_TEXT }) return null
+        return label.text ?: label.contentDescription
+    }
+
+    private fun refreshed(id: ControlNode): Node {
+        val node = byId.getValue(id)
+        require(node.refresh() && node.key(id.path) == id)
+        require(node.isVisibleToUser && node.isEnabled)
+        checkReadable(node)
+        return node
+    }
+
+    fun perform(target: ControlTarget, step: ControlStep): Boolean {
+        val node = refreshed(target.node)
+        val bounds = Rect().also(node::getBoundsInScreen)
+        val row = describe(node, target.node, bounds, true)
+        val current = if (target.caption != null) {
+            val title = refreshed(target.caption)
+            require(row.label.isEmpty() && node.text.isNullOrBlank() && node.contentDescription.isNullOrBlank())
+            val label = controlLabel(title.text ?: title.contentDescription) ?: return false
+            row.copy(label = label, caption = target.caption)
+        } else row
+        if (current != target || SystemClock.elapsedRealtime() >= deadline) return false
+        return when (step) {
+            is ControlStep.Tap -> node.performAction(if (step.hold) Node.ACTION_LONG_CLICK else Node.ACTION_CLICK)
+            is ControlStep.TapAt -> node.performAction(Node.ACTION_CLICK)
+            is ControlStep.Type -> {
+                if (node.maxTextLength >= 0 && step.text.length > node.maxTextLength) return false
+                node.performAction(Node.ACTION_SET_TEXT, Bundle().apply {
+                    putCharSequence(Node.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, step.text)
+                })
+            }
+            is ControlStep.Scroll -> node.performAction(target.scrollActions.getValue(step.direction))
+            else -> false
+        }
+    }
+
+    fun matches(target: ControlTarget, expected: String): Boolean {
+        val node = refreshed(target.node)
+        return node.isEditable && !node.isShowingHintText && node.text?.toString() == expected
+    }
+}
+
+private fun Node.key(path: String) = ControlNode(
+    path, hashCode(), className?.toString(), viewIdResourceName,
+    if (Build.VERSION.SDK_INT >= 33) uniqueId else null
+)
+
+private fun Node.isEditor() = isEditable || inputType != 0 || className?.contains("EditText") == true
+
+private fun scrollActions(actions: List<Int>): Map<ScrollDirection, Int> = buildMap {
+    if (Action.ACTION_SCROLL_UP.id in actions) put(ScrollDirection.UP, Action.ACTION_SCROLL_UP.id)
+    if (Action.ACTION_SCROLL_DOWN.id in actions) put(ScrollDirection.DOWN, Action.ACTION_SCROLL_DOWN.id)
+    if (Action.ACTION_SCROLL_LEFT.id in actions) put(ScrollDirection.LEFT, Action.ACTION_SCROLL_LEFT.id)
+    if (Action.ACTION_SCROLL_RIGHT.id in actions) put(ScrollDirection.RIGHT, Action.ACTION_SCROLL_RIGHT.id)
+    if (isEmpty()) {
+        if (Node.ACTION_SCROLL_FORWARD in actions) put(ScrollDirection.DOWN, Node.ACTION_SCROLL_FORWARD)
+        if (Node.ACTION_SCROLL_BACKWARD in actions) put(ScrollDirection.UP, Node.ACTION_SCROLL_BACKWARD)
+    }
+}
