@@ -5,10 +5,10 @@ set -euo pipefail
 test "${GITHUB_ACTIONS:-}" = true
 test "$(adb -e shell getprop ro.boot.qemu)" = 1
 # The dialog can take several seconds to appear after the runner sends its unlock key.
-for check in {1..6}
+for _ in {1..6}
 do
     sleep 1
-    if ! adb -e shell "dumpsys window displays | grep -q 'mCurrentFocus=.*Application Not Responding:'"
+    if ! adb -e shell "dumpsys window displays | grep 'mCurrentFocus=.*Application Not Responding:' >/dev/null"
     then
         continue
     fi
@@ -20,6 +20,7 @@ do
     do
         sleep 1
     done
+    adb -e shell input keyevent KEYCODE_WAKEUP
     adb -e shell wm dismiss-keyguard
     break
 done
