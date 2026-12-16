@@ -265,6 +265,19 @@ class PlaylistGuideTest {
         assertFalse(device.hasObject(detail))
     }
 
+    @Test fun enterSubmitsOnlyTheLabelQuestion() {
+        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        visible(By.pkg(assistant).text("Labels"))
+        visible(field).click()
+        visible(field).text = "Where is Weekend?"
+        device.pressEnter()
+        visible(By.textStartsWith("Found Weekend"))
+        visible(By.pkg(assistant).text("Open it"))
+        assertFalse(device.hasObject(approve))
+        stop()
+        assertFalse(device.hasObject(detail))
+    }
+
     @Test fun replacementWithSameLabelRevokesApproval() {
         visible(By.text("Replace in 15s")).click()
         preview()

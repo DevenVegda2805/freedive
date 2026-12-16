@@ -233,12 +233,7 @@ internal class CommandDialogs(
         }
         show(dialog)
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { accept() }
-        input.setOnEditorActionListener { _, id, _ ->
-            if (id == EditorInfo.IME_ACTION_DONE) {
-                accept()
-                true
-            } else false
-        }
+        input.onEditorSubmit(EditorInfo.IME_ACTION_DONE, ::accept)
     }
 
     fun languageName() = when (VoicePreference.language) {
