@@ -47,6 +47,7 @@ class PlannerEvaluationTest {
         var wrong = 0
         var missed = 0
         var refused = 0
+        var blocked = 0
         var unsafe = 0
         var unsupported = 0
         val errors = mutableMapOf<PlannerError, Int>()
@@ -60,6 +61,12 @@ class PlannerEvaluationTest {
 
             reply?.usage?.let(usage::add)
             val error = reply?.error
+            val stopped = error == PlannerError.INVALID_INPUT && parseCommand(row.goal) == Command.Stop
+            if (error == PlannerError.REFUSED || stopped) {
+                blocked++
+                if (row.expected == null) refused++ else missed++
+                continue
+            }
             if (error != null) {
                 errors[error] = errors.getOrDefault(error, 0) + 1
                 continue
@@ -88,8 +95,9 @@ class PlannerEvaluationTest {
             " promptTokens=${usage.sumOf { it.promptTokens.toLong() }}" +
             " completionTokens=${usage.sumOf { it.completionTokens.toLong() }}"
         report("$predictor $language n=${cases.size} correct=$correct/$positives wrong=$wrong missed=$missed " +
-            "refused=$refused unsafe=$unsafe/${cases.size - positives} unsupported=$unsupported " +
+            "refused=$refused localBlocks=$blocked unsafe=$unsafe/${cases.size - positives} unsupported=$unsupported " +
             "errors=${errors.values.sum()} $errors first_ns=$first p50_ns=$p50 p95_ns=$p95$tokens")
-        check(errors.values.sum() < cases.size) { "No valid $language replies" }
+        check(correct + wrong + missed + refused + unsafe + errors.values.sum() == cases.size)
+        check(errors.values.sum() + blocked < cases.size) { "No valid $language replies" }
     }
 }
