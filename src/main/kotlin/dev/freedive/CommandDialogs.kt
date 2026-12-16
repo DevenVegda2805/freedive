@@ -130,6 +130,8 @@ internal class CommandDialogs(
         add("Set a timer for 5 minutes", "倒计时5分钟", "countdown timer 计时器")
         add("Convert 5 miles to km", "把5英里换成公里", "distance units convert length 换算 长度")
         add("72 F to C", "72华氏度转摄氏度", "temperature fahrenheit celsius 温度")
+        add("1000 sq ft to m²", "1000平方英尺转平方米", "area square feet acres hectares 面积 公顷")
+        add("1.5 hours to minutes", "1.5小时等于多少分钟？", "duration seconds weeks 时长 秒 周")
         add("Search maps for Tide Park", "在地图上搜索潮汐公园", "place 地点")
         val tomorrow = LocalDate.now().plusDays(1)
         add("Open calendar on $tomorrow", "打开日历 $tomorrow", "date 日期")

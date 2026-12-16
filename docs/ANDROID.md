@@ -80,7 +80,9 @@ Timers accept a positive whole number of seconds, minutes or hours, up to 24 hou
 
 Type **Convert 5 miles to km**, **72华氏度转摄氏度**, **5 ft 8 in to cm** or **1 GiB in MiB** and press Preview. The answer appears immediately. An equals sign marks an exact answer and ≈ marks a rounded result. Confirm stays disabled.
 
-Length, mass, volume, temperature, speed and storage work locally. Specify **US gallon** or **imperial gallon**. Capitalization matters for symbols such as **MB** (megabytes) and **Mb** (megabits). Incompatible units, ambiguous names and multiple instructions get no answer.
+Length, area, duration, mass, volume, temperature, speed and storage work locally. Try **1000 sq ft to m²**, **1 acre to hectares** or **1.5小时等于多少分钟？**. Durations use 24 hours per day and seven days per week. Months and years have no fixed length. Use **min** for minutes and **m** for metres.
+
+Specify **US gallon** or **imperial gallon**. Capitalization matters for symbols such as **MB** (megabytes) and **Mb** (megabits). Incompatible units, ambiguous names and multiple instructions get no answer.
 
 ## Offline suggestions
 

@@ -31,6 +31,42 @@ class ConversionsTest {
         answer("30.4673 cm ≈ 1 ft 0 in", "30.4673 cm to feet and inches")
     }
 
+    @Test fun convertsSquareUnitsAndLandAreas() {
+        answer("1000 ft² = 92.90304 m²", "1000 sq ft to m²", "1000ft² in m2", "1000平方英尺转平方米")
+        answer("1 m² ≈ 10.7639 ft²", "1 square metre in square feet", "1平米换成平方英尺")
+        answer("1 ft² = 144 in²", "1 square foot to sq in", "1ft2 in in2")
+        answer("1 in² = 6.4516 cm²", "1 sq in to sq cm", "1 sq. in. in sq. cm.", "1平方英寸转平方厘米")
+        answer("1 yd² = 9 ft²", "1 square yard in sqft", "1平方码转平方英尺")
+        answer("1 cm² = 100 mm²", "1 cm^2 to mm^2", "1平方厘米转平方毫米")
+        answer("1 acre = 4046.8564224 m²", "Convert 1 acre to square meters", "1英亩等于多少平方米？")
+        answer("1 mi² = 640 acre", "1 sq mi to acres", "1平方英里转英亩")
+        answer("2.5 km² = 250 ha", "2.5km² to hectares", "请把2.5平方公里换算成公顷")
+        answer("0.000000001 km² = 1000 mm²", ".000000001 km2 to mm²")
+        answer("1 ha = 10000 m²", "1 hectare to sq m", "1公顷转平方米")
+    }
+
+    @Test fun convertsFixedDurationsFromMillisecondsToWeeks() {
+        answer("1500 ms = 1.5 s", "1500 milliseconds to seconds", "1500毫秒转秒")
+        answer("1.5 h = 90 min", "Convert 1.5 hours to minutes", "1.5小时等于多少分钟？")
+        answer("90 min = 5400 s", "90 mins to sec", "90分钟换成秒钟")
+        answer("48 h = 2 d", "48 hrs in days", "48小时转天")
+        answer("1 wk = 7 d", "1 week to days", "1周转天", "1星期转天")
+        answer("0.5 wk = 302400000 ms", ".5 wk in ms", "0.5周换算为毫秒")
+        answer("0.001 ms = 0.000001 s", "0.001 ms in s", "0.001毫秒转秒")
+        answer("1 s ≈ 0.0166667 min", "1 second to min", "1秒转分钟")
+        answer("1 m = 100 cm", "1 m to cm")
+    }
+
+    @Test fun rejectsAmbiguousCalendarAndCompoundMeasures() {
+        for (input in listOf(
+            "1 m to seconds", "60 s to m", "1 mo to days", "2 months to weeks", "1 year to days",
+            "1个月转天", "1年转小时", "1 Ms to s", "1 ms to MS", "1 Mm² to m²", "1 MM2 to m2",
+            "1 sq Mm to sq m", "1 ha to km", "1 ft² in ft in", "1 m² to m³", "1 h to m/s",
+            "1 h 30 min to seconds", "1小时30分钟转秒", "5 ft 8 in² to m²", "-1 hr to min",
+            "2 acres in ha and open maps", "1 d in hrs to seconds", "1小时转分钟并发送"
+        )) assertNull(input, convertUnits(input))
+    }
+
     @Test fun respectsAbsoluteZeroAndOffsets() {
         answer("72 °F ≈ 22.2222 °C", "72 F to C", "72华氏度转摄氏度", "72 °F in Celsius")
         answer("-40 °C = -40 °F", "-40 Celsius to Fahrenheit")
