@@ -29,6 +29,11 @@ android {
 
     buildFeatures { buildConfig = true }
 
+    // Keep both languages available in airplane mode.
+    bundle {
+        language { enableSplit = false }
+    }
+
     defaultConfig {
         applicationId = "dev.freedive"
         minSdk = 26

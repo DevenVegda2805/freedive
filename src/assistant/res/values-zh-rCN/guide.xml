@@ -1,0 +1,13 @@
+<resources>
+    <string name="guide_search_hint">搜索在哪里？</string>
+    <string name="guide_weekend_hint">Weekend 在哪里？</string>
+    <string name="guide_labels">屏幕文字</string>
+    <string name="guide_back">返回</string>
+    <string name="guide_filter">筛选屏幕上的文字</string>
+    <string name="guide_choices">点按文字只会标出位置，不会打开任何内容。</string>
+    <string name="guide_choices_empty">没有匹配的文字。试试更短的关键词。</string>
+    <string name="guide_choose_exact">点按一项，或输入完整名称。</string>
+    <string name="guide_ambiguous">有多个匹配项，请选择其他文字。</string>
+    <string name="guide_count">%1$s × %2$d</string>
+    <string name="guide_highlight">已标出文字的位置</string>
+</resources>

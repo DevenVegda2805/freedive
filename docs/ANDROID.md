@@ -105,9 +105,10 @@ On Android 13 or later, choose English or Simplified Chinese separately for Free
 1. Launch the assistant build. The speech selector offers the device default, US English and Mandarin for the current process. It also reports whether Android provides an on-device engine. Language packs can still be missing. With an engine available, tap **Speak** to request microphone access. Tap again and say “Open camera”. Only a final transcript can produce a preview. Stop cancels listening. Recognition times out after 12 seconds. If your device has no on-device speech engine or language pack, type instead.
 2. Tap **Choose digital assistant** to open Android settings. Note the current default before selecting Freedive Assist and accepting Android’s prompt. Use the system assistant gesture on a non-sensitive screen with a distinct label, for example Settings. Enable screen context in Android if required.
 3. Type or speak “Where is Display?” using a label visible on your device. The guide marks an approximate rectangle on the snapshot. Editing the query clears the rectangle and cancels pending speech. Stop closes the guide. Interact with the underlying app yourself. Invoke again after any screen change.
-4. Restore the previous assistant under Android’s default apps settings. Microphone access can be revoked independently.
+4. Tap **Labels** to browse up to eight matching labels. Filter by part of a name and tap a unique result to highlight it. Duplicates are disabled. Choosing a label never opens it. For a playlist action, return to the command field and ask for the song list by name.
+5. Restore the previous assistant under Android’s default apps settings. Microphone access can be revoked independently.
 
-Android may expose app text and layout to the selected assistant. Freedive disables screenshot context and uses a single assist structure in memory. It skips editable, blocked and transformed subtrees and declines multi-window snapshots. Some apps omit labels. Coordinates can be inaccurate with custom layouts, keyboards or scrolling. The session clears on dismissal or after 45 seconds. No screen text becomes an instruction.
+Android may expose app text and layout to the selected assistant. Freedive disables screenshot context and uses a single assist structure in memory. It skips editable, blocked, transformed and known sensitive fields and declines multi-window snapshots. These filters cannot identify all private text. Use the guide on non-sensitive screens. Some apps omit labels. Coordinates can be inaccurate with custom layouts, keyboards or scrolling. The session clears on dismissal, screen lock or after 45 seconds. No screen text becomes an instruction.
 
 ## Verify an action across two apps
 
@@ -128,7 +129,7 @@ For automated tests, use an English disposable API 35 emulator with all three ap
 adb install -r build/outputs/apk/androidTest/typed/debug/*.apk
 adb install -r playlist/build/outputs/apk/androidTest/debug/*.apk
 adb shell am instrument -w dev.freedive.playlist.test/androidx.test.runner.AndroidJUnitRunner
-adb shell am instrument -w -e playlist true -e class dev.freedive.PlaylistGuideTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner
+adb shell am instrument -w -e playlist true -e class dev.freedive.GuideFinderTest,dev.freedive.PlaylistGuideTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 The tests use synthetic labels, force-stop the fixture and switch apps. Restore your previous assistant after testing. Voice accuracy and gesture behavior still need a physical phone.

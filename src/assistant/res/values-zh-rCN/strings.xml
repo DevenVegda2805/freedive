@@ -1,6 +1,4 @@
 <resources>
-    <string name="guide_hint">搜索在哪里？</string>
-    <string name="guide_weekend_hint">Weekend 在哪里？</string>
     <string name="done">完成</string>
     <string name="edit">编辑</string>
     <string name="app_name">Freedive 助手</string>

@@ -1,0 +1,13 @@
+<resources>
+    <string name="guide_search_hint">Where is Search?</string>
+    <string name="guide_weekend_hint">Where is Weekend?</string>
+    <string name="guide_labels">Labels</string>
+    <string name="guide_back">Back</string>
+    <string name="guide_filter">Filter visible labels</string>
+    <string name="guide_choices">Tap a label to highlight it. Nothing will open.</string>
+    <string name="guide_choices_empty">No matching labels. Try a shorter search.</string>
+    <string name="guide_choose_exact">Tap a label or type its full name.</string>
+    <string name="guide_ambiguous">Multiple matches. Choose a different label.</string>
+    <string name="guide_count">%1$s × %2$d</string>
+    <string name="guide_highlight">Highlighted label</string>
+</resources>
