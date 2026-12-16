@@ -5,39 +5,55 @@ data class Screen(val revision: Long, val visible: List<Item>)
 
 sealed interface Action {
     data class Open(val item: Item) : Action
-    data object WifiSettings : Action
+    data class Point(val item: Item) : Action
+    data class Handoff(val destination: Destination) : Action
+}
+
+fun Screen.unique(name: String): Item? {
+    val item = visible.singleOrNull { it.label.equals(name, ignoreCase = true) } ?: return null
+    return item.takeIf { it.enabled && visible.count { row -> row.id == it.id } == 1 }
 }
 
 class Session {
     private data class Preview(val command: String, val screen: Screen, val action: Action)
     private var pending: Preview? = null
+    private var hint: Pair<Screen, Item>? = null
+
+    fun edit() { pending = null }
 
     fun cancel() {
-        pending = null
+        edit()
+        hint = null
     }
 
     fun preview(command: String, screen: Screen): Action? {
+        val previous = hint
         cancel()
-        val action = resolve(command, screen) ?: return null
-        pending = Preview(command, screen.copy(visible = screen.visible.toList()), action)
+        val snapshot = screen.copy(visible = screen.visible.toList())
+        val action = when (val parsed = parseCommand(command)) {
+            is Command.Guide -> {
+                val target = snapshot.unique(parsed.name) ?: return null
+                hint = snapshot to target
+                return Action.Point(target)
+            }
+            Command.FollowUp -> {
+                if (previous == null || previous.first != snapshot) return null
+                Action.Open(previous.second)
+            }
+            is Command.Launch -> Action.Handoff(parsed.destination)
+            is Command.Open -> Action.Open(snapshot.unique(parsed.name) ?: return null)
+            else -> return null
+        }
+        pending = Preview(command, snapshot, action)
         return action
     }
 
     fun confirm(command: String, screen: Screen): Action? {
-        val approval = pending ?: return null
+        val approval = pending
         cancel()
-        if (approval.command != command || approval.screen != screen) return null
-        return resolve(command, screen)?.takeIf { it == approval.action }
-    }
-
-    private fun resolve(command: String, screen: Screen): Action? {
-        val text = command.trim().lowercase()
-        if (text in setOf("open wi-fi settings", "open wifi settings")) return Action.WifiSettings
-        if (!text.startsWith("open ")) return null
-        val name = text.removePrefix("open ").trim()
-        if (name.isEmpty()) return null
-        val item = screen.visible.singleOrNull { it.label.lowercase() == name } ?: return null
-        if (!item.enabled || screen.visible.count { it.id == item.id } != 1) return null
-        return Action.Open(item)
+        if (approval == null || approval.command != command || approval.screen != screen) return null
+        val action = approval.action
+        if (action is Action.Open && screen.unique(action.item.label) != action.item) return null
+        return action
     }
 }
