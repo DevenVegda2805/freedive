@@ -32,6 +32,8 @@
     <string name="item_unavailable">Item unavailable.</string>
     <string name="detail_unavailable">Detail unavailable.</string>
     <string name="checking_detail">Checking the detail.</string>
+    <string name="tide_detail">Tide · High water at noon</string>
+    <string name="reef_detail">Reef · Sheltered lagoon</string>
     <string name="detail_verified">Verified in demo · %1$s</string>
     <string name="detail_failed">Could not verify the detail.</string>
     <string name="handoff_result">Handed off to Android. No change verified.</string>

@@ -1,0 +1,10 @@
+<resources>
+    <item type="id" name="language" />
+    <item type="id" name="speak" />
+    <string name="voice_language">Speech language</string>
+    <string name="voice_choice">Speech · %1$s</string>
+    <string name="voice_default">Device default</string>
+    <string name="voice_available">On-device speech engine detected. Language packs depend on your phone.</string>
+    <string name="voice_absent">No on-device speech engine. Type a command instead.</string>
+    <string name="language_changed">Speech language changed. Tap Speak when ready.</string>
+</resources>

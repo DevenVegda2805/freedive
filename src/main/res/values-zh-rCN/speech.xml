@@ -1,0 +1,8 @@
+<resources>
+    <string name="voice_language">语音语言</string>
+    <string name="voice_choice">语音 · %1$s</string>
+    <string name="voice_default">跟随系统</string>
+    <string name="voice_available">检测到本地语音引擎。可用语言包取决于设备。</string>
+    <string name="voice_absent">没有本地语音引擎，请输入指令。</string>
+    <string name="language_changed">已更改语音语言。准备好后点按“说话”。</string>
+</resources>
