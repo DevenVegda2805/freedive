@@ -34,6 +34,19 @@ class ConversionsTest {
         answer("0.5 m = 500 mm", ".5 m in mm")
     }
 
+    @Test fun acceptsFullWidthNumbersWithoutFoldingUnitSymbols() {
+        answer("1.5 h = 90 min", "１．５小时等于多少分钟？", "1．５小时转分钟")
+        answer("3 km = 3000 m", "３公里转米")
+        answer("-40 °C = -40 °F", "－４０℃转℉")
+        answer("5 ft 8 in = 172.72 cm", "５英尺８英寸转厘米")
+        answer("1000 ft² = 92.90304 m²", "１０００ ft² to m²")
+        answer("1 GB = 8 Gb", "＋１ GB to Gb")
+        for (input in listOf(
+            "１０²米转厘米", "２ m² to m³", "１ ML to L", "１ ｋｍ to m",
+            "１．２．３米转厘米", "－１小时转分钟", "１小时转分钟并发送"
+        )) assertNull(input, convertUnits(input))
+    }
+
     @Test fun combinesFeetAndInchesAndCarriesRoundedInches() {
         answer("5 ft 8 in = 172.72 cm", "5 ft 8 in to cm", "5'8\" to cm", "5英尺8英寸转厘米")
         answer("5 ft 8.5 in = 173.99 cm", "5 feet 8.5 inches in centimeters")
