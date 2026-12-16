@@ -1,0 +1,79 @@
+package dev.freedive
+
+internal enum class Decision { DIRECT, REVIEW, MANUAL, MISSING }
+
+private val consequential = Regex(
+    """\b(?:delete|erase|remove|uninstall|install|confirm|approve|allow|grant|authorize|pay|buy|""" +
+        """purchase|subscribe|transfer|order|checkout|send|submit|share|post|publish|call|dial|""" +
+        """unlock|password|log in|sign in|sign up|accept|agree|reset|factory|continue|ok|yes|""" +
+        """eliminar|borrar|pagar|enviar|comprar|supprimer|envoyer|payer|acheter|löschen|senden|bezahlen)\b""" +
+        """|删除|移除|清空|卸载|安装|付款|支付|购买|转账|订阅|下单|确认|允许|授权|发送|发布|提交|同意|拨打|""" +
+        """重置|解锁|登录|分享|削除|送信|購入|支払い|許可|送る|결제|구매|전송|삭제""",
+    RegexOption.IGNORE_CASE
+)
+
+private val navigation = setOf(
+    "search", "find", "filter", "show more", "expand", "collapse", "show less",
+    "搜索", "查找", "筛选", "展开", "收起", "buscar", "rechercher", "suchen", "検索"
+)
+
+internal fun ControlScreen.decision(step: ControlStep, model: Boolean, quick: Boolean): Decision {
+    val allow = if (model || !quick) Decision.REVIEW else Decision.DIRECT
+    when (step) {
+        ControlStep.Stop, ControlStep.Inspect -> return Decision.DIRECT
+        ControlStep.Home, ControlStep.Recents, is ControlStep.Open -> return allow
+        ControlStep.Back -> return Decision.REVIEW
+        else -> Unit
+    }
+    val target = resolve(step) ?: return Decision.MISSING
+    if (step is ControlStep.Point) return if (model) Decision.REVIEW else Decision.DIRECT
+    if (step is ControlStep.Scroll) return allow
+    if (privateControl(target.label) || consequential.containsMatchIn(target.label)) return Decision.MANUAL
+    return when (step) {
+        is ControlStep.Tap -> if (step.hold || target.label.lowercase() !in navigation) Decision.REVIEW else allow
+        is ControlStep.Type -> when {
+            privateControl(step.text) -> Decision.MANUAL
+            target.label.lowercase() in navigation && controlLabel(step.text) != null -> allow
+            else -> Decision.REVIEW
+        }
+        else -> Decision.REVIEW
+    }
+}
+
+internal fun ControlScreen.sameApp(other: ControlScreen) =
+    packageName == other.packageName && windowId == other.windowId
+
+internal fun ControlScreen.shareableLabels(): List<String> {
+    val counts = targets.groupingBy { it.label.lowercase() }.eachCount()
+    return targets.filter { target ->
+        target.available && target.label.isNotBlank() && counts[target.label.lowercase()] == 1 &&
+            (!target.editor || target.editable) && !consequential.containsMatchIn(target.label)
+    }.map { it.label }.take(PLANNER_MAX_LABELS)
+}
+
+internal class ControlPlan(
+    steps: List<ControlStep>,
+    val model: Boolean,
+    val quick: Boolean,
+    val started: Long
+) {
+    val steps = steps.toList()
+    var position = 0
+        private set
+    val current get() = steps[position]
+    val last get() = position == steps.lastIndex
+
+    init {
+        require(steps.size in 1..MAX_STEPS)
+        require(steps.size == 1 || steps.all {
+            it is ControlStep.Tap || it is ControlStep.Type || it is ControlStep.Scroll || it is ControlStep.TapAt
+        })
+    }
+
+    fun valid(now: Long) = now - started in 0 until Session.LIFETIME_MS
+
+    fun advance() {
+        check(!last)
+        position++
+    }
+}

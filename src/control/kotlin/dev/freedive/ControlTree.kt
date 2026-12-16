@@ -18,10 +18,10 @@ internal class ControlTree(private val service: AccessibilityService) {
 
     fun snapshot(): ControlScreen? = inspect { screen, _ -> screen }
 
-    fun perform(screen: ControlScreen, step: ControlStep): Boolean {
+    fun perform(screen: ControlScreen, step: ControlStep, running: () -> Boolean): Boolean {
         val target = screen.resolve(step) ?: return false
         return inspect { current, scan ->
-            current == screen && scan.perform(target, step)
+            current == screen && running() && scan.perform(target, step, running)
         } == true
     }
 
@@ -177,7 +177,7 @@ private class Scan(
         return node
     }
 
-    fun perform(target: ControlTarget, step: ControlStep): Boolean {
+    fun perform(target: ControlTarget, step: ControlStep, running: () -> Boolean): Boolean {
         val node = refreshed(target.node)
         val bounds = Rect().also(node::getBoundsInScreen)
         val row = describe(node, target.node, bounds, true)
@@ -187,7 +187,7 @@ private class Scan(
             val label = controlLabel(title.text ?: title.contentDescription) ?: return false
             row.copy(label = label, caption = target.caption)
         } else row
-        if (current != target || SystemClock.elapsedRealtime() >= deadline) return false
+        if (current != target || SystemClock.elapsedRealtime() >= deadline || !running()) return false
         return when (step) {
             is ControlStep.Tap -> node.performAction(if (step.hold) Node.ACTION_LONG_CLICK else Node.ACTION_CLICK)
             is ControlStep.TapAt -> node.performAction(Node.ACTION_CLICK)

@@ -1,0 +1,107 @@
+package dev.freedive
+
+import android.app.UiAutomation
+import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Configurator
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Test
+
+// Run from the independent Typed test APK so neither app under test is restarted.
+@SdkSuppress(minSdkVersion = 31)
+class ControlDemoTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val configurator = Configurator.getInstance()
+    private val previous = configurator.uiAutomationFlags
+    private val control = "dev.freedive.control"
+    private val playlist = "dev.freedive.playlist"
+    private lateinit var device: UiDevice
+    private fun view(id: String) = By.res(control, id)
+    private fun song() = By.res(playlist, "song")
+    private fun status() = device.findObject(view("screen_progress"))?.text
+    private fun visible(selector: BySelector) = checkNotNull(device.wait(Until.findObject(selector), 8000)) {
+        "Missing $selector with status ${status()}"
+    }
+    private fun tap(id: String) = visible(view(id)).click()
+
+    @Before fun launch() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("control") == "true")
+        configurator.uiAutomationFlags = previous or UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES
+        device = UiDevice.getInstance(instrumentation)
+        check(device.executeShellCommand("getprop ro.boot.qemu").trim() == "1")
+        check(device.executeShellCommand("settings get secure enabled_accessibility_services")
+            .contains("$control/dev.freedive.ControlService"))
+        device.findObject(view("screen_hide"))?.click()
+        if (!device.hasObject(view("control_handle"))) {
+            device.executeShellCommand("am start -W -f 0x10008000 " +
+                "-n $control/dev.freedive.MainActivity")
+            tap("control_setup")
+            tap("control_toggle")
+            visible(view("control_handle"))
+        }
+        device.executeShellCommand("am start -S -W -n $playlist/.PlaylistActivity")
+        visible(By.pkg(playlist).text("Search"))
+        tap("control_handle")
+        visible(view("screen_text"))
+    }
+
+    @After fun close() {
+        if (!::device.isInitialized) return
+        try {
+            device.findObject(view("screen_hide"))?.click()
+            if (device.hasObject(view("control_handle"))) {
+                tap("control_handle")
+                tap("screen_hide")
+            }
+        } finally {
+            configurator.uiAutomationFlags = previous
+        }
+    }
+
+    private fun enter(text: String) {
+        val input = visible(view("screen_text"))
+        input.text = text
+        assertEquals(text, input.text)
+        tap("screen_submit")
+    }
+
+    @Test fun planSearchesAndVerifiesVisibleResults() {
+        enter("Tap Search then type “Sea Glass” into “Song” then tap Find")
+        visible(view("screen_approve"))
+        assertTrue(status().orEmpty().contains("Sea Glass"))
+        assertFalse(visible(song()).text == "Sea Glass")
+        tap("screen_approve")
+        visible(By.pkg(playlist).text("4:08"))
+        assertEquals("Sea Glass", visible(song()).text)
+        visible(view("screen_progress").textStartsWith("3 of 3"))
+        assertFalse(device.hasObject(view("screen_approve")))
+    }
+
+    @Test fun stopDuringReviewLeavesTheFieldEmpty() {
+        enter("Tap Search then type “Sea Glass” into “Song” then tap Find")
+        visible(view("screen_approve"))
+        tap("screen_cancel")
+        visible(view("control_handle"))
+        assertFalse(visible(song()).text == "Sea Glass")
+        assertFalse(device.hasObject(By.pkg(playlist).text("4:08")))
+    }
+
+    @Test fun rejectsMissingTargetAndAnInvalidSecondCommand() {
+        enter("Tap Search then send a message")
+        visible(view("screen_progress").textStartsWith("No exact command"))
+        visible(By.pkg(playlist).text("Search"))
+        assertFalse(device.hasObject(song()))
+        enter("Tap Narwhal")
+        visible(view("screen_progress").textStartsWith("No unique"))
+        assertFalse(device.hasObject(view("screen_approve")))
+    }
+}

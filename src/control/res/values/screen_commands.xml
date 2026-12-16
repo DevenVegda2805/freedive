@@ -1,0 +1,63 @@
+<resources>
+    <string name="screen_title">Screen commands</string>
+    <string name="screen_run">Run</string>
+    <string name="screen_allow">Confirm step</string>
+    <string name="screen_checking">Checking the active app…</string>
+    <string name="screen_unavailable">No readable app here. Open another app and try again.</string>
+    <string name="screen_changed">The screen changed. Stopped before the next action. Reopen the manta to try again.</string>
+    <string name="screen_hint">Tap Search or inspect screen</string>
+    <string name="screen_header">%1$s · Labels %2$d</string>
+    <string name="screen_help">Say or type a command. Search, scrolling and navigation can run immediately. Other changes pause for review.</string>
+    <string name="screen_no_match">No exact command. Try “Inspect screen”, “Tap Search” or “Scroll down”.</string>
+    <string name="screen_missing">No unique available target. Check the label, visibility and whether the field is empty.</string>
+    <string name="screen_manual">Complete this sensitive step yourself. The plan stopped.</string>
+    <string name="screen_not_accepted">Android declined this step or the target changed. Stopped.</string>
+    <string name="screen_unverified">Android accepted the action. No visible change could be verified, so the plan stopped.</string>
+    <string name="screen_handoff">Android took over. Check the result in the other app.</string>
+    <string name="screen_finished">%1$d of %2$d · Screen changed. Check the result below.</string>
+    <string name="screen_verified">%1$d of %2$d · The field now contains the requested text.</string>
+    <string name="screen_progress">%1$d of %2$d · %3$s</string>
+    <string name="screen_approval">Review in %1$s\n%2$s</string>
+    <string name="screen_suggested">Model suggestion · %1$s</string>
+    <string name="screen_remaining">Next · %1$s</string>
+    <string name="screen_target">%1$s · %2$s</string>
+    <string name="screen_model_intro">%1$s\nAsk model sends your goal to this server. No labels unless selected.\n%2$s</string>
+    <string name="screen_include">Include these visible labels once</string>
+    <string name="screen_move">Move</string>
+    <string name="screen_hide">Hide</string>
+    <string name="screen_labels">Labels</string>
+    <string name="screen_hide_labels">Hide labels</string>
+    <string name="screen_quick">Quick navigation</string>
+    <string name="screen_read">Inspect screen</string>
+    <string name="screen_empty">No shareable labels on this screen.</string>
+    <string name="screen_names">Visible labels · %1$s</string>
+    <string name="screen_marked">Marked “%1$s”. Close to return to the app.</string>
+    <string name="step_tap">Tap “%1$s”</string>
+    <string name="step_hold">Long press “%1$s”</string>
+    <string name="step_xy">Tap at %1$d, %2$d</string>
+    <string name="step_type">Type “%1$s” into “%2$s”</string>
+    <string name="step_point">Point to “%1$s”</string>
+    <string name="step_open">Open %1$s</string>
+    <string name="step_back">Go back</string>
+    <string name="step_home">Go home</string>
+    <string name="step_recents">Show recent apps</string>
+    <string name="step_up">Scroll up</string>
+    <string name="step_down">Scroll down</string>
+    <string name="step_left">Scroll left</string>
+    <string name="step_right">Scroll right</string>
+    <item type="id" name="screen_panel" />
+    <item type="id" name="screen_submit" />
+    <item type="id" name="screen_text" />
+    <item type="id" name="screen_info" />
+    <item type="id" name="screen_progress" />
+    <item type="id" name="screen_approve" />
+    <item type="id" name="screen_cancel" />
+    <item type="id" name="screen_voice" />
+    <item type="id" name="screen_model" />
+    <item type="id" name="screen_share" />
+    <item type="id" name="screen_inspect" />
+    <item type="id" name="screen_readout" />
+    <item type="id" name="screen_move" />
+    <item type="id" name="screen_hide" />
+    <item type="id" name="screen_quick" />
+</resources>

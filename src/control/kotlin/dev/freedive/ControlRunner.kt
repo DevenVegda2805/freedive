@@ -1,0 +1,228 @@
+package dev.freedive
+
+import android.accessibilityservice.AccessibilityService
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock.elapsedRealtime
+import android.widget.Toast
+import dev.freedive.ControlStep.*
+
+internal class ControlRunner(private val service: ControlService, private val panel: ControlPanel) {
+    private val main = Handler(Looper.getMainLooper())
+    private val tree get() = service.tree
+    private var origin: ControlScreen? = null
+    val windowId get() = origin?.windowId
+    private var client: PlannerClient? = null
+    private var approval: (() -> Unit)? = null
+    private var bill = ""
+    @Volatile private var generation = 0L
+
+    fun cancel() {
+        generation++
+        main.removeCallbacksAndMessages(null)
+        client?.cancel()
+        client = null
+        approval = null
+        bill = ""
+    }
+
+    private fun finish(message: String, clear: Boolean = false) {
+        val cost = bill
+        cancel()
+        if (clear) origin = null
+        panel.done(message + cost, clear)
+    }
+
+    private fun fail(reason: Int, clear: Boolean = false) = finish(service.getString(reason), clear)
+
+    private fun <T> read(work: () -> T, ready: (T) -> Unit) {
+        val job = generation
+        service.reads.execute {
+            if (job == generation) {
+                val result = work()
+                main.post { if (job == generation) ready(result) }
+            }
+        }
+    }
+
+    fun start() {
+        read(tree::snapshot) { screen ->
+            if (screen == null) return@read fail(R.string.screen_unavailable, true)
+            origin = screen
+            panel.showScreen(screen)
+        }
+    }
+
+    fun inspect() {
+        val screen = origin ?: return
+        cancel()
+        panel.showLabels(screen)
+    }
+
+    fun run(text: String, quick: Boolean, model: ModelSession?, share: Boolean) {
+        val before = origin ?: return fail(R.string.screen_unavailable, true)
+        cancel()
+        val steps = controlSteps(text)
+        if (steps?.singleOrNull() == Stop) {
+            service.showHandle()
+            return
+        }
+        if (model == null && steps == null) return fail(R.string.screen_no_match)
+        panel.working(service.getString(R.string.screen_checking))
+        val job = generation
+        val started = elapsedRealtime()
+        main.postDelayed({ fail(R.string.preview_expired, true) }, Session.LIFETIME_MS)
+        // Release keyboard focus before checking the underlying window.
+        main.postDelayed({
+            read(tree::snapshot) { fresh ->
+                if (fresh != before) return@read fail(R.string.screen_changed, true)
+                if (model == null) {
+                    advance(before, ControlPlan(requireNotNull(steps), false, quick, started))
+                } else {
+                    val labels = if (share) before.shareableLabels() else emptyList()
+                    plannerInputError(text, labels)?.let {
+                        return@read fail(if (it == PlannerError.REFUSED) R.string.model_refused else R.string.model_invalid)
+                    }
+                    val request = PlannerClient(model.config)
+                    client = request
+                    panel.working(service.getString(R.string.model_pending, model.config.model))
+                    service.requests.execute {
+                        if (job != generation) return@execute
+                        val reply = request.plan(text, labels)
+                        main.post {
+                            if (job == generation && client === request) {
+                                client = null
+                                bill = "\n" + model.usage(service, reply.usage)
+                                if (ModelSession.current !== model) return@post fail(R.string.model_cancelled)
+                                reply.problem()?.let { return@post fail(it) }
+                                if (reply.steps.size > 1 && reply.steps.any { it is Point || it is Open }) {
+                                    return@post fail(R.string.model_format)
+                                }
+                                read(tree::snapshot) { latest ->
+                                    if (latest != before) fail(R.string.screen_changed, true)
+                                    else advance(before, ControlPlan(reply.steps, true, false, started))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }, 220)
+    }
+
+    fun confirm() {
+        val accept = approval ?: return
+        approval = null
+        accept()
+    }
+
+    private fun advance(screen: ControlScreen, plan: ControlPlan) {
+        if (!plan.valid(elapsedRealtime())) return fail(R.string.preview_expired, true)
+        val step = plan.current
+        val position = service.getString(R.string.screen_progress, plan.position + 1, plan.steps.size,
+            panel.describe(step, screen))
+        when (screen.decision(step, plan.model, plan.quick)) {
+            Decision.MISSING -> fail(R.string.screen_missing)
+            Decision.MANUAL -> fail(R.string.screen_manual)
+            Decision.DIRECT -> act(screen, plan, position)
+            Decision.REVIEW -> {
+                val description = if (plan.model) service.getString(R.string.screen_suggested, position) else position
+                val remaining = plan.steps.drop(plan.position + 1).joinToString(" → ") { panel.describe(it, screen) }
+                val next = if (remaining.isEmpty()) "" else "\n" + service.getString(R.string.screen_remaining, remaining)
+                panel.review(service.getString(R.string.screen_approval, screen.packageName, description) + next + bill)
+                approval = {
+                    panel.working(service.getString(R.string.screen_checking))
+                    read(tree::snapshot) { current ->
+                        if (current != screen) fail(R.string.screen_changed, true)
+                        else act(screen, plan, position)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun act(screen: ControlScreen, plan: ControlPlan, position: String) {
+        if (!plan.valid(elapsedRealtime())) return fail(R.string.preview_expired, true)
+        val step = plan.current
+        when (step) {
+            Inspect -> inspect()
+            Stop -> service.showHandle()
+            is Point -> {
+                val target = screen.resolve(step) ?: return fail(R.string.screen_missing)
+                finish(service.getString(R.string.screen_marked, target.label))
+                panel.mark(target)
+            }
+            is Open, Back, Home, Recents -> navigate(step)
+            else -> {
+                panel.working(position)
+                panel.clicking = step is Tap || step is TapAt
+                val job = generation
+                read({
+                    tree.perform(screen, step) { job == generation && plan.valid(elapsedRealtime()) }
+                }) { accepted ->
+                    if (!accepted) fail(R.string.screen_not_accepted, true)
+                    else verify(screen, plan, elapsedRealtime())
+                }
+            }
+        }
+    }
+
+    private fun verify(before: ControlScreen, plan: ControlPlan, since: Long) {
+        main.postDelayed({
+            panel.clicking = false
+            val step = plan.current
+            read({
+                val current = tree.snapshot()
+                val changed = if (step is Type) tree.verifyText(before, step) else current != before
+                current to changed
+            }) { (current, observed) ->
+                if (current != null && !before.sameApp(current)) return@read fail(R.string.screen_handoff, true)
+                if (current == null || !observed) {
+                    if (elapsedRealtime() - since < 1_500) verify(before, plan, since)
+                    else fail(R.string.screen_unverified, true)
+                    return@read
+                }
+                origin = current
+                panel.changed(current)
+                if (plan.last) {
+                    val message = if (step is Type) R.string.screen_verified else R.string.screen_finished
+                    finish(service.getString(message, plan.position + 1, plan.steps.size))
+                } else {
+                    plan.advance()
+                    // A moving target must settle before the next action.
+                    main.postDelayed({
+                        read(tree::snapshot) { fresh ->
+                            if (fresh != current) fail(R.string.screen_changed, true)
+                            else advance(current, plan)
+                        }
+                    }, 180)
+                }
+            }
+        }, 200)
+    }
+
+    private fun navigate(step: ControlStep) {
+        val accepted = try {
+            when (step) {
+                Back -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+                Recents -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)
+                Home -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+                is Open -> {
+                    service.startActivity(step.destination.intent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    true
+                }
+                else -> false
+            }
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+        if (accepted) {
+            service.showHandle()
+            Toast.makeText(service, R.string.screen_handoff, Toast.LENGTH_SHORT).show()
+        } else fail(R.string.screen_not_accepted, true)
+    }
+}
