@@ -1,0 +1,11 @@
+<resources>
+    <item type="id" name="practice_label" />
+    <item type="id" name="practice_ink" />
+    <item type="id" name="circle_tide" />
+    <item type="id" name="change_list" />
+    <string name="circle_tide">Circle Tide</string>
+    <string name="practice_ink">Drawing on the practice cards</string>
+    <string name="practice_hint">Try “Draw a wave” or tap Stop to clear.</string>
+    <string name="practice_clipped">Make room for the whole card and try again.</string>
+    <string name="practice_cleared">Drawing cleared. Tap Preview to draw again.</string>
+</resources>

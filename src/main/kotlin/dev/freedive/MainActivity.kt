@@ -49,7 +49,7 @@ open class MainActivity : Activity() {
         if (hasPendingRequest()) clearPreview(R.string.preview_expired)
     }
 
-    private fun hasPendingRequest() = session.hasPendingWork || home.suggestion.isShown ||
+    private fun hasPendingRequest() = session.hasPendingWork || home.suggestion.isShown || home.hasInk ||
         voice.isListening || verifying != null || lookup != null
 
     override fun onCreate(state: Bundle?) {
@@ -181,6 +181,7 @@ open class MainActivity : Activity() {
 
     private fun clearPendingControls(keepHintDeadline: Boolean = false) {
         requestId++
+        home.clearInk()
         lookup?.cancel(true)
         lookup = null
         home.suggestion.visibility = View.GONE
@@ -308,6 +309,7 @@ open class MainActivity : Activity() {
                 }
                 if (parsed == null) {
                     if (isMapRequest(command)) return clearPreview(R.string.place_error)
+                    practiceMark(command)?.let { return home.drawPractice(it, screen) }
                     val answer = offlineAnswer(this, command)
                     if (answer != null) return home.showAnswer(answer)
                     val suggested = suggestCommand(command)
