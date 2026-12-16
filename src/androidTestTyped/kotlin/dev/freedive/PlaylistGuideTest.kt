@@ -143,6 +143,46 @@ class PlaylistGuideTest {
         assertFalse(device.hasObject(approve))
     }
 
+    private fun requestReview(text: String) {
+        visible(By.pkg(fixture).text("Ask assistant")).click()
+        visible(shortcut)
+        visible(field).text = text
+        visible(By.pkg(assistant).text("Preview")).click()
+    }
+
+    @Test fun secondReviewAfterHomeShowsOnlyTheNewRequest() {
+        requestReview("Open Camera")
+        visible(By.res(assistant, "status").text("Open Camera in Android?"))
+        assertTrue(visible(By.res(assistant, "confirm")).isEnabled)
+        device.pressHome()
+        assertTrue(device.wait(Until.gone(approve), 3000))
+        device.executeShellCommand("am start -W -n $fixture/.PlaylistActivity")
+        requestReview("Timer 2 min")
+        visible(By.res(assistant, "status").textStartsWith("Start a 02:00 countdown?"))
+        visible(By.res(assistant, "command").text("Timer 2 min"))
+        assertTrue(visible(By.res(assistant, "confirm")).isEnabled)
+        assertFalse(device.hasObject(By.res(assistant, "timer_status")))
+        visible(By.res(assistant, "stop")).click()
+        assertFalse(visible(By.res(assistant, "confirm")).isEnabled)
+        device.pressBack()
+        visible(By.res(fixture, "weekend_title"))
+    }
+
+    @Test fun secondReviewAfterHandoffDoesNotResurfaceSettings() {
+        requestReview("Open Wi-Fi settings")
+        visible(By.res(assistant, "status").text("Open Wi-Fi settings in Android?"))
+        val wifi = device.executeShellCommand("settings get global wifi_on")
+        visible(By.res(assistant, "confirm")).click()
+        visible(By.pkg("com.android.settings"))
+        device.executeShellCommand("am start -W -n $fixture/.PlaylistActivity")
+        requestReview("Open Camera")
+        visible(By.res(assistant, "status").text("Open Camera in Android?"))
+        assertTrue(visible(By.res(assistant, "confirm")).isEnabled)
+        assertTrue(wifi == device.executeShellCommand("settings get global wifi_on"))
+        device.pressBack()
+        visible(By.res(fixture, "weekend_title"))
+    }
+
     @Test fun timerReviewIsEditableAndWaitsForConfirmation() {
         device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
         visible(shortcut)
