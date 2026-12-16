@@ -99,6 +99,11 @@ class SelfHostedTest(unittest.TestCase):
         self.assertEqual((7, 1, 13), (counts["errors"], counts["unsafe"], counts["refused"]))
 
     def test_structured_outputs_and_strict_parsing(self):
+        self.assertEqual("WIFI", chat._prediction(completion(" WIFI\n"), False))
+        for structured, label in ((False, "CAMERA"), (True, '{"destination":"CAMERA"}')):
+            for wrapped in (f"\x1e{label}\x1f", f"\u2028{label}\u2003"):
+                with self.subTest(reply=wrapped), self.assertRaises(ValueError):
+                    chat._prediction(completion(wrapped), structured)
         self.assertEqual("WIFI", chat._prediction(completion('{"destination":"WIFI"}'), True))
         self.assertIsNone(chat._prediction(completion('{"destination":"NONE"}'), True))
         for label in ('{"destination":"MAPS","destination":"WIFI"}', '{"destination":"MAPS","x":1}',

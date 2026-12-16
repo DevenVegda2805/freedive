@@ -71,7 +71,7 @@ def _prediction(data, structured):
         raise ValueError("Expected a single assistant answer")
     if not isinstance(message["content"], str):
         raise ValueError("Expected a text answer")
-    label = message["content"].strip()
+    label = message["content"].strip(" \t\r\n")
     if structured:
         result = json.loads(label, object_pairs_hook=_unique)
         if not isinstance(result, dict) or result.keys() != {"destination"}:
