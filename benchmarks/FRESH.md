@@ -70,6 +70,12 @@ No wrong destinations were proposed. All 88 negatives produced no command, looku
 
 Only **8/44** conversational requests worked on this new sample. On the two earlier samples the same build reached 84/88 and 59/88. Those are regression scores on familiar inputs. The test now checks all three sets. Use new examples for the next independent comparison.
 
+## When a requested label is absent
+
+“Open the sound settings for me” can be a request for a literal label. The parser keeps that interpretation until the app checks its current screen. If no such label exists, the app can offer a destination suggestion. A disabled, clipped or duplicate label still counts as present. Selecting the suggestion creates a preview and the user must still confirm.
+
+We reran the known examples with an extra check for missing labels at `0f1da2c`. The first sample stayed at 84/88. The second gained four suggestions (59 to 63/88). The third gained three brief suggestions (42 to 45/88). Its conversational score stayed at 8/44. None of the 264 negatives across these three samples gained a destination. These are regression checks after seeing the examples. The original comparison above uses only the request text.
+
 ## Reproduce
 
 The [test](../src/test/kotlin/dev/freedive/FreshRequestsTest.kt) runs the real parser, checks each canonical suggestion by parsing it again and rejects wrong destinations. For negatives it also checks for other parsed commands and explicit app requests. Use revision `c35db76` to reproduce the first pass on the first sample. For the third sample use `d0082fc` (the fixtures on top of `d2a1ee4`) and `6e63f2f`.
