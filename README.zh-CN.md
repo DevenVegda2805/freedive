@@ -15,7 +15,10 @@
   <a href="LICENSE"><img height="18" src="https://img.shields.io/badge/MIT-1972b3" alt="MIT 许可证"></a>
 </p>
 
-<br>
+<p align="center">
+  <a href="https://github.com/LarryWg/freedive/releases/latest/download/Freedive-Assist.apk"><strong>下载助手版 · Android 12+</strong></a> ·
+  <a href="https://github.com/LarryWg/freedive/releases/latest/download/Freedive.apk"><strong>下载文字版 · Android 8+</strong></a>
+</p>
 
 <p align="center">
   <a href="#快速上手"><strong>安装</strong></a> ·
@@ -65,17 +68,11 @@
 
 Freedive 在手机上运行，无需注册账号或下载模型。你可以问某个设置在哪里，也可以输入 `倒计时 5 分钟`，预览并确认后开始计时。离开应用时，倒计时会停止。
 
-准备好 JDK 17、Android SDK Platform 35 和 Build Tools 35.0.0。将 `ANDROID_HOME` 指向 SDK 目录，连接手机或启动模拟器。首次运行时，Gradle Wrapper 会自动下载 Gradle 8.11.1。
+用手机选择一个版本下载。Android 12 及以上版本推荐[助手版](https://github.com/LarryWg/freedive/releases/latest/download/Freedive-Assist.apk)，支持文字输入，也可使用语音和屏幕指引。Android 8 及以上版本可以安装[文字版](https://github.com/LarryWg/freedive/releases/latest/download/Freedive.apk)，无需任何权限。
 
-以下步骤以简体中文界面为例。Android 13 及以上版本可以在系统设置中单独选择每个应用的语言。更早的版本跟随系统语言。
+打开下载的 APK。如果系统提示，请临时允许浏览器或文件管理器安装应用，点按**安装**，完成后关闭该权限。[发布说明与校验值](https://github.com/LarryWg/freedive/releases/latest) · [从源码构建](docs/ANDROID.md#build-or-install)
 
-### Freedive · Android 8+
-
-在项目根目录运行以下命令，安装文字输入版。这个版本不申请任何权限。
-
-```sh
-./gradlew installTypedDebug
-```
+### 试试第一条指令
 
 1. 点按 **Tide 在哪？**，练习列表中的 Tide 卡片会高亮显示。
 2. 点按 **打开它**，查看预览，再点按 **确认**。你会看到“Tide · 正午涨潮”。
@@ -85,17 +82,11 @@ Freedive 在手机上运行，无需注册账号或下载模型。你可以问�
 
 ### Freedive 助手 · Android 12+
 
-如需使用本机语音识别，或想让 Freedive 在其他应用中标出文字的位置，请安装助手版。
-
-```sh
-./gradlew installAssistantDebug
-```
-
 参照[助手设置指南](docs/ANDROID.md#optional-assistant)，你可以启用语音识别，也可以将 **Freedive 助手** 设为默认数字助理。两者都可选。使用语音需要设备支持本机识别，并安装相应的语言包。
 
 设置好默认数字助理后，打开 Android 设置。看到“显示”时，唤起助理，输入 `显示在哪里？`，点按 **查找**。提问时请使用屏幕上的原文。如果屏幕上写的是 Display，就问 `Where is Display?`。
 
-要验证跨应用操作，请运行 `./gradlew :playlist:installDebug`，安装配套的[歌单应用 Playlists](docs/ANDROID.md#verify-an-action-across-two-apps)。打开 **歌单**，点按 **唤起助理**，输入 `Weekend 在哪里？`，点按 **查找**。找到 Weekend 后，依次点按 **打开它** 和 **确认**。Freedive 会核对打开的歌单是否为 Weekend。
+要验证跨应用操作，请另外安装[歌单应用 Playlists](https://github.com/LarryWg/freedive/releases/latest/download/Playlists.apk)。打开 **歌单**，点按 **唤起助理**，输入 `Weekend 在哪里？`，点按 **查找**。找到 Weekend 后，依次点按 **打开它** 和 **确认**。Freedive 会核对打开的歌单是否为 Weekend。
 
 ## 你能控制什么
 

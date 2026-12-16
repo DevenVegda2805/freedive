@@ -2,7 +2,7 @@
 
 Freedive understands a small English and Chinese command grammar. It can guide you to a label, open a demo item or cooperating playlist, or ask Android to open an app or Settings page. It does not generate plans, tap arbitrary apps or change settings.
 
-| Debug APK | Device | Capabilities |
+| APK | Device | Capabilities |
 | --- | --- | --- |
 | typed | Android 8+ | No requested permissions. Local list guidance, follow-ups and confirmed Android handoffs. |
 | assistant | Android 12+ | Adds optional microphone access and a user-selected digital assistant for one-screen guidance. Separate application ID ending in .assistant. |
@@ -11,6 +11,10 @@ Freedive understands a small English and Chinese command grammar. It can guide y
 None of the three apps requests Internet or accessibility access. Android and destination apps control their own network access. The launcher labels are Freedive, Freedive Assist and Playlists.
 
 ## Build or install
+
+For a phone, download a signed APK from [GitHub Releases](https://github.com/LarryWg/freedive/releases/latest). Choose Freedive Assist for Android 12+ or Freedive for typing on Android 8+. If a debug build with the same package name is installed, switching signatures requires uninstalling that build and losing its local data.
+
+### Build from source
 
 Use JDK 17 and Android SDK Platform 35 with Build Tools 35.0.0. Set ANDROID_HOME or use an untracked local.properties file. The first build downloads dependencies and checks the Gradle 8.11.1 distribution against its pinned SHA-256. On Windows, use `gradlew.bat` in place of `./gradlew`.
 
@@ -23,6 +27,23 @@ python3 -m unittest -q test_smoke
 ```
 
 GitHub Actions also packages all three apps in the **freedive-debug** artifact after the host tests and permission checks pass. Debug keys can differ across builds.
+
+### Publish an update
+
+1. Increase `freediveVersionCode` and set `freediveVersionName` in [gradle.properties](../gradle.properties). The three apps share these values. Debug builds append `-dev`.
+2. From a clean checkout, run the checks below. The APKs under `build/outputs/apk/{typed,assistant}/release/` and `playlist/build/outputs/apk/release/` are unsigned.
+3. Sign with the original release key using Android Build Tools `apksigner sign`. Keep the key and its password outside the repository. Use `apksigner verify --print-certs` to compare the certificate with the previous release.
+4. Check permissions with `aapt dump permissions` and test installation over the previous release on a disposable emulator. Run `python3 smoke.py` with the signed typed app installed.
+5. Keep the asset names below so the README links work. Run the checksum command in the folder with the signed APKs. Attach those three APKs and `SHA256SUMS` to the matching GitHub release tag.
+
+```sh
+python3 -m unittest discover -q
+./gradlew testTypedReleaseUnitTest testAssistantReleaseUnitTest :playlist:testReleaseUnitTest assembleRelease :playlist:assembleRelease lintTypedRelease lintAssistantRelease :playlist:lintRelease
+```
+
+```sh
+shasum -a 256 Freedive-Assist.apk Freedive.apk Playlists.apk > SHA256SUMS
+```
 
 ## Try a command
 
