@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.view.View
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
@@ -59,6 +60,12 @@ class VoiceStopTest {
     private val command get() = activity.findViewById<EditText>(R.id.command)
     private val status get() = activity.findViewById<TextView>(R.id.status).text.toString()
     private val confirm get() = activity.findViewById<View>(R.id.confirm)
+
+    private fun reefSelected(): Boolean {
+        val views = ArrayList<View>()
+        activity.window.decorView.findViewsWithText(views, "Reef", View.FIND_VIEWS_WITH_TEXT)
+        return views.single { it.id == R.id.practice_label }.isSelected
+    }
 
     @Before fun launch() {
         // The substitute lives only in the test process. Android grants no permission.
@@ -176,6 +183,7 @@ class VoiceStopTest {
             tap(R.id.speak)
             latest.events.partial("Open Reef")
             assertEquals("Open Reef", status)
+            assertTrue(reefSelected())
             assertFalse(confirm.isEnabled)
         }
         val device = UiDevice.getInstance(instrumentation)
@@ -185,8 +193,75 @@ class VoiceStopTest {
             latest.deliverLateResult()
             assertEquals("Open Tide", command.text.toString())
             assertEquals(context.getString(R.string.stopped), status)
+            assertFalse(reefSelected())
             assertFalse(confirm.isEnabled)
         }
+    }
+
+    @Test fun onlyTheFinalTranscriptCanPreviewAPersonalPhrase() {
+        activity.awaitCommandFocus()
+        val phrase = "ਮੇਰਾ ਕੈਲਕੁਲੇਟਰ"
+        val target = Destination.CALCULATOR
+        val phrases = PersonalPhrases(context)
+        assertTrue(phrases.add(phrase, target))
+        try {
+            assertFalse(phrases.add(phrase, Destination.WIFI))
+            assertEquals(target, PersonalPhrases(context)[phrase])
+            instrumentation.runOnMainSync {
+                activity.findViewById<CheckBox>(R.id.quick_run).isChecked = true
+                tap(R.id.speak)
+                latest.events.partial(phrase)
+                assertFalse(confirm.isEnabled)
+                latest.events.result(phrase)
+                latest.deliverLateResult()
+                assertTrue(confirm.isEnabled)
+                assertEquals(context.getString(R.string.handoff_question, target.displayName(context)), status)
+                tap(R.id.stop)
+                assertFalse(confirm.isEnabled)
+            }
+        } finally {
+            phrases.forget(phrase)
+        }
+    }
+
+    @Test fun runWhileListeningMustNotLaunchAnOldTimer() {
+        activity.awaitCommandFocus()
+        instrumentation.runOnMainSync {
+            activity.findViewById<CheckBox>(R.id.quick_run).isChecked = true
+            command.setText("Timer 5 minutes")
+            tap(R.id.speak)
+            latest.events.partial("Open Reef")
+            tap(R.id.preview)
+            latest.deliverLateResult()
+            assertFalse(activity.findViewById<View>(R.id.timer_status).isShown)
+            assertFalse(confirm.isEnabled)
+            assertEquals(context.getString(R.string.stopped), status)
+        }
+    }
+
+    @Test fun quickRunWaitsForAFinalResultAndIgnoresLateCallbacks() {
+        activity.awaitCommandFocus()
+        instrumentation.runOnMainSync { checkDirectRun() }
+    }
+
+    private fun checkDirectRun() {
+        val quick = activity.findViewById<CheckBox>(R.id.quick_run)
+        quick.performClick()
+        assertTrue(quick.isChecked)
+        tap(R.id.speak)
+        latest.events.partial("Timer 5 minutes")
+        assertFalse(activity.findViewById<View>(R.id.timer_status).isShown)
+        latest.events.result("Timer 5 minutes")
+        latest.deliverLateResult()
+        assertEquals(context.getString(R.string.timer_started), status)
+        assertFalse(confirm.isEnabled)
+        assertTrue(activity.findViewById<View>(R.id.timer_status).isShown)
+        tap(R.id.stop)
+        tap(R.id.speak)
+        tap(R.id.stop)
+        latest.deliverLateResult()
+        assertFalse(activity.findViewById<View>(R.id.timer_status).isShown)
+        assertEquals(context.getString(R.string.stopped), status)
     }
 
     @Test fun finalTranscriptAloneCanPreviewAndNeverConfirms() = instrumentation.runOnMainSync {
@@ -210,6 +285,17 @@ class VoiceStopTest {
         assertFalse(activity.findViewById<View>(R.id.detail).isShown)
     }
 
+    @Test fun aDifferentPartialTargetDiscardsTheOldHint() = instrumentation.runOnMainSync {
+        tap(R.id.speak)
+        latest.events.result("Find Tide")
+        tap(R.id.speak)
+        latest.events.partial("找到珊瑚礁")
+        assertFalse(confirm.isEnabled)
+        latest.events.result("Open it")
+        assertEquals(context.getString(R.string.find_first), status)
+        assertFalse(confirm.isEnabled)
+    }
+
     @Test fun typingAndStartingANewUtteranceBothRetireTheOldListener() = instrumentation.runOnMainSync {
         tap(R.id.speak)
         val first = latest
@@ -219,7 +305,7 @@ class VoiceStopTest {
         command.setText("Open Reef")
         latest.deliverLateResult()
         assertEquals("Open Reef", command.text.toString())
-        assertEquals(context.getString(R.string.preview_first), status)
+        assertEquals(context.getString(R.string.draft_match, "Reef", context.getString(R.string.preview)), status)
         assertFalse(confirm.isEnabled)
     }
 

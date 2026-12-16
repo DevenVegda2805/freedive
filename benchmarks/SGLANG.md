@@ -1,6 +1,6 @@
 # Test SGLang prefix caching on Apple silicon
 
-Measure how reusing a prompt affects [Freedive's synthetic classification benchmark](SELF_HOSTED.md). The Android app never contacts the server. This experiment uses one local client, no credentials and one outstanding request. The server can retain prompt tokens until it exits. Use synthetic data only.
+Measure how reusing a prompt affects [Freedive's synthetic classification benchmark](SELF_HOSTED.md). This experiment uses one local Python client, no credentials and one outstanding request. For the optional Android client, see [model setup](../docs/custom-models.md) and the [Control evaluation](CONTROL.md). The server can retain prompt tokens until it exits. Use synthetic data only.
 
 ## Prepare the server
 

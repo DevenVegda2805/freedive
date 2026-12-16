@@ -2,7 +2,7 @@
 
 This Python 3.10+ command sends the [frozen synthetic cases](MODELS.md) to one server you choose. It sends the classification prompt and one request at a time. The server never receives expected labels, previous requests, screenshots or voice data. No Android app, model download or Python package installation is required. Predictions cannot launch anything.
 
-For a local GGUF, follow the [llama.cpp setup for macOS and Android](GGUF.md).
+For a local GGUF, follow the [llama.cpp setup for macOS and Android](GGUF.md). To try the server from the Android app, use [Freedive Control](../docs/custom-models.md). Its network settings and [evaluation](CONTROL.md) are separate from the Python tool.
 
 ## Run a comparison
 

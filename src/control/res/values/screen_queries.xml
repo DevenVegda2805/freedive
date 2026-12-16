@@ -1,0 +1,8 @@
+<resources>
+    <string name="step_read_row">Read the row for “%1$s”</string>
+    <string name="step_search_app">Search this app for “%1$s”</string>
+    <string name="screen_no_row">Could not read one complete row for that label.</string>
+    <string name="screen_no_search">I need a Search button or one empty field with a Find or Search button. Try Labels for individual steps.</string>
+    <string name="step_seek">%1$s until “%2$s” is visible</string>
+    <string name="screen_seek_end">Stopped scrolling without finding “%1$s”.</string>
+</resources>

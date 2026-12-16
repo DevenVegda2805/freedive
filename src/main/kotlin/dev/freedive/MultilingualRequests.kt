@@ -4,7 +4,12 @@ import dev.freedive.Destination.*
 import java.text.Normalizer
 import java.util.Locale
 
-private val spaces = Regex("[ \u00a0\u202f]+")
+private val spaces by lazy { Regex("[ \u00a0\u202f]+") }
+
+private val turkishWifi by lazy { Regex("""(?<!\p{L})[wW][iIİ][-‑‐]?[fF][iIİ](?=[ \u00a0\u202f])""") }
+private val turkishLocale by lazy { Locale.forLanguageTag("tr") }
+
+internal val translatedStops: Set<String> get() = commands.stops
 
 internal fun multilingualCommand(text: String): Command? {
     if (text.length !in 2..96) return null
@@ -21,13 +26,16 @@ internal fun multilingualCommand(text: String): Command? {
 
     // Turkish capital I and İ have different lowercase forms.
     if ('I' in phrase || 'İ' in phrase) {
-        val turkish = normalizeSpacingAndMarks(phrase.lowercase(Locale.forLanguageTag("tr")))
-        if (turkish.endsWith(" aç") || turkish == "iptal" || turkish == "iptal et") return commands[turkish]
+        val local = turkishWifi.replace(phrase, "wi-fi")
+        val turkish = normalizeSpacingAndMarks(local.lowercase(turkishLocale))
+        if (turkish.endsWith(" aç") || turkish.endsWith(" başlat") ||
+            turkish == "iptal" || turkish == "iptal et") return commands[turkish]
     }
     return null
 }
 
 private fun normalizeSpacingAndMarks(key: String): String {
+    if (key.all { it.code < 128 } && "  " !in key) return key
     val plain = Normalizer.normalize(key, Normalizer.Form.NFC)
         .replace('’', '\'').replace('‑', '-').replace('‐', '-')
     return if ("  " in plain || '\u00a0' in plain || '\u202f' in plain) {
@@ -35,40 +43,124 @@ private fun normalizeSpacingAndMarks(key: String): String {
     } else plain
 }
 
-// Use lowercase NFC literals. Each # stands for one of the listed names.
-private fun MutableMap<String, Command>.language(
-    open: String,
-    stop: String,
-    vararg targets: Pair<Destination, String>
-) {
-    fun add(phrase: String, command: Command) {
-        val previous = put(phrase, command)
-        check(previous == null || previous == command) { "Conflicting commands for '$phrase'" }
-    }
+private typealias Names = Lazy<Map<String, Command.Launch>>
 
-    for (name in stop.split('|')) add(name, Command.Stop)
-    val forms = open.split('|')
-    for ((destination, names) in targets) {
-        val command = Command.Launch(destination)
-        for (name in names.split('|')) {
-            for (form in forms) add(form.replace("#", name), command)
-        }
+private class Form(pattern: String, private val names: Names) {
+    val prefix = pattern.substringBefore('#')
+    val suffix = pattern.substringAfter('#')
+
+    fun matches(key: String) = key.length > prefix.length + suffix.length &&
+        key.startsWith(prefix) && key.endsWith(suffix)
+
+    fun match(key: String): Command.Launch? {
+        if (!matches(key)) return null
+        return names.value[key.substring(prefix.length, key.length - suffix.length)]
     }
 }
 
-private val commands: Map<String, Command> = buildMap {
+private class Forms {
+    private val prefixes = mutableMapOf<Char, MutableList<Form>>()
+    private val suffixes = mutableMapOf<Char, MutableList<Form>>()
+
+    fun add(patterns: String, names: Names) {
+        for (pattern in patterns.split('|')) {
+            val form = Form(pattern, names)
+            if (form.prefix.isNotEmpty()) prefixes.getOrPut(form.prefix.first()) { mutableListOf() }.add(form)
+            else suffixes.getOrPut(form.suffix.last()) { mutableListOf() }.add(form)
+        }
+    }
+
+    fun hasVerb(key: String): Boolean {
+        if (key.isEmpty()) return false
+        return prefixes[key.first()]?.any { it.matches(key) } == true ||
+            suffixes[key.last()]?.any { it.matches(key) } == true
+    }
+
+    operator fun get(key: String): Command.Launch? {
+        if (key.isEmpty()) return null
+        return prefixes[key.first()]?.firstNotNullOfOrNull { it.match(key) }
+            ?: suffixes[key.last()]?.firstNotNullOfOrNull { it.match(key) }
+    }
+}
+
+private class Vocabulary {
+    val stops = mutableSetOf<String>()
+    val questions = Forms()
+    private val direct = Forms()
+    private val languages = mutableListOf<Pair<String, Names>>()
+    val examples by lazy {
+        val result = mutableMapOf<Destination, MutableList<String>>()
+        for ((pattern, names) in languages) {
+            for ((name, action) in names.value) {
+                val destination = action.destination as Destination
+                result.getOrPut(destination) { mutableListOf() }.add(pattern.replace("#", name))
+            }
+        }
+        result
+    }
+
+    // A language's forms share one name lookup, built only after a verb matches.
+    fun language(open: String, stop: String, vararg targets: Pair<Destination, String>, ask: String? = null) {
+        stops.addAll(stop.split('|'))
+        val names = lazy {
+            buildMap {
+                for ((destination, aliases) in targets) {
+                    val command = Command.Launch(destination)
+                    for (name in aliases.split('|')) {
+                        val previous = put(name, command)
+                        check(previous == null || previous == command) { "Conflicting commands for '$name'" }
+                    }
+                }
+            }
+        }
+        languages.add(open.substringBefore('|') to names)
+        direct.add(open, names)
+        if (ask != null) questions.add(ask, names)
+    }
+
+    fun hasVerb(key: String) = direct.hasVerb(key) || questions.hasVerb(key)
+
+    operator fun get(key: String): Command? = if (key in stops) Command.Stop else direct[key]
+}
+
+private val trailingMarks by lazy { Regex("""[ \p{So}\uFE0F?!。！？؟।.۔]+$""") }
+
+// This only recognizes the request form. It cannot choose a target.
+internal fun asksForDestination(text: String): Boolean {
+    val key = trailingMarks.replace(normalizeSpacingAndMarks(text.lowercase()), "")
+    return commands.hasVerb(key)
+}
+
+internal fun translatedExample(destination: Destination, query: String): String? {
+    if (query.length !in 2..96) return null
+    val key = normalizeSpacingAndMarks(query.lowercase())
+    return commands.examples[destination]?.firstOrNull { key in it }
+}
+
+// A question can suggest a destination but can never dispatch it.
+internal fun multilingualSuggestion(text: String): Destination? {
+    if (text.length !in 2..80) return null
+    val phrase = if (text.last() in "?!。！？؟।.۔") text.dropLast(1).trimEnd(' ') else text
+    val key = normalizeSpacingAndMarks(phrase.lowercase())
+    return commands.questions[key]?.destination as? Destination
+}
+
+// Use lowercase NFC literals. Each # stands for one of the listed names.
+private val commands = Vocabulary().apply {
     // Arabic
-    language("افتح #|افتح لي #", "توقف|إلغاء|الغاء|ألغ",
+    language("افتح #|افتح لي #|شغّل تطبيق #|شغّل تطبيق # من فضلك", "توقف|إلغاء|الغاء|ألغ",
         WIFI to "إعدادات الواي فاي|اعدادات الواي فاي|إعدادات wi-fi|اعدادات wifi",
         BLUETOOTH to "إعدادات البلوتوث|اعدادات البلوتوث", DISPLAY to "إعدادات الشاشة",
-        SOUND to "إعدادات الصوت", BATTERY to "إعدادات توفير البطارية",
+        SOUND to "إعدادات الصوت", BATTERY to "إعدادات توفير البطارية|صفحة البطارية",
         SETTINGS to "الإعدادات|الاعدادات|إعدادات الهاتف", CAMERA to "الكاميرا",
         CALCULATOR to "الآلة الحاسبة|الحاسبة", MAPS to "الخرائط", BROWSER to "المتصفح",
         ALARMS to "المنبهات|المنبه", CALENDAR to "التقويم", CONTACTS to "جهات الاتصال",
         FILES to "الملفات|مدير الملفات", GALLERY to "المعرض|الصور", MUSIC to "مشغل الموسيقى",
-        APPS to "إعدادات التطبيقات", NETWORK to "إعدادات الشبكة", STORAGE to "إعدادات التخزين",
-        LANGUAGE to "إعدادات اللغة", DATE_TIME to "إعدادات التاريخ والوقت",
-        ACCESSIBILITY to "إعدادات إمكانية الوصول"
+        APPS to "إعدادات التطبيقات|قائمة التطبيقات", NETWORK to "إعدادات الشبكة", STORAGE to "إعدادات التخزين",
+        LANGUAGE to "إعدادات اللغة|قائمة لغات النظام", DATE_TIME to "إعدادات التاريخ والوقت",
+        ACCESSIBILITY to "إعدادات إمكانية الوصول",
+        ask = "هل يمكنك فتح #|هل يمكنك نقلي إلى #|هل يمكنك نقلي إلى صفحة #|أريد فتح #|أريد أن أرى #|" +
+            "أين #|أين أجد #|أين أجد # في إعدادات الهاتف|اعرض لي #|اعرض #|أود الوصول إلى #"
     )
 
     // Bengali
@@ -96,21 +188,24 @@ private val commands: Map<String, Command> = buildMap {
     )
 
     // German
-    language("öffne #|bitte öffne #|öffne bitte #|# öffnen", "stopp|abbrechen|abbrechen bitte",
+    language("öffne #|bitte öffne #|öffne bitte #|# öffnen|starte #", "stopp|abbrechen|abbrechen bitte",
         WIFI to "die wlan-einstellungen|wlan-einstellungen|die wi-fi-einstellungen|wi-fi-einstellungen",
         BLUETOOTH to "die bluetooth-einstellungen|bluetooth-einstellungen",
         DISPLAY to "die anzeigeeinstellungen|die displayeinstellungen|anzeigeeinstellungen",
-        SOUND to "die toneinstellungen|toneinstellungen", BATTERY to "die energiespareinstellungen",
+        SOUND to "die toneinstellungen|toneinstellungen", BATTERY to "die energiespareinstellungen|die akkueinstellungen",
         SETTINGS to "die einstellungen|einstellungen|die systemeinstellungen|systemeinstellungen",
         CAMERA to "die kamera|kamera", CALCULATOR to "den taschenrechner|taschenrechner",
         MAPS to "karten|die karten-app", BROWSER to "den browser|browser",
         ALARMS to "den wecker|wecker", CALENDAR to "den kalender|kalender",
         CONTACTS to "die kontakte|kontakte", FILES to "den dateimanager|dateien",
-        GALLERY to "die galerie|galerie|fotos", MUSIC to "den musikplayer|musikplayer",
-        APPS to "die app-einstellungen|app-einstellungen", NETWORK to "die netzwerkeinstellungen",
-        STORAGE to "die speichereinstellungen", LANGUAGE to "die spracheinstellungen",
-        DATE_TIME to "die einstellungen für datum und uhrzeit",
-        ACCESSIBILITY to "die bedienungshilfen|bedienungshilfen"
+        GALLERY to "die galerie|galerie|fotos|die fotogalerie", MUSIC to "den musikplayer|musikplayer",
+        APPS to "die app-einstellungen|app-einstellungen|die liste aller installierten apps", NETWORK to "die netzwerkeinstellungen",
+        STORAGE to "die speichereinstellungen|speichereinstellungen", LANGUAGE to "die spracheinstellungen|spracheinstellungen",
+        DATE_TIME to "die einstellungen für datum und uhrzeit|das menü für datum und uhrzeit",
+        ACCESSIBILITY to "die bedienungshilfen|bedienungshilfen",
+        ask = "kannst du # öffnen|kannst du mich zu den # bringen|wo finde ich #|wo sind #|" +
+            "ich möchte # öffnen|ich möchte mir # ansehen|ich würde gern # sehen|" +
+            "mach bitte # auf|mach # auf|zeig mir #|zeig mir bitte #"
     )
 
     // Greek
@@ -128,7 +223,7 @@ private val commands: Map<String, Command> = buildMap {
     )
 
     // Spanish
-    language("abre #|abrir #|por favor abre #|abre # por favor|abre #, por favor", "detente|cancelar|cancela|para",
+    language("abre #|abrir #|por favor abre #|abre # por favor|abre #, por favor|inicia #|abre la app de #", "detente|cancelar|cancela|para",
         WIFI to "los ajustes de wi-fi|los ajustes de wifi|la configuración de wifi|la configuración de wi-fi",
         BLUETOOTH to "los ajustes de bluetooth|la configuración de bluetooth",
         DISPLAY to "los ajustes de pantalla|la configuración de pantalla",
@@ -136,12 +231,15 @@ private val commands: Map<String, Command> = buildMap {
         BATTERY to "los ajustes de ahorro de batería", SETTINGS to "los ajustes|ajustes|la configuración|configuración",
         CAMERA to "la cámara|cámara|la camara", CALCULATOR to "la calculadora|calculadora",
         MAPS to "los mapas|mapas", BROWSER to "el navegador|navegador",
-        ALARMS to "las alarmas|el reloj", CALENDAR to "el calendario|calendario",
+        ALARMS to "las alarmas|el reloj|la lista de alarmas|la lista de alarmas del reloj", CALENDAR to "el calendario|calendario",
         CONTACTS to "los contactos|mis contactos|contactos", FILES to "los archivos|el gestor de archivos",
-        GALLERY to "la galería|las fotos|mis fotos", MUSIC to "el reproductor de música|la música",
+        GALLERY to "la galería|las fotos|mis fotos", MUSIC to "el reproductor de música|la música|la app de música",
         APPS to "los ajustes de aplicaciones", NETWORK to "los ajustes de red",
-        STORAGE to "los ajustes de almacenamiento", LANGUAGE to "los ajustes de idioma",
-        DATE_TIME to "los ajustes de fecha y hora", ACCESSIBILITY to "los ajustes de accesibilidad"
+        STORAGE to "los ajustes de almacenamiento", LANGUAGE to "los ajustes de idioma|el menú de idiomas|el menú de idiomas del sistema",
+        DATE_TIME to "los ajustes de fecha y hora", ACCESSIBILITY to "los ajustes de accesibilidad|las opciones de accesibilidad",
+        ask = "¿puedes abrir #|puedes abrir #|quiero abrir #|quiero ver #|¿dónde están #|" +
+            "dónde están #|¿dónde está #|dónde está #|¿me llevas a #|me llevas a #|" +
+            "ponme # en pantalla|ve a #|me gustaría llegar al #|me gustaría llegar a #|¿por dónde se entra en #"
     )
 
     // Persian
@@ -180,11 +278,11 @@ private val commands: Map<String, Command> = buildMap {
     )
 
     // French
-    language("ouvre #|ouvrir #|ouvre # s'il te plaît|ouvre #, s'il te plaît", "arrête|annule|annuler",
+    language("ouvre #|ouvrir #|ouvre # s'il te plaît|ouvre #, s'il te plaît|lance #", "arrête|annule|annuler",
         WIFI to "les paramètres wi-fi|les paramètres wifi|les réglages wi-fi|les paramètres du wi-fi",
         BLUETOOTH to "les paramètres bluetooth|les réglages bluetooth",
         DISPLAY to "les paramètres d'affichage|les paramètres de l'écran",
-        SOUND to "les paramètres de son|les paramètres audio", BATTERY to "les paramètres de l'économiseur de batterie",
+        SOUND to "les paramètres de son|les paramètres audio|les réglages du son|réglages du son", BATTERY to "les paramètres de l'économiseur de batterie",
         SETTINGS to "les paramètres|les réglages|les paramètres du téléphone",
         CAMERA to "l'appareil photo|la caméra", CALCULATOR to "la calculatrice", MAPS to "les cartes|maps",
         BROWSER to "le navigateur", ALARMS to "les alarmes|le réveil", CALENDAR to "le calendrier|l'agenda",
@@ -192,7 +290,10 @@ private val commands: Map<String, Command> = buildMap {
         GALLERY to "la galerie|les photos|mes photos", MUSIC to "le lecteur de musique",
         APPS to "les paramètres des applications", NETWORK to "les paramètres réseau",
         STORAGE to "les paramètres de stockage", LANGUAGE to "les paramètres de langue",
-        DATE_TIME to "les paramètres de date et d'heure", ACCESSIBILITY to "les paramètres d'accessibilité"
+        DATE_TIME to "les paramètres de date et d'heure", ACCESSIBILITY to "les paramètres d'accessibilité|les options d'accessibilité|options d'accessibilité",
+        ask = "affiche #|va dans #|tu peux ouvrir #|peux-tu ouvrir #|je voudrais ouvrir #|" +
+            "tu saurais me montrer #|montre-moi #|je voudrais voir #|j'aimerais accéder aux #|" +
+            "où sont #|où est #|tu peux m'emmener sur la page des #|j'aimerais retrouver #"
     )
 
     // Hebrew
@@ -208,70 +309,83 @@ private val commands: Map<String, Command> = buildMap {
     )
 
     // Hindi
-    language("# खोलो|# खोलें|# खोल दीजिए", "रुको|रुकें|रद्द करो|रद्द करें",
+    language("# खोलो|# खोलें|# खोल दीजिए|# खोल दो|# ऐप चालू करो", "रुको|रुकें|रद्द करो|रद्द करें",
         WIFI to "वाई-फ़ाई सेटिंग्स|वाई-फाई सेटिंग्स|वाईफाई सेटिंग्स|wi-fi सेटिंग्स",
         BLUETOOTH to "ब्लूटूथ सेटिंग्स", DISPLAY to "डिस्प्ले सेटिंग्स", SOUND to "साउंड सेटिंग्स|ध्वनि सेटिंग्स",
-        BATTERY to "बैटरी सेवर सेटिंग्स", SETTINGS to "सेटिंग्स|फ़ोन की सेटिंग्स|फोन की सेटिंग्स",
-        CAMERA to "कैमरा", CALCULATOR to "कैलकुलेटर|कैल्कुलेटर", MAPS to "मैप्स|नक्शा", BROWSER to "ब्राउज़र|ब्राउजर",
+        BATTERY to "बैटरी सेवर सेटिंग्स|बैटरी की सेटिंग्स", SETTINGS to "सेटिंग्स|फ़ोन की सेटिंग्स|फोन की सेटिंग्स",
+        CAMERA to "कैमरा", CALCULATOR to "कैलकुलेटर|कैल्कुलेटर", MAPS to "मैप्स|नक्शा", BROWSER to "ब्राउज़र|ब्राउजर|फ़ोन का ब्राउज़र",
         ALARMS to "अलार्म", CALENDAR to "कैलेंडर", CONTACTS to "संपर्क|कॉन्टैक्ट्स", FILES to "फ़ाइलें|फाइलें|फ़ाइल मैनेजर",
         GALLERY to "गैलरी|फ़ोटो", MUSIC to "म्यूज़िक प्लेयर|म्यूजिक प्लेयर", APPS to "ऐप सेटिंग्स",
-        NETWORK to "नेटवर्क सेटिंग्स", STORAGE to "स्टोरेज सेटिंग्स", LANGUAGE to "भाषा की सेटिंग्स",
-        DATE_TIME to "तारीख और समय की सेटिंग्स", ACCESSIBILITY to "सुलभता सेटिंग्स|एक्सेसिबिलिटी सेटिंग्स"
+        NETWORK to "नेटवर्क सेटिंग्स|नेटवर्क और इंटरनेट की सेटिंग्स", STORAGE to "स्टोरेज सेटिंग्स", LANGUAGE to "भाषा की सेटिंग्स",
+        DATE_TIME to "तारीख और समय की सेटिंग्स|तारीख और समय की सेटिंग", ACCESSIBILITY to "सुलभता सेटिंग्स|एक्सेसिबिलिटी सेटिंग्स",
+        ask = "क्या तुम # खोल सकते हो|क्या आप # खोल सकते हैं|मुझे # देखनी हैं|मुझे # दिखाओ|" +
+            "क्या तुम मुझे # पर ले जा सकते हो|# कहाँ मिलेगी|# कहाँ मिलेगा|मुझे # दिखा सकते हो"
     )
 
     // Indonesian
-    language("buka #|tolong buka #", "batalkan|berhenti",
+    language("buka #|tolong buka #|jalankan #|buka aplikasi #|jalankan aplikasi #", "batalkan|berhenti",
         WIFI to "pengaturan wi-fi|pengaturan wifi|setelan wi-fi", BLUETOOTH to "pengaturan bluetooth|setelan bluetooth",
         DISPLAY to "pengaturan tampilan", SOUND to "pengaturan suara", BATTERY to "pengaturan penghemat baterai",
         SETTINGS to "pengaturan|setelan|pengaturan ponsel", CAMERA to "kamera", CALCULATOR to "kalkulator",
         MAPS to "peta|maps", BROWSER to "peramban|browser", ALARMS to "alarm", CALENDAR to "kalender",
         CONTACTS to "kontak", FILES to "file|pengelola file", GALLERY to "galeri|foto", MUSIC to "pemutar musik",
-        APPS to "pengaturan aplikasi", NETWORK to "pengaturan jaringan", STORAGE to "pengaturan penyimpanan",
-        LANGUAGE to "pengaturan bahasa", DATE_TIME to "pengaturan tanggal dan waktu",
-        ACCESSIBILITY to "pengaturan aksesibilitas"
+        APPS to "pengaturan aplikasi", NETWORK to "pengaturan jaringan", STORAGE to "pengaturan penyimpanan|penyimpanan|penyimpanan ponsel",
+        LANGUAGE to "pengaturan bahasa|menu bahasa sistem", DATE_TIME to "pengaturan tanggal dan waktu",
+        ACCESSIBILITY to "pengaturan aksesibilitas|aksesibilitas",
+        ask = "bisa buka #|bisa tolong buka #|saya ingin membuka #|saya ingin melihat #|" +
+            "saya ingin melihat halaman #|bisa bantu saya masuk ke menu #|di mana #|" +
+            "di mana saya bisa menemukan #|tampilkan #|tampilkan aplikasi #|buka # di ponsel ini|" +
+            "tolong arahkan saya ke bagian # di pengaturan ponsel"
     )
 
     // Italian
-    language("apri #|apri # per favore|apri #, per favore", "annulla|fermati",
+    language("apri #|apri # per favore|apri #, per favore|avvia #", "annulla|fermati",
         WIFI to "le impostazioni wi-fi|le impostazioni wifi|le impostazioni del wi-fi",
         BLUETOOTH to "le impostazioni bluetooth", DISPLAY to "le impostazioni dello schermo",
         SOUND to "le impostazioni audio", BATTERY to "le impostazioni di risparmio energetico",
         SETTINGS to "le impostazioni|impostazioni|le impostazioni del telefono",
         CAMERA to "la fotocamera|fotocamera", CALCULATOR to "la calcolatrice", MAPS to "le mappe|maps",
         BROWSER to "il browser", ALARMS to "le sveglie|la sveglia", CALENDAR to "il calendario",
-        CONTACTS to "i contatti|la rubrica", FILES to "i file|il gestore di file", GALLERY to "la galleria|le foto",
+        CONTACTS to "i contatti|la rubrica|rubrica", FILES to "i file|il gestore di file", GALLERY to "la galleria|le foto",
         MUSIC to "il lettore musicale", APPS to "le impostazioni delle app", NETWORK to "le impostazioni di rete",
-        STORAGE to "le impostazioni di archiviazione", LANGUAGE to "le impostazioni della lingua",
-        DATE_TIME to "le impostazioni di data e ora", ACCESSIBILITY to "le impostazioni di accessibilità"
+        STORAGE to "le impostazioni di archiviazione|spazio di archiviazione", LANGUAGE to "le impostazioni della lingua|impostazioni della lingua",
+        DATE_TIME to "le impostazioni di data e ora", ACCESSIBILITY to "le impostazioni di accessibilità",
+        ask = "puoi aprire #|mi puoi aprire #|vorrei aprire #|mi porti alla schermata dello #|" +
+            "vorrei accedere alle #|dove trovo #|fammi vedere #|" +
+            "vai alla #|vai alla # del telefono|mi fai vedere #|mi fai vedere la pagina del#"
     )
 
     // Japanese
-    language("#を開いて|#を開いてください|#を開く|#を起動して", "停止|停止して|止めて|キャンセル|中止",
+    language("#を開いて|#を開いてください|#を開く|#を起動して|#アプリを開いて|#アプリを起動して", "停止|停止して|止めて|キャンセル|中止",
         WIFI to "wi-fi設定|wi-fiの設定|wifi設定|wifiの設定|ワイファイの設定",
         BLUETOOTH to "bluetooth設定|bluetoothの設定|ブルートゥースの設定",
         DISPLAY to "ディスプレイ設定|画面設定", SOUND to "音の設定|サウンド設定",
         BATTERY to "バッテリーセーバーの設定", SETTINGS to "設定|端末の設定|システム設定",
-        CAMERA to "カメラ", CALCULATOR to "電卓|計算機", MAPS to "地図|マップ", BROWSER to "ブラウザ|ブラウザー",
+        CAMERA to "カメラ", CALCULATOR to "電卓|計算機", MAPS to "地図|マップ", BROWSER to "ブラウザ|ブラウザー|標準のブラウザ",
         ALARMS to "アラーム|時計", CALENDAR to "カレンダー", CONTACTS to "連絡先|電話帳",
         FILES to "ファイル|ファイルマネージャー", GALLERY to "ギャラリー|写真|フォト",
-        MUSIC to "音楽プレーヤー|音楽プレイヤー", APPS to "アプリの設定|アプリ設定",
+        MUSIC to "音楽プレーヤー|音楽プレイヤー", APPS to "アプリの設定|アプリ設定|アプリの一覧",
         NETWORK to "ネットワーク設定|ネットワークの設定", STORAGE to "ストレージ設定|ストレージの設定",
         LANGUAGE to "言語設定|言語の設定", DATE_TIME to "日付と時刻の設定",
-        ACCESSIBILITY to "ユーザー補助|ユーザー補助の設定"
+        ACCESSIBILITY to "ユーザー補助|ユーザー補助の設定",
+        ask = "#はどこ|#を開いてくれる|#を開いてもらえる|#を見たい|#を見たいな|#を表示して|#画面を出してもらえる|" +
+            "#を出して|#アプリを起動してくれる|#って、どの画面にあるの|#を開いてほしい|#を開いてほしいんだけど"
     )
 
     // Korean
-    language("# 열어|# 열어 줘|# 열어줘|# 열어 주세요|# 열어주세요", "멈춰|멈춰 줘|중지|취소|취소해",
+    language("# 열어|# 열어 줘|# 열어줘|# 열어 주세요|# 열어주세요|# 실행해 줘|# 실행해줘|# 실행해 주세요", "멈춰|멈춰 줘|중지|취소|취소해",
         WIFI to "wi-fi 설정을|wi-fi 설정|와이파이 설정을|와이파이 설정",
         BLUETOOTH to "블루투스 설정을|블루투스 설정", DISPLAY to "디스플레이 설정을|디스플레이 설정",
         SOUND to "소리 설정을|소리 설정", BATTERY to "배터리 절약 설정을|배터리 절약 설정",
-        SETTINGS to "설정을|설정|휴대전화 설정을", CAMERA to "카메라를|카메라", CALCULATOR to "계산기를|계산기",
-        MAPS to "지도를|지도", BROWSER to "브라우저를|브라우저", ALARMS to "알람을|알람",
+        SETTINGS to "설정을|설정|휴대전화 설정을|휴대폰 설정|휴대폰 설정 앱을", CAMERA to "카메라를|카메라|카메라 앱을|카메라 앱", CALCULATOR to "계산기를|계산기",
+        MAPS to "지도를|지도|지도 앱을|지도 앱", BROWSER to "브라우저를|브라우저", ALARMS to "알람을|알람|알람 목록을",
         CALENDAR to "달력을|달력|캘린더를|캘린더", CONTACTS to "연락처를|연락처", FILES to "파일 관리자를|파일 관리자",
-        GALLERY to "갤러리를|갤러리", MUSIC to "음악 플레이어를|음악 플레이어", APPS to "앱 설정을|앱 설정",
+        GALLERY to "갤러리를|갤러리", MUSIC to "음악 플레이어를|음악 플레이어|음악 앱을|음악 앱", APPS to "앱 설정을|앱 설정",
         NETWORK to "네트워크 설정을|네트워크 설정", STORAGE to "저장공간 설정을|저장공간 설정",
         LANGUAGE to "언어 설정을|언어 설정", DATE_TIME to "날짜 및 시간 설정을|날짜 및 시간 설정",
-        ACCESSIBILITY to "접근성 설정을|접근성 설정"
+        ACCESSIBILITY to "접근성 설정을|접근성 설정",
+        ask = "# 열어 줄래|# 보여 줄래|# 보여 줘|# 보고 싶어|# 화면으로 가고 싶어|# 어디 있어|" +
+            "#으로 들어가 줘|# 띄워 줘|# 메뉴가 어디에 있어|# 화면을 보고 싶은데 보여 줄 수 있어"
     )
 
     // Marathi
@@ -309,19 +423,21 @@ private val commands: Map<String, Command> = buildMap {
     )
 
     // Portuguese
-    language("abra #|abre #|abrir #|abra #, por favor", "cancelar|cancele|cancela|pare",
+    language("abra #|abre #|abrir #|abra #, por favor|abra o aplicativo de #|inicie #|entre no #", "cancelar|cancele|cancela|pare",
         WIFI to "as configurações de wi-fi|as configurações de wifi|as definições de wi-fi",
-        BLUETOOTH to "as configurações de bluetooth|as definições de bluetooth",
+        BLUETOOTH to "as configurações de bluetooth|as definições de bluetooth|configurações do bluetooth",
         DISPLAY to "as configurações de tela|as definições do ecrã",
-        SOUND to "as configurações de som|as definições de som", BATTERY to "as configurações de economia de bateria",
+        SOUND to "as configurações de som|as definições de som", BATTERY to "as configurações de economia de bateria|o menu da bateria",
         SETTINGS to "as configurações|configurações|as definições|definições|as configurações do telefone",
         CAMERA to "a câmera|a câmara|câmera|câmara", CALCULATOR to "a calculadora|calculadora",
-        MAPS to "os mapas|mapas", BROWSER to "o navegador", ALARMS to "os alarmes|o despertador",
+        MAPS to "os mapas|mapas", BROWSER to "o navegador", ALARMS to "os alarmes|o despertador|aba de alarmes",
         CALENDAR to "o calendário|a agenda", CONTACTS to "os contatos|os contactos",
-        FILES to "os arquivos|os ficheiros", GALLERY to "a galeria|as fotos", MUSIC to "o reprodutor de música",
-        APPS to "as configurações de aplicativos", NETWORK to "as configurações de rede",
+        FILES to "os arquivos|os ficheiros|gerenciador de arquivos", GALLERY to "a galeria|as fotos|a galeria de fotos", MUSIC to "o reprodutor de música",
+        APPS to "as configurações de aplicativos", NETWORK to "as configurações de rede|as configurações de rede e internet",
         STORAGE to "as configurações de armazenamento", LANGUAGE to "as configurações de idioma",
-        DATE_TIME to "as configurações de data e hora", ACCESSIBILITY to "as configurações de acessibilidade"
+        DATE_TIME to "as configurações de data e hora", ACCESSIBILITY to "as configurações de acessibilidade",
+        ask = "pode abrir #|pode me levar à #|quero abrir #|quero acessar #|onde estão #|onde fica #|" +
+            "onde encontro #|mostre #|mostre # do celular|você pode abrir #|você pode ir pra tela de #"
     )
 
     // Romanian
@@ -337,16 +453,18 @@ private val commands: Map<String, Command> = buildMap {
     )
 
     // Russian
-    language("открой #|открыть #|откройте #", "отмена|отмени|стоп|остановись",
+    language("открой #|открыть #|откройте #|запусти #|запустите #", "отмена|отмени|стоп|остановись",
         WIFI to "настройки wi-fi|настройки wifi|настройки вай-фай", BLUETOOTH to "настройки bluetooth|настройки блютуз",
-        DISPLAY to "настройки экрана|настройки дисплея", SOUND to "настройки звука",
+        DISPLAY to "настройки экрана|настройки дисплея|настройкам экрана", SOUND to "настройки звука",
         BATTERY to "настройки энергосбережения", SETTINGS to "настройки|настройки телефона|системные настройки",
         CAMERA to "камеру", CALCULATOR to "калькулятор", MAPS to "карты", BROWSER to "браузер",
         ALARMS to "будильник|будильники", CALENDAR to "календарь", CONTACTS to "контакты",
-        FILES to "файлы|файловый менеджер", GALLERY to "галерею|фотографии", MUSIC to "музыкальный плеер",
+        FILES to "файлы|файловый менеджер", GALLERY to "галерею|фотографии", MUSIC to "музыкальный плеер|музыкальный проигрыватель",
         APPS to "настройки приложений", NETWORK to "настройки сети", STORAGE to "настройки хранилища",
         LANGUAGE to "настройки языка", DATE_TIME to "настройки даты и времени",
-        ACCESSIBILITY to "настройки специальных возможностей|специальные возможности"
+        ACCESSIBILITY to "настройки специальных возможностей|специальные возможности",
+        ask = "можешь открыть #|покажи, где находятся #|где находятся #|где найти #|можно перейти к #|" +
+            "хочу открыть #|перейди в #|запусти приложение «#»|хочу посмотреть #|как попасть в #"
     )
 
     // Swedish
@@ -402,15 +520,17 @@ private val commands: Map<String, Command> = buildMap {
     )
 
     // Turkish
-    language("# aç|lütfen # aç", "dur|iptal|iptal et",
-        WIFI to "wi-fi ayarlarını|wifi ayarlarını|kablosuz ağ ayarlarını", BLUETOOTH to "bluetooth ayarlarını",
+    language("# aç|lütfen # aç|# başlat|lütfen # başlat", "dur|iptal|iptal et",
+        WIFI to "wi-fi ayarlarını|wifi ayarlarını|kablosuz ağ ayarlarını|wi-fi ayarlarına|wifi ayarlarına", BLUETOOTH to "bluetooth ayarlarını|bluetooth ayarlarına",
         DISPLAY to "ekran ayarlarını", SOUND to "ses ayarlarını", BATTERY to "pil tasarrufu ayarlarını",
-        SETTINGS to "ayarları|telefon ayarlarını", CAMERA to "kamerayı", CALCULATOR to "hesap makinesini",
+        SETTINGS to "ayarları|telefon ayarlarını", CAMERA to "kamerayı|kamera uygulamasını", CALCULATOR to "hesap makinesini",
         MAPS to "haritaları|haritalar'ı", BROWSER to "tarayıcıyı", ALARMS to "alarmları",
-        CALENDAR to "takvimi", CONTACTS to "kişileri|rehberi", FILES to "dosyaları|dosya yöneticisini",
-        GALLERY to "galeriyi|fotoğrafları", MUSIC to "müzik çaları", APPS to "uygulama ayarlarını",
+        CALENDAR to "takvimi|takvim uygulamasını", CONTACTS to "kişileri|rehberi", FILES to "dosyaları|dosya yöneticisini|dosya yöneticisine",
+        GALLERY to "galeriyi|fotoğrafları|fotoğraf galerisini", MUSIC to "müzik çaları", APPS to "uygulama ayarlarını|yüklü uygulamaların listesini",
         NETWORK to "ağ ayarlarını", STORAGE to "depolama ayarlarını", LANGUAGE to "dil ayarlarını",
-        DATE_TIME to "tarih ve saat ayarlarını", ACCESSIBILITY to "erişilebilirlik ayarlarını"
+        DATE_TIME to "tarih ve saat ayarlarını", ACCESSIBILITY to "erişilebilirlik ayarlarını",
+        ask = "# açar mısın|# görmek istiyorum|beni # götürür müsün|# nasıl açarım|" +
+            "# göster|# gir|telefonda # görmek istiyorum"
     )
 
     // Ukrainian

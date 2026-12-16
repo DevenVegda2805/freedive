@@ -1,0 +1,55 @@
+<resources>
+    <string name="model_title">Model and pricing</string>
+    <string name="model_disclosure">Optional. Use an OpenAI-compatible Chat Completions server such as SGLang, llama.cpp, Ollama or vLLM. The server can read each request you send. It may keep a copy. Only use a server you trust.</string>
+    <string name="model_address">Base URL</string>
+    <string name="model_url_hint">https://example.org/v1</string>
+    <string name="model_url_local">Use HTTPS, or http://127.0.0.1:8080/v1 for a local server without a key. Never put a key in the URL.</string>
+    <string name="model_identifier">Served model ID</string>
+    <string name="model_id_hint">Model name on your server</string>
+    <string name="model_key">API key · optional</string>
+    <string name="model_key_hint">Bearer token</string>
+    <string name="model_memory">The key and rates stay in memory until you forget the model or the app process ends. Editing the server clears the key and rates. Changing the model clears the rates.</string>
+    <string name="model_rates">Rates in USD per million tokens</string>
+    <string name="model_rate_hint">Use your provider’s current rates. Enter zero for no token fee or leave both blank for unknown. Estimates exclude other charges.</string>
+    <string name="model_in">Input</string>
+    <string name="model_out">Output</string>
+    <string name="model_unknown">Price unknown. Your provider may charge you.</string>
+    <string name="model_estimate">Example · 1,000 input + 250 output tokens ≈ %1$s. Maximum output tokens per request · %2$d.</string>
+    <string name="model_usage">Input %1$d · Output %2$d · %3$s</string>
+    <string name="model_cost_result">Estimated %1$s</string>
+    <string name="model_no_usage">No token usage reported. Check your provider for charges.</string>
+    <string name="model_bad_rates">Use two nonnegative rates with at most six decimal places, or leave both blank.</string>
+    <string name="model_bad_config">Check the model ID and base URL ending in /v1. Plain HTTP only works on 127.0.0.1 without a key.</string>
+    <string name="model_use">Use for this session</string>
+    <string name="model_forget">Forget model</string>
+    <string name="model_test_intro">Ask for an Android destination in any language your model understands. Only the goal goes to the server. Review the suggestion before opening it.</string>
+    <string name="model_test_hint">Where do I change my Wi-Fi?</string>
+    <string name="model_ask">Ask model</string>
+    <string name="model_open">Open %1$s</string>
+    <string name="model_pending">Asking %1$s…</string>
+    <string name="model_declined">The model offered no action. Try a more specific goal.</string>
+    <string name="model_cancelled">Request cancelled. No action taken. A submitted request may still be billed.</string>
+    <string name="model_invalid">Use a plain-text goal of up to 512 characters.</string>
+    <string name="model_format">The reply was not a supported plan. No action taken.</string>
+    <string name="model_connection">Could not reach the model. Check the server and network.</string>
+    <string name="model_http">The server declined the request. Check the endpoint, ID and key.</string>
+    <string name="model_timeout">The model timed out. No action taken.</string>
+    <string name="model_other">For on-screen plans, show the manta in another app.</string>
+    <item type="id" name="model_url" />
+    <item type="id" name="model_id" />
+    <item type="id" name="model_token" />
+    <item type="id" name="model_short" />
+    <string name="model_no_thinking">Disable thinking for Qwen3 on compatible SGLang or vLLM servers</string>
+    <item type="id" name="model_input_rate" />
+    <item type="id" name="model_output_rate" />
+    <item type="id" name="model_apply" />
+    <item type="id" name="model_reset" />
+    <item type="id" name="model_quote" />
+    <item type="id" name="model_prompt" />
+    <item type="id" name="model_ask" />
+    <item type="id" name="model_status" />
+    <item type="id" name="model_review" />
+    <item type="id" name="model_stop" />
+    <string name="model_refused">Kept on device. Try one clear goal without sensitive data or conflicting instructions.</string>
+    <string name="model_with_cost">%1$s\n%2$s</string>
+</resources>

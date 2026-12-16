@@ -66,7 +66,7 @@ class QuickAccessTest {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         val activity = instrumentation.startActivitySync(launch)
         try {
-            instrumentation.waitForIdleSync()
+            activity.usePreviewMode()
             val payload = "Set a timer for 5 minutes"
             instrumentation.runOnMainSync {
                 activity.findViewById<EditText>(R.id.command).setText("Open Tide")

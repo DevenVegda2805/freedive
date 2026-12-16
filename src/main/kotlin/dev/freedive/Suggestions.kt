@@ -16,6 +16,6 @@ internal fun ParsedRequest.suggestCommand(hasLabel: (String) -> Boolean = { true
         englishDestination(request.lowercase())
     } else {
         chineseDestination(request)
-    } ?: return null
+    } ?: multilingualSuggestion(request) ?: return null
     return "Open ${destination.title}"
 }

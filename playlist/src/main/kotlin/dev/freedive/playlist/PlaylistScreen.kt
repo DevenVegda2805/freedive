@@ -100,7 +100,10 @@ internal class PlaylistScreen(private val context: Context, describe: (ViewStruc
         setTextColor(ink)
         setOnClickListener { findSongs() }
     }
-    val open = column()
+    val open = column().apply {
+        // Present one named action through the title.
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
     private val title = object : TextView(context) {
         override fun onProvideStructure(structure: ViewStructure) {
             super.onProvideStructure(structure)
@@ -108,6 +111,7 @@ internal class PlaylistScreen(private val context: Context, describe: (ViewStruc
         }
     }.apply {
         setText(R.string.weekend)
+        setOnClickListener { if (open.isClickable) open.performClick() }
         textSize = 25f
         setTextColor(Color.WHITE)
         setTypeface(null, Typeface.BOLD)
@@ -302,6 +306,7 @@ internal class PlaylistScreen(private val context: Context, describe: (ViewStruc
         lastTrack.setText(if (state.remixed) R.string.morning_light else R.string.last_ferry)
         open.isClickable = state.library && !state.duplicate
         open.isFocusable = open.isClickable
+        title.isClickable = open.isClickable
         open.foreground = if (open.isClickable) RippleDrawable(ColorStateList.valueOf(0x33FFFFFF),
             null, tile(Color.WHITE)) else null
         chevron.visibility = if (open.isClickable) View.VISIBLE else View.GONE

@@ -3,6 +3,7 @@ package dev.freedive
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.PointF
 import android.graphics.Insets
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
@@ -19,9 +20,7 @@ import android.view.ViewTreeObserver
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
-import android.view.inputmethod.EditorInfo
 import android.widget.Button
-import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
@@ -66,6 +65,7 @@ internal class GuidePanel(private val context: Context) {
         importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
     }
+    val voicePill = VoicePill(context)
     private val annotation = GuideInk(context).apply {
         contentDescription = context.getString(R.string.guide_annotation)
     }
@@ -79,9 +79,10 @@ internal class GuidePanel(private val context: Context) {
         contentDescription = context.getString(R.string.guide_highlight)
         visibility = View.GONE
     }
+    private val card = tile(ink, 20).apply { setStroke(dp(1), Color.rgb(50, 81, 96)) }
     private val bar = LinearLayout(context).apply {
-        setPadding(dp(12), dp(10), dp(12), dp(10))
-        background = tile(ink, 20).apply { setStroke(dp(1), Color.rgb(50, 81, 96)) }
+        setPadding(dp(12), dp(2), dp(12), dp(10))
+        background = card
         elevation = dp(8).toFloat()
         orientation = LinearLayout.VERTICAL
         isClickable = true
@@ -137,18 +138,8 @@ internal class GuidePanel(private val context: Context) {
             return true
         }
     }
-    val input = EditText(context).apply {
-        setSingleLine()
-        textSize = 16f
-        minHeight = dp(48)
-        setTextColor(Color.WHITE)
-        setHintTextColor(Color.rgb(171, 197, 209))
-        background = tile(ink).apply { setStroke(dp(1), Color.rgb(68, 108, 120)) }
-        setPadding(dp(12), dp(8), dp(12), dp(8))
-        isSaveEnabled = false
-        imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or
-            EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
-    }
+    val entry = CommandPill(context)
+    val input = entry.input
     val labels = button(R.string.guide_labels, slate, mint)
     val speak = button(R.string.speak)
     val approve = button(R.string.confirm, mint, ink)
@@ -156,23 +147,35 @@ internal class GuidePanel(private val context: Context) {
     val edit = button(R.string.edit)
     val stop = button(R.string.stop, Color.rgb(66, 38, 48), Color.rgb(255, 178, 179))
     val done = button(R.string.done, mint, ink)
-    private val caption = TextView(context).apply {
-        setTextColor(Color.WHITE)
-        textSize = 16f
-        gravity = Gravity.CENTER_VERTICAL
-        minHeight = dp(48)
-        setSingleLine()
-        ellipsize = TextUtils.TruncateAt.END
-        setPadding(dp(6), 0, dp(4), 0)
-        isSaveEnabled = false
-        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    private val cursor = MantaCursor(context).apply { visibility = View.GONE }
+    private var previousTip: PointF? = null
+    private val manta = MantaButton(context).apply {
+        contentDescription = context.getString(R.string.edit)
+        setOnClickListener { edit.performClick() }
+    }
+    private val markControls = LinearLayout(context).apply {
+        addView(manta, dp(48), dp(48))
+        addView(ImageButton(context).apply {
+            contentDescription = context.getString(R.string.stop)
+            background = InsetDrawable(tile(ink, 16), dp(10))
+            setImageResource(R.drawable.guide_stop)
+            setPadding(0, 0, 0, 0)
+            setOnClickListener { stop.performClick() }
+        }, dp(48), dp(48))
     }
     private val chips = LinearLayout(context)
     private val strip = HorizontalScrollView(context).apply { addView(chips) }
     private val pages = LinearLayout(context)
+    private val header = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        addView(status, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        addView(grip, dp(48), dp(48))
+    }
+    private val reply = tile(0xF5262628.toInt(), 18).apply { setStroke(1, 0x42FFFFFF) }
+    private val controls = LinearLayout(context)
     private val query = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
-        addView(input, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        addView(entry, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         addView(labels, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
             marginStart = dp(6)
         })
@@ -180,26 +183,36 @@ internal class GuidePanel(private val context: Context) {
 
     var mode = Mode.ASK
         private set
+    var entryOnly = false
+        set(value) {
+            if (field == value) return
+            field = value
+            bar.background = if (value) null else card
+            bar.elevation = if (value) 0f else dp(8).toFloat()
+            if (value) bar.setPadding(0, 0, 0, 0) else bar.setPadding(dp(12), dp(2), dp(12), dp(10))
+            header.background = if (value) reply else null
+            val inset = if (value) dp(10) else 0
+            header.setPadding(inset, 0, inset, 0)
+            header.visible(!value)
+            controls.visible(!value)
+            entry.refresh(value)
+            position(placement)
+        }
 
     init {
         val body = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            addView(LinearLayout(context).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                addView(status, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                addView(grip, dp(48), dp(48))
-            })
+            addView(header)
             addView(query)
             addView(strip, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(6) })
         }
         // Keep the exit row pinned above the keyboard on short screens.
         bar.addView(ScrollView(context).apply { addView(body) },
             LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1f))
-        val controls = LinearLayout(context).apply {
+        controls.apply {
             isBaselineAligned = false
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(54)
-            addView(caption, LinearLayout.LayoutParams(0, WRAP_CONTENT, if (compact) 1.6f else 2.5f))
             addView(pages, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(6) })
         }
         // Open it and Confirm occupy different positions, even during a rapid double tap.
@@ -223,6 +236,20 @@ internal class GuidePanel(private val context: Context) {
         layer.addView(annotation, MATCH_PARENT, MATCH_PARENT)
         layer.addView(box)
         layer.addView(bar)
+        layer.addView(voicePill)
+        voicePill.resized = {
+            bar.visible(false)
+            position(placement)
+        }
+        layer.addView(cursor, MATCH_PARENT, MATCH_PARENT)
+        layer.addView(markControls, WRAP_CONTENT, WRAP_CONTENT)
+        manta.move = { dx, dy ->
+            val safe = visibleArea()
+            markControls.x = (markControls.x + dx).coerceIn(safe.left.toFloat(),
+                maxOf(safe.left, safe.right - markControls.width).toFloat())
+            markControls.y = (markControls.y + dy).coerceIn(safe.top.toFloat(),
+                maxOf(safe.top, safe.bottom - markControls.height).toFloat())
+        }
         // Wait for the keyboard to close and the bar to take its final position.
         val drawGuide = ViewTreeObserver.OnPreDrawListener {
             if (mode == Mode.ASK && box.visibility == View.VISIBLE && moveOffLabel()) {
@@ -246,6 +273,7 @@ internal class GuidePanel(private val context: Context) {
             override fun onViewDetachedFromWindow(view: View) {
                 view.viewTreeObserver.removeOnPreDrawListener(drawGuide)
                 preferred = Gravity.BOTTOM
+                previousTip = null
                 grip.isPressed = false
                 edges = Insets.NONE
                 keyboard = 0
@@ -263,6 +291,9 @@ internal class GuidePanel(private val context: Context) {
 
     fun show(next: Mode, hasLabels: Boolean) {
         mode = next
+        if (next != Mode.ASK && next != Mode.SHORTCUT && next != Mode.ANSWER) entryOnly = false
+        entry.refresh(entryOnly)
+        if (entryOnly) header.visible(next == Mode.ANSWER)
         val marked = next == Mode.MARK
         val browsing = next == Mode.LABELS
         val preview = next == Mode.PREVIEW
@@ -271,18 +302,17 @@ internal class GuidePanel(private val context: Context) {
         if (finished) preferred = Gravity.BOTTOM
         if (next == Mode.ASK || next == Mode.SHORTCUT || browsing || finished) clearHighlight()
         else updateGrip()
-        bar.setPadding(dp(12), if (marked) dp(10) else dp(2), dp(12), dp(10))
+        bar.visible(!marked && voicePill.visibility != View.VISIBLE)
+        markControls.visible(marked)
         status.visible(!marked)
-        caption.visible(marked)
-        caption.text = if (marked) input.text.toString() else ""
         if (!browsing) clearChoices()
-        labels.visible(hasLabels && !working && !preview && !finished && !marked)
+        labels.visible(!entryOnly && hasLabels && !working && !preview && !finished && !marked)
         labels.setText(if (browsing) R.string.guide_back else R.string.guide_labels)
         query.visible(!finished && !marked)
         speak.visible(!preview && !finished && !browsing && !marked)
         speak.isEnabled = !working
         approve.visible(preview)
-        edit.visible(preview || marked)
+        edit.visible(preview)
         primary.visible(!preview && !finished && !marked)
         primary.isEnabled = !working
         primary.maxLines = if (next == Mode.SHORTCUT) 2 else 1
@@ -293,7 +323,7 @@ internal class GuidePanel(private val context: Context) {
             Mode.CHECKING -> R.string.checking
             else -> R.string.find
         })
-        stop.visible(!finished)
+        stop.visible(!finished && !marked)
         done.visible(finished)
     }
 
@@ -308,7 +338,7 @@ internal class GuidePanel(private val context: Context) {
         }
         if (!movable) grip.isPressed = false
         grip.isEnabled = movable
-        grip.visible(movable)
+        grip.visible(movable && !entryOnly)
     }
 
     private fun moveTo(gravity: Int) {
@@ -319,6 +349,7 @@ internal class GuidePanel(private val context: Context) {
 
     // A draft can meet the chosen edge when the keyboard opens.
     private fun moveOffLabel(): Boolean {
+        val bar = if (voicePill.visibility == View.VISIBLE) voicePill else this.bar
         if (box.bottom <= bar.top || box.top >= bar.bottom || box.right <= bar.left || box.left >= bar.right)
             return false
         val margins = bar.layoutParams as FrameLayout.LayoutParams
@@ -393,11 +424,24 @@ internal class GuidePanel(private val context: Context) {
         grip.rotation = if (gravity == Gravity.BOTTOM) 0f else 180f
         grip.contentDescription = context.getString(
             if (gravity == Gravity.BOTTOM) R.string.guide_move_top else R.string.guide_move_bottom)
-        val gutter = maxOf(dp(10), (layer.width - dp(540)) / 2)
+        // The session can receive insets before the first layout.
+        val width = layer.width.takeIf { it > 0 } ?: dp(context.resources.configuration.screenWidthDp)
+        val available = (width - edges.left - edges.right).coerceAtLeast(0)
+        if (voicePill.visibility == View.VISIBLE) {
+            val voiceWidth = minOf(voicePill.preferredWidth, available)
+            voicePill.layoutParams = FrameLayout.LayoutParams(voiceWidth, WRAP_CONTENT, gravity or Gravity.CENTER_HORIZONTAL)
+                .apply { setMargins(edges.left, edges.top + dp(10), edges.right, maxOf(edges.bottom, keyboard) + dp(10)) }
+        }
+        val maximum = if (entryOnly) dp(240) else dp(540)
+        val gutter = maxOf(dp(10), (available - maximum) / 2)
         bar.layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, gravity).apply {
             setMargins(gutter + edges.left, dp(6) + edges.top,
                 gutter + edges.right, dp(6) + maxOf(edges.bottom, keyboard))
         }
+    }
+
+    fun showReply() {
+        if (entryOnly) header.visible(true)
     }
 
     fun showAnswer(answer: String) {
@@ -407,6 +451,7 @@ internal class GuidePanel(private val context: Context) {
 
     fun clearHighlight() {
         pendingInk = null
+        cursor.clear()
         annotation.clear()
         box.visibility = View.GONE
         updateGrip()
@@ -430,12 +475,19 @@ internal class GuidePanel(private val context: Context) {
         position(if (target != null && target.bottom > layer.height - dp(138)) Gravity.TOP else Gravity.BOTTOM)
         pendingInk = {
             val safe = visibleArea()
-            if (placement == Gravity.TOP) safe.top = bar.bottom else safe.bottom = bar.top
+            markControls.x = (safe.right - markControls.width - dp(4)).toFloat()
+            markControls.y = (if (placement == Gravity.TOP) safe.top + dp(8)
+                else safe.bottom - markControls.height - dp(8)).toFloat()
+            if (target == null) safe.bottom -= dp(60)
             safe.inset(dp(5), dp(5))
             if (safe.isEmpty || (target != null && !safe.contains(target)) ||
                 !annotation.drawMark(shape, target, safe)) {
                 show(Mode.ASK, true)
                 status.setText(if (target == null) R.string.guide_no_space else R.string.guide_clipped)
+            } else if (target != null) {
+                val start = previousTip ?: PointF(markControls.x + dp(24), markControls.y + dp(24))
+                val end = PointF(target.exactCenterX(), target.exactCenterY())
+                cursor.fly(start, end) { previousTip = end }
             }
         }
     }

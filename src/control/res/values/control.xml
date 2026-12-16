@@ -1,0 +1,34 @@
+<resources>
+    <string name="control_name">Freedive Control</string>
+    <string name="control_heading">Screen controls</string>
+    <string name="control_subheading">Tap the manta over an app to give a command. You can still use Freedive without enabling this feature.</string>
+    <string name="control_disclosure">Android Accessibility lets Freedive tap, scroll, drag and fill empty fields. Opening the manta reads visible text and controls in the current app, which can include private information. Freedive keeps this in memory while the panel is open and rechecks it during commands. It takes no screenshots.</string>
+    <string name="control_privacy">Commands stay on this phone unless you choose Ask model. Only the goal and any labels you choose to share go to your server. You can stop at any step.</string>
+    <string name="control_open_settings">Continue to Accessibility settings</string>
+    <string name="control_settings_error">Open Accessibility in Android Settings and select Freedive Control.</string>
+    <string name="control_enabled">Accessibility is connected</string>
+    <string name="control_not_enabled">Accessibility is off</string>
+    <string name="control_show">Show the manta</string>
+    <string name="control_hide">Hide the manta</string>
+    <string name="control_how">Drag the manta anywhere. Tap it to type, or tap the mic to speak. Hold the mic for more options. Tap the square to stop listening or the red badge to stop an action.</string>
+    <string name="control_open_panel">Open screen controls</string>
+    <string name="control_unavailable">Screen controls are unavailable. Check Android Accessibility settings.</string>
+    <string name="control_try">Try it in Playlists</string>
+    <string name="control_example">Tap Search then type “Sea Glass” into “Song” then tap Find</string>
+    <string name="control_try_hint">Try this command on the Playlists home screen. You can also ask to inspect the screen or scroll down.</string>
+    <string name="control_custom">Custom model</string>
+    <string name="control_cost">Freedive is free. Built-in commands and speech need no API subscription. A server you run can have hardware and electricity costs. A hosted model may charge per request or token.</string>
+    <string name="control_model_setup">Set up a model</string>
+    <string name="control_model_edit">Model and pricing</string>
+    <string name="control_model_off">No model connected. Local commands are available.</string>
+    <string name="control_model_ready">%1$s · %2$s</string>
+    <string name="control_back">Back to Freedive</string>
+    <string name="control_access_description">Use the manta to inspect accessible labels, tap a named control, scroll or fill an empty field in the visible app. The optional model receives only requests and labels you explicitly share. Disable here to disconnect.</string>
+    <string name="control_service_label">Freedive Control</string>
+    <string name="control_service_summary">Respond to your commands in the current app</string>
+    <item type="id" name="control_access" />
+    <item type="id" name="control_handle" />
+    <item type="id" name="control_toggle" />
+    <item type="id" name="control_model" />
+    <item type="id" name="control_model_status" />
+</resources>

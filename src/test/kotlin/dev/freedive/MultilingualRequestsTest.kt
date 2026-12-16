@@ -2,12 +2,98 @@ package dev.freedive
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.text.Normalizer
 
 class MultilingualRequestsTest {
     private fun launch(destination: Destination, text: String) {
         assertEquals(text, Command.Launch(destination), multilingualCommand(text))
         assertEquals(text, Command.Launch(destination), parseCommand(text))
+    }
+
+    @Test fun launchVerbsKeepTheDestinationAndRequireACompleteRequest() {
+        launch(Destination.CALCULATOR, "Inicia la calculadora.")
+        launch(Destination.CAMERA, "Lance l’appareil photo.")
+        launch(Destination.BROWSER, "Starte den Browser.")
+        launch(Destination.FILES, "ファイルアプリを開いて。")
+        launch(Destination.GALLERY, "Abra a galeria de fotos.")
+        launch(Destination.MUSIC, "Запусти музыкальный проигрыватель.")
+        launch(Destination.CONTACTS, "Avvia la rubrica")
+        launch(Destination.CALENDAR, "TAKVİM UYGULAMASINI BAŞLAT")
+        launch(Destination.MAPS, "지도 앱을 실행해 줘.")
+        launch(Destination.CAMERA, "Jalankan aplikasi kamera.")
+        for (goal in listOf(
+            "Inicia la cámara y toma una foto", "Lance la caméra ou le navigateur",
+            "Starte Bluetooth", "Takvim uygulamasını başlatma", "음악 앱을 열지 마",
+            "Buka aplikasi kamera lalu kirim", "Запусти карты, хотя нет"
+        )) assertNull(goal, parseCommand(goal))
+    }
+
+    @Test fun translatedQuestionsOnlySuggestTheExactNamedPage() {
+        fun ask(destination: Destination, text: String) {
+            assertNull(text, parseCommand(text))
+            assertEquals(text, "Open ${destination.title}", suggestCommand(text))
+        }
+        ask(Destination.CAMERA, "¿Puedes abrir la cámara?")
+        ask(Destination.WIFI, "¿Dónde están los ajustes de Wi-Fi?")
+        ask(Destination.DISPLAY, "Tu peux ouvrir les paramètres d’affichage ?")
+        ask(Destination.LANGUAGE, "Kannst du mich zu den Spracheinstellungen bringen?")
+        ask(Destination.DATE_TIME, "日付と時刻の設定画面を出してもらえる？")
+        ask(Destination.STORAGE, "Pode abrir as configurações de armazenamento?")
+        ask(Destination.WIFI, "Покажи, где находятся настройки Wi-Fi.")
+        ask(Destination.CONTACTS, "Mi puoi aprire la rubrica?")
+        ask(Destination.DATE_TIME, "Tarih ve saat ayarlarını görmek istiyorum.")
+        ask(Destination.SOUND, "هل يمكنك نقلي إلى صفحة إعدادات الصوت؟")
+        ask(Destination.CAMERA, "क्या तुम कैमरा खोल सकते हो?")
+        ask(Destination.ACCESSIBILITY, "접근성 설정 화면으로 가고 싶어.")
+        ask(Destination.FILES, "Bisa buka pengelola file?")
+        for (goal in listOf(
+            "¿Puedes abrir la cámara o los mapas?", "¿Puedes abrir la cámara? No.",
+            "Starte den Browser und suche etwas", "¿Puedes abrir die Kamera?",
+            "Podemos abrir a câmera e gravar?", "カメラを開かないで", "지도 앱을 열지 마",
+            "Bisa buka aplikasi rahasia?", "Покажи, где находятся настройки Wi-Fi и камеры"
+        )) assertNull(goal, suggestCommand(goal))
+    }
+
+    @Test fun translatedQuestionsAndCommandsNeverProposeTheWrongDestination() {
+        for (split in listOf("languages", "followup")) {
+            val source = requireNotNull(javaClass.getResourceAsStream("/planner-$split.tsv"))
+            val hits = source.bufferedReader().useLines { rows ->
+                rows.drop(1).count { row ->
+                    val (id, _, expected, request) = row.split('\t')
+                    val action = parseCommand(request) ?: suggestCommand(request)?.let(::parseCommand)
+                    val destination = (action as? Command.Launch)?.destination as? Destination
+                    if (destination != null) assertEquals("$split/$id", expected, destination.name)
+                    destination != null
+                }
+            }
+            assertTrue("$split matched $hits of 48", hits >= if (split == "languages") 39 else 12)
+        }
+    }
+
+    @Test fun translatedStopsAreCanonicalWholeCommands() {
+        assertEquals(90, translatedStops.size)
+        for (stop in translatedStops) {
+            assertEquals(stop, Normalizer.normalize(stop.lowercase(), Normalizer.Form.NFC))
+            assertEquals(stop, Command.Stop, multilingualCommand(stop))
+            assertEquals(stop, Command.Stop, multilingualCommand(" $stop !"))
+            assertNull(stop, multilingualCommand("$stop x"))
+        }
+    }
+
+    @Test fun sharedVerbsKeepTheirOwnNamesAndEndings() {
+        launch(Destination.CAMERA, "Abre la cámara")
+        launch(Destination.CAMERA, "Abre a câmera")
+        launch(Destination.WIFI, "Tolong buka tetapan Wi-Fi")
+        launch(Destination.WIFI, "Tolong buka pengaturan Wi-Fi")
+        launch(Destination.CAMERA, "Abre la cámara, por favor")
+        launch(Destination.CAMERA, "Abra a câmera, por favor")
+        assertNull(multilingualCommand("Por favor abre a câmera"))
+        assertNull(multilingualCommand("Abra la cámara, por favor"))
+        assertNull(multilingualCommand("Abre a câmera, por favor"))
+        assertNull(multilingualCommand("開いて"))
+        assertNull(multilingualCommand(" . "))
     }
 
     @Test fun oneCommandAtATimeAcrossLanguages() {
@@ -93,6 +179,11 @@ class MultilingualRequestsTest {
     @Test fun normalizationIsBoundedAndLocaleIndependent() {
         launch(Destination.CAMERA, "  ABRE   LA   CA\u0301MARA!  ")
         launch(Destination.CAMERA, "KAMERAYI   AÇ")
+        launch(Destination.WIFI, "WI-FI AYARLARINI AÇ")
+        launch(Destination.WIFI, "WIFI AYARLARINI AÇ")
+        launch(Destination.WIFI, "LÜTFEN Wİ-Fİ AYARLARINI AÇ")
+        assertNull(multilingualCommand("WI-FI AYARLARINI AÇMA"))
+        assertNull(multilingualCommand("WIFI AYARLARINI AÇ VE KAPAT"))
         assertEquals(Command.Stop, multilingualCommand("İPTAL ET!"))
         launch(Destination.CAMERA, "カメラを開いて。")
         launch(Destination.CAMERA, "کیمرہ کھولیں۔")

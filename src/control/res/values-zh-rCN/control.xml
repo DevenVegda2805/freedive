@@ -1,0 +1,29 @@
+<resources>
+    <string name="control_name">Freedive 控制</string>
+    <string name="control_heading">屏幕控制</string>
+    <string name="control_subheading">在其他应用中轻点蝠鲼即可输入指令。不启用此功能也能使用 Freedive。</string>
+    <string name="control_disclosure">Android 无障碍服务允许 Freedive 点按、滚动、拖动并填写空白输入框。打开蝠鲼面板时会读取当前应用的可见文本和控件，其中可能包含隐私信息。面板打开期间，这些信息仅保存在内存中。执行指令时会重新核对，整个过程不会截屏。</string>
+    <string name="control_privacy">除非你选择询问模型，否则指令仅在本机处理。只有目标和你选择分享的标签会发送到你的服务器。可随时停止。</string>
+    <string name="control_open_settings">前往无障碍设置</string>
+    <string name="control_settings_error">请打开 Android 设置中的无障碍服务并选择 Freedive 控制。</string>
+    <string name="control_enabled">无障碍服务已连接</string>
+    <string name="control_not_enabled">无障碍服务已关闭</string>
+    <string name="control_show">显示蝠鲼</string>
+    <string name="control_hide">隐藏蝠鲼</string>
+    <string name="control_how">拖动蝠鲼可调整位置。轻点即可输入，轻点麦克风可说出指令，长按麦克风可查看更多选项。轻点方块可停止聆听，轻点红色按钮可停止操作。</string>
+    <string name="control_open_panel">打开屏幕控制</string>
+    <string name="control_unavailable">屏幕控制不可用。请检查 Android 无障碍设置。</string>
+    <string name="control_try">在歌单中试用</string>
+    <string name="control_example">点击“搜索”然后在“歌曲”输入“Sea Glass”然后点击“查找”</string>
+    <string name="control_try_hint">在歌单主屏幕试试这条指令。也可以要求查看屏幕或向下滚动。</string>
+    <string name="control_custom">自定义模型</string>
+    <string name="control_cost">Freedive 免费，内置指令和语音无需订阅 API。自建服务器可能产生硬件及电费。托管模型可能按请求或用量收费。</string>
+    <string name="control_model_setup">设置模型</string>
+    <string name="control_model_edit">模型及价格</string>
+    <string name="control_model_off">未设置模型。本地指令可用。</string>
+    <string name="control_model_ready">%1$s · %2$s</string>
+    <string name="control_back">返回 Freedive</string>
+    <string name="control_access_description">使用蝠鲼查看当前应用的无障碍标签、点按指定控件、滚动或填写空白输入框。可选模型仅接收你主动分享的指令和标签。可在此停用服务。</string>
+    <string name="control_service_label">Freedive 控制</string>
+    <string name="control_service_summary">在当前应用中响应你的指令</string>
+</resources>

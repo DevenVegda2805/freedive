@@ -1,0 +1,292 @@
+package dev.freedive
+
+import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
+import android.graphics.Rect
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.os.SystemClock
+import android.view.Display
+import android.view.accessibility.AccessibilityNodeInfo as Node
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction as Action
+import android.view.accessibility.AccessibilityWindowInfo as Window
+
+internal inline fun <T> AccessibilityService.withWindows(read: (List<Window>) -> T): T {
+    val current = windows
+    return try {
+        read(current)
+    } finally {
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT < 33) current.forEach { it.recycle() }
+    }
+}
+
+internal class ControlTree(private val service: AccessibilityService) {
+    private val lock = service.getSystemService(KeyguardManager::class.java)
+    private val power = service.getSystemService(PowerManager::class.java)
+
+    fun snapshot(): ControlScreen? = inspect { screen, _ -> screen }
+
+    fun activeWindowId(): Int? = try {
+        active { it.id }
+    } catch (_: RuntimeException) {
+        null
+    }
+
+    fun initialScreen(windowId: Int): ControlScreen? {
+        // The overlay can invalidate Android's first read while it attaches.
+        val screen = snapshot() ?: snapshot()
+        return screen?.takeIf { it.windowId == windowId }
+    }
+
+    fun perform(
+        screen: ControlScreen, step: ControlStep, entries: List<VerifiedEntry>, running: () -> Boolean
+    ): Boolean {
+        val target = screen.resolve(step) ?: return false
+        return inspect { current, scan ->
+            if (current != screen || !running() || !entries.all { scan.matches(it.target, it.text) }) return@inspect false
+            if (step is ControlStep.Drag) drag(screen, scan, target, step, running)
+            else scan.perform(target, step, running)
+        } == true
+    }
+
+    private fun drag(
+        screen: ControlScreen, scan: Scan, source: ControlTarget, step: ControlStep.Drag, running: () -> Boolean
+    ): Boolean {
+        if (Build.VERSION.SDK_INT < 32 || screen.decision(step, false, false) != Decision.REVIEW) return false
+        val target = screen.resolve(ControlStep.Point(step.destination)) ?: return false
+        val node = scan.ready(source, running) ?: return false
+        if (node.actionList.none { it.id == Action.ACTION_DRAG_START.id } ||
+            node.actionList.any { it.id == Action.ACTION_DRAG_CANCEL.id }) return false
+        if (!running() || !node.performAction(Action.ACTION_DRAG_START.id)) return false
+        var dropped = false
+        try {
+            // Android reveals drop actions only after the drag starts.
+            dropped = inspect { current, fresh ->
+                if (current != screen || !running()) return@inspect false
+                val from = fresh.ready(source, running) ?: return@inspect false
+                val to = fresh.ready(target, running) ?: return@inspect false
+                from.actionList.any { it.id == Action.ACTION_DRAG_CANCEL.id } &&
+                    to.actionList.any { it.id == Action.ACTION_DRAG_DROP.id } &&
+                    running() && to.performAction(Action.ACTION_DRAG_DROP.id)
+            } == true
+            return dropped
+        } finally {
+            if (!dropped && node.refresh() && node.windowId == screen.windowId &&
+                node.key(source.node.path) == source.node && node.actionList.any { it.id == Action.ACTION_DRAG_CANCEL.id }) {
+                node.performAction(Action.ACTION_DRAG_CANCEL.id)
+            }
+        }
+    }
+
+    fun observedAfter(before: ControlScreen, step: ControlStep, next: ControlStep?): ControlScreen? =
+        inspect { current, scan ->
+            when {
+                !before.sameApp(current) -> current
+                step is ControlStep.Type -> {
+                    val field = before.resolve(step) ?: return@inspect null
+                    current.takeIf { scan.matches(field, step.text) }
+                }
+                next != null -> current.takeIf { before.canContinue(step, next, it) }
+                else -> current.takeUnless { it == before }
+            }
+        }
+
+    private fun <T> inspect(read: (ControlScreen, Scan) -> T): T? {
+        val nodes = mutableListOf<Node>()
+        return try {
+            val fresh = Build.VERSION.SDK_INT >= 33 && service.clearCache()
+            val scan = active { window ->
+                val root = window.root ?: return@active null
+                nodes.add(root)
+                val pkg = root.packageName?.toString() ?: return@active null
+                if (!controlApp(pkg, service.packageName)) return@active null
+                val bounds = Rect().also(window::getBoundsInScreen)
+                Scan(pkg, window.id, nodes, fresh).apply { visit(root, "0", bounds, true) }
+            } ?: return null
+            val screen = scan.screen()
+            if (Build.VERSION.SDK_INT >= 33) service.clearCache()
+            if (active { it.id } != screen.windowId) return null
+            read(screen, scan)
+        } catch (_: RuntimeException) {
+            // Android can invalidate a window at any point during a read.
+            null
+        } finally {
+            @Suppress("DEPRECATION")
+            if (Build.VERSION.SDK_INT < 33) nodes.forEach { it.recycle() }
+        }
+    }
+
+    private fun <T> active(read: (Window) -> T): T? {
+        if (!power.isInteractive || lock.isKeyguardLocked || lock.isDeviceLocked) return null
+        return service.withWindows { windows ->
+            val window = windows.singleOrNull {
+                it.displayId == Display.DEFAULT_DISPLAY && (it.isActive || it.isFocused) &&
+                    it.type != Window.TYPE_ACCESSIBILITY_OVERLAY && it.type != Window.TYPE_INPUT_METHOD
+            } ?: return null
+            if (window.type != Window.TYPE_APPLICATION || window.isInPictureInPictureMode) return null
+            read(window)
+        }
+    }
+}
+
+// Native nodes live only for the duration of one read.
+private class Scan(
+    private val pkg: String,
+    private val windowId: Int,
+    private val nodes: MutableList<Node>,
+    private val fresh: Boolean
+) {
+    private val deadline = SystemClock.elapsedRealtime() + 2_000
+    private val targets = mutableListOf<ControlTarget>()
+    private val byId = mutableMapOf<ControlNode, Node>()
+
+    fun screen() = ControlScreen(pkg, windowId, targets.toList())
+
+    fun visit(node: Node, path: String, clip: Rect, enabled: Boolean) {
+        // A truncated tree could hide another match.
+        require(nodes.size <= 512 && path.length <= 96 && SystemClock.elapsedRealtime() < deadline)
+        // Android 16 can mark a visible row hidden even after clearing the cache.
+        if (!fresh || !node.isVisibleToUser) require(node.refresh())
+        if (!node.isVisibleToUser) return
+        checkReadable(node)
+        val bounds = Rect().also(node::getBoundsInScreen)
+        val visible = Rect(bounds)
+        if (!visible.intersect(clip)) return
+        val id = node.key(path)
+        val active = enabled && node.isEnabled
+        val row = describe(node, id, bounds, active && clip.contains(bounds))
+        byId[id] = node
+        val index = targets.size
+        // Keep unreadable siblings in the count when evaluating a container.
+        val named = row.editor || !node.text.isNullOrBlank() || !node.contentDescription.isNullOrBlank() ||
+            !node.hintText.isNullOrBlank() || row.label.isNotEmpty()
+        if (named || row.actionable || row.checked != null) {
+            require(index < 160)
+            targets.add(row)
+        }
+        if (row.editor) return
+        for (i in 0 until node.childCount) {
+            val child = requireNotNull(node.getChild(i))
+            nodes.add(child)
+            visit(child, "$path.$i", visible, active)
+        }
+
+        // Many Android rows expose a title inside an otherwise unnamed button.
+        if (!named && (row.clickable || row.longClickable)) {
+            val children = targets.subList(index + 1, targets.size)
+            val title = controlCaption(children) ?: return
+            targets[index] = row.copy(label = title.label, caption = title.node)
+            children.removeAt(0)
+        }
+    }
+
+    private fun checkReadable(node: Node) {
+        require(node.windowId == windowId && node.packageName?.toString() == pkg)
+        require(!node.isPassword && !privateInput(node.inputType) &&
+            !privateControl(node.viewIdResourceName?.substringAfterLast('/')) &&
+            !privateControl(node.className?.toString()))
+        if (Build.VERSION.SDK_INT >= 34) require(!node.isAccessibilityDataSensitive)
+    }
+
+    private fun describe(node: Node, id: ControlNode, bounds: Rect, available: Boolean): ControlTarget {
+        val actions = node.actionList.map { it.id }
+        val editor = node.isEditor() || Node.ACTION_SET_TEXT in actions
+        val empty = editor && emptyEditor(node.text, node.hintText, node.isShowingHintText)
+        val label = node.controlName(editor, empty, associatedLabel(node))
+        return ControlTarget(
+            label.orEmpty(), id, bounds.left, bounds.top, bounds.right, bounds.bottom,
+            available = available,
+            clickable = !editor && node.isClickable && Node.ACTION_CLICK in actions,
+            longClickable = !editor && node.isLongClickable && Node.ACTION_LONG_CLICK in actions,
+            editor = editor,
+            editable = empty && node.isEditable && Node.ACTION_SET_TEXT in actions,
+            checked = node.isChecked.takeIf { node.isCheckable },
+            selected = node.isSelected,
+            draggable = Build.VERSION.SDK_INT >= 32 && !editor &&
+                (Action.ACTION_DRAG_START.id in actions || Action.ACTION_DRAG_CANCEL.id in actions),
+            scrollActions = if (!editor && node.isScrollable) scrollActions(actions) else emptyMap()
+        )
+    }
+
+    private fun associatedLabel(node: Node): CharSequence? {
+        val label = node.labeledBy ?: return null
+        nodes.add(label)
+        require(label.refresh())
+        checkReadable(label)
+        require(label.isVisibleToUser && !label.isEditor() &&
+            label.actionList.none { it.id == Node.ACTION_SET_TEXT })
+        return requireNotNull(controlName(label.text, label.hintText, label.contentDescription, null))
+    }
+
+    private fun refreshed(id: ControlNode): Node {
+        val node = byId.getValue(id)
+        require(node.refresh() && node.key(id.path) == id)
+        require(node.isVisibleToUser && node.isEnabled)
+        checkReadable(node)
+        return node
+    }
+
+    fun ready(target: ControlTarget, running: () -> Boolean): Node? {
+        val node = refreshed(target.node)
+        val bounds = Rect().also(node::getBoundsInScreen)
+        val current = if (target.caption == null) {
+            describe(node, target.node, bounds, true)
+        } else {
+            // A newly added sibling can make the previous caption ambiguous.
+            val subtree = Scan(pkg, windowId, nodes, fresh = false)
+            subtree.visit(node, target.node.path, bounds, true)
+            subtree.targets.firstOrNull()
+        }
+        return node.takeIf { current == target && SystemClock.elapsedRealtime() < deadline && running() }
+    }
+
+    fun perform(target: ControlTarget, step: ControlStep, running: () -> Boolean): Boolean {
+        val node = ready(target, running) ?: return false
+        return when (step) {
+            is ControlStep.Tap -> node.performAction(if (step.hold) Node.ACTION_LONG_CLICK else Node.ACTION_CLICK)
+            is ControlStep.TapAt -> node.performAction(Node.ACTION_CLICK)
+            is ControlStep.Numbered -> !step.point && node.performAction(Node.ACTION_CLICK)
+            is ControlStep.Type -> {
+                if (node.maxTextLength >= 0 && step.text.length > node.maxTextLength) return false
+                node.performAction(Node.ACTION_SET_TEXT, Bundle().apply {
+                    putCharSequence(Node.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, step.text)
+                })
+            }
+            is ControlStep.Scroll -> node.performAction(target.scrollActions.getValue(step.direction))
+            else -> false
+        }
+    }
+
+    fun matches(target: ControlTarget, expected: String): Boolean {
+        val current = targets.singleOrNull { it.node == target.node } ?: return false
+        if (!current.editor || !current.available) return false
+        val node = refreshed(target.node)
+        val bounds = Rect().also(node::getBoundsInScreen)
+        if (bounds != Rect(target.left, target.top, target.right, target.bottom)) return false
+        if (node.hintText?.isNotBlank() == true && controlLabel(node.hintText) != target.label) return false
+        return node.isEditable && !node.isShowingHintText && node.text?.toString() == expected
+    }
+}
+
+private fun Node.key(path: String) = ControlNode(
+    path, hashCode(), className?.toString(), viewIdResourceName,
+    if (Build.VERSION.SDK_INT >= 33) uniqueId else null
+)
+
+private fun Node.isEditor() = isEditable || inputType != 0 || className?.contains("EditText") == true
+
+private fun scrollActions(actions: List<Int>): Map<ScrollDirection, Int> = buildMap {
+    if (Action.ACTION_SCROLL_UP.id in actions) put(ScrollDirection.UP, Action.ACTION_SCROLL_UP.id)
+    if (Action.ACTION_SCROLL_DOWN.id in actions) put(ScrollDirection.DOWN, Action.ACTION_SCROLL_DOWN.id)
+    if (Action.ACTION_SCROLL_LEFT.id in actions) put(ScrollDirection.LEFT, Action.ACTION_SCROLL_LEFT.id)
+    if (Action.ACTION_SCROLL_RIGHT.id in actions) put(ScrollDirection.RIGHT, Action.ACTION_SCROLL_RIGHT.id)
+    if (isEmpty()) {
+        if (Node.ACTION_SCROLL_FORWARD in actions) put(ScrollDirection.DOWN, Node.ACTION_SCROLL_FORWARD)
+        if (Node.ACTION_SCROLL_BACKWARD in actions) put(ScrollDirection.UP, Node.ACTION_SCROLL_BACKWARD)
+    }
+}
+
+internal fun Node.controlName(editor: Boolean, empty: Boolean, associated: CharSequence?): String? =
+    controlName(if (editor) null else text, hintText, contentDescription, associated, editor, empty)

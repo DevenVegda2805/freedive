@@ -1,0 +1,227 @@
+package dev.freedive
+
+import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.res.Configuration
+import android.graphics.PixelFormat
+import android.graphics.PointF
+import android.graphics.Rect
+import android.os.Build
+import android.view.Display
+import android.view.Gravity
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowManager
+import android.view.WindowManager.LayoutParams
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
+import java.lang.ref.WeakReference
+import java.util.concurrent.Executors
+
+class ControlService : AccessibilityService() {
+    companion object {
+        private var connection = WeakReference<ControlService>(null)
+        internal val connected get() = connection.get()
+    }
+
+    private val manager by lazy { getSystemService(WindowManager::class.java) }
+    private val ui by lazy { ControlViews(this) }
+    internal val reads = Executors.newSingleThreadExecutor()
+    internal val requests = Executors.newSingleThreadExecutor()
+    internal val tree by lazy { ControlTree(this) }
+    private var handle: MantaButton? = null
+    private var panel: ControlPanel? = null
+    private var horizontal = 0.985f
+    private var vertical = 0.66f
+    private var lastTip: PointF? = null
+    private val pointer by lazy { MantaCursor(this) }
+    internal var area = Rect()
+        private set
+
+    private fun safeArea() = manager.currentWindowMetrics.let { metrics ->
+        val bars = metrics.windowInsets.getInsetsIgnoringVisibility(
+            WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+        metrics.bounds.apply { inset(bars) }
+    }
+
+    // Raw touch and node coordinates start at the physical left edge.
+    internal val horizontalGravity = Gravity.getAbsoluteGravity(Gravity.START, View.LAYOUT_DIRECTION_LTR)
+    internal val size get() = ui.dp(48)
+    internal val anchorX get() = ((area.width() - size).coerceAtLeast(0) * horizontal).toInt()
+    internal val anchorY get() = ((area.height() - size).coerceAtLeast(0) * vertical).toInt()
+
+    internal val showing get() = handle != null || panel != null
+    private val lock = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = hide()
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        if (connected === this) return
+        connection = WeakReference(this)
+        registerReceiver(lock, IntentFilter(Intent.ACTION_SCREEN_OFF))
+    }
+
+    internal fun layout(width: Int = LayoutParams.WRAP_CONTENT) = LayoutParams(
+        width, LayoutParams.WRAP_CONTENT, LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            LayoutParams.FLAG_SECURE or LayoutParams.FLAG_HARDWARE_ACCELERATED,
+        PixelFormat.TRANSLUCENT
+    ).apply {
+        fitInsetsTypes = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+        fitInsetsSides = WindowInsets.Side.all()
+        if (Build.VERSION.SDK_INT >= 34) setCanPlayMoveAnimation(false)
+    }
+
+    private fun handlePosition() = layout(size).apply {
+        gravity = Gravity.TOP or horizontalGravity
+        height = size
+        x = anchorX
+        y = anchorY
+    }
+
+    internal fun showHandle(): Boolean {
+        collapse()
+        if (connected !== this || getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
+            hide()
+            return false
+        }
+        if (handle != null) return true
+        area = safeArea()
+        val button = MantaButton(this).apply {
+            id = R.id.control_handle
+            contentDescription = getString(R.string.control_open_panel)
+            move = { dx, dy ->
+                horizontal = (horizontal + dx.toFloat() / (area.width() - size).coerceAtLeast(1)).coerceIn(0f, 1f)
+                vertical = (vertical + dy.toFloat() / (area.height() - size).coerceAtLeast(1)).coerceIn(0f, 1f)
+                manager.updateViewLayout(this, handlePosition())
+            }
+            setOnClickListener { open() }
+        }
+        return try {
+            manager.addView(button, handlePosition())
+            handle = button
+            true
+        } catch (_: RuntimeException) {
+            hide()
+            false
+        }
+    }
+
+    internal fun open(voice: LocalVoice = LocalVoice(this)) {
+        if (handle == null || panel != null) return
+        if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) return hide()
+        try {
+            handle?.visibility = View.GONE
+            val current = ControlPanel(this, manager, voice)
+            panel = current
+            current.show()
+        } catch (_: RuntimeException) {
+            hide()
+        }
+    }
+
+    internal fun keyboardVisible(): Boolean = try {
+        // The IME window can still cover controls during its exit animation.
+        manager.currentWindowMetrics.windowInsets.isVisible(WindowInsets.Type.ime()) || withWindows { windows ->
+            windows.any {
+                it.displayId == Display.DEFAULT_DISPLAY && it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
+            }
+        }
+    } catch (_: RuntimeException) {
+        true
+    }
+
+    internal fun fly(target: ControlTarget, step: ControlStep, drop: ControlTarget? = null, arrived: () -> Unit) {
+        val bounds = area
+        val from = lastTip ?: PointF(anchorX + size / 2f, anchorY + size / 2f)
+        val tip = PointF((target.left + target.right) / 2f, (target.top + target.bottom) / 2f)
+        if (step is ControlStep.TapAt) tip.set(step.x.toFloat(), step.y.toFloat())
+        tip.offset(-bounds.left.toFloat(), -bounds.top.toFloat())
+        val swipe = if (drop != null) {
+            PointF((drop.left + drop.right - target.left - target.right) / 2f,
+                (drop.top + drop.bottom - target.top - target.bottom) / 2f)
+        } else if (step is ControlStep.Scroll) {
+            val dx = (target.right - target.left) * 0.36f
+            val dy = (target.bottom - target.top) * 0.36f
+            when (step.direction) {
+                ScrollDirection.DOWN -> PointF(0f, -dy)
+                ScrollDirection.UP -> PointF(0f, dy)
+                ScrollDirection.RIGHT -> PointF(-dx, 0f)
+                ScrollDirection.LEFT -> PointF(dx, 0f)
+            }.also { tip.offset(-it.x / 2, -it.y / 2) }
+        } else null
+        if (pointer.parent == null) {
+            val params = layout(LayoutParams.MATCH_PARENT).apply {
+                height = LayoutParams.MATCH_PARENT
+                flags = flags or LayoutParams.FLAG_NOT_TOUCHABLE
+            }
+            try {
+                manager.addView(pointer, params)
+            } catch (_: RuntimeException) {
+                return collapse()
+            }
+        }
+        pointer.fly(from, tip, swipe) {
+            lastTip = PointF(tip.x + (swipe?.x ?: 0f), tip.y + (swipe?.y ?: 0f))
+            arrived()
+        }
+    }
+
+    internal fun clearCursor() {
+        pointer.clear()
+        if (pointer.parent != null) manager.removeViewImmediate(pointer)
+    }
+
+    private fun collapse() {
+        val active = panel
+        panel = null
+        active?.close()
+        handle?.visibility = View.VISIBLE
+    }
+
+    internal fun hide() {
+        collapse()
+        handle?.let { if (it.parent != null) manager.removeViewImmediate(it) }
+        handle = null
+        lastTip = null
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        panel?.checkWindow()
+    }
+
+    override fun onInterrupt() = hide()
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (showing) {
+            hide()
+            showHandle()
+        }
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        disconnect()
+        return super.onUnbind(intent)
+    }
+
+    private fun disconnect() {
+        hide()
+        if (connected === this) {
+            connection.clear()
+            unregisterReceiver(lock)
+        }
+    }
+
+    override fun onDestroy() {
+        disconnect()
+        reads.shutdownNow()
+        requests.shutdownNow()
+        super.onDestroy()
+    }
+}

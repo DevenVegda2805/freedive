@@ -161,10 +161,14 @@ internal class CommandDialogs(
             setText(R.string.catalog_empty)
             setPadding(0, dp(12), 0, dp(12))
         }
-        val rows = mutableListOf<Pair<View, String>>()
+        class Example(val button: Button, val original: String, val terms: String, val target: Destination?) {
+            var request = original
+        }
+        val rows = mutableListOf<Example>()
         val dialog = AlertDialog.Builder(activity).setTitle(R.string.catalog_title).setView(content)
+            .setPositiveButton(R.string.phrases, null)
             .setNegativeButton(R.string.close, null).create()
-        fun add(english: String, chinese: String, aliases: String = "") {
+        fun add(english: String, chinese: String, aliases: String = "", target: Destination? = null) {
             val example = if (zh) chinese else english
             val row = Button(activity, null, android.R.attr.borderlessButtonStyle).apply {
                 isAllCaps = false
@@ -174,14 +178,15 @@ internal class CommandDialogs(
                 setTextColor(Color.WHITE)
                 textSize = 17f
                 minHeight = dp(50)
-                setOnClickListener {
-                    if (current !== dialog || !dialog.isShowing) return@setOnClickListener
-                    dismiss()
-                    submit(example)
-                }
+            }
+            val item = Example(row, example, "$english $chinese $aliases", target)
+            row.setOnClickListener {
+                if (current !== dialog || !dialog.isShowing) return@setOnClickListener
+                dismiss()
+                submit(item.request)
             }
             results.addView(row, MATCH_PARENT, WRAP_CONTENT)
-            rows.add(row to "$english $chinese $aliases")
+            rows.add(item)
         }
         add("Set a timer for 5 minutes", "倒计时5分钟", "countdown timer 计时器")
         add("What is 15% of 80?", "80的15%是多少？", "percentage percent math 百分比")
@@ -203,7 +208,8 @@ internal class CommandDialogs(
         add("9 am in Vancouver to Tokyo", "北京时间 09:00 是温哥华几点？", "meeting time zone convert 会议 时差 时区")
         add("What day is it today?", "今天星期几？", "today date 日期")
         for (destination in Destination.entries) {
-            add("Open ${destination.title}", "打开${destination.chineseName}", destination.aliases.joinToString(" "))
+            add("Open ${destination.title}", "打开${destination.chineseName}",
+                destination.aliases.joinToString(" "), destination)
         }
         add("Where is Tide?", "Tide 在哪？", "find 潮汐")
         add("Open Reef", "打开 Reef", "珊瑚礁")
@@ -221,16 +227,100 @@ internal class CommandDialogs(
                 val key = s.toString().trim()
                 help.visibility = if (key.isEmpty()) View.VISIBLE else View.GONE
                 var any = false
-                for ((row, names) in rows) {
-                    val match = names.contains(key, ignoreCase = true)
-                    row.visibility = if (match) View.VISIBLE else View.GONE
-                    any = any || match
+                for (row in rows) {
+                    val example = if (row.terms.contains(key, ignoreCase = true)) row.original
+                        else row.target?.let { translatedExample(it, key) }
+                    row.button.visibility = if (example == null) View.GONE else View.VISIBLE
+                    if (example == null) continue
+                    any = true
+                    if (row.request != example) {
+                        row.request = example
+                        row.button.text = example
+                    }
                 }
                 empty.visibility = if (any) View.GONE else View.VISIBLE
                 list.scrollTo(0, 0)
             }
         })
         show(dialog)
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            if (current === dialog && dialog.isShowing) phrases()
+        }
+    }
+
+    private fun phrases() {
+        val saved = PersonalPhrases(activity)
+        val content = column()
+        val input = field(R.string.phrase_hint, R.id.phrase_text)
+        val choices = listOf(activity.getString(R.string.phrase_destination)) +
+            Destination.entries.map { it.displayName(activity) }
+        val destination = Spinner(activity).apply {
+            id = R.id.phrase_destination
+            minimumHeight = dp(52)
+            adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_item, choices).apply {
+                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            }
+        }
+        val help = TextView(activity).apply {
+            setText(R.string.phrase_help)
+            setPadding(0, dp(8), 0, dp(12))
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        val rows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(input)
+        content.addView(destination)
+        content.addView(help)
+        content.addView(rows)
+        val pane = ScrollView(activity).apply { addView(content) }
+        val dialog = AlertDialog.Builder(activity).setTitle(R.string.phrases).setView(pane)
+            .setPositiveButton(R.string.phrase_save, null)
+            .setNegativeButton(R.string.close, null).create()
+
+        fun refresh() {
+            rows.removeAllViews()
+            for ((name, target) in saved.entries) {
+                val row = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
+                row.addView(TextView(activity).apply {
+                    val label = target?.displayName(activity) ?: activity.getString(R.string.phrase_inactive)
+                    text = activity.getString(R.string.phrase_detail, name, label)
+                    setTextColor(Color.WHITE)
+                    setPadding(0, dp(8), dp(6), dp(8))
+                }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                row.addView(Button(activity, null, android.R.attr.borderlessButtonStyle).apply {
+                    id = R.id.phrase_remove
+                    setText(R.string.phrase_remove)
+                    isAllCaps = false
+                    setTextColor(Color.rgb(255, 178, 179))
+                    contentDescription = activity.getString(R.string.phrase_forget, name)
+                    setOnClickListener {
+                        if (current === dialog && dialog.isShowing && row.parent === rows) {
+                            saved.forget(name)
+                            rows.removeView(row)
+                            help.setText(R.string.phrase_help)
+                        }
+                    }
+                })
+                rows.addView(row)
+            }
+        }
+        refresh()
+        show(dialog)
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            if (current !== dialog || !dialog.isShowing) return@setOnClickListener
+            val target = Destination.entries.getOrNull(destination.selectedItemPosition - 1)
+            when {
+                target == null -> help.setText(R.string.phrase_destination)
+                input.text.hasAmbiguousFormatting() || !saved.add(input.text.toString(), target) ->
+                    help.setText(R.string.phrase_invalid)
+                else -> {
+                    input.text.clear()
+                    destination.setSelection(0)
+                    help.setText(R.string.phrase_saved)
+                    refresh()
+                }
+            }
+            pane.scrollTo(0, 0)
+        }
     }
 
     fun date() {

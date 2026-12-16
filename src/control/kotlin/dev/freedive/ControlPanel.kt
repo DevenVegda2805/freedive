@@ -1,0 +1,541 @@
+package dev.freedive
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.WindowInsets
+import android.view.WindowManager
+import android.view.WindowManager.LayoutParams
+import android.view.accessibility.AccessibilityWindowInfo
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Toast
+import dev.freedive.ControlStep.*
+
+internal class ControlPanel(
+    private val service: ControlService,
+    private val manager: WindowManager,
+    private val voice: LocalVoice
+) {
+    private val ui = ControlViews(service)
+    private val main = Handler(Looper.getMainLooper())
+    private val model = ModelSession.current
+    private val runner = ControlRunner(service, this)
+    private val voicePill = VoicePill(service)
+    private val root = object : LinearLayout(service) {
+        override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+            super.onWindowFocusChanged(hasWindowFocus)
+            if (hasWindowFocus && editing) windowInsetsController?.show(WindowInsets.Type.ime())
+        }
+
+        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+            if (active && event.actionMasked == MotionEvent.ACTION_OUTSIDE && !editing) {
+                // Android reports our own accessibility clicks as outside touches too.
+                val ownClick = clicking && event.deviceId == 0 && event.getToolType(0) == MotionEvent.TOOL_TYPE_UNKNOWN
+                if (!ownClick) service.showHandle()
+                return true
+            }
+            if (active && running && event.actionMasked == MotionEvent.ACTION_DOWN) {
+                service.showHandle()
+                return true
+            }
+            return super.dispatchTouchEvent(event)
+        }
+    }.apply {
+        orientation = LinearLayout.VERTICAL
+        isFocusableInTouchMode = true
+        id = R.id.screen_panel
+        clipChildren = false
+        importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+    }
+    private val stop = MantaButton(service).apply {
+        id = R.id.screen_cancel
+        stopping = true
+        contentDescription = service.getString(R.string.stop)
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        setOnClickListener { service.showHandle() }
+    }
+    private val entry = CommandPill(service).apply {
+        submit.contentDescription = service.getString(R.string.screen_run)
+    }
+    private val input = entry.input.apply {
+        id = R.id.screen_text
+        setHint(R.string.screen_hint)
+        imeOptions = (imeOptions and EditorInfo.IME_MASK_ACTION.inv()) or EditorInfo.IME_ACTION_GO
+    }
+    private val options = ui.column()
+    private val guidance = ui.column()
+    private val inspect = ui.button(R.string.screen_labels, R.id.screen_inspect)
+    private val ask = ui.button(R.string.model_ask, R.id.screen_model)
+    private val review = ui.button(R.string.screen_allow, R.id.screen_approve, ui.mint)
+    private val quick = ui.check(R.string.screen_quick, R.id.screen_quick).apply {
+        val settings = service.getSharedPreferences("control_options", Context.MODE_PRIVATE)
+        isChecked = settings.getBoolean("quick_navigation", true)
+        setOnClickListener { settings.edit().putBoolean("quick_navigation", isChecked).apply() }
+    }
+    private val share = ui.check(R.string.screen_include, R.id.screen_share)
+    private val app = ui.label(R.string.screen_title, 14, ui.mint).apply { id = R.id.screen_info }
+    private val status = ui.label(R.string.screen_checking, 15, Color.WHITE).apply {
+        setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8))
+        id = R.id.screen_progress
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+    private val labels = ui.label(size = 15).apply { id = R.id.screen_readout }
+    private val body = object : ScrollView(service) {
+        init {
+            background = ui.shape(0xF5262628.toInt(), 20).apply { setStroke(1, 0x42FFFFFF) }
+            setPadding(ui.dp(6), ui.dp(5), ui.dp(6), ui.dp(5))
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val limit = ui.dp((ui.config.screenHeightDp * 0.39f).toInt())
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(
+                minOf(MeasureSpec.getSize(heightMeasureSpec), limit), MeasureSpec.AT_MOST))
+        }
+    }
+    private val above = service.anchorY + service.size / 2 > service.area.height() / 2
+    private val position = service.layout().apply {
+        flags = flags or LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+        softInputMode = LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+    }
+    private var keyboardShown = false
+    private var availableHeight = service.area.height()
+    private val collapse = Runnable { service.showHandle() }
+    private var writing = false
+    private var active = false
+    private var editing = false
+    var inspection: ControlScreen? = null
+        private set
+    private var ready = false
+    var clicking = false
+
+    private var running = false
+    val stopReady get() = running && stop.isShown && root.width == service.size && !root.hasWindowFocus()
+
+    private val verifyWindow = Runnable {
+        val id = runner.windowId ?: return@Runnable
+        if (active && !sameWindow(id)) {
+            service.showHandle()
+            Toast.makeText(service, R.string.screen_changed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // Keep the prompt at the finger's last position, clear of the keyboard.
+    private fun place() {
+        val speaking = voicePill.visibility == View.VISIBLE
+        val details = !speaking && (status.visibility == View.VISIBLE || options.visibility == View.VISIBLE)
+        val showStop = !speaking && entry.visibility != View.VISIBLE
+        val wasRunning = running
+        running = showStop && !details
+        root.id = if (running) View.NO_ID else R.id.screen_panel
+        stop.visibility = if (showStop) View.VISIBLE else View.GONE
+        body.visibility = if (details) View.VISIBLE else View.GONE
+        entry.more.visibility = if (options.visibility == View.VISIBLE) View.VISIBLE else View.GONE
+        // Clear the old frame before moving it. A transparent window would pass Stop taps through.
+        val shrinking = running && !wasRunning && root.isHardwareAccelerated && root.width > service.size
+        root.minimumHeight = if (shrinking) root.height else 0
+        if (shrinking) {
+            stop.visibility = View.INVISIBLE
+            root.viewTreeObserver.registerFrameCommitCallback {
+                if (active && stop.visibility == View.INVISIBLE) place()
+            }
+            return
+        }
+        val width = when {
+            running -> service.size
+            speaking -> voicePill.preferredWidth
+            showStop || options.visibility == View.VISIBLE -> ui.dp(284)
+            else -> ui.dp(240)
+        }
+        val inset = minOf(ui.dp(8), service.area.width() / 4)
+        val gutter = if (showStop) 0 else inset
+        position.width = minOf(width, service.area.width() - 2 * gutter)
+        position.x = (service.anchorX + (service.size - position.width) / 2)
+            .coerceIn(gutter, service.area.width() - position.width - gutter)
+        if (details) {
+            // Inset the card without moving the stop target.
+            val margins = body.layoutParams as LinearLayout.LayoutParams
+            margins.leftMargin = (inset - position.x).coerceAtLeast(0)
+            margins.rightMargin = (position.x + position.width + inset - service.area.width()).coerceAtLeast(0)
+        }
+        if (showStop) {
+            stop.layoutParams = LinearLayout.LayoutParams(service.size, service.size).apply {
+                gravity = service.horizontalGravity
+                leftMargin = service.anchorX - position.x
+            }
+        }
+        position.gravity = service.horizontalGravity or Gravity.TOP
+        root.measure(View.MeasureSpec.makeMeasureSpec(position.width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(availableHeight, View.MeasureSpec.AT_MOST))
+        val offset = if (above || speaking) service.size - root.measuredHeight else 0
+        position.y = (service.anchorY + offset).coerceIn(0, availableHeight - root.measuredHeight)
+        if (active) manager.updateViewLayout(root, position)
+    }
+
+    fun show() {
+        with(ui) {
+            val hide = button(R.string.screen_hide, R.id.screen_hide).apply {
+                setOnClickListener { service.hide() }
+            }
+            if (above) root.line(body, 0)
+            root.line(entry, 0)
+            root.line(voicePill, 0)
+            root.addView(stop, service.size, service.size)
+            if (!above) root.line(body, 0)
+            val content = column()
+            body.addView(content, MATCH_PARENT, WRAP_CONTENT)
+            content.line(status, 0)
+            content.line(review, 0)
+            content.line(options, 0)
+            options.setPadding(dp(8), dp(6), dp(8), dp(8))
+            options.line(app, 0)
+            options.row(inspect, hide, stack = config.fontScale > 1.6f)
+            options.line(quick, 0)
+            options.line(guidance, 0)
+            guidance.line(label(R.string.screen_help, 14), 0)
+            if (model != null) {
+                val description = service.getString(R.string.control_model_ready, model.config.model, model.config.baseUrl)
+                guidance.line(label(size = 14).apply {
+                    text = service.getString(R.string.screen_model_intro, description, model.quote(service))
+                }, 4)
+                guidance.line(share, 2)
+            }
+            options.line(labels, 2)
+            if (model != null) options.line(ask, 6)
+        }
+        options.visibility = View.GONE
+        status.visibility = View.GONE
+        review.visibility = View.GONE
+        labels.visibility = View.GONE
+        entry.options = ::toggleOptions
+        voicePill.cancel = { stopVoice() }
+        voicePill.type = {
+            stopVoice()
+            keyboard(true)
+        }
+        voicePill.options = { toggleOptions() }
+        voicePill.resized = { place() }
+        entry.submit.setOnClickListener { run(false) }
+        ask.setOnClickListener { run(true) }
+        review.setOnClickListener { runner.confirm() }
+        entry.speak.setOnClickListener { listen() }
+        inspect.setOnClickListener {
+            voice.cancel()
+            keyboard(false)
+            if (labels.visibility == View.VISIBLE) {
+                share.isChecked = false
+                showList(false)
+            } else runner.inspect()
+        }
+        share.setOnCheckedChangeListener { _, checked ->
+            if (checked) runner.inspect() else showList(false)
+        }
+        input.setOnFocusChangeListener { _, focused ->
+            if (active && focused && entry.isShown) keyboard(true)
+        }
+        input.setOnClickListener { keyboard(true) }
+        input.onEditorSubmit(EditorInfo.IME_ACTION_GO) { run(false) }
+        input.setOnKeyListener { _, key, event ->
+            if (key == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
+                keyboard(false)
+                true
+            } else false
+        }
+        input.onEdit {
+            entry.refresh()
+            if (!writing && ready) {
+                if (voice.isListening) stopVoice()
+                runner.cancel()
+                service.clearCursor()
+                share.isChecked = false
+                if (status.visibility == View.VISIBLE) done("", false)
+            }
+        }
+        root.setOnApplyWindowInsetsListener { _, insets ->
+            val ime = WindowInsets.Type.ime()
+            val visible = insets.isVisible(ime)
+            if (active && editing && keyboardShown && !visible) keyboard(false)
+            keyboardShown = editing && visible
+            if (active && keyboardShown && insets.getInsets(ime).bottom > 0) fitAboveKeyboard()
+            insets
+        }
+        entry.speak.isEnabled = false
+        input.isEnabled = false
+        place()
+        manager.addView(root, position)
+        active = true
+        main.postDelayed(collapse, 120_000)
+        runner.start()
+    }
+
+    fun checkWindow() {
+        if (!active || runner.windowId == null || main.hasCallbacks(verifyWindow)) return
+        main.postDelayed(verifyWindow, 100)
+    }
+
+    private fun sameWindow(id: Int): Boolean = try {
+        service.withWindows { windows ->
+            windows.any { it.id == id } && windows.none {
+                it.id != id && (it.isActive || it.isFocused) &&
+                    it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
+                    it.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD
+            }
+        }
+    } catch (_: RuntimeException) {
+        false
+    }
+
+    fun close() {
+        active = false
+        main.removeCallbacksAndMessages(null)
+        runner.cancel()
+        voice.cancel()
+        voicePill.reset()
+        service.clearCursor()
+        if (root.parent != null) {
+            keyboard(false)
+            manager.removeViewImmediate(root)
+        }
+    }
+
+    // Some overlays still overlap the keyboard after Android fits the window.
+    private fun fitAboveKeyboard() {
+        val metrics = manager.currentWindowMetrics
+        val top = metrics.bounds.bottom - metrics.windowInsets.getInsets(WindowInsets.Type.ime()).bottom
+        val space = (top - service.area.top - ui.dp(8)).coerceAtLeast(service.size)
+        val limit = minOf(space, service.area.height())
+        if (availableHeight == limit) return
+        availableHeight = limit
+        root.post { if (active && keyboardShown) place() }
+    }
+
+    private fun keyboard(open: Boolean) {
+        if (editing == open) {
+            if (open) input.windowInsetsController?.show(WindowInsets.Type.ime())
+            return
+        }
+        editing = open
+        val ime = service.getSystemService(InputMethodManager::class.java)
+        if (open) {
+            voice.cancel()
+            position.fitInsetsTypes = position.fitInsetsTypes or WindowInsets.Type.ime()
+            position.flags = position.flags and LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+            manager.updateViewLayout(root, position)
+            input.requestFocus()
+            if (input.hasWindowFocus()) input.windowInsetsController?.show(WindowInsets.Type.ime())
+        } else {
+            ime.hideSoftInputFromWindow(input.windowToken, 0)
+            root.requestFocus()
+            keyboardShown = false
+            availableHeight = service.area.height()
+            position.fitInsetsTypes = position.fitInsetsTypes and WindowInsets.Type.ime().inv()
+            position.flags = position.flags or LayoutParams.FLAG_NOT_FOCUSABLE
+            if (active) place()
+        }
+    }
+
+    private fun toggleOptions() {
+        if (!ready) return
+        keyboard(false)
+        if (voice.isListening) stopVoice()
+        val open = options.visibility != View.VISIBLE
+        options.visibility = if (open) View.VISIBLE else View.GONE
+        if (!open) share.isChecked = false
+        place()
+    }
+
+    private fun stopVoice() {
+        voice.cancel()
+        voicePill.reset()
+        done("", false)
+    }
+
+    private fun listen() {
+        if (!ready) return
+        if (service.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            return done(service.getString(R.string.voice_disabled), false)
+        }
+        keyboard(false)
+        service.clearCursor()
+        share.isChecked = false
+        options.visibility = View.GONE
+        entry.visibility = View.GONE
+        voice.language = VoicePreference.language
+        voicePill.begin()
+        voice.start(voicePill, voicePill::partial, { final ->
+            voicePill.reset()
+            writing = true
+            input.setText(final)
+            writing = false
+            run(false)
+        }, { message ->
+            voicePill.reset()
+            done(message, false)
+        })
+    }
+
+    private fun run(withModel: Boolean) {
+        if (voice.isListening) return stopVoice()
+        service.clearCursor()
+        keyboard(false)
+        if (!ready || input.text.hasAmbiguousFormatting()) {
+            done(service.getString(R.string.screen_no_match), !ready)
+            return
+        }
+        val include = share.isChecked
+        share.isChecked = false
+        runner.run(input.text.toString(), quick.isChecked, if (withModel) model else null, include)
+    }
+
+    fun showScreen(screen: ControlScreen?) {
+        ready = true
+        input.isEnabled = true
+        entry.speak.isEnabled = true
+        if (screen != null) {
+            changed(screen)
+        } else {
+            app.setText(R.string.screen_local_only)
+            inspect.visibility = View.GONE
+            quick.visibility = View.GONE
+            guidance.visibility = View.GONE
+            ask.visibility = View.GONE
+        }
+        done("", false)
+    }
+
+    fun changed(screen: ControlScreen, clearNumber: Boolean = false) {
+        if (clearNumber) {
+            writing = true
+            input.text.clear()
+            writing = false
+        }
+        app.text = service.getString(R.string.screen_header, screen.packageName,
+            screen.numberedTargets.size)
+        labels.text = ""
+        showList(false)
+    }
+
+    private fun showList(show: Boolean) {
+        if (!show) inspection = null
+        labels.visibility = if (show) View.VISIBLE else View.GONE
+        inspect.setText(if (show) R.string.screen_hide_labels else R.string.screen_labels)
+    }
+
+    fun showLabels(screen: ControlScreen) {
+        inspection = screen.takeUnless { share.isChecked }
+        labels.text = if (share.isChecked) {
+            val names = screen.shareableLabels()
+            if (names.isEmpty()) service.getString(R.string.screen_empty)
+            else service.getString(R.string.screen_names, names.joinToString(" · "))
+        } else {
+            screen.numberedTargets.mapIndexed { index, target ->
+                val role = when {
+                    target.editor -> R.string.screen_role_field
+                    target.draggable -> R.string.screen_role_drag
+                    target.checked != null -> R.string.screen_role_toggle
+                    target.clickable -> R.string.screen_role_button
+                    target.longClickable -> R.string.screen_role_hold
+                    target.scrollable -> R.string.screen_role_scroll
+                    else -> R.string.screen_role_text
+                }
+                service.getString(R.string.screen_entry, (index + 1).toString(), service.getString(role), target.label)
+            }.joinToString("\n").ifEmpty { service.getString(R.string.screen_no_labels) }
+        }
+        done(if (share.isChecked) "" else service.getString(R.string.screen_number_help), false)
+        options.visibility = View.VISIBLE
+        showList(true)
+        place()
+    }
+
+    fun working(message: String) {
+        entry.visibility = View.GONE
+        options.visibility = View.GONE
+        review.visibility = View.GONE
+        status.text = message
+        status.visibility = View.GONE
+        stop.stateDescription = message
+        // Resize the same touch window so a fast Stop cannot hit the app underneath.
+        place()
+        body.scrollTo(0, 0)
+    }
+
+    fun review(message: String) {
+        working(message)
+        status.visibility = View.VISIBLE
+        review.visibility = View.VISIBLE
+        place()
+    }
+
+    fun done(message: String, clear: Boolean) {
+        clicking = false
+        if (clear) {
+            ready = false
+            showList(false)
+            options.visibility = View.GONE
+            service.clearCursor()
+            app.setText(R.string.screen_title)
+        }
+        status.text = message
+        status.visibility = if (message.isEmpty()) View.GONE else View.VISIBLE
+        review.visibility = View.GONE
+        entry.visibility = if (ready) View.VISIBLE else View.GONE
+        place()
+        body.scrollTo(0, 0)
+        if (clear) main.postDelayed(collapse, 4500)
+    }
+
+    fun completed(message: String, receipt: Boolean) {
+        stop.stateDescription = message
+        if (receipt) {
+            done(message, true)
+        } else {
+            main.postDelayed(collapse, 550)
+        }
+    }
+
+    fun describe(step: ControlStep, screen: ControlScreen): String = with(service) {
+        when (step) {
+            is Tap -> getString(if (step.hold) R.string.step_hold else R.string.step_tap, step.label)
+            is Numbered -> {
+                val label = screen.resolve(step)?.label.orEmpty()
+                val action = getString(if (step.point) R.string.step_point else R.string.step_tap, label)
+                getString(R.string.screen_target, action, "#${step.number}")
+            }
+            is TapAt -> {
+                val description = getString(R.string.step_xy, step.x, step.y)
+                val label = screen.resolve(step)?.label
+                if (label == null) description else getString(R.string.screen_target, description, label)
+            }
+            is Drag -> getString(R.string.step_drag, step.source, step.destination)
+            is Type -> getString(R.string.step_type, step.text, step.label ?: screen.resolve(step)?.label.orEmpty())
+            is Point -> getString(R.string.step_point, step.label)
+            is ReadRow -> getString(R.string.step_read_row, step.label)
+            is ScrollUntil -> getString(R.string.step_seek, describe(Scroll(step.direction), screen), step.label)
+            is Search -> getString(R.string.step_search_app, step.text)
+            is WaitFor -> getString(R.string.step_wait, step.label)
+            is Open -> getString(R.string.step_open, step.destination.displayName(service))
+            is Scroll -> getString(when (step.direction) {
+                ScrollDirection.UP -> R.string.step_up
+                ScrollDirection.DOWN -> R.string.step_down
+                ScrollDirection.LEFT -> R.string.step_left
+                ScrollDirection.RIGHT -> R.string.step_right
+            })
+            Back -> getString(R.string.step_back)
+            Home -> getString(R.string.step_home)
+            Recents -> getString(R.string.step_recents)
+            Inspect -> getString(R.string.screen_read)
+            Stop -> getString(R.string.stop)
+        }
+    }
+}

@@ -7,6 +7,9 @@ private val numberShape = Regex("""(?:(?:0|[1-9][0-9]{0,8})(?:\.[0-9]{1,9})?|\.[
 private val sign = Regex("""^(?:negative |minus |positive |[+-]|负|正)""")
 private val tensHyphen = Regex("""\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)-(?=[a-z])""")
 
+private fun numberOrWord(text: String) =
+    if (text.firstOrNull()?.isLetter() == true) numberWords[text] ?: text else text
+
 private fun number(raw: String): BigDecimal? {
     val prefix = sign.find(raw)?.value.orEmpty()
     val body = raw.drop(prefix.length).trimStart(' ')
@@ -17,13 +20,13 @@ private fun number(raw: String): BigDecimal? {
         val parts = if (point == "点") fraction.map { it.toString() } else fraction.split(' ')
         val digits = buildString {
             for (part in parts) {
-                val digit = numberWords[part] ?: part
+                val digit = numberOrWord(part)
                 if (digit.length != 1) return null
                 append(digit)
             }
         }
-        "${numberWords[whole] ?: whole}.$digits"
-    } else numberWords[body] ?: body
+        "${numberOrWord(whole)}.$digits"
+    } else numberOrWord(body)
     if (!numberShape.matches(value)) return null
     val magnitude = value.toBigDecimal()
     return when (prefix) {
@@ -77,7 +80,10 @@ private val tokens = Regex("""[()+×÷-]|[^()+×÷-]+""")
 
 private fun arithmetic(request: String): String? {
     var expression = request
-    for ((word, symbol) in operators) expression = expression.replace(word, symbol)
+    for ((word, symbol) in operators) {
+        if (word in expression) expression = expression.replace(word, symbol)
+    }
+    if (expression.none { it in "+-×÷" }) return null
     if (adjacentSigns.containsMatchIn(expression)) return null
     val parts = tokens.findAll(expression).map { it.value.trim(' ') }.filter { it.isNotEmpty() }.toList()
     var index = 0

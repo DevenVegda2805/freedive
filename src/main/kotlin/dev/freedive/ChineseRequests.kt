@@ -5,7 +5,7 @@ private const val POLITE = "(?:请问|我想请|我想麻烦)?[你您]?(?:能不
 private const val OPEN = "(?:打开|点开|调出来?|启动|开)"
 private const val GO = "(?:带我)?(?:进[入到去]?|点进去?|回到|前往|跳到|转到|去|到)"
 private const val SWITCH = "(?:切到|切换到|切换至)"
-private const val VIEW = "(?:看看|看一看|看一眼|查看|看|瞧瞧)"
+private const val VIEW = "(?:看看|看一看|看一?眼|查看|看|瞧瞧|瞅瞅|瞅一?眼|翻翻)"
 private const val AFTER = "(?:(?:给我|让我|去)?(?:看看|看一看|看一眼|看一?下))?"
 private const val LABEL = """[\u4e00-\u9fff“”]+?"""
 private const val APP = " *[Aa][Pp][Pp]"
@@ -15,20 +15,24 @@ private const val PHONE = "(?:我?手机(?:上|里面?)?的?)"
 private const val IN_SETTINGS = "(?:$PHONE|系统的?)?设置(?:里面?|中|下面?)"
 private val location = Regex("""^${POLITE}在$IN_SETTINGS(?: *[，,] *)?""")
 private val verbFirst = Regex(
-    """$POLITE(?:我?想要?|让我)?($OPEN|$GO$VIEW?|$SWITCH|$VIEW|显示|用)(?:一?下)?$TARGET$AFTER"""
+    """$POLITE(?:我?想要?|我要|让我)?($OPEN|$GO$VIEW?|$SWITCH|$VIEW|显示|用)(?:一?下)?$TARGET$AFTER"""
 )
 private val objectFirst = Regex(
     """$POLITE(?:我?想要?)?把$TARGET(?:给我?|帮我)?($OPEN)(?:一?下)?$AFTER"""
 )
 private val topicFirst = Regex(
     """(?:我?想要?(?:$VIEW|用)(?:一?下)?)?$TARGET(?: *[，,] *)?$POLITE(?:我?想要?)?""" +
-        """($OPEN|(?:带我)?点?进去)(?:一?下)?$AFTER"""
+        """($OPEN|(?:带我)?点?进去|带我过去)(?:一?下)?$AFTER"""
 )
 private val preface = Regex("""^(?:(?:嗯嗯?|呃|那个) *[，,]? *|(?:请问|劳驾|麻烦(?:[你您]|一下)?) *[，,] *){1,2}""")
 private val ending = Regex(
     """(?:[，,]?(?:吧|呗|呀|啊|好吗|好不好|行吗|行不行|可以吗|吗))?(?:[，,]?谢谢[你您]?)?[。！？.!?]?$"""
 )
 private val wifi = Regex(" *[Ww][Ii]-?[Ff][Ii] *")
+private val shortEnding = Regex("""(?:就好|就行|[，,]麻烦了)$""")
+private val findPage = Regex("""(?:请问)?(?:从|在)?哪(?:里|儿)(?:能|可以)?(?:找到|看到|进入|打开)($LABEL)""")
+private val pageLocation = Regex("""(?:请问)?($LABEL)在哪(?:里|儿)""")
+private val go = Regex(GO)
 private val reason = Regex("""我(?:只是|就)?想(?:自己)?$VIEW(?:一?下)?$TARGET""")
 private val restatement = Regex("""(?:也?就是|我说的是)$TARGET""")
 private val bareToggle = Regex(
@@ -39,8 +43,14 @@ internal fun isBareChineseToggle(name: String) = bareToggle.matches(name.replace
 
 internal fun chineseDestination(request: String): Destination? {
     if (isAppRequest(request)) return null
-    val phrase = wifi.replace(request, "无线网络").replaceFirst(preface, "").replace(ending, "")
+    val normalized = if ('W' in request || 'w' in request) wifi.replace(request, "无线网络") else request
+    val phrase = normalized.replaceFirst(preface, "").replace(ending, "").replace(shortEnding, "")
+    if ("哪" in phrase && "设置" in phrase) {
+        val question = findPage.matchEntire(phrase) ?: pageLocation.matchEntire(phrase)
+        if (question != null) return settings(question.groupValues[1], "", false)
+    }
     navigation(phrase)?.let { return it }
+    if ('，' !in phrase && ',' !in phrase) return null
     val clauses = phrase.split('，', ',').map { it.trim(' ') }
     if (clauses.size != 2) return null
     val (first, last) = clauses
@@ -54,7 +64,7 @@ internal fun chineseDestination(request: String): Destination? {
 }
 
 private fun navigation(phrase: String): Destination? {
-    val request = phrase.replaceFirst(location, "")
+    val request = if ("设置" in phrase) phrase.replaceFirst(location, "") else phrase
     val inSettings = phrase != request
     verbFirst.matchEntire(request)?.let {
         val (verb, target) = it.destructured
@@ -70,7 +80,8 @@ private fun destination(target: String, verb: String, inSettings: Boolean = fals
     // Polite wording must not redirect 启动应用 to App settings.
     if (verb == "启动" && name.startsWith("应用")) return null
     if (!inSettings) app(name, verb)?.let { return it }
-    return settings(name, verb, inSettings)
+    val page = if (go.matches(verb)) name.removeSuffix("去").removeSuffix("里") else name
+    return settings(page, verb, inSettings)
 }
 
 private const val WHICH = "(?:[这那]一?[个款])"
@@ -96,7 +107,7 @@ private fun app(name: String, verb: String): Destination? {
         "相册", "图库", "照片" -> Destination.GALLERY
         "音乐", "音乐播放器" -> Destination.MUSIC
         "播放器" -> if (purpose.isEmpty()) null else Destination.MUSIC
-        else -> null
+        else -> if (clockAlarms.matches(key)) Destination.ALARMS else null
     }
     return when (purpose) {
         "听歌", "听音乐" -> target.takeIf { it == Destination.MUSIC }
@@ -106,15 +117,16 @@ private fun app(name: String, verb: String): Destination? {
     }
 }
 
-private val settingsHome = Regex("""(?:$PHONE|系统)?设置(?:的?(?:首页|主页|页|主?页面|主?界面|主?菜单))?""")
-private const val PAGE = "(?:[这那]一?[页栏项行]|页|(?:[这那]个)?(?:页面|界面|地方|菜单|选项))"
+private val settingsHome = Regex("""$PHONE?(?:系统的?)?设置(?:的?(?:首页|主页|页|主?页面|主?界面|主?菜单))?""")
+private const val PAGE = "(?:[这那]一?[页栏项行]|页|(?:[这那]个)?(?:页面|界面|地方|菜单|选项|入口))"
+private val clockAlarms = Regex("""时钟(?:应用)?(?:里面?|中)的?(?:闹[钟铃](?:列表|页面?)|(?:查看|看)闹[钟铃]的$PAGE)""")
 private val pageName = Regex(
     """($IN_SETTINGS(?:的|去?$VIEW(?:一?下)?)?)?$PHONE?(?:[这那有]一?[个栏项行])?$NAMED?($LABEL)""" +
         """(?:的?(偏好设置|设置|选项))?(?:的?($PAGE))?"""
 )
 private val pageDescription = Regex(
     """(?:$IN_SETTINGS|手机上|手机里面?)?(?:[这那]个)?(?:能|可以|用来)?""" +
-        """(?:选择?|管理?|设置|修改|更改|改|调[整节]?|查看|看)""" +
+        """(?:选择?|管理?|设置|修改|更改|改|调[整节]?|查看|看到?)""" +
         """($LABEL)的$PAGE"""
 )
 private val toggle = Regex("""(?:打开|开|启动|用|$SWITCH)""")
@@ -159,9 +171,9 @@ private fun topic(name: String, page: Boolean = true, mayToggle: Boolean = false
 
 private fun pageTopic(name: String): Destination? = when (name) {
     "蓝牙设备" -> Destination.BLUETOOTH
-    "显示", "屏幕" -> Destination.DISPLAY
+    "显示", "屏幕", "屏幕显示" -> Destination.DISPLAY
     "声音", "音量" -> Destination.SOUND
-    "应用", "应用程序", "已安装应用", "已安装的应用", "所有已安装应用", "所有已安装的应用" -> Destination.APPS
+    "应用", "应用程序", "所有应用", "全部应用", "已安装应用", "已安装的应用", "所有已安装应用", "所有已安装的应用" -> Destination.APPS
     "网络" -> Destination.NETWORK
     "存储占用" -> Destination.STORAGE
     "系统语言", "显示语言", "手机语言", "手机显示语言" -> Destination.LANGUAGE

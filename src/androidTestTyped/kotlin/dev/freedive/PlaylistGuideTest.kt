@@ -2,7 +2,6 @@ package dev.freedive
 
 import android.app.KeyguardManager
 import android.os.Build
-import android.view.KeyEvent
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -39,14 +38,14 @@ class PlaylistGuideTest {
     }
 
     private fun guide() {
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         visible(By.pkg(assistant).text("Labels"))
         visible(field).text = "Where is Weekend?"
         visible(By.pkg(assistant).text("Find")).click()
     }
 
     @Test fun shortcutOnlyGuidesUntilOpenAndConfirm() {
-        visible(By.pkg(fixture).text("Ask assistant")).click()
+        device.openGuideTools(fromPlaylist = true)
         visible(shortcut).click()
         visible(By.textStartsWith("Found Weekend"))
         assertFalse(device.hasObject(approve))
@@ -58,7 +57,7 @@ class PlaylistGuideTest {
         visible(By.textStartsWith("Verified · Weekend"))
         done()
         visible(detail)
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         visible(By.pkg(assistant).text("Labels"))
         assertFalse(device.hasObject(shortcut))
         stop()
@@ -73,6 +72,19 @@ class PlaylistGuideTest {
         open.click()
         visible(By.text("Open Weekend in Playlists?"))
         assertFalse(visible(approve).visibleBounds.contains(previous.x, previous.y))
+        assertFalse(device.hasObject(detail))
+    }
+
+    @Test fun anUnmatchedDraftCannotCarryWeekendIntoAFollowUp() {
+        guide()
+        visible(By.textStartsWith("Found Weekend"))
+        visible(field).text = "Where is Monday?"
+        visible(By.pkg(assistant).text("Find"))
+        visible(field).text = "Open it"
+        visible(By.pkg(assistant).text("Find")).click()
+        visible(By.pkg(assistant).text("Find a target first."))
+        assertFalse(device.hasObject(approve))
+        stop()
         assertFalse(device.hasObject(detail))
     }
 
@@ -107,7 +119,7 @@ class PlaylistGuideTest {
         ask("东京现在几点？")
         visible(By.pkg(assistant).textContains("UTC+09:00"))
         ask("Open it")
-        visible(By.pkg(assistant).textStartsWith("Try “Where is Search?"))
+        visible(By.pkg(assistant).text("Find a target first."))
         assertFalse(device.hasObject(approve))
         stop()
         visible(By.res(fixture, "weekend_title"))
@@ -115,7 +127,7 @@ class PlaylistGuideTest {
     }
 
     @Test fun meetingTimesShowBothLocalDatesAndRefuseUnknownOffsets() {
-        visible(By.pkg(fixture).text("Ask assistant")).click()
+        device.openGuideTools(fromPlaylist = true)
         visible(shortcut)
         val find = By.pkg(assistant).text("Find")
         visible(field).text = "2025-01-01 奥克兰 00:15 转檀香山时间"
@@ -134,7 +146,7 @@ class PlaylistGuideTest {
     }
 
     @Test fun answerEditsAndChainedQuestionsCannotOpenAPlaylist() {
-        visible(By.pkg(fixture).text("Ask assistant")).click()
+        device.openGuideTools(fromPlaylist = true)
         visible(By.textStartsWith("Freedive · Try"))
         visible(field).text = "十八乘以四"
         val find = By.pkg(assistant).text("Find")
@@ -182,7 +194,7 @@ class PlaylistGuideTest {
     }
 
     @Test fun fixtureButtonOpensTheSelectedAssistant() {
-        visible(By.pkg(fixture).text("Ask assistant")).click()
+        device.openGuideTools(fromPlaylist = true)
         visible(By.textStartsWith("Freedive · Try"))
         visible(field).text = "Please open Weekend"
         visible(By.pkg(assistant).text("Find")).click()
@@ -193,7 +205,7 @@ class PlaylistGuideTest {
     }
 
     @Test fun unsupportedLabelRemainsGuideOnly() {
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         visible(By.textStartsWith("Freedive · Try"))
         visible(field).text = "Open Playlists"
         visible(By.pkg(assistant).text("Find")).click()
@@ -204,7 +216,7 @@ class PlaylistGuideTest {
     }
 
     @Test fun aPhoneRequestOpensASeparateReviewAndStopsThere() {
-        visible(By.pkg(fixture).text("Ask assistant")).click()
+        device.openGuideTools(fromPlaylist = true)
         visible(shortcut)
         visible(field).text = "打开相机"
         val preview = By.pkg(assistant).text("Preview")
@@ -223,14 +235,14 @@ class PlaylistGuideTest {
     }
 
     private fun requestReview(text: String) {
-        visible(By.pkg(fixture).text("Ask assistant")).click()
+        device.openGuideTools(fromPlaylist = true)
         visible(shortcut)
         visible(field).text = text
         visible(By.pkg(assistant).text("Preview")).click()
     }
 
     @Test fun placeAndDateReviewsKeepTheExactTargetUntilEditedOrStopped() {
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         visible(shortcut)
         visible(field).text = "在地图上搜索Tide Park"
         visible(By.pkg(assistant).text("Review a map search for “Tide Park” in Freedive."))
@@ -260,7 +272,7 @@ class PlaylistGuideTest {
     }
 
     @Test fun placeAndDateReviewsRequireOneCommandOutsideTheLabelFilter() {
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         visible(By.pkg(assistant).text("Labels")).click()
         val preview = By.pkg(assistant).text("Preview")
         val find = By.pkg(assistant).text("Find")
@@ -284,7 +296,7 @@ class PlaylistGuideTest {
     }
 
     @Test fun aSuggestionMustBeChosenBeforeItsSeparatePreview() {
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         visible(shortcut)
         val find = By.pkg(assistant).text("Find")
         val preview = By.pkg(assistant).text("Preview")
@@ -316,7 +328,7 @@ class PlaylistGuideTest {
     }
 
     @Test fun labelsAndMissingScreensCannotOfferPhoneSuggestions() {
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         val labels = By.pkg(assistant).text("Labels")
         val find = By.pkg(assistant).text("Find")
         val preview = By.pkg(assistant).text("Preview")
@@ -331,7 +343,7 @@ class PlaylistGuideTest {
         stop()
         device.executeShellCommand("am start -W -n dev.freedive/.MainActivity")
         visible(By.pkg("dev.freedive").text("Practice list"))
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         visible(By.textStartsWith("No readable labels"))
         visible(field).text = "Take me to the camera"
         visible(find).click()
@@ -342,7 +354,7 @@ class PlaylistGuideTest {
     }
 
     @Test fun explicitAppReviewShowsThePackageAndRequiresFreshConfirmation() {
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         visible(shortcut)
         visible(field).text = "Launch app Playlists"
         visible(By.pkg(assistant).text("Look up the app “Playlists” in Freedive."))
@@ -350,9 +362,10 @@ class PlaylistGuideTest {
         visible(By.pkg(assistant).text("Preview")).click()
         val question = By.res(assistant, "status").textContains(fixture)
         val confirm = By.res(assistant, "confirm")
+        val command = By.res(assistant, "command")
+        visible(command)
         assertTrue(visible(question).text.orEmpty().contains("Playlists"))
         assertTrue(visible(confirm).isEnabled)
-        val command = By.res(assistant, "command")
         visible(command).text = "Launch app Settings"
         assertFalse(visible(confirm).isEnabled)
         visible(command).text = "启动应用 Playlists"
@@ -369,7 +382,7 @@ class PlaylistGuideTest {
     }
 
     @Test fun appRequestsCannotUseTheLabelFilterOrFallBackToSettings() {
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         visible(By.pkg(assistant).text("Labels")).click()
         visible(field).text = "Launch app Playlists"
         visible(By.pkg(assistant).text("Find")).click()
@@ -423,7 +436,7 @@ class PlaylistGuideTest {
     }
 
     @Test fun timerReviewIsEditableAndWaitsForConfirmation() {
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         visible(shortcut)
         visible(field).text = "倒计时2分钟"
         visible(By.pkg(assistant).text("Review a 02:00 countdown in Freedive."))
@@ -455,7 +468,7 @@ class PlaylistGuideTest {
     }
 
     @Test fun timerRequestsRequireOneValidDurationAndAReadableCommandScreen() {
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         visible(By.pkg(assistant).text("Labels")).click()
         val preview = By.pkg(assistant).text("Preview")
         visible(field).text = "Timer 2 minutes"
@@ -473,7 +486,7 @@ class PlaylistGuideTest {
         stop()
         device.executeShellCommand("am start -W -n dev.freedive/.MainActivity")
         visible(By.pkg("dev.freedive").text("Practice list"))
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         visible(By.textStartsWith("No readable labels"))
         visible(field).text = "Timer 2 minutes"
         visible(By.pkg(assistant).text("Find")).click()
@@ -484,7 +497,7 @@ class PlaylistGuideTest {
     }
 
     @Test fun aPhoneRequestNeedsFreshConfirmationAfterEdits() {
-        visible(By.pkg(fixture).text("Ask assistant")).click()
+        device.openGuideTools(fromPlaylist = true)
         visible(shortcut)
         val preview = By.pkg(assistant).text("Preview")
         visible(field).text = "Open Wi-Fi settings"
@@ -522,7 +535,7 @@ class PlaylistGuideTest {
         try {
             device.executeShellCommand("settings put $setting 0")
             check(readSetting() == "0") { "Could not disable screen context" }
-            device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+            device.openGuideTools()
             visible(field)
             val disabled = By.pkg(assistant).textStartsWith("Screen context is off")
             visible(disabled)
@@ -555,7 +568,7 @@ class PlaylistGuideTest {
         stop()
         device.executeShellCommand("am start -W -n dev.freedive/.MainActivity")
         visible(By.pkg("dev.freedive").text("Practice list"))
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         visible(By.textStartsWith("No readable labels"))
         assertFalse(device.hasObject(shortcut))
         visible(field).text = "Open Weekend"
@@ -648,7 +661,7 @@ class PlaylistGuideTest {
     }
 
     @Test fun enterSubmitsOnlyTheLabelQuestion() {
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         visible(By.pkg(assistant).text("Labels"))
         visible(field).click()
         visible(field).text = "Where is Weekend?"

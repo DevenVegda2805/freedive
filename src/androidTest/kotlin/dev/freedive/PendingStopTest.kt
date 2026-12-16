@@ -1,13 +1,16 @@
 package dev.freedive
 
 import android.content.Intent
+import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.EditText
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Condition
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.After
@@ -29,7 +32,7 @@ class PendingStopTest {
     @Before fun launch() {
         activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as MainActivity
-        instrumentation.waitForIdleSync()
+        activity.usePreviewMode()
     }
 
     @After fun close() {
@@ -103,8 +106,20 @@ class PendingStopTest {
         }
         val input = By.res(context.packageName, "argument")
         checkNotNull(device.wait(Until.findObject(input), 5000)).click()
-        device.waitForIdle()
-        checkNotNull(device.wait(Until.findObject(By.res("android", "button1")), 5000)).click()
+        // The dialog moves as the keyboard opens, even after the app is idle.
+        val preview = By.res("android", "button1")
+        var last: Rect? = null
+        val settled = Condition<UiDevice, Boolean> { ui ->
+            val bounds = ui.findObject(preview)?.visibleBounds
+            val keyboard = instrumentation.uiAutomation.windows.any {
+                it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
+            }
+            val ready = keyboard && bounds != null && bounds == last
+            last = if (keyboard) bounds else null
+            ready
+        }
+        assertTrue("Waiting for Preview above the keyboard", device.wait(settled, 10_000))
+        checkNotNull(device.findObject(preview)).click()
         assertTrue(device.wait(Until.hasObject(By.res(context.packageName, "argument_error")), 5000))
         checkNotNull(device.wait(Until.findObject(By.res("android", "button3")), 5000)).click()
         assertTrue(device.wait(Until.gone(input), 5000))
@@ -118,7 +133,7 @@ class PendingStopTest {
         val stop = By.res("android", "button3")
         val tools = listOf(R.id.catalog, R.id.timer, R.id.map, R.id.day, R.id.apps, R.id.language)
         for (id in tools) {
-            if (id == R.id.language && BuildConfig.FLAVOR != "assistant") continue
+            if (id == R.id.language && BuildConfig.FLAVOR == "typed") continue
             onMain {
                 query.setText("Set a timer for 5 minutes")
                 view(R.id.preview).performClick()

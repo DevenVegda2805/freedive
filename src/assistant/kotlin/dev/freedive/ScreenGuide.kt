@@ -149,7 +149,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     private val current get() = active && usable && SystemClock.elapsedRealtime() < deadline &&
         VoiceInteractionService.isActiveService(context, ComponentName(context, DiveService::class.java))
     private var targets = emptyList<Target>()
-    private var hint: Target? = null
+    private var hint: GuideHint<Target>? = null
     private var source: ActivityId? = null
     private var checkingHost: ((AssistState) -> Unit)? = null
     private var visibleSource: ActivityId? = null
@@ -168,6 +168,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         panel.show(mode, targets.isNotEmpty())
         panel.input.setHint(when {
             screenContextOff -> R.string.guide_local_hint
+            panel.entryOnly -> R.string.pill_ask
             panel.compact && mode == Mode.LABELS -> R.string.guide_short_filter
             panel.compact -> R.string.guide_short_prompt
             mode == Mode.LABELS -> R.string.guide_filter
@@ -218,6 +219,16 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             })
             labels.setOnClickListener { toggleLabels() }
             speak.setOnClickListener { listen() }
+            entry.speak.setOnClickListener { listen() }
+            entry.submit.setOnClickListener { submit() }
+            entry.options = ::showTools
+            voicePill.options = ::showTools
+            voicePill.cancel = {
+                hint = null
+                resetAction()
+                showPrompt()
+            }
+            voicePill.type = { edit.performClick() }
             primary.setOnClickListener {
                 if (!current) return@setOnClickListener closeGuide()
                 when (mode) {
@@ -294,6 +305,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
                 unregisterVisibleActivityCallback(watcher)
             }
         }
+        panel.entryOnly = true
         show(Mode.ASK)
         panel.status.setText(if (screenContextOff) R.string.guide_context_off else R.string.guide_intro)
         panel.layer.postDelayed(timeout, Session.LIFETIME_MS)
@@ -433,7 +445,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             return panel.status.setText(R.string.guide_help)
         }
         val input = text.toString()
-        val draft = guideCommand(input)
+        val draft = draftCommand(input, text.trailingCompositionStart())
         val review = when {
             isAppRequest(input) -> {
                 hint = null
@@ -461,12 +473,17 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         })
     }
 
+    private fun draftCommand(text: String, composingFrom: Int = -1): Command? {
+        if (hint?.accepts(text, composingFrom) == false) hint = null
+        return guideCommand(text)
+    }
+
     private fun highlightDraft(command: Command?): Boolean {
         panel.clearHighlight()
         val name = command.guideLabelName() ?: return false
         val target = targets.singleOrNull { it.label.equals(name, true) } ?: return false
         // A draft may invalidate an earlier hint but never creates one.
-        if (hint !== target) hint = null
+        if (hint?.target !== target) hint = null
         return target.box != null && panel.highlight(target.box, draft = true)
     }
 
@@ -510,6 +527,17 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         if (mark(target)) panel.status.setText(R.string.guide_found)
     }
 
+    private fun showTools() {
+        if (!current) return closeGuide()
+        dismissKeyboard()
+        panel.entryOnly = false
+        if (voice.isListening) {
+            hint = null
+            resetAction()
+            showPrompt()
+        } else show(panel.mode)
+    }
+
     private fun listen() {
         if (!current) return closeGuide()
         resetAction()
@@ -518,11 +546,12 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             return voiceFailed(ui.getString(R.string.voice_disabled))
         }
-        panel.status.setText(R.string.voice_listening)
-        voice.start({
+        dismissKeyboard()
+        panel.voicePill.begin()
+        voice.start(panel.voicePill, {
             if (!current) return@start closeGuide()
-            highlightDraft(guideCommand(it))
-            panel.status.text = it
+            highlightDraft(draftCommand(it))
+            panel.voicePill.partial(it)
         }, {
             if (!current) return@start closeGuide()
             panel.input.setText(it)
@@ -533,13 +562,24 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     private fun voiceFailed(message: String) {
         if (!current) return closeGuide()
         hint = null
-        panel.clearHighlight()
+        resetAction()
         if (panel.input.text.isEmpty() && weekend() != null) show(Mode.SHORTCUT)
         panel.status.text = message
+        panel.showReply()
     }
 
     private fun submit() {
         if (!current) return closeGuide()
+        handleCommand()
+        if (active) panel.showReply()
+    }
+
+    private fun handleCommand() {
+        if (voice.isListening) {
+            hint = null
+            resetAction()
+            return panel.status.setText(R.string.stopped)
+        }
         if (panel.input.text.hasAmbiguousFormatting()) {
             hint = null
             resetAction()
@@ -552,7 +592,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         if (panel.mode == Mode.DONE || panel.mode == Mode.CHECKING ||
             panel.mode == Mode.PREVIEW || panel.mode == Mode.MARK) return
         resetAction()
-        val previous = hint
+        val previous = hint?.target
         hint = null
         if (screenContextOff) {
             val answer = offlineAnswer(ui, input) ?: return panel.status.setText(R.string.guide_context_off)
@@ -580,14 +620,9 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         }
         if (command is Command.Timer) return review(DestinationReview.intent(context, command))
         if (command is Command.Launch) return review(DestinationReview.intent(context, command.destination))
-        val name = when (command) {
-            is Command.Guide -> command.name
-            is Command.Open -> command.name
-            Command.FollowUp -> previous?.label
-            else -> null
-        }
+        val name = if (command == Command.FollowUp) previous?.label else command.guideLabelName()
         if (name == null) {
-            panel.status.setText(R.string.guide_help)
+            panel.status.setText(if (command == Command.FollowUp) R.string.find_first else R.string.guide_help)
             return
         }
         val target = unique(name, R.string.guide_missing) ?: return
@@ -597,7 +632,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         }
         if (!mark(target)) return
         if (command is Command.Guide) {
-            hint = target
+            hint = GuideHint(input, target)
             if (target.playlist != null) {
                 panel.status.setText(R.string.guide_weekend)
                 show(Mode.HINT)
@@ -659,6 +694,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
 
     private fun resetAction() {
         voice.cancel()
+        panel.voicePill.reset()
         if (playlist.dispatched) targets = emptyList()
         playlist.cancel()
         show(Mode.ASK)

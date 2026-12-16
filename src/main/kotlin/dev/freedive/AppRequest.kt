@@ -21,7 +21,8 @@ private val appRequest = Regex(
     RegexOption.IGNORE_CASE
 )
 private val reserved = setOf(
-    "tide", "reef", "潮汐", "珊瑚礁", "weekend", "freedive", "freedive assist", "freedive assistant", "freedive 助手"
+    "tide", "reef", "潮汐", "珊瑚礁", "weekend", "freedive", "freedive assist", "freedive assistant",
+    "freedive 助手", "freedive control", "freedive 控制"
 )
 private const val APP_WORD = "[A-Za-z0-9\\u3400-\\u9fff]+"
 private val appName = Regex("$APP_WORD(?:[ '’-]$APP_WORD)*")
@@ -38,7 +39,7 @@ private val instruction = Regex(
         """| (?:take|record|capture|shoot) (?:[a-z0-9-]+ )*(?:photo|picture|selfie|video|screenshot)s?\b""" +
         """|.(?:拍(?:一?张)?照|搜.)""" +
         """|[^a-z0-9]plus[^a-z0-9]|.(?:同时|随后|顺便|还有).""" +
-        """|然后|接着|再|.[和与跟]|^[和与跟](?: |$)|或|以及|并|不要|别|不|忽略|启动|打开|删除|发送|安装|授权|确认|取消|停止|点击""" +
+        """|然后|接着|再|.[和与跟]|^[和与跟](?: |$)|或|以及|并|不要|别|不|忽略|启动|打开|删除|发送|安装|授权|确认|取消|点击""" +
         """|开始|倒计时|拨打|付款|购买|分享|搜索|导航|允许|卸载"""
 )
 
@@ -46,12 +47,12 @@ private val instruction = Regex(
 private fun validAppName(label: String): Boolean {
     if (label.length !in 1..80 || !appName.matches(label)) return false
     val key = label.lowercase()
-    return key !in reserved && !instruction.containsMatchIn(key)
+    return key !in reserved && !chineseStop.containsMatchIn(key) && !instruction.containsMatchIn(key)
 }
 
 internal fun eligibleApp(label: String, packageName: String): Boolean =
     packageName != "dev.freedive" && packageName != "dev.freedive.assistant" &&
-        packageName != "android" && validAppName(label)
+        packageName != "dev.freedive.control" && packageName != "android" && validAppName(label)
 
 internal fun isAppRequest(text: String): Boolean = appPrefix.containsMatchIn(text.trimStart())
 

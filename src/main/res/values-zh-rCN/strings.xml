@@ -11,6 +11,7 @@
     <string name="stopped">已停止，没有待执行的操作。</string>
     <string name="paused">会话已暂停。请重新预览。</string>
     <string name="preview_first">请先预览，再确认。</string>
+    <string name="draft_match">匹配到 %1$s。请点按“%2$s”。</string>
     <string name="practice">练习列表</string>
     <string name="change_list">更改列表</string>
     <string name="changed">列表已更改。请重新预览。</string>
@@ -47,4 +48,8 @@
     <string name="assistant_unavailable">请在“设置 › 默认应用 › 数字助理”中选择 Freedive 助手。</string>
     <string name="assistant_selected">在其他应用中使用系统手势即可唤起助理。</string>
     <string name="assistant_intro">无需更换默认助理，也可以在这里输入指令。</string>
+    <string name="run_request">执行</string>
+    <string name="quick_actions">直接打开应用、页面或开始新计时</string>
+    <string name="quick_help">可直接打开应用、设置或开始新计时。共享内容及替换计时仍需先确认。</string>
+    <string name="control_setup">屏幕控制和自定义模型</string>
 </resources>

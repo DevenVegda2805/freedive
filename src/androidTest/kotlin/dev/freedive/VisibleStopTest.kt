@@ -30,6 +30,7 @@ class VisibleStopTest {
             instrumentation.waitForIdleSync()
         }
         try {
+            activity.usePreviewMode()
             lateinit var scroll: ScrollView
             onMain {
                 val surface = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)

@@ -3,6 +3,7 @@ package dev.freedive
 import android.content.Intent
 import android.view.View
 import android.view.inspector.WindowInspector
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.TextView
 import androidx.test.filters.SdkSuppress
@@ -126,6 +127,55 @@ class CommandToolsTest {
         }
     }
 
+    @Test fun aPersonalPhraseOnlyPreviewsItsDestinationAndCanBeForgotten() {
+        val phrase = "Ireki pantailaren ezarpenak"
+        val target = Destination.DISPLAY.displayName(activity)
+        val editor = By.res(app, "phrase_text")
+        val save = By.res("android", "button1")
+        val remove = By.res(app, "phrase_remove").descContains(phrase)
+        fun openPhrases() {
+            onMain { tap(R.id.catalog) }
+            visible(By.res(app, "catalog_query"))
+            visible(By.res("android", "button1")).click()
+            visible(editor)
+        }
+        fun closePhrases() {
+            visible(By.res("android", "button2")).click()
+            assertTrue(device.wait(Until.gone(editor), 5000))
+            activity.awaitCommandFocus()
+        }
+        openPhrases()
+        visible(editor).text = phrase
+        visible(By.res(app, "phrase_destination")).click()
+        visible(By.text(target)).click()
+        visible(save).click()
+        visible(remove)
+        closePhrases()
+        try {
+            onMain {
+                activity.findViewById<CheckBox>(R.id.quick_run).isChecked = true
+                command.setText(phrase)
+                tap(R.id.preview)
+                status(R.string.handoff_question, target)
+                assertTrue(confirm.isEnabled)
+                command.append("!")
+                assertFalse(confirm.isEnabled)
+                tap(R.id.preview)
+                assertFalse(confirm.isEnabled)
+            }
+        } finally {
+            openPhrases()
+            visible(remove).click()
+            assertTrue(device.wait(Until.gone(remove), 5000))
+            closePhrases()
+        }
+        onMain {
+            command.setText(phrase)
+            tap(R.id.preview)
+            assertFalse(confirm.isEnabled)
+        }
+    }
+
     @Test fun catalogFiltersEnglishAndChinese() {
         onMain { tap(R.id.catalog) }
         val query = By.res(app, "catalog_query")
@@ -144,6 +194,31 @@ class CommandToolsTest {
         onMain {
             assertEquals(camera, command.text.toString())
             status(R.string.handoff_question, if (chinese) "相机" else "Camera")
+            assertTrue(confirm.isEnabled)
+            tap(R.id.stop)
+            assertFalse(confirm.isEnabled)
+        }
+    }
+
+    @Test fun catalogShowsTheTranslatedCommandAndKeepsItInReview() {
+        onMain { tap(R.id.catalog) }
+        val query = By.res(app, "catalog_query")
+        val spanish = By.pkg(app).text("abre la cámara")
+        visible(query).text = "cámara"
+        visible(spanish)
+        visible(query).text = "電卓"
+        visible(By.pkg(app).text("電卓を開いて"))
+        assertFalse(device.hasObject(spanish))
+        visible(query).text = "لا تفتح الكاميرا"
+        visible(By.pkg(app).text(activity.getString(R.string.catalog_empty)))
+        visible(query).text = "КАЛЬКУЛЯТОР"
+        val choice = visible(By.pkg(app).text("открой калькулятор"))
+        onMain { assertFalse(confirm.isEnabled) }
+        choice.click()
+        assertTrue(device.wait(Until.gone(query), 5000))
+        onMain {
+            assertEquals("открой калькулятор", command.text.toString())
+            status(R.string.handoff_question, Destination.CALCULATOR.displayName(activity))
             assertTrue(confirm.isEnabled)
             tap(R.id.stop)
             assertFalse(confirm.isEnabled)
@@ -311,6 +386,8 @@ class CommandToolsTest {
                 "Search maps for Tide Park forget it thank you",
                 "Search for Tide Park scratch that thank you on maps",
                 "在地图上搜索潮汐公园算了吧谢谢你",
+                "在地图上搜索潮汐公园 请停",
+                "在地图上搜索潮汐公园停",
                 "Search for Tide Park timer five minutes on maps",
                 "Search maps for Tide Park while launching app Playlists",
                 "Search maps for Tide Park instead of Reef Park"

@@ -114,6 +114,50 @@ private val politePrefix = Regex(
 private val openPrefixes = listOf("open ", "launch ", "打开")
 private val guidePrefixes = listOf("where is ", "where's ", "find ", "show me ", "找到")
 private val guideSuffixes = listOf("在哪里", "在哪")
+private val followUps = setOf("open it", "open that", "打开它", "打开这个")
+private val politeStarts = listOf("please", "can you", "could you", "请打开")
+
+private fun commandPhrase(text: String) = text.trim().trimEnd('.', '!', '?', '。', '！', '？').trimEnd()
+    .replaceFirst(politePrefix, "")
+
+internal class GuideHint<T>(private val request: String, val target: T) {
+    // Allow erasing the submitted question and typing a follow-up one key at a time.
+    fun accepts(draft: String, composingFrom: Int): Boolean {
+        if (draft.length > 120 || draft.any { it.isISOControl() }) return false
+        if (request.startsWith(draft, ignoreCase = true) || startsFollowUp(draft)) return true
+        // An IME can finish a word without another text change. Keep only possible follow-ups.
+        if (composingFrom !in draft.indices) return false
+        val pending = draft.substring(composingFrom).replace("'", "")
+        if (pending.isEmpty()) return false
+        val readings = when (draft.take(composingFrom).removePrefix("请")) {
+            "" -> listOf("dakaita", "dakaizhege")
+            "打" -> listOf("kaita", "kaizhege")
+            "打开" -> listOf("ta", "zhege")
+            "打开这" -> listOf("ge")
+            else -> return false
+        }
+        return readings.any { it.startsWith(pending, true) ||
+            (composingFrom == 0 && "qing$it".startsWith(pending, true)) }
+    }
+
+    private fun startsFollowUp(draft: String): Boolean {
+        val phrase = commandPhrase(draft)
+        return followUps.any { it.startsWith(phrase, ignoreCase = true) } ||
+            politeStarts.any { it.startsWith(phrase, ignoreCase = true) }
+    }
+}
+
+internal fun guideCommand(text: CharSequence): Command? {
+    if (text.length !in 1..120) return null
+    val request = text.toString()
+    return if (isAppRequest(request)) null else parseCommand(request)
+}
+
+internal fun Command?.guideLabelName(): String? = when (this) {
+    is Command.Guide -> name
+    is Command.Open -> name
+    else -> null
+}
 
 // These joined names each describe one Settings row.
 internal val settingsLabels = setOf(
@@ -124,23 +168,27 @@ internal val settingsLabels = setOf(
 )
 
 private val labelShape = Regex("""[\p{L}\p{N}][\p{L}\p{M}\p{N} ’'_-]{0,79}""")
+internal val chineseStop = Regex("""请 *停|停止|停下|停(?=$|[\p{P}\s]|→|然后|接着)""")
+
 private val extraInstruction = Regex(
     """\b(and|or|then|next|after|before|also|don't|don’t|not|no|never|except|without|""" +
         """ignore|open|launch|delete|send|cancel|stop)\b""" +
-        """|然后|接着|再|以及|并|或者|不要|别|不|取消|停止|忽略|打开|删除|发送"""
+        """|然后|接着|再|以及|并|或者|不要|别|不|取消|忽略|打开|删除|发送"""
 )
 
 // Keep the requested label literal across apps.
 private fun requestedLabel(target: String): String? =
-    target.takeIf { labelShape.matches(it) && !extraInstruction.containsMatchIn(it.lowercase()) }
+    target.takeIf { labelShape.matches(it) && !chineseStop.containsMatchIn(it) && !extraInstruction.containsMatchIn(it.lowercase()) }
 
 private val mapForms = listOf(
     Regex("""search maps for (.+)""", RegexOption.IGNORE_CASE),
     Regex("""search for (.+) on maps""", RegexOption.IGNORE_CASE),
     Regex("""请?(?:在地图上搜索|地图搜索)(.+)""")
 )
-private fun mapPlace(phrase: String) =
-    mapForms.firstNotNullOfOrNull { it.matchEntire(phrase)?.groupValues?.get(1)?.trim() }
+private fun mapPlace(phrase: String): String? {
+    if (!phrase.startsWith("search ", ignoreCase = true) && "地图" !in phrase) return null
+    return mapForms.firstNotNullOfOrNull { it.matchEntire(phrase)?.groupValues?.get(1)?.trim() }
+}
 
 internal fun isMapRequest(text: String) = text.length <= 256 &&
     mapPlace(text.trim().replaceFirst(politePrefix, "")) != null
@@ -187,7 +235,9 @@ private fun calendarRequest(value: String): Command.Launch? {
     return if (day.year == 0) null else Command.Launch(CalendarDay(day))
 }
 
-internal val numberWords = buildMap {
+internal val numberWords by lazy(::buildNumberWords)
+
+private fun buildNumberWords() = buildMap {
     val small = ("zero one two three four five six seven eight nine ten eleven twelve thirteen " +
         "fourteen fifteen sixteen seventeen eighteen nineteen").split(' ')
     val tens = "twenty thirty forty fifty sixty seventy eighty ninety".split(' ')
@@ -212,15 +262,18 @@ private const val QUANTITY = "[1-9][0-9]{0,4}"
 private const val SPOKEN_QUANTITY = "[a-z]+(?:[- ][a-z]+)?(?=[- ])"
 private const val DURATION = "($QUANTITY|$SPOKEN_QUANTITY)[- ]?(seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h)"
 private const val CHINESE_DURATION = "($QUANTITY|[一二两三四五六七八九十百]{1,3}) *(秒钟?|分钟?|小时)"
-private val timerForms = listOf(
-    Regex("(?:(?:set|start) (?:a )?)?timer (?:for )?(?:(half an hour)|$DURATION)"),
-    Regex("(?:set|start) (?:a )?(?:(half[- ]hour)|$DURATION) timer"),
-    Regex("请?(?:开始|设置)?倒计时 *(?:(半个?小时)|$CHINESE_DURATION)"),
-    // Keep 一个 away from 半小时. 一个半小时 can mean 90 minutes.
-    Regex("请?(?:设置?|开始)(?: *(半个?小时)|(?:一个)? *$CHINESE_DURATION) *的?(?:倒计时|计时器)")
-)
+private val timerForms by lazy {
+    listOf(
+        Regex("(?:(?:set|start) (?:a )?)?timer (?:for )?(?:(half an hour)|$DURATION)"),
+        Regex("(?:set|start) (?:a )?(?:(half[- ]hour)|$DURATION) timer"),
+        Regex("请?(?:开始|设置)?倒计时 *(?:(半个?小时)|$CHINESE_DURATION)"),
+        // Keep 一个 away from 半小时. 一个半小时 can mean 90 minutes.
+        Regex("请?(?:设置?|开始)(?: *(半个?小时)|(?:一个)? *$CHINESE_DURATION) *的?(?:倒计时|计时器)")
+    )
+}
 
 private fun timerRequest(phrase: String): Command.Timer? {
+    if ("timer" !in phrase && "计时" !in phrase) return null
     val match = timerForms.firstNotNullOfOrNull { it.matchEntire(phrase) } ?: return null
     val (halfHour, amount, unit) = match.destructured
     if (halfHour.isNotEmpty()) return Command.Timer(30 * 60)
@@ -237,12 +290,11 @@ private fun timerRequest(phrase: String): Command.Timer? {
 
 fun parseCommand(text: String): Command? {
     if (text.length > 256 || text.any { it.isISOControl() }) return null
-    val request = text.trim().trimEnd('.', '!', '?', '。', '！', '？').trimEnd()
-    val phrase = request.replaceFirst(politePrefix, "")
+    val phrase = commandPhrase(text)
     val key = phrase.lowercase()
     when (key) {
         "stop", "cancel", "never mind", "停止", "取消", "停" -> return Command.Stop
-        "open it", "open that", "打开它", "打开这个" -> return Command.FollowUp
+        in followUps -> return Command.FollowUp
     }
 
     timerRequest(key)?.let { return it }

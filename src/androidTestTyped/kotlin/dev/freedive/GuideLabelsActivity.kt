@@ -8,13 +8,86 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 
 // The test APK runs this screen without the target app's Kotlin runtime.
 class GuideLabelsActivity : Activity(), View.OnClickListener {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        if (intent.getBooleanExtra("longList", false)) {
+            val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            for (index in 1..14) {
+                val row = TextView(this).apply {
+                    text = when (index) {
+                        1 -> "Start"
+                        10 -> "Blue Reef"
+                        else -> "Row $index"
+                    }
+                }
+                list.addView(row, MATCH_PARENT, resources.displayMetrics.heightPixels / 4)
+            }
+            setContentView(ScrollView(this).apply {
+                fitsSystemWindows = true
+                addView(list)
+            })
+            return
+        }
+        if (intent.getBooleanExtra("privateEditor", false)) {
+            setContentView(EditText(this).apply {
+                hint = "Senha"
+                fitsSystemWindows = true
+                showSoftInputOnFocus = false
+            })
+            return
+        }
+        if (intent.getBooleanExtra("unrelatedChange", false)) {
+            val group = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                fitsSystemWindows = true
+            }
+            val counter = TextView(this).apply { text = "One" }
+            group.addView(Button(this).apply {
+                text = "Search"
+                isAllCaps = false
+                setOnClickListener { counter.text = "Two" }
+            })
+            group.addView(Button(this).apply {
+                text = "Find"
+                isAllCaps = false
+                setOnClickListener(this@GuideLabelsActivity)
+            })
+            group.addView(counter)
+            setContentView(group)
+            return
+        }
+        if (intent.getBooleanExtra("searchEditors", false)) {
+            val fields = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                fitsSystemWindows = true
+                isFocusableInTouchMode = true
+                requestFocus()
+            }
+            fields.addView(EditText(this).apply { hint = "搜索" })
+            fields.addView(EditText(this).apply { hint = "Search" })
+            fields.addView(EditText(this).apply {
+                hint = "Search"
+                setText("Golden Hour")
+                contentDescription = "Golden Hour"
+            })
+            fields.addView(EditText(this).apply { hint = "Buscar" })
+            fields.addView(EditText(this).apply { hint = "Expand" })
+            fields.addView(Button(this).apply {
+                text = "Elimina"
+                isAllCaps = false
+                setOnClickListener(this@GuideLabelsActivity)
+            })
+            setContentView(fields)
+            return
+        }
         val rows = arrayOf(
             arrayOf("Tile 1", "Network & internet", "Tile 3"),
             arrayOf("Tile 4", "Tile 5", "Tile 6"),

@@ -5,6 +5,9 @@ import android.view.View
 import android.widget.EditText
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -58,5 +61,36 @@ class DemoOutcomeTest {
 
     @Test fun stoppingBeforeDrawDoesNotPublishASuccess() = verifyAfterChange(R.string.stopped) {
         activity.findViewById<View>(R.id.stop).performClick()
+    }
+
+    @Test fun changingTheDraftTargetDropsTheLastSubmittedHint() {
+        val device = UiDevice.getInstance(instrumentation)
+        val input = checkNotNull(device.wait(Until.findObject(By.res("dev.freedive", "command")), 5000))
+        val confirm = By.res("dev.freedive", "confirm").enabled(true)
+        checkNotNull(device.findObject(By.text("Where is Tide?"))).click()
+        assertTrue(device.wait(Until.hasObject(By.text("Tide").selected(true)), 3000))
+        input.text = "Where is Reef"
+        checkNotNull(device.findObject(By.text("Open it"))).click()
+        assertFalse("A Reef draft must retire the Tide hint", device.hasObject(confirm))
+        assertTrue(device.wait(Until.hasObject(By.text(activity.getString(R.string.find_first))), 3000))
+    }
+
+    @Test fun liveMatchCannotApproveOrSupplyAFollowUp() {
+        val device = UiDevice.getInstance(instrumentation)
+        val input = checkNotNull(device.wait(Until.findObject(By.res("dev.freedive", "command")), 5000))
+        val reef = By.text("Reef").selected(true)
+        val confirm = By.res("dev.freedive", "confirm").enabled(true)
+        input.text = "Where is Reef?"
+        assertTrue(device.wait(Until.hasObject(reef), 3000))
+        assertFalse(device.hasObject(confirm))
+        input.text = "Where is Ree"
+        assertTrue(device.wait(Until.gone(reef), 3000))
+        input.text = "打开珊瑚礁"
+        assertTrue(device.wait(Until.hasObject(reef), 3000))
+        input.text = "Open it"
+        checkNotNull(device.findObject(By.res("dev.freedive", "preview"))).click()
+        assertTrue(device.wait(Until.hasObject(By.text(activity.getString(R.string.find_first))), 3000))
+        assertFalse(device.hasObject(confirm))
+        assertFalse(device.hasObject(By.res("dev.freedive", "detail")))
     }
 }

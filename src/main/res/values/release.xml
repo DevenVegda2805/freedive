@@ -2,7 +2,7 @@
     <string name="catalog">Browse commands</string>
     <string name="catalog_title">Commands</string>
     <string name="catalog_hint">Search</string>
-    <string name="catalog_help">Search in English or Chinese. Actions need your confirmation.</string>
+    <string name="catalog_help">Find an app or settings page in 32 languages. Try “cámara” or “電卓”. Actions here need confirmation.</string>
     <string name="close">Close</string>
     <string name="catalog_empty">No matching commands. Try “camera” or “地图”.</string>
     <string name="timer">Timer</string>
