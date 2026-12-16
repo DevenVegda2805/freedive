@@ -31,7 +31,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 internal class GuidePanel(private val context: Context) {
-    enum class Mode { ASK, ANSWER, MARK, SHORTCUT, LABELS, HINT, CHECKING, PREVIEW, DONE }
+    enum class Mode { ASK, ANSWER, SUGGESTION, MARK, SHORTCUT, LABELS, HINT, CHECKING, PREVIEW, DONE }
 
     private val mint = Color.rgb(119, 235, 208)
     private val ink = Color.rgb(6, 22, 32)
@@ -279,6 +279,7 @@ internal class GuidePanel(private val context: Context) {
         primary.isEnabled = !working
         primary.maxLines = if (next == Mode.SHORTCUT) 2 else 1
         primary.setText(when (next) {
+            Mode.SUGGESTION -> R.string.preview
             Mode.SHORTCUT -> R.string.find_weekend
             Mode.HINT -> R.string.open_it
             Mode.CHECKING -> R.string.checking
@@ -294,7 +295,7 @@ internal class GuidePanel(private val context: Context) {
 
     private fun updateGrip() {
         val movable = when (mode) {
-            Mode.ASK, Mode.ANSWER, Mode.SHORTCUT, Mode.LABELS -> box.visibility != View.VISIBLE
+            Mode.ASK, Mode.ANSWER, Mode.SUGGESTION, Mode.SHORTCUT, Mode.LABELS -> box.visibility != View.VISIBLE
             else -> false
         }
         if (!movable) grip.isPressed = false

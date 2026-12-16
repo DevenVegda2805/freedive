@@ -178,6 +178,11 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             primary.setOnClickListener {
                 if (!current) return@setOnClickListener closeGuide()
                 when (mode) {
+                    Mode.SUGGESTION -> {
+                        if (input.text.hasAmbiguousFormatting()) return@setOnClickListener closeGuide()
+                        val destination = suggestedPage(input.text.toString()) ?: return@setOnClickListener closeGuide()
+                        return@setOnClickListener review(DestinationReview.intent(context, destination))
+                    }
                     Mode.SHORTCUT -> {
                         if (weekend() == null || input.text.isNotEmpty()) return@setOnClickListener
                         input.setText(R.string.guide_weekend_hint)
@@ -428,6 +433,13 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             show(Mode.ANSWER)
             return panel.showAnswer(answer)
         }
+        if (command == null) suggestedPage(input)?.let { destination ->
+            if (targets.isEmpty()) return panel.status.setText(R.string.guide_empty)
+            dismissKeyboard()
+            show(Mode.SUGGESTION)
+            panel.status.text = ui.getString(R.string.guide_suggestion, destination.example(ui))
+            return
+        }
         if (command is Command.Timer) return review(DestinationReview.intent(context, command))
         if (command is Command.Launch && command.destination is Destination)
             return review(DestinationReview.intent(context, command.destination))
@@ -456,6 +468,11 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         } else if (target.playlist != null) {
             playlist.preview(input, target.playlist)
         } else panel.status.setText(R.string.guide_only)
+    }
+
+    private fun suggestedPage(text: String): Destination? {
+        val example = suggestCommand(text) ?: return null
+        return (parseCommand(example) as? Command.Launch)?.destination as? Destination
     }
 
     private fun review(request: Intent) {
