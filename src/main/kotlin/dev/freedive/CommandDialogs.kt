@@ -166,6 +166,12 @@ internal class CommandDialogs(
         }
         add("Where is Tide?", "Tide 在哪？", "find 潮汐")
         add("Open Reef", "打开 Reef", "珊瑚礁")
+        add("Circle Tide", "圈出 Tide", "mark ink 潮汐 标注")
+        add("Point to Reef", "指向 Reef", "arrow ink 珊瑚礁 标注 箭头")
+        add("Underline Tide", "给 Tide 画下划线", "mark ink 潮汐 标注")
+        add("Draw a wave", "画一道波浪", "ink sketch 标注")
+        add("Draw a star", "画星星", "ink sketch 标注")
+        add("Draw a heart", "画爱心", "ink sketch 标注")
         results.addView(empty.apply { visibility = View.GONE })
         query.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}

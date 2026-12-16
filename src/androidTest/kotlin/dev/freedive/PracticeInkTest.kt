@@ -70,6 +70,26 @@ class PracticeInkTest {
         }
     }
 
+    @Test fun oneButtonStepsThroughTheExamplesAndStopResetsIt() {
+        val button = activity.findViewById<TextView>(R.id.circle_tide)
+        for (id in listOf(R.string.circle_tide, R.string.point_reef, R.string.underline_tide,
+                R.string.draw_wave, R.string.draw_star, R.string.draw_heart)) {
+            onMain {
+                assertEquals(context.getString(id), button.text.toString())
+                assertTrue(button.performClick())
+                assertEquals(context.getString(id), input.text.toString())
+            }
+            expectDrawing()
+        }
+        onMain {
+            assertEquals(context.getString(R.string.circle_tide), button.text.toString())
+            button.performClick()
+            view(R.id.stop).performClick()
+            assertEquals(context.getString(R.string.circle_tide), button.text.toString())
+        }
+        expectClear()
+    }
+
     @Test fun exampleAndTypedMarksNeverOfferApprovalOrAFollowUp() {
         ask("Where is Tide?")
         onMain { view(R.id.circle_tide).performClick() }

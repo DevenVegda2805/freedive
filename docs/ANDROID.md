@@ -49,6 +49,10 @@ shasum -a 256 Freedive-Assist.apk Freedive.apk Playlists.apk > SHA256SUMS
 
 ## Try a command
 
+In either development APK, tap **Circle Tide** in the practice list. The button changes to the next example. Tap through all six, or type **Point to Reef**, **给潮汐画下划线** or **Draw a wave** and press Enter. You can also search for **ink** in Browse commands. This only draws on the practice cards. It works without changing the default assistant. [Watch the practice demo](media/practice.mp4?raw=true).
+
+Tap **Stop**, edit the command, scroll or change the list to clear the mark. With duplicate Tide cards, **Circle Tide** must refuse to choose. Drawing never activates **Confirm** or creates a target for **Open it**.
+
 Type **Open Tide** and press Enter to preview it. Enter also submits a timer duration, a place or a question in the assistant. Actions still need **Confirm**.
 
 - Tap **Where is Tide?** to highlight the row. **Open it** creates a fresh preview. Confirm once and check for *High water at noon*. Try **珊瑚礁在哪里？** and **打开它**.
