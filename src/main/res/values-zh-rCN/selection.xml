@@ -1,0 +1,6 @@
+<resources>
+    <string name="selection_action">Freedive 计算</string>
+    <string name="selection_note">已在本机计算，选中的原文保持不变。</string>
+    <string name="selection_unsupported">请选择算式或单位换算式</string>
+    <string name="selection_examples">可以在原应用中只选中“18 × 4”或“5英里转公里”。</string>
+</resources>
