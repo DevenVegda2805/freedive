@@ -29,6 +29,7 @@ internal data class ControlTarget(
     val caption: ControlNode? = null
 ) {
     val scrollable: Boolean get() = scrollActions.isNotEmpty()
+    val actionable: Boolean get() = clickable || longClickable || editable || scrollable
 
     fun contains(x: Int, y: Int) = x in left until right && y in top until bottom
 }
@@ -79,6 +80,8 @@ private val protectedLabel = Regex(
         """(?:^|[^a-z])otp|security[ _]?code|card[ _]?number|cvv|cvc|secret|token|user[ _]?name|e[ _-]?mail|""" +
         """phone[ _]?number|verifi(?:cation|er)[ _]?code|one[ _-]?time|credit[ _]?card|""" +
         """recovery|security[ _]?answer|seed[ _]?phrase|backup[ _]?code|private[ _]?key|""" +
+        """(?:account|routing|passport)[ _-]?number|social[ _-]?security|date[ _-]?of[ _-]?birth|""" +
+        """(?:first|last|full|family|given)[ _-]?name|(?:street|postal|home)[ _-]?address|""" +
         """密码|口令|验证码|银行卡|身份证|密钥|暗証番号|パスワード|비밀번호|contraseña|mot de passe|passwort""",
     RegexOption.IGNORE_CASE
 )
@@ -92,7 +95,8 @@ internal fun privateInput(type: Int): Boolean = when (type and InputType.TYPE_MA
     InputType.TYPE_CLASS_TEXT -> when (type and InputType.TYPE_MASK_VARIATION) {
         InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
         InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
-        InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS -> true
+        InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS,
+        InputType.TYPE_TEXT_VARIATION_PERSON_NAME, InputType.TYPE_TEXT_VARIATION_PHONETIC -> true
         else -> false
     }
     else -> false
@@ -103,7 +107,7 @@ internal fun emptyEditor(text: CharSequence?, hint: CharSequence?, showingHint: 
     text.isNullOrEmpty() || showingHint && !hint.isNullOrEmpty() && text.contentEquals(hint)
 
 private val unsafeText = Regex("""[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]""")
-private val privateValue = Regex("""\p{N}{4}|@|://""")
+private val privateValue = Regex("""\p{N}(?:[ .()\-]*\p{N}){3}|@|://""")
 
 internal fun controlLabel(value: CharSequence?): String? {
     if (value == null || value.length !in 1..MAX_LABEL || value is Spanned && value.hasAmbiguousFormatting())
@@ -111,4 +115,31 @@ internal fun controlLabel(value: CharSequence?): String? {
     val text = value.toString()
     if (unsafeText.containsMatchIn(text) || privateValue.containsMatchIn(text) || privateControl(text)) return null
     return text.trim().takeIf { it.isNotEmpty() }
+}
+
+internal fun controlName(
+    text: CharSequence?,
+    hint: CharSequence?,
+    description: CharSequence?,
+    associated: CharSequence?,
+    editor: Boolean = false,
+    empty: Boolean = false
+): String? {
+    if (editor) {
+        require(!privateControl(hint?.toString()) && !privateControl(description?.toString()) &&
+            !privateControl(associated?.toString()))
+        // An occupied editor's description can contain its current value.
+        if (!empty) return null
+    }
+    val names = listOfNotNull(if (editor) null else text, hint, description, associated)
+        .filterNot { it.isBlank() }
+    val primary = names.firstOrNull()?.let(::controlLabel)
+    if (names.size > 1) {
+        require(primary != null && names.all { controlLabel(it)?.lowercase() == primary.lowercase() })
+    }
+    return primary
+}
+
+internal fun controlCaption(children: List<ControlTarget>) = children.singleOrNull()?.takeIf {
+    it.available && it.label.isNotBlank() && !it.actionable && !it.editor && it.checked == null
 }

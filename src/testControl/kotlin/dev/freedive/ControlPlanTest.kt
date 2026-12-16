@@ -56,4 +56,33 @@ class ControlPlanTest {
             ControlPlan(listOf(ControlStep.Home, ControlStep.Tap("Find")), false, true, 100)
         }
     }
+
+    @Test fun checkableControlsNeverRunFromTheNavigationList() {
+        for (checked in listOf(true, false)) {
+            val toggle = button("Search").copy(checked = checked)
+            assertEquals(Decision.REVIEW, screen(toggle).decision(ControlStep.Tap("Search"), false, true))
+            val field = toggle.copy(editor = true, editable = true)
+            assertEquals(Decision.REVIEW, screen(field).decision(ControlStep.Type("Search", "Tide"), false, true))
+            val scroll = toggle.copy(scrollActions = mapOf(ScrollDirection.DOWN to 5))
+            assertEquals(Decision.REVIEW,
+                screen(scroll).decision(ControlStep.Scroll(ScrollDirection.DOWN), false, true))
+        }
+    }
+
+    @Test fun aBorrowedTitleStaysLocalAndRequiresReview() {
+        val target = button("Search").copy(caption = button("Search", 2).node)
+        val ui = screen(target)
+        assertEquals(Decision.REVIEW, ui.decision(ControlStep.Tap("Search"), false, true))
+        assertTrue(ui.shareableLabels().isEmpty())
+    }
+
+    @Test fun shareOnlyActionsAndKeepStaticLabelsForLocalInspection() {
+        val name = button("Song title").copy(clickable = false)
+        val ui = screen(name, button("Try", 2), button("Search", 3).copy(editor = true, editable = true),
+            button("Hold", 4).copy(clickable = false, longClickable = true),
+            button("More", 5).copy(clickable = false, scrollActions = mapOf(ScrollDirection.DOWN to 5)),
+            button("a@example.org", 6), button("Private key", 7))
+        assertEquals(name, ui.resolve(ControlStep.Point("Song title")))
+        assertEquals(listOf("Try", "Search", "Hold", "More"), ui.shareableLabels())
+    }
 }
