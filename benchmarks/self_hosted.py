@@ -42,10 +42,12 @@ def _endpoint(url):
     if (not host or port == 0 or parsed.username is not None or parsed.path not in ("/v1", "/v1/")
             or "?" in url or "#" in url or "\\" in url or not url.isprintable() or " " in url):
         raise ValueError("Use a /v1 base URL without credentials, query or fragment")
+    # Without a port, http.client reparses the last IPv6 segment as a port.
     if parsed.scheme == "https":
-        return http.client.HTTPSConnection, host, port
+        return http.client.HTTPSConnection, host, port or http.client.HTTPS_PORT
     if parsed.scheme == "http" and host in {"localhost", "127.0.0.1", "::1"}:
-        return http.client.HTTPConnection, "127.0.0.1" if host == "localhost" else host, port
+        local = "127.0.0.1" if host == "localhost" else host
+        return http.client.HTTPConnection, local, port or http.client.HTTP_PORT
     raise ValueError("HTTP requires loopback. Use HTTPS for remote servers")
 
 
