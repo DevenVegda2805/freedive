@@ -68,6 +68,8 @@ On a disposable English API 35 emulator with the typed APK installed, run `pytho
 
 Use a disposable English API 35 emulator with screen context enabled. After installing all three apps, select Freedive Assist in Android settings before running the tests. CI makes that selection only on its temporary emulator. The runner discovers functional tests in each APK. Timing experiments run separately.
 
+The Assist suite includes a [speech interruption test](../src/androidTestAssistant/kotlin/dev/freedive/VoiceStopTest.kt). It feeds synthetic partial and final transcripts into the home screen, presses Stop and delivers a late result. It also checks typing, a second utterance, timeout, going Home and a Mandarin follow-up. It uses no microphone or audio. Test recognition and language packs separately on a phone.
+
 ```sh
 ./gradlew installTypedDebug installAssistantDebug :playlist:installDebug
 ./gradlew assembleTypedDebugAndroidTest assembleAssistantDebugAndroidTest :playlist:assembleDebugAndroidTest
