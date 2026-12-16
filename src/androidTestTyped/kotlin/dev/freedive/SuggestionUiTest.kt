@@ -1,0 +1,60 @@
+package dev.freedive
+
+import android.content.Intent
+import android.view.View
+import android.widget.EditText
+import android.widget.TextView
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SuggestionUiTest {
+    @Test fun suggestionNeedsPreviewAndEditsRevokeApproval() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        val activity = instrumentation.startActivitySync(intent)
+        try {
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                with(activity) {
+                    val command = findViewById<EditText>(R.id.command)
+                    val preview = findViewById<View>(R.id.preview)
+                    val confirm = findViewById<View>(R.id.confirm)
+                    val suggestion = findViewById<TextView>(R.id.suggestion)
+                    val status = findViewById<TextView>(R.id.status)
+                    val example = "Open Camera"
+                    command.setText("Take me to the camera")
+                    preview.performClick()
+                    assertEquals(getString(R.string.suggestion_help), status.text.toString())
+                    assertTrue(suggestion.isShown)
+                    assertEquals(getString(R.string.suggestion, example), suggestion.text.toString())
+                    assertFalse(confirm.isEnabled)
+                    findViewById<View>(R.id.stop).performClick()
+                    assertFalse(suggestion.isShown)
+                    assertFalse(confirm.isEnabled)
+                    command.setText("带我去相机")
+                    preview.performClick()
+                    assertFalse(confirm.isEnabled)
+                    suggestion.performClick()
+                    assertFalse(suggestion.isShown)
+                    assertEquals(example, command.text.toString())
+                    assertEquals(getString(R.string.handoff_question, "Camera"),
+                        status.text.toString())
+                    assertTrue(confirm.isEnabled)
+                    command.setText("Open Tide")
+                    command.setText(example)
+                    assertFalse(confirm.isEnabled)
+                    command.setText("Take me to camera and settings")
+                    preview.performClick()
+                    assertFalse(suggestion.isShown)
+                    assertFalse(confirm.isEnabled)
+                }
+            }
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+}
