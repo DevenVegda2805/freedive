@@ -13,7 +13,8 @@ internal class ControlRunner(private val service: ControlService, private val pa
     private val main = Handler(Looper.getMainLooper())
     private val tree get() = service.tree
     private var origin: ControlScreen? = null
-    val windowId get() = origin?.windowId
+    var windowId: Int? = null
+        private set
     private var client: PlannerClient? = null
     private var approval: (() -> Unit)? = null
     private var bill = ""
@@ -31,8 +32,17 @@ internal class ControlRunner(private val service: ControlService, private val pa
     private fun finish(message: String, clear: Boolean = false) {
         val cost = bill
         cancel()
-        if (clear) origin = null
+        if (clear) {
+            origin = null
+            windowId = null
+        }
         panel.done(message + cost, clear)
+    }
+
+    private fun completed(message: String) {
+        val receipt = bill
+        cancel()
+        panel.completed(message + receipt, receipt.isNotEmpty())
     }
 
     private fun fail(reason: Int, clear: Boolean = false) = finish(service.getString(reason), clear)
@@ -48,31 +58,39 @@ internal class ControlRunner(private val service: ControlService, private val pa
     }
 
     fun start() {
-        read(tree::initialScreen) { screen ->
-            if (screen == null) return@read fail(R.string.screen_unavailable, true)
-            origin = screen
-            panel.showScreen(screen)
+        read({
+            tree.activeWindowId()?.let { id -> id to tree.initialScreen(id) }
+        }) { source ->
+            if (source == null) return@read fail(R.string.screen_unavailable, true)
+            windowId = source.first
+            origin = source.second
+            panel.showScreen(origin)
+            panel.checkWindow()
         }
     }
 
     fun inspect() {
-        val screen = origin ?: return
+        val screen = origin ?: return fail(R.string.screen_unavailable)
         cancel()
         panel.showLabels(screen)
     }
 
     fun run(text: String, quick: Boolean, model: ModelSession?, share: Boolean) {
-        val before = origin ?: return fail(R.string.screen_unavailable, true)
         cancel()
-        val steps = controlSteps(text, panel.inspection)
-        if (steps?.singleOrNull() is Numbered && (model != null || panel.inspection !== before)) {
+        val command = controlSteps(text, panel.inspection)
+        if (command?.singleOrNull() is Numbered && (model != null || origin == null || panel.inspection !== origin)) {
             return fail(R.string.screen_inspect_first)
         }
-        if (steps?.singleOrNull() == Stop) {
+        if (command?.singleOrNull() == Stop) {
             service.showHandle()
             return
         }
-        if (model == null && steps == null) return fail(R.string.screen_no_match)
+        val steps = if (model == null && command == null) {
+            offlineAnswer(service, text)?.let { return finish(it) }
+            val target = PersonalPhrases(service)[text] ?: return fail(R.string.screen_no_match)
+            listOf(Open(target))
+        } else command
+        val before = origin ?: return fail(R.string.screen_unavailable)
         panel.working(service.getString(R.string.screen_checking))
         val job = generation
         val started = elapsedRealtime()
@@ -80,12 +98,17 @@ internal class ControlRunner(private val service: ControlService, private val pa
         if (model == null && steps?.singleOrNull() is WaitFor) {
             return advance(before, ControlPlan(requireNotNull(steps), false, quick, started))
         }
-        // Release keyboard focus before checking the underlying window.
-        main.postDelayed({
+        // Let the overlay finish folding and the app regain focus before reading.
+        fun afterInput() {
+            if (elapsedRealtime() - started < 2000 && (!panel.stopReady || service.keyboardVisible())) {
+                main.postDelayed(::afterInput, 80)
+                return
+            }
+            if (!panel.stopReady) return fail(R.string.screen_changed, true)
             read(tree::snapshot) { fresh ->
                 if (fresh != before) return@read fail(R.string.screen_changed, true)
                 if (model == null) {
-                    advance(before, ControlPlan(requireNotNull(steps), false, quick, started))
+                    advance(before, ControlPlan(requireNotNull(steps), false, quick && command != null, started))
                 } else {
                     if (ModelSession.current !== model) return@read fail(R.string.model_cancelled)
                     val labels = if (share) before.shareableLabels() else emptyList()
@@ -118,7 +141,8 @@ internal class ControlRunner(private val service: ControlService, private val pa
                     }
                 }
             }
-        }, 220)
+        }
+        main.postDelayed(::afterInput, 220)
     }
 
     fun confirm() {
@@ -159,8 +183,7 @@ internal class ControlRunner(private val service: ControlService, private val pa
         when (screen.match(WaitFor(seek.label))) {
             LabelMatch.FOUND -> {
                 val target = screen.resolve(Point(seek.label)) ?: return false
-                finish(service.getString(R.string.screen_found, target.label))
-                panel.mark(target)
+                point(screen, target, service.getString(R.string.screen_found, target.label))
             }
             LabelMatch.UNAVAILABLE -> fail(R.string.screen_missing)
             LabelMatch.ABSENT -> {
@@ -171,14 +194,23 @@ internal class ControlRunner(private val service: ControlService, private val pa
         return true
     }
 
+    private fun point(screen: ControlScreen, target: ControlTarget, description: String) {
+        val job = generation
+        service.fly(target, Point(target.label)) {
+            if (job != generation) return@fly
+            read(tree::snapshot) { fresh ->
+                if (fresh != screen) fail(R.string.screen_changed, true)
+                else finish(description)
+            }
+        }
+    }
+
     private fun act(screen: ControlScreen, plan: ControlPlan, position: String) {
         if (!plan.valid(elapsedRealtime())) return fail(R.string.preview_expired, true)
         val step = plan.current
         if (step.isPoint) {
             val target = screen.resolve(step) ?: return fail(R.string.screen_missing)
-            finish(service.getString(R.string.screen_marked, target.label))
-            panel.mark(target)
-            return
+            return point(screen, target, service.getString(R.string.screen_marked, target.label))
         }
         when (step) {
             Inspect -> inspect()
@@ -190,14 +222,20 @@ internal class ControlRunner(private val service: ControlService, private val pa
             is WaitFor -> observe(screen, plan, step, position)
             is Open, Back, Home, Recents -> navigate(step)
             else -> {
+                val target = screen.resolve(step) ?: return fail(R.string.screen_missing)
                 panel.working(position)
-                panel.clicking = step is Tap || step is TapAt || step is Numbered
                 val job = generation
-                read({
-                    tree.perform(screen, step, plan.entries) { job == generation && plan.valid(elapsedRealtime()) }
-                }) { accepted ->
-                    if (!accepted) fail(R.string.screen_not_accepted, true)
-                    else verify(screen, plan, elapsedRealtime())
+                val drop = if (step is Drag) screen.resolve(Point(step.destination)) else null
+                service.fly(target, step, drop) {
+                    if (job != generation) return@fly
+                    if (!plan.valid(elapsedRealtime())) return@fly fail(R.string.preview_expired, true)
+                    panel.clicking = step is Tap || step is TapAt || step is Numbered
+                    read({
+                        tree.perform(screen, step, plan.entries) { job == generation && plan.valid(elapsedRealtime()) }
+                    }) { accepted ->
+                        if (!accepted) fail(R.string.screen_not_accepted, true)
+                        else verify(screen, plan, elapsedRealtime())
+                    }
                 }
             }
         }
@@ -223,7 +261,7 @@ internal class ControlRunner(private val service: ControlService, private val pa
                         return@read
                     }
                     val message = if (step is Type) R.string.screen_verified else R.string.screen_finished
-                    finish(service.getString(message, plan.position + 1, plan.steps.size))
+                    completed(service.getString(message, plan.position + 1, plan.steps.size))
                 } else {
                     plan.advance(before)
                     if (plan.current is WaitFor) return@read advance(current, plan)

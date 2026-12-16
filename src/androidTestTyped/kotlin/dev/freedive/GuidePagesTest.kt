@@ -41,7 +41,7 @@ class GuidePagesTest {
     }
 
     private fun browse() {
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         visible(control("Labels")).click()
         visible(control("Labels 1 to 8 of 17. Tap to highlight."))
         assertFalse(visible(previous).isEnabled)
@@ -64,7 +64,7 @@ class GuidePagesTest {
     @Test fun findMatchesAWholeSettingsLabelWithoutApprovingIt() {
         val label = "Network & internet"
         val center = visible(By.pkg(fixture).text(label)).visibleCenter
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         visible(control("Labels"))
         visible(field).text = "Where is $label?"
         visible(control("Find")).click()
@@ -100,7 +100,7 @@ class GuidePagesTest {
     }
 
     @Test fun switchingAfterPointingClearsTheGuide() {
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         visible(control("Labels"))
         visible(field).text = "Point to Tile 5"
         visible(control("Find")).click()

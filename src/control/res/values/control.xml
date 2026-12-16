@@ -2,7 +2,7 @@
     <string name="control_name">Freedive Control</string>
     <string name="control_heading">Screen controls</string>
     <string name="control_subheading">Tap the manta over an app to give a command. You can still use Freedive without enabling this feature.</string>
-    <string name="control_disclosure">Android Accessibility lets Freedive tap, scroll and fill empty fields. Opening the manta reads visible text and controls in the current app, which can include private information. Freedive keeps this in memory while the panel is open and rechecks it during commands. It takes no screenshots.</string>
+    <string name="control_disclosure">Android Accessibility lets Freedive tap, scroll, drag and fill empty fields. Opening the manta reads visible text and controls in the current app, which can include private information. Freedive keeps this in memory while the panel is open and rechecks it during commands. It takes no screenshots.</string>
     <string name="control_privacy">Commands stay on this phone unless you choose Ask model. Only the goal and any labels you choose to share go to your server. You can stop at any step.</string>
     <string name="control_open_settings">Continue to Accessibility settings</string>
     <string name="control_settings_error">Open Accessibility in Android Settings and select Freedive Control.</string>
@@ -10,7 +10,7 @@
     <string name="control_not_enabled">Accessibility is off</string>
     <string name="control_show">Show the manta</string>
     <string name="control_hide">Hide the manta</string>
-    <string name="control_how">In Android settings, choose Freedive Control. Return here to show the manta, then open another app. Hold the manta to move it to the opposite corner.</string>
+    <string name="control_how">Drag the manta anywhere. Tap it to type, or tap the mic to speak. Hold the mic for more options. Tap the square to stop listening or the red badge to stop an action.</string>
     <string name="control_open_panel">Open screen controls</string>
     <string name="control_unavailable">Screen controls are unavailable. Check Android Accessibility settings.</string>
     <string name="control_try">Try it in Playlists</string>

@@ -2,15 +2,16 @@
 
 This guide covers the current source build. The signed v0.1.0 release predates the widget, installed app picker, selection menu and inline answers. See the [release notes](https://github.com/LarryWg/freedive/releases/tag/v0.1.0) for that version.
 
-Freedive understands English and Chinese commands. It can guide you to a label, open a demo item or cooperating playlist, answer a question offline, or ask Android to open an app or Settings page. It does not generate plans, tap arbitrary apps or change settings.
+Freedive understands English and Chinese commands. It can guide you to a label, open a demo item or cooperating playlist, answer a question offline, or ask Android to open an app or Settings page. The separate Control development build adds a floating prompt for screen commands.
 
 | APK | Device | Capabilities |
 | --- | --- | --- |
 | typed | Android 8+ | No requested permissions. Local list guidance, follow-ups and confirmed Android handoffs. |
 | assistant | Android 12+ | Adds optional microphone access and a user-selected digital assistant for one-screen guidance. Separate application ID ending in .assistant. |
 | playlist | Android 12+ | Playlists offers one local, verifiable action on an invented library. |
+| [control](control-commands.md) | Android 12+ | Adds a draggable manta, optional on-device voice and accessibility actions in eligible apps. Separate application ID ending in .control. |
 
-None of the three apps requests Internet or accessibility access. Android and destination apps control their own network access. The launcher labels are Freedive, Freedive Assist and Playlists.
+Only Control requests Internet access for an optional custom model and offers an accessibility service. Voice stays on the device. Android and destination apps control their own network access.
 
 ## Build or install
 
@@ -22,13 +23,15 @@ Use JDK 17 and Android SDK Platform 35 with Build Tools 35.0.0. The full test su
 
 ```sh
 python3 -m unittest -q test_smoke
-./gradlew testTypedDebugUnitTest testAssistantDebugUnitTest :playlist:testDebugUnitTest assembleDebug lintTypedDebug lintAssistantDebug :playlist:lintDebug
+./gradlew testTypedDebugUnitTest testAssistantDebugUnitTest testControlDebugUnitTest :playlist:testDebugUnitTest assembleDebug lintTypedDebug lintAssistantDebug lintControlDebug :playlist:lintDebug
 ./gradlew installTypedDebug
 # Alternatively
 ./gradlew installAssistantDebug
+# To use the floating manta
+./gradlew installControlDebug
 ```
 
-GitHub Actions also packages all three apps in the **freedive-debug** artifact after the host tests and permission checks pass. Debug keys can differ across builds.
+GitHub Actions also packages the debug builds in the **freedive-debug** artifact after the host tests and permission checks pass. Debug keys can differ across builds.
 
 ### Publish an update
 
@@ -172,7 +175,7 @@ Android shares the selected text with Freedive when you choose the action. The a
 
 Try **Take me to the camera** or **带我去相机**. If there is one supported suggestion, tap it to see a new preview. For **Open the sound settings for me** or **打开手机相册**, an exact label in the current list takes priority. If no such label exists, Freedive can suggest the named Android destination before offering an app lookup. Only Confirm can hand off to Android. Editing, leaving the app or tapping Stop clears the suggestion. Try **Take me to camera and settings** to see a refusal.
 
-With Assist on a readable screen, type the same request and tap **Find**, or speak it. Check “Did you mean…?” before tapping **Preview**. The separate Freedive screen still needs **Confirm**. **Labels** only searches the current screen and never offers commands.
+With Assist on a readable screen, type the same request and tap the submit arrow, or speak it. Check “Did you mean…?” before tapping **Preview**. The separate Freedive screen still needs **Confirm**. **Labels** only searches the current screen and never offers commands.
 
 In this [Android 12 recording](media/wifi-handoff.mp4?raw=true), “Pull up WiFi for me” opens a suggestion. Confirming the preview takes you to the Internet page. Wi-Fi stays off and airplane mode stays on.
 
@@ -198,32 +201,38 @@ See the [synthetic evaluation](../benchmarks/README.md) for per-language results
 
 Scroll to **Assistant setup** in Freedive Assist to see which steps your phone supports. **Assigned** means Android has set Freedive as its default assistant. **Detected** means the phone advertises an on-device speech engine. You may still need to install a language pack. **Microphone permission** shows the current grant. Opening this card changes none of these settings. Return from Settings to refresh the checks.
 
+Invoke Assist to see **Ask Freedive**. Type and tap the submit arrow or press Enter. The microphone stays off until you tap its icon. Tap outside to close the prompt.
+
+When Android is ready for speech, the spinner gives way to the manta and **Talk or type**. Tap the manta or the words to switch to typing. The white stop button discards speech and returns to the prompt.
+
+Hold the microphone or submit arrow to open the guide tools. You can also tap the sliders beside the listening manta to stop voice input and open the tools. The expanded guide includes **Labels**, the move handle and shortcuts available on the current screen. Its **Find** and **Preview** buttons work like the submit arrow.
+
 If the phone has no on-device recognizer or needs microphone permission, tapping **Speak** clears any previous hint. Ask for the target again before saying or typing **Open it**.
 
-You can leave Android’s screen context off. Invoke Assist, type **18 times 4** or **5英里转公里** and tap **Find**. The answer appears above the app. Labels, marks, timers and app previews stay unavailable in this panel. Tap **Stop** to return. The Freedive home screen still supports typed commands.
+You can leave Android’s screen context off. Invoke Assist, type **18 times 4** or **5英里转公里** and tap the submit arrow. The answer appears above the app. Labels, marks, timers and app previews stay unavailable in this panel. Tap outside the prompt to return. The Freedive home screen still supports typed commands.
 
 On Android 13 or later, choose English or Simplified Chinese separately for Freedive, Freedive Assist and Playlists in Android’s app language settings. The sample playlist keeps the name Weekend in both languages. On older versions use the device language. The command parser always accepts both languages.
 
 1. Launch the assistant build. The speech selector offers the device default, US English and Mandarin for the current process. It also reports whether Android provides an on-device engine. Language packs can still be missing. With an engine available, tap **Speak** to request microphone access. After allowing access, tap again and say “Open camera”. If Android stops offering the prompt, long-press the Freedive Assist icon and choose **App info › Permissions › Microphone** to review access. Typing still works with the microphone off. Only a final transcript can produce a preview. Stop cancels listening. Recognition times out after 12 seconds. If your device has no on-device speech engine or language pack, type instead.
 2. Tap **Choose digital assistant** to open Android settings. Note the current default before selecting Freedive Assist and accepting Android’s prompt. Use the system assistant gesture on a non-sensitive screen with a distinct label, for example Settings. Enable screen context in Android if required.
-3. Type or speak “Where is Display?” using a visible label. An exact, unique match gets a temporary outline while you type or speak. Tap **Find** to submit a typed question. Speech submits only the final transcript. Editing cancels speech and any pending approval. **Stop** closes the guide. Invoke again after a screen change.
+3. Type or speak “Where is Display?” using a visible label. An exact, unique match gets a temporary outline while you type or speak. Tap the submit arrow to send a typed question. Speech submits only the final transcript. Editing cancels speech and any pending approval. Tap outside the prompt or use **Stop** in the guide tools to close it. Invoke again after a screen change.
    For a single Settings row such as **Network & internet** or **Sound & vibration**, keep its exact punctuation. Try **Find Network & internet**. A request for two separate controls such as **Find Maps & Camera** gets no highlight.
-4. Tap **Labels** to browse the words on the current screen. Swipe the row to see up to eight matches per page. Use the left and right arrows beside **Find** for more pages. Typing a filter returns to the first page. A duplicate stays disabled even when the other copy appears farther down the screen. Choosing a label only highlights it. For a playlist action, return to the command field and ask for the song list by name.
-5. On a screen with readable labels, type “Open Wi-Fi settings” or “打开相机” and tap **Preview**. A final spoken command can also open this review. Freedive shows the requested destination in its own app. **Stop** discards the preview and **Confirm** requests the Android handoff.
+4. In the expanded guide, tap **Labels** to browse the words on the current screen. Swipe the row to see up to eight matches per page. Use the left and right arrows beside **Find** for more pages. Typing a filter returns to the first page. A duplicate stays disabled even when the other copy appears farther down the screen. Choosing a label only highlights it. For a playlist action, return to the command field and ask for the song list by name.
+5. On a screen with readable labels, type “Open Wi-Fi settings” or “打开相机” and tap the submit arrow. A final spoken command can also open this review. Freedive shows the requested destination in its own app. **Stop** discards the preview and **Confirm** requests the Android handoff.
 
    You can also type **Search maps for Tide Park**, **在地图上搜索潮汐公园**, **Open calendar on 2027-05-18** or **打开日历 2027-05-18**. Only the place or date you requested goes to the review screen. Check it before confirming. A map app can receive the place and use the network. Opening a calendar day creates no event.
 
-   For an installed app, ask **Launch app Playlists** or **启动应用 歌单** with the full launcher label in the language shown on your phone. Tap **Preview** to look it up, check the package name, then **Confirm**. Typing in the Labels filter never starts a lookup. Missing or duplicate apps get no approval.
-6. For a local countdown, type “Timer 5 min” and tap **Preview**, or say “Set a timer for 5 minutes”. Only the duration goes to Freedive. Edit and preview again if needed. **Confirm** starts the timer. **Stop** or leaving Freedive ends it.
+   For an installed app, ask **Launch app Playlists** or **启动应用 歌单** with the full launcher label in the language shown on your phone. Tap the submit arrow to look it up, check the package name, then **Confirm**. Typing in the Labels filter never starts a lookup. Missing or duplicate apps get no approval.
+6. For a local countdown, type “Timer 5 min” and tap the submit arrow, or say “Set a timer for 5 minutes”. Only the duration goes to Freedive. Edit and preview again if needed. **Confirm** starts the timer. **Stop** or leaving Freedive ends it.
 
-   输入“倒计时5分钟”并点按**预览**，也可以说出指令。核对时长后点按**确认**开始倒计时。点按**停止**或离开 Freedive 即可结束倒计时。
+   输入“倒计时5分钟”并点按提交箭头，也可以说出指令。核对时长后点按**确认**开始倒计时。点按**停止**或离开 Freedive 即可结束倒计时。
 7. Leave a Camera preview with **Home** and ask for a timer from the original app. Only the new request should appear. Press **Back** to return to the original app. Repeat after handing off to Wi-Fi settings.
-8. Type **What is 15% of 80?**, **5英里转公里** or **Time in Tokyo** and tap **Find**. A final spoken question works too. The answer stays in the assistant panel. It uses only your question and local information. Editing clears the answer. **Stop** returns to the original app.
+8. Type **What is 15% of 80?**, **5英里转公里** or **Time in Tokyo** and tap the submit arrow. A final spoken question works too. The answer appears just above the prompt. It uses only your question and local information. Edit the prompt to clear the answer or tap outside to close it.
 9. Restore the previous assistant under Android’s default apps settings. Microphone access can be revoked independently.
 
-If the guide covers the part you need, tap the arrow beside the prompt or swipe the arrow up or down. The panel moves to that edge and keeps your draft. [Watch it move above Playlists](media/guide-playlists.mp4?raw=true). The arrow hides during highlights, drawings and action reviews. Tap **Edit** to get it back. A new session starts at the bottom.
+If the guide covers the part you need, open the guide tools and tap or swipe the move handle up or down. The panel moves to that edge and keeps your draft. [Watch it move above Playlists](media/guide-playlists.mp4?raw=true). The move handle hides during highlights, drawings and action reviews. Tap the manta while drawing or **Edit** during a review to return to the prompt. A new session starts at the bottom.
 
-If a label is cut off, tap **Stop**, scroll until you can see the entire label and invoke Assist again. A partially visible duplicate still counts as a second match.
+If a label is cut off, dismiss the guide, scroll until you can see the entire label and invoke Assist again. A partially visible duplicate still counts as a second match.
 
 On Android 12L and later, Android tells the guide when the captured app leaves the screen. On Android 12 (API 31), Playlists reports changes directly. For other readable apps, the guide opens a temporary translucent window that can pause the app underneath. It checks the original activity is still visible without taking another snapshot. If that check fails or another app takes focus, the guide closes. Invoke Assist again on the new screen.
 
@@ -231,11 +240,11 @@ Android may expose app text and layout to the selected assistant. Freedive disab
 
 ### Mark the screen
 
-[Watch the Android 15 recording](media/screen-guide.mp4?raw=true) · 25 seconds, airplane mode
+[Watch the earlier Android 15 recording](media/screen-guide.mp4?raw=true) · 25 seconds, airplane mode. The current guide replaces the Edit and Stop bar with a draggable manta and stop icon.
 
 <a href="media/screen-guide.mp4?raw=true"><img src="media/point-to-battery.png" width="260" alt="Freedive points to Battery in Android Settings with Edit and Stop below"></a>
 
-Open Android Settings, invoke Assist and type a command, then tap **Find**. You can also speak it. For a control, use its exact label in the language shown on the phone.
+Open Android Settings, invoke Assist and type a command, then tap the submit arrow. You can also speak it. For a control, use its exact label in the language shown on the phone.
 
 | Shape | English | 中文 |
 | --- | --- | --- |
@@ -246,13 +255,13 @@ Open Android Settings, invoke Assist and type a command, then tap **Find**. You 
 | Sketch | Draw a star | 画星星 |
 | Sketch | Draw a heart | 画一颗爱心 |
 
-The mark stays inside the assistant window. It cannot tap, open or authorize anything. Duplicate labels stay unmarked. Tap **Edit** on the compact bar to replace your command. Tap **Stop** to close the guide before tapping a control in the original app. Sketches require a readable screen and draw immediately when Android animations are disabled.
+The mark stays inside the assistant window. It cannot tap, open or authorize anything. Duplicate labels stay unmarked. Drag the manta to reposition it, tap it to edit your command, or tap the small red square to close the guide before using the app underneath. Sketches require a readable screen and draw immediately when Android animations are disabled.
 
 ## Verify an action across two apps
 
 On Android 12 (API 31) the guide checks that Playlists still offers the same action for a unique Weekend row before showing the shortcut. Playlists signals changes after discovery and rechecks its action before opening a list.
 
-With Freedive Assist selected, install Playlists and open it. Tap **Ask assistant**. Choose **Find Weekend** or ask “Where is Weekend?” to highlight the row. **Open it** previews the action. Only **Confirm** opens the playlist. Look for **Verified** and tap **Done** to inspect the track list. Return to the library, add a duplicate and repeat. The shortcut disappears and the guide refuses to choose a row.
+With Freedive Assist selected, install Playlists and open it. Tap **Ask assistant**. Ask “Where is Weekend?” or hold the mic and choose **Find Weekend** to highlight the row. **Open it** previews the action. Only **Confirm** opens the playlist. Look for **Verified** and tap **Done** to inspect the track list. Return to the library, add a duplicate and repeat. The shortcut disappears and the guide refuses to choose a row.
 
 <p align="center">
   <img src="media/v0.1.0/ask.png" width="30%" alt="Ask Freedive Assist where Weekend is">

@@ -18,12 +18,13 @@ internal class ControlTree(private val service: AccessibilityService) {
 
     fun snapshot(): ControlScreen? = inspect { screen, _ -> screen }
 
-    fun initialScreen(): ControlScreen? {
-        val windowId = try {
-            active { it.id }
-        } catch (_: RuntimeException) {
-            null
-        } ?: return null
+    fun activeWindowId(): Int? = try {
+        active { it.id }
+    } catch (_: RuntimeException) {
+        null
+    }
+
+    fun initialScreen(windowId: Int): ControlScreen? {
         // The overlay can invalidate Android's first read while it attaches.
         val screen = snapshot() ?: snapshot()
         return screen?.takeIf { it.windowId == windowId }

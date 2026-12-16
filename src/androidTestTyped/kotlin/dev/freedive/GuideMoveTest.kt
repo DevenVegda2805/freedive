@@ -42,7 +42,7 @@ class GuideMoveTest {
     }
 
     private fun ask() {
-        visible(By.pkg(fixture).text("Ask assistant")).click()
+        device.openGuideTools(fromPlaylist = true)
         visible(control("Find Weekend"))
         visible(up)
     }
@@ -63,6 +63,31 @@ class GuideMoveTest {
         val x = grip.centerX()
         val y = grip.centerY()
         assertTrue(device.swipe(x, y, x, y + direction * grip.height() * 2, 18))
+    }
+
+    @Test fun compactPromptAcceptsTypingWithoutOpeningTheTools() {
+        stop()
+        visible(By.pkg(fixture).text("Ask assistant")).click()
+        val mic = By.res(assistant, "screen_voice")
+        val run = By.res(assistant, "screen_submit")
+        val icon = visible(mic).visibleBounds
+        val input = visible(field)
+        assertTrue(icon.right - input.visibleBounds.left < device.displayWidth * 0.8)
+        assertFalse(device.hasObject(up))
+        assertFalse(device.hasObject(control("Stop")))
+        assertFalse(device.hasObject(control("Find Weekend")))
+        assertFalse(device.hasObject(By.res(assistant, "pill_logo")))
+        input.text = "18 × 4"
+        visible(run).click()
+        visible(control("18 × 4 = 72"))
+        assertFalse(device.hasObject(control("Stop")))
+        assertFalse(device.hasObject(up))
+        visible(field).text = "1 + 2"
+        assertTrue(device.wait(Until.gone(control("18 × 4 = 72")), 2000))
+        visible(run).longClick()
+        visible(up)
+        assertEquals("1 + 2", visible(field).text)
+        stop()
     }
 
     @Test fun tapAndVerticalSwipesKeepTheDraftFocusAndStop() {
@@ -110,9 +135,11 @@ class GuideMoveTest {
         visible(control("Find")).click()
         val ink = By.pkg(assistant).desc("Screen annotation")
         visible(ink)
-        locked()
+        assertFalse(device.hasObject(up))
+        assertFalse(device.hasObject(down))
+        visible(By.pkg(assistant).desc("Stop"))
         assertFalse(device.hasObject(control("Confirm")))
-        visible(control("Edit")).click()
+        visible(By.pkg(assistant).desc("Edit")).click()
         assertTrue(device.wait(Until.gone(ink), 2000))
         visible(down)
         stop()

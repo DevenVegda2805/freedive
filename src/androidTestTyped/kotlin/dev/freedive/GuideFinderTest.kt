@@ -1,6 +1,5 @@
 package dev.freedive
 
-import android.view.KeyEvent
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -53,7 +52,7 @@ class GuideFinderTest {
         try {
             device.executeShellCommand("cmd locale set-app-locales $assistant --user 0 --locales zh-CN")
             assertTrue(locales().endsWith("[zh-CN]"))
-            device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+            device.openGuideTools()
             visible(control("查找 Weekend"))
             visible(control("屏幕文字")).click()
             visible(control("Weekend")).click()
@@ -67,7 +66,7 @@ class GuideFinderTest {
     }
 
     @Test fun labelFiltersAndAppNamesCannotOpenPhoneReviews() {
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         visible(control("Labels")).click()
         visible(field).text = "Open camera"
         visible(control("Find")).click()
@@ -87,7 +86,7 @@ class GuideFinderTest {
 
     @Test fun draftsOnlyPointAndAnEditClearsTheMatch() {
         val title = visible(weekend).visibleBounds
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         visible(control("Find Weekend"))
         visible(field).click()
         visible(field).text = "Where is Weekend?"
@@ -111,7 +110,7 @@ class GuideFinderTest {
     }
 
     @Test fun aDifferentDraftCannotRedirectAnEarlierHint() {
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         visible(control("Find Weekend")).click()
         visible(control("Open it"))
         visible(field).text = "Where is Playlists?"
@@ -124,7 +123,7 @@ class GuideFinderTest {
 
     @Test fun filterShowsOnlyTheChosenLabelAndNeverGrantsApproval() {
         val title = visible(weekend).visibleBounds
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         visible(control("Labels")).click()
         assertFalse(device.hasObject(control("Find Weekend")))
         visible(field).click()
@@ -147,7 +146,7 @@ class GuideFinderTest {
     }
 
     @Test fun stopWhileFilteringDismissesTheGuide() {
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         visible(control("Labels")).click()
         visible(field).text = "停止"
         visible(control("Find")).click()
@@ -157,7 +156,7 @@ class GuideFinderTest {
     @Test fun matchingCopiesAreDisabledAndStopIsReachableWhileFiltering() {
         visible(By.pkg(fixture).text("Add duplicate")).click()
         visible(By.pkg(fixture).text("Remove duplicate"))
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         visible(control("Labels"))
         assertFalse(device.hasObject(control("Find Weekend")))
         visible(field).text = "Find Weekend"
@@ -178,7 +177,7 @@ class GuideFinderTest {
     @Test fun switchingAppsDismissesDuplicateLabels() {
         visible(By.pkg(fixture).text("Add duplicate")).click()
         visible(By.pkg(fixture).text("Remove duplicate"))
-        device.pressKeyCode(KeyEvent.KEYCODE_ASSIST)
+        device.openGuideTools()
         visible(control("Labels")).click()
         visible(control("Weekend × 2"))
         device.executeShellCommand("am start -W -a android.settings.SETTINGS")
