@@ -40,6 +40,7 @@ class CommandsTest {
         assertEquals(Command.Launch(MapSearch("潮汐公园")), parseCommand("请在地图上搜索潮汐公园"))
         assertEquals(Command.Launch(MapSearch("珊瑚礁 2")), parseCommand("地图搜索 珊瑚礁 2"))
         for (name in listOf(
+            "Wells Park", "Tide Park West", "Old Timer Cafe", "St James's Square",
             "和平公园", "颐和园", "雍和宫", "共和路", "天津和平区", "呼和浩特", "北京颐和园东门",
             "内蒙古呼和浩特", "北京雍和宫地铁站", "上海共和新路", "杭州和睦公园", "广州市和谐广场"
         )) {
@@ -58,14 +59,21 @@ class CommandsTest {
             "潮汐然后打开相机", "不要搜索潮汐", "潮汐或者珊瑚礁", "潮汐并发送",
             "潮汐公园和珊瑚公园", "潮汐公园和和平公园", "潮汐公园 与 珊瑚公园", "北京和上海",
             "颐和园和雍和宫", "北京颐和园东门和珊瑚公园", "内蒙古呼和浩特和北京", "颐和园和呼和浩特",
+            "颐和园还有雍和宫", "潮汐公园外加珊瑚公园", "颐和园加上雍和宫", "颐和园另外设一个两分钟的计时器",
+            "潮汐公园还要设一个两分钟的计时器", "潮汐公园设一个5分钟的计时器",
             "潮汐公园之后发消息", "潮汐公园发短信", "潮汐公园随后打电话", "潮汐公园而非珊瑚公园",
             "Tide Park instead of Reef Park", "Tide Park rather than Reef Park", "Tide Park excluding Reef",
             "Tide Park followed by Reef", "Tide Park plus Reef Park",
+            "Tide Park as well as Reef Park", "Tide Park AS  WELL  AS Reef Park",
+            "Tide Park along with Reef Park", "Tide Park together with Reef Park", "Tide Park in addition to Reef Park",
+            "Tide Park timer five minutes", "Tide Park timer for twenty-five minutes",
+            "Tide Park timer for half an hour", "Tide Park timer 5min",
             "潮汐公园同时启动应用歌单", "潮汐启动应用歌单", "潮汐公园同时预订酒店",
             "Tide Park while launching app Playlists", "Tide Park launching Playlists",
             "Tide Park WHILE opening camera", "Tide Park sending messages"
         )) {
             assertNull(place, parseCommand("Search maps for $place"))
+            assertNull(place, parseCommand("Search for $place on maps"))
             assertNull(place, parseCommand("在地图上搜索$place"))
             assertThrows(IllegalArgumentException::class.java) { MapSearch(place) }
         }

@@ -109,6 +109,10 @@ internal fun isMapRequest(text: String) = text.length <= 256 &&
 private val mapInstruction = Regex(
     """\b(search|set|start|confirm|grant|call|pay|buy|share|navigate|tap|install)\b""" +
         """|\b(instead|rather +than|excluding|followed +by|plus|versus)\b""" +
+        """|\b(as +well +as|along +with|together +with|in +addition +to)\b""" +
+        """|\btimer +(?:for +)?(?:[0-9]+[- ]?|(?:[a-z]+[- ]){1,2})""" +
+        """(?:seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h)\b""" +
+        """|还有|还要|另外|外加|加上|计时器""" +
         """|搜索|设置|倒计时|确认|授权|拨打|付款|购买|分享|导航|点击|安装|或""" +
         """|\b(while|launching|opening|calling|sending|installing|deleting|sharing|buying)\b""" +
         """|之后|之前|随后|同时|顺便|启动|发消息|发短信|打电话|而非|改为|换成"""
