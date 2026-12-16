@@ -104,6 +104,7 @@ These features are in [source](docs/ANDROID.md#build-from-source) and are newer 
 
 - Tap **Circle Tide** in the practice list. Follow the button through [all six marks](docs/media/practice.mp4?raw=true) and tap **Stop** to clear them. No assistant setup needed.
 - Type `18 × 4` or `5 miles to km` on the [home screen](docs/media/home-live.png). The answer appears as you type.
+- Ask `9 am in Vancouver to Tokyo` for [both local dates and times](docs/ANDROID.md#offline-answers). Add a date for a future meeting.
 - Select `5 miles` in another app and choose [Freedive Math](docs/ANDROID.md#calculate-selected-text) or **Freedive Assist Math**. The answer appears without changing the original text.
 - Add the [home screen widget](docs/ANDROID.md#launch-shortcuts) or choose [My apps](docs/ANDROID.md#open-an-installed-app). With Assist, try `Launch app Playlists` from the system gesture. Check the package before confirming.
 - With Assist, ask `Time in Tokyo` or `What is 15% of 80?` above your current app. Try [Circle Apps, Point to Battery or Draw a wave](docs/ANDROID.md#mark-the-screen) in Settings. **Stop** closes the panel.

@@ -20,7 +20,19 @@ do
     do
         sleep 1
     done
+    # Boot completion can precede the launcher's first interactive frame.
+    adb -e shell am wait-for-broadcast-idle
     adb -e shell input keyevent KEYCODE_WAKEUP
     adb -e shell wm dismiss-keyguard
+    until adb -e shell dumpsys input | awk '
+        /DispatchEnabled: true/ { enabled = 1 }
+        /DispatchFrozen: false/ { running = 1 }
+        /FocusedWindows:/ { focus = 1 }
+        /FocusRequests:/ { focus = 0 }
+        focus && /displayId=0, name=.*[Ll]auncher/ { home = 1 }
+        END { exit !(enabled && running && home) }'
+    do
+        sleep 1
+    done
     break
 done

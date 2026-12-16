@@ -114,6 +114,25 @@ class PlaylistGuideTest {
         assertFalse(device.hasObject(detail))
     }
 
+    @Test fun meetingTimesShowBothLocalDatesAndRefuseUnknownOffsets() {
+        visible(By.pkg(fixture).text("Ask assistant")).click()
+        visible(shortcut)
+        val find = By.pkg(assistant).text("Find")
+        visible(field).text = "2025-01-01 奥克兰 00:15 转檀香山时间"
+        visible(find).click()
+        val answer = By.pkg(assistant).textContains("Honolulu · 01:15 UTC-10:00")
+        val result = visible(answer).text.orEmpty()
+        assertTrue(result, result.contains("January 1, 2025") && result.contains("December 31, 2024"))
+        assertFalse(device.hasObject(approve))
+        visible(field).text = "2024-11-03 01:30 New York to London"
+        visible(find).click()
+        visible(By.pkg(assistant).textContains("UTC-04:00 or UTC-05:00"))
+        assertFalse(device.hasObject(answer))
+        assertFalse(device.hasObject(approve))
+        stop()
+        visible(By.res(fixture, "weekend_title"))
+    }
+
     @Test fun answerEditsAndChainedQuestionsCannotOpenAPlaylist() {
         visible(By.pkg(fixture).text("Ask assistant")).click()
         visible(By.textStartsWith("Freedive · Try"))

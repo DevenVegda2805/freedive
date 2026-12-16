@@ -138,6 +138,10 @@ Ask **How much battery is left?** or **手机在充电吗？** and press Preview
 
 For a world clock, ask **What time is it in Tokyo?**, **温哥华现在几点？**, **Time in America/Toronto** or **UTC time**. The answer gives the local date, 24-hour time and UTC offset. Freedive uses the phone’s clock and time zone database. No location access is needed. The [city list](../src/main/kotlin/dev/freedive/WorldClock.kt) includes 56 cities and UTC. Use a city name instead of an ambiguous abbreviation like CST.
 
+To compare meeting times, ask **9 am in Vancouver to Tokyo** or **北京时间 09:00 是温哥华几点？**. The result includes both local dates. The date defaults to today in the first city. For a different day, try **2026-01-02 09:30 London to New York**.
+
+Freedive declines times skipped during a clock change. If a local hour occurs twice, specify the offset. On **2024-11-03** in New York, **01:30 UTC-04:00** and **01:30 UTC-05:00** are one hour apart. Try `2024-11-03 01:30 UTC-05:00 New York to London`.
+
 Try **What is 15% of 80?**, **十八乘以四** or **(2 + 3) × 4**. Arithmetic supports decimals, parentheses and the four basic operations. Put spaces around subtraction to distinguish it from a date or phone number. For repeated division, try **1000 / 50 / 2** or use **÷** if the numbers resemble a date. Division by zero, unsupported text and combined requests leave Confirm disabled.
 
 Type **Convert 5 miles to km**, **72华氏度转摄氏度**, **5 ft 8 in to cm** or **1 GiB in MiB**. The answer appears immediately. An equals sign marks an exact answer and ≈ marks a rounded result. Confirm stays disabled.
