@@ -10,6 +10,12 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 
+enum class SpeechLanguage(val tag: String?) {
+    DEVICE(null),
+    ENGLISH("en-US"),
+    MANDARIN("zh-CN")
+}
+
 internal interface VoiceInput {
     interface Listener {
         fun partial(text: String?)
@@ -18,36 +24,61 @@ internal interface VoiceInput {
         fun timeout()
     }
 
-    fun listen(listener: Listener)
+    fun listen(listener: Listener, languageTag: String?)
     fun cancel()
     fun destroy()
 }
 
 /** One utterance at a time. Call on the main thread and cancel when leaving the foreground. */
-class LocalVoice internal constructor(private val openInput: () -> VoiceInput?) {
-    constructor(context: Context) : this({
-        if (Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
-            AndroidVoiceInput(SpeechRecognizer.createOnDeviceSpeechRecognizer(context))
-        } else null
-    })
+class LocalVoice internal constructor(
+    private val message: (Int) -> String,
+    private val hasEngine: () -> Boolean = { true },
+    private val openInput: () -> VoiceInput?
+) {
+    constructor(context: Context) : this(
+        context::getString,
+        { Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context) },
+        {
+            if (Build.VERSION.SDK_INT >= 31) {
+                AndroidVoiceInput(SpeechRecognizer.createOnDeviceSpeechRecognizer(context))
+            } else null
+        }
+    )
 
     private var active: Utterance? = null
     val isListening: Boolean get() = active != null
+    var language: SpeechLanguage = SpeechLanguage.DEVICE
+        set(value) {
+            if (field == value) return
+            cancel()
+            field = value
+        }
+
+    // An available engine may still lack the selected language.
+    fun isAvailable(): Boolean = try {
+        hasEngine()
+    } catch (_: RuntimeException) {
+        false
+    }
 
     fun start(onPartial: (String) -> Unit, onFinal: (String) -> Unit, onError: (String) -> Unit) {
         cancel()
         val input = try {
-            openInput()
+            if (isAvailable()) openInput() else null
+        } catch (_: SecurityException) {
+            return onError(message(R.string.voice_error_microphone))
         } catch (_: RuntimeException) {
-            return onError("Could not open on-device voice. Type a command instead.")
-        } ?: return onError("On-device voice is unavailable. Type a command instead.")
+            return onError(message(R.string.voice_error_open))
+        } ?: return onError(message(R.string.voice_error_engine))
 
         val request = Utterance(input, onPartial, onFinal, onError)
         active = request
         try {
-            input.listen(request)
+            input.listen(request, language.tag)
+        } catch (_: SecurityException) {
+            request.fail(R.string.voice_error_microphone)
         } catch (_: RuntimeException) {
-            request.fail("Could not start voice input. Check microphone access.")
+            request.fail(R.string.voice_error_start)
         }
     }
 
@@ -76,27 +107,27 @@ class LocalVoice internal constructor(private val openInput: () -> VoiceInput?) 
 
         override fun result(text: String?) {
             if (active !== this) return
-            if (text.isNullOrBlank()) return fail("No speech detected. Try again.")
+            if (text.isNullOrBlank()) return fail(R.string.voice_error_empty)
             cancel()
             onFinal(text.trim())
         }
 
-        fun fail(message: String) {
+        fun fail(resource: Int) {
             if (active !== this) return
             cancel()
-            onError(message)
+            onError(message(resource))
         }
 
-        override fun timeout() = fail("Voice input timed out. Try again.")
+        override fun timeout() = fail(R.string.voice_error_timeout)
 
         override fun error(code: Int) {
             fail(when (code) {
-                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission is required."
-                SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE,
-                SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> "No offline speech model for this language."
-                SpeechRecognizer.ERROR_NO_MATCH,
-                SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "No speech detected. Try again."
-                else -> "On-device recognition failed. Try typing instead."
+                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> R.string.voice_error_microphone
+                SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> R.string.voice_error_language_unavailable
+                SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> R.string.voice_error_language_unsupported
+                SpeechRecognizer.ERROR_NO_MATCH -> R.string.voice_error_empty
+                SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> R.string.voice_error_timeout
+                else -> R.string.voice_error_recognition
             })
         }
     }
@@ -105,7 +136,7 @@ class LocalVoice internal constructor(private val openInput: () -> VoiceInput?) 
 private class AndroidVoiceInput(private val recognizer: SpeechRecognizer) : VoiceInput {
     private val timer = Handler(Looper.getMainLooper())
 
-    override fun listen(listener: VoiceInput.Listener) {
+    override fun listen(listener: VoiceInput.Listener, languageTag: String?) {
         recognizer.setRecognitionListener(object : RecognitionListener {
             override fun onPartialResults(partialResults: Bundle?) = listener.partial(transcript(partialResults))
             override fun onResults(results: Bundle?) = listener.result(transcript(results))
@@ -120,6 +151,7 @@ private class AndroidVoiceInput(private val recognizer: SpeechRecognizer) : Voic
 
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            languageTag?.let { putExtra(RecognizerIntent.EXTRA_LANGUAGE, it) }
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         }

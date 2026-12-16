@@ -1,7 +1,8 @@
 import subprocess
 import unittest
+from itertools import chain, count, repeat
 from unittest.mock import patch
-from xml.etree.ElementTree import Element
+from xml.etree.ElementTree import Element, tostring
 
 import smoke
 
@@ -95,3 +96,70 @@ class SnapshotTest(unittest.TestCase):
         with self.assertRaises(subprocess.TimeoutExpired):
             smoke.touch(confirm())
         run.assert_called_once()
+
+
+def input_page(text="", focused=False, **attrs):
+    field = Element("node", {
+        "package": "dev.freedive", "resource-id": "dev.freedive:id/command",
+        "class": "android.widget.EditText", "bounds": "[10,20][310,80]",
+        "enabled": "true", "focusable": "true", "focused": str(focused).lower(),
+        "text": text, **attrs,
+    })
+    return '<hierarchy rotation="0">' + tostring(field, encoding="unicode") + '</hierarchy>'
+
+
+class StartupTest(unittest.TestCase):
+    def start(self, *pages):
+        reads = chain(pages, repeat(pages[-1]))
+        self.actions = []
+
+        def shell(*args, **kwargs):
+            if args[0] == "input":
+                self.actions.append(args[1:])
+                return ""
+            return next(reads)
+
+        with patch("smoke.shell", shell), patch("smoke.time.sleep"), \
+                patch("smoke.time.monotonic", side_effect=count(0, 10)):
+            smoke.type_command("open Tide", first=True)
+
+    def test_window_input_and_dump_failures_are_distinct_and_redacted(self):
+        for reason, page in (
+            ("invalid UI snapshot", "<private-screen"),
+            ("invalid UI snapshot", '<hierarchy rotation="private-screen"/>'),
+            ("app window unavailable", input_page(package="private-screen")),
+            ("input unavailable", input_page(**{"resource-id": "private-screen"})),
+            ("input unavailable", input_page(enabled="false")),
+            ("text mismatch at startup", input_page("private-screen")),
+        ):
+            with self.subTest(reason=reason), self.assertRaisesRegex(AssertionError, reason) as error:
+                self.start(page)
+            self.assertNotIn("private-screen", str(error.exception))
+            self.assertEqual(self.actions, [])
+
+    def test_waits_for_window_focus_and_exact_input_without_repeating_actions(self):
+        self.start(input_page(package="other.app"), input_page("Try “Open Reef”"),
+                   input_page(), input_page(focused=True),
+                   input_page("open", True), input_page("open Tide", True))
+        self.assertEqual(self.actions, [
+            ("tap", 160, 50), ("text", "open%sTide"), ("keyevent", "KEYCODE_ENTER")
+        ])
+
+    def test_does_not_type_if_focus_is_missing_or_text_changed(self):
+        for reason, page in (
+            ("unfocused before typing", input_page()),
+            ("text mismatch before typing", input_page("private-screen", True)),
+        ):
+            with self.subTest(reason=reason), self.assertRaisesRegex(AssertionError, reason):
+                self.start(input_page(), page)
+            self.assertEqual(self.actions, [("tap", 160, 50)])
+
+    def test_does_not_submit_wrong_or_unfocused_text(self):
+        for reason, page in (
+            ("text mismatch after typing", input_page("Open Tide", True)),
+            ("unfocused after typing", input_page("open Tide")),
+        ):
+            with self.subTest(reason=reason), self.assertRaisesRegex(AssertionError, reason) as error:
+                self.start(input_page(), input_page(focused=True), page)
+            self.assertNotIn("Tide", str(error.exception))
+            self.assertEqual(self.actions, [("tap", 160, 50), ("text", "open%sTide")])

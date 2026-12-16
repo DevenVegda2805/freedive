@@ -295,6 +295,11 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     private fun listen() {
         if (!active || lock.isKeyguardLocked) return closeGuide()
         resetAction()
+        voice.language = VoicePreference.language
+        if (!voice.isAvailable()) {
+            status.setText(R.string.voice_absent)
+            return
+        }
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             status.setText(R.string.voice_disabled)
             return
