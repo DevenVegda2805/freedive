@@ -442,20 +442,19 @@ class MainActivity : Activity() {
     }
 
     private fun listen() {
+        if (!voice.isAvailable()) return clearPreview(R.string.voice_absent)
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            clearPreview(R.string.preview_first)
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+            return
+        }
+        // Only a ready recognizer can continue a hint with “Open it”.
         voice.cancel()
         session.edit()
         clearPendingControls()
         home.ready(false)
         clearDetail()
         voice.language = VoicePreference.language
-        if (!voice.isAvailable()) {
-            home.status.setText(R.string.voice_absent)
-            return
-        }
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
-            return
-        }
         home.status.setText(R.string.voice_listening)
         voice.start({ home.status.text = it }, ::submit) {
             session.cancel()
