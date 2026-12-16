@@ -148,6 +148,41 @@ def input_page(text="", focused=False, **attrs):
     return '<hierarchy rotation="0">' + tostring(field, encoding="unicode") + '</hierarchy>'
 
 
+class ForegroundTest(unittest.TestCase):
+    def category(self, *lines):
+        return subprocess.run(
+            ["awk", smoke.FOREGROUND_FILTER], input="\n".join(lines) + "\n",
+            text=True, capture_output=True, check=True,
+        ).stdout.strip()
+
+    def test_activity_formats_require_matching_focus(self):
+        for prefix in ("    mResumedActivity: ", "    topResumedActivity="):
+            record = prefix + "ActivityRecord{abc u0 dev.freedive/.MainActivity t1}"
+            focus = "mCurrentFocus=Window{def u0 dev.freedive/dev.freedive.MainActivity}"
+            other = "mCurrentFocus=Window{def u0 home/.Launcher}"
+            unlocked = "mKeyguardShowing=false"
+            self.assertEqual(self.category(record, unlocked), "none unlocked")
+            self.assertEqual(self.category(record, other, unlocked), "none unlocked")
+            self.assertEqual(self.category(focus, unlocked), "none unlocked")
+            self.assertEqual(self.category(record, focus, unlocked), "target unlocked")
+            self.assertEqual(self.category(record, focus, unlocked, "mKeyguardGoingAway=true"),
+                             "target locked")
+
+    def test_boot_and_unrelated_records_never_match(self):
+        self.assertEqual(self.category("mResumedActivity: ActivityRecord{abc u0 home/.FallbackHome t1}",
+                                       "mKeyguardShowing=false"), "boot unlocked")
+        self.assertEqual(self.category("mFocusedApp=ActivityRecord{abc u0 dev.freedive/.MainActivity t1}",
+                                       "mKeyguardShowing=false"), "none unlocked")
+        self.assertEqual(self.category("mResumedActivity: ActivityRecord{abc u0 home/.Launcher t1}",
+                                       "mKeyguardShowing=true"), "other locked")
+
+    def test_error_dialog_wins_over_a_resumed_activity(self):
+        record = "mResumedActivity: ActivityRecord{abc u0 dev.freedive/.MainActivity t1}"
+        dialog = "mCurrentFocus=Window{def u0 Application Not Responding: "
+        self.assertEqual(self.category(record, dialog + "com.android.systemui}"), "system-ui-anr")
+        self.assertEqual(self.category(record, dialog + "example}"), "anr")
+
+
 @patch("smoke.time.sleep", lambda _: None)
 @patch("smoke.shell")
 class LaunchTest(unittest.TestCase):
