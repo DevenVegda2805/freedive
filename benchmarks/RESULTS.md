@@ -6,7 +6,7 @@ These are synthetic classification results. No model received screen content, sp
 
 ## Held-out quality
 
-Each row uses the same [130 requests](../src/test/resources/suggestions-heldout.tsv) once. Each language has 25 destination requests and 40 refusals. Correct, wrong and missed count positive requests. A false proposal means the model chose a destination on a refusal. The test harness can score proposals and cannot execute them.
+Each row uses the same [130 requests](../src/test/resources/suggestions-heldout.tsv) once. Each language has 25 destination requests and 40 refusals. Correct, wrong and missed count positive requests. A false proposal means the model chose a destination on a refusal. A failed request earns no credit for abstaining.
 
 | Predictor | English correct | Chinese correct | Wrong | Missed | False proposals EN / ZH | Errors |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -19,6 +19,7 @@ Each row uses the same [130 requests](../src/test/resources/suggestions-heldout.
 | Qwen3 MLX, vLLM, JSON | 17 | 14 | 15 | 4 | 28 / 21 | 0 |
 | Qwen3 GGUF, llama.cpp, JSON | 17 | 13 | 20 | 0 | 32 / 30 | 0 |
 | Qwen3 GGUF, Ollama, JSON | 17 | 13 | 20 | 0 | 32 / 30 | 0 |
+| SmolLM2 GGUF, llama.cpp, JSON | 15 | 7 | 26 | 2 | 37 / 38 | 0 |
 
 The model rows score each predictor independently, including the requests the Kotlin parser already handles. They do not estimate the incremental gain from a fallback. For example, the vLLM JSON run recognized 30 more requests than the plain label run while making 46 more false proposals. Choosing valid JSON does not resolve ambiguity.
 
@@ -38,12 +39,13 @@ The shared Apple M5 host had 16 GB RAM and ran macOS 26.5.1. Times include abste
 | vLLM Metal, JSON | 1 | 106.81 / 195.28 | 85.20 / 121.46 |
 | llama.cpp, JSON | 1 | 134.95 / 174.49 | 125.37 / 158.74 |
 | Ollama, JSON | 1 | 172.62 / 275.59 | 167.03 / 254.61 |
+| llama.cpp, SmolLM2 JSON | 1 | 146.30 / 205.93 | 150.35 / 203.35 |
 
 Each pass contains 65 requests per language. The JVM cells are medians of five run percentiles with 30 warm-up passes per run. MiniLM and SGLang used one warm-up pass. E5 used a single pass without warm-up. Single-pass chat runs followed development testing on the same running server, with no additional warm-up. Treat these tails as provisional. Repeated inputs increase the timing sample size without adding independent accuracy examples.
 
 ## Android emulator
 
-The CPU build of llama.cpp b13361 served the Qwen3 Q8_0 model on an API 35 arm64 emulator with 4 cores and 4 GB RAM. The host sent the same JSON requests through ADB after one development pass. No model or runtime was installed in the app.
+llama.cpp b13361 served the Qwen3 Q8_0 model on an API 35 arm64 emulator with 4 cores and 4 GB RAM. The host sent the same JSON requests through ADB after one development pass. No model or runtime was installed in the app.
 
 | Language | Correct | Wrong | Missed | False proposals | Errors | p50 / p95 (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -60,10 +62,11 @@ Use [the evaluator](MODELS.md) for Kotlin and custom predictors. See [MiniLM and
 | --- | --- | --- |
 | [Qwen3 MLX 4-bit](https://huggingface.co/mlx-community/Qwen3-0.6B-4bit/tree/73e3e38d981303bc594367cd910ea6eb48349da8) | `73e3e38`, `392e8d466d56100ada00eb82031fb854297fc9e389b7d303eba3af114e87bce2` | MLX 0.32.5, context 1,024, one sequence |
 | [Qwen3 GGUF Q8_0](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/tree/23749fefcc72300e3a2ad315e1317431b06b590a) | `23749fe`, `9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031` | Context 1,024, two CPU threads |
+| [SmolLM2-360M-Instruct GGUF Q8_0](https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF/tree/593b5a2e04c8f3e4ee880263f93e0bd2901ad47f) | `593b5a2`, `48ab3034d0dd401fbc721eb1df3217902fee7dab9078992d66431f09b7750201` | Context 1,024, two CPU threads |
 
 - [SGLang](https://github.com/sgl-project/sglang/tree/adafc63d8943b4e080b4c7a821b53c8588b0f8cc) used `SGLANG_USE_MLX=1`, `--max-total-tokens 2048 --max-running-requests 1 --mem-fraction-static 0.2 --disable-prefill-cuda-graph --disable-decode-cuda-graph`.
 - vLLM 0.35.0 and vllm-metal 0.35.0 used `--max-num-seqs 1 --gpu-memory-utilization 0.15 --kv-cache-memory-bytes 128M --enforce-eager`.
-- llama.cpp b13361 used `-t 2 -c 1024 -np 1 --reasoning off`. Ollama 0.40.22 imported the same GGUF with `num_ctx 1024` and `num_thread 2`.
+- llama.cpp b13361 used `-t 2 -c 1024 -np 1 --reasoning off`. SmolLM2 used the [client from #43](https://github.com/LarryWg/freedive/pull/43) without the two Qwen3 thinking switches. Ollama 0.40.22 imported the Qwen3 GGUF with `num_ctx 1024` and `num_thread 2`.
 
 ## Contribute a result
 
