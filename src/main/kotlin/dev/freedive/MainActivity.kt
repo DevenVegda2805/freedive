@@ -219,11 +219,11 @@ open class MainActivity : Activity() {
         if (timer == null) return
         if (left == 0L) {
             countdown = null
-            dialogs.timerFinished()
             if (session.isTimerPreview) clearPreview(R.string.preview_expired)
             home.timerStatus.setText(R.string.timer_done)
             home.timerControl.setText(R.string.close)
-            home.timerStatus.announceForAccessibility(home.timerStatus.text)
+            val notice = dialogs.timerFinished() ?: home.timerStatus
+            notice.announceForAccessibility(notice.text)
             if (showingTimerStatus()) home.status.setText(R.string.initial_hint)
             return
         }

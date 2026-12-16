@@ -74,6 +74,26 @@ class PendingStopTest {
         }
     }
 
+    @Test fun aFinishedTimerKeepsTheOpenToolAndItsDraft() {
+        onMain {
+            query.setText("Timer 3 seconds")
+            view(R.id.preview).performClick()
+            view(R.id.confirm).performClick()
+            view(R.id.catalog).performClick()
+        }
+        val search = By.res(context.packageName, "catalog_query")
+        checkNotNull(device.wait(Until.findObject(search), 5000)).text = "time"
+        val done = By.res("android", "button3").text(activity.getString(R.string.timer_done))
+        val result = checkNotNull(device.wait(Until.findObject(done), 8000))
+        assertFalse(result.isClickable)
+        assertEquals(TextView::class.java.name, result.className)
+        assertTrue(device.hasObject(search.text("time")))
+        onMain {
+            assertFalse(view(R.id.timer_status).keepScreenOn)
+            assertFalse(view(R.id.confirm).isEnabled)
+        }
+    }
+
     @Test fun stopInsideAToolCancelsAnActiveTimer() {
         val stop = By.res("android", "button3")
         val tools = listOf(R.id.catalog, R.id.timer, R.id.map, R.id.day, R.id.apps, R.id.language)
