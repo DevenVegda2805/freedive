@@ -131,6 +131,58 @@ def input_page(text="", focused=False, **attrs):
     return '<hierarchy rotation="0">' + tostring(field, encoding="unicode") + '</hierarchy>'
 
 
+@patch("smoke.time.sleep", lambda _: None)
+@patch("smoke.shell")
+class LaunchTest(unittest.TestCase):
+    target = "dev.freedive/.MainActivity"
+
+    def test_waits_for_boot_and_resume_with_one_launch(self, shell):
+        shell.side_effect = [
+            "boot unlocked", "other locked", "other unlocked",
+            "Status: ok\nActivity: test-data", "none unlocked", "target unlocked",
+        ]
+        with patch("builtins.print") as output:
+            smoke.launch_typed(self.target)
+        self.assertEqual([("am", "start", "-W", "-S", "-n", self.target)],
+                         [c.args for c in shell.call_args_list if len(c.args) > 1])
+        self.assertNotIn("test-data", str(output.call_args_list))
+
+    def test_an_unknown_result_or_keyguard_never_starts_the_activity(self, shell):
+        for state in ["other locked", "boot unlocked", "private package", "none unknown",
+                      subprocess.TimeoutExpired("adb", 5)]:
+            shell.reset_mock()
+            shell.side_effect = repeat(state)
+            with patch("smoke.time.monotonic", side_effect=count(0, 5)):
+                with self.assertRaisesRegex(AssertionError, "before launch") as failure:
+                    smoke.launch_typed(self.target)
+            self.assertNotIn("private", str(failure.exception))
+            self.assertTrue(all(len(c.args) == 1 for c in shell.call_args_list))
+
+    def test_failed_launch_does_not_expose_its_output(self, shell):
+        for response in ["Status: timeout\nprivate data", subprocess.CalledProcessError(1, "private")]:
+            shell.side_effect = ["other unlocked", response]
+            with self.assertRaisesRegex(AssertionError, "launch") as failure:
+                smoke.launch_typed(self.target)
+            self.assertNotIn("private", str(failure.exception))
+
+    def test_lost_foreground_never_relaunches_or_taps(self, shell):
+        shell.side_effect = chain(["other unlocked", "Status: ok"], repeat("other unlocked"))
+        with patch("smoke.time.monotonic", side_effect=count(0, 5)), patch("builtins.print"):
+            with self.assertRaisesRegex(AssertionError, "after launch .*other unlocked"):
+                smoke.launch_typed(self.target)
+        self.assertEqual(1, sum(c.args[0] == "am" for c in shell.call_args_list))
+        self.assertFalse(any(c.args[0] == "input" for c in shell.call_args_list))
+
+    def test_error_dialog_blocks_input_even_if_android_reports_a_resumed_activity(self, shell):
+        for responses in (["system-ui-anr"], ["other unlocked", "Status: ok", "anr"]):
+            shell.reset_mock()
+            shell.side_effect = responses
+            with self.assertRaisesRegex(AssertionError, "Android error dialog"), patch("builtins.print"):
+                smoke.launch_typed(self.target)
+            self.assertEqual(len(responses), shell.call_count)
+            self.assertFalse(any(c.args[0] == "input" for c in shell.call_args_list))
+
+
 class StartupTest(unittest.TestCase):
     def start(self, *pages, command="open Tide", first=True):
         reads = chain(pages, repeat(pages[-1]))
