@@ -19,6 +19,7 @@ import android.text.style.StyleSpan
 import android.text.style.SubscriptSpan
 import android.text.style.SuperscriptSpan
 import android.text.style.URLSpan
+import android.util.TypedValue
 import android.view.View
 import android.view.WindowManager
 import android.widget.EditText
@@ -26,6 +27,7 @@ import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.intent.IntentCallback
 import androidx.test.runner.intent.IntentMonitorRegistry
+import java.util.Locale
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
@@ -80,7 +82,7 @@ class SelectionActivityTest {
         }
     }
 
-    private fun checkDialog(request: Intent, expected: String?) {
+    private fun checkDialog(request: Intent, expected: String?, inspect: (TextView, TextView) -> Unit = { _, _ -> }) {
         val host = instrumentation.startActivitySync(Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         val monitor = instrumentation.addMonitor(SelectionActivity::class.java.name, null, false)
@@ -106,7 +108,9 @@ class SelectionActivityTest {
                 assertFalse(answer.isSaveEnabled)
                 assertTrue(answer.urls.isEmpty())
                 assertNull(dialog.findViewById<View>(R.id.confirm))
-                assertTrue(dialog.findViewById<View>(R.id.selection_close).performClick())
+                val close = dialog.findViewById<TextView>(R.id.selection_close)
+                inspect(answer, close)
+                assertTrue(close.performClick())
             }
             val (code, data) = caller.result.get(5, TimeUnit.SECONDS)
             assertEquals(Activity.RESULT_CANCELED, code)
@@ -128,6 +132,55 @@ class SelectionActivityTest {
 
     @Test fun readOnlySelectionShowsAnEquation() {
         checkDialog(selection("18 × 4").putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true), "18 × 4 = 72")
+    }
+
+    @Test fun selectedMeetingShowsBothDatesAndKeepsCloseVisibleAtLargeText() {
+        val request = selection("2025-01-01 北京时间 09:00 是温哥华几点？")
+            .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false)
+        val expected = if (context.resources.configuration.locales[0].language == "zh")
+            "北京 · 09:00 UTC+08:00\n2025年1月1日 星期三\n→ 温哥华 · 17:00 UTC-08:00\n2024年12月31日 星期二"
+        else "Beijing · 09:00 UTC+08:00\nWednesday, January 1, 2025\n" +
+            "→ Vancouver · 17:00 UTC-08:00\nTuesday, December 31, 2024"
+        checkDialog(request, expected) { answer, close ->
+            val body = close.parent as View
+            val density = body.resources.displayMetrics.density
+            fun exact(dp: Int) = View.MeasureSpec.makeMeasureSpec((dp * density).toInt(), View.MeasureSpec.EXACTLY)
+            answer.setTextSize(TypedValue.COMPLEX_UNIT_PX, answer.textSize * 2)
+            close.setTextSize(TypedValue.COMPLEX_UNIT_PX, close.textSize * 2)
+            body.measure(exact(288), exact(440))
+            body.layout(0, 0, body.measuredWidth, body.measuredHeight)
+            assertTrue(close.bottom <= body.height && close.top > 0)
+            assertTrue(answer.lineCount >= 4)
+            assertEquals(expected.length, answer.layout.getLineEnd(answer.lineCount - 1))
+            for (line in 0 until answer.lineCount) assertEquals(0, answer.layout.getEllipsisCount(line))
+        }
+    }
+
+    @Test fun repeatedMeetingHourAsksForAnOffsetWithoutChoosingOne() {
+        val expected = if (context.resources.configuration.locales[0].language == "zh")
+            "纽约的这个时间出现两次。\n请在时间后加上 UTC-04:00 或 UTC-05:00。"
+        else "This time occurs twice in New York.\nAdd UTC-04:00 or UTC-05:00 after the time."
+        checkDialog(selection("2024-11-03 01:30 New York to London")
+            .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true), expected)
+    }
+
+    @Test fun meetingsAcceptOnlyPlainConversionsWithoutGrantsOrCommands() {
+        val meeting = "9 am in Vancouver to Tokyo"
+        assertTrue(selectionAnswer(selection(meeting), Locale.ENGLISH).orEmpty().contains("→ Tokyo · "))
+        val chinese = selectionAnswer(selection("北京时间 09:00 是温哥华几点？"), Locale.CHINA)
+        assertTrue(chinese.orEmpty().contains("→ 温哥华 · "))
+        for (flag in listOf(Intent.FLAG_GRANT_READ_URI_PERMISSION, Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION, Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)) {
+            assertNull(selectionAnswer(selection(meeting).addFlags(flag)))
+        }
+        for (text in listOf("Time in Tokyo", "Battery level", "Launch app Playlists",
+            "09:00 CST to Tokyo", "$meeting then open camera", "北京时间09:00是伦敦和纽约几点")) {
+            assertNull(text, selectionAnswer(selection(text)))
+        }
+        val crossedOut = SpannableString(meeting).apply {
+            setSpan(StrikethroughSpan(), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        checkDialog(selection(crossedOut), null)
     }
 
     @Test fun superscriptExponentDoesNotBecomeSubtraction() {

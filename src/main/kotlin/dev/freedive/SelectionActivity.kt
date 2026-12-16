@@ -19,12 +19,18 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import java.time.Instant
+import java.util.Locale
 import kotlin.math.roundToInt
 
-internal fun selectionAnswer(request: Intent): String? {
+private const val rejectedFlags = Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY or
+    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+
+internal fun selectionAnswer(request: Intent, locale: Locale = Locale.getDefault()): String? {
     if (request.action != Intent.ACTION_PROCESS_TEXT || request.type != "text/plain" ||
         request.data != null || request.clipData != null || request.selector != null ||
-        request.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+        request.flags and rejectedFlags != 0) return null
 
     val text = try {
         val value = request.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT) ?: return null
@@ -35,6 +41,7 @@ internal fun selectionAnswer(request: Intent): String? {
         return null
     }
     return convertSelectedUnits(text) ?: calculate(text)
+        ?: worldClockAnswer(text, Instant.now(), locale, meetingsOnly = true)
 }
 
 class SelectionActivity : Activity() {
@@ -43,7 +50,7 @@ class SelectionActivity : Activity() {
         setResult(RESULT_CANCELED)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
-        val answer = if (state == null) selectionAnswer(intent) else null
+        val answer = if (state == null) selectionAnswer(intent, resources.configuration.locales[0]) else null
         setIntent(Intent())
         if (state != null) return finish()
         showAnswer(answer)
@@ -78,11 +85,17 @@ class SelectionActivity : Activity() {
         })
         content.addView(TextView(this).apply {
             id = R.id.selection_answer
-            text = answer ?: getString(R.string.selection_unsupported)
             isSaveEnabled = false
-            textSize = if (answer == null) 21f else 26f
-            setTypeface(null, Typeface.BOLD)
             setTextColor(Color.WHITE)
+            if (answer != null && '\n' in answer) {
+                text = answerText(answer, mint)
+                textSize = 16f
+                setLineSpacing(0f, 1.1f)
+            } else {
+                text = answer ?: getString(R.string.selection_unsupported)
+                textSize = if (answer == null) 21f else 26f
+                setTypeface(null, Typeface.BOLD)
+            }
             setPadding(0, dp(12), 0, dp(10))
         })
         content.addView(TextView(this).apply {
