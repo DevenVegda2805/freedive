@@ -7,13 +7,53 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.RecognitionListener
+import android.speech.RecognitionSupport
+import android.speech.RecognitionSupportCallback
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 
-enum class SpeechLanguage(val tag: String?) {
-    DEVICE(null),
-    ENGLISH("en-US"),
-    MANDARIN("zh-CN")
+internal fun speechIntent(languageTag: String?) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+    languageTag?.let { putExtra(RecognizerIntent.EXTRA_LANGUAGE, it) }
+    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+}
+
+// Query installed packs without requesting audio, starting recognition or downloading anything.
+internal fun checkSpeechPacks(context: Context, result: (List<String>?) -> Unit): () -> Unit {
+    if (Build.VERSION.SDK_INT < 33) {
+        result(null)
+        return {}
+    }
+    val recognizer = try {
+        SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+    } catch (_: RuntimeException) {
+        result(null)
+        return {}
+    }
+    val timer = Handler(Looper.getMainLooper())
+    var closed = false
+    fun close() {
+        if (closed) return
+        closed = true
+        timer.removeCallbacksAndMessages(null)
+        recognizer.destroy()
+    }
+    fun finish(tags: List<String>?) {
+        if (closed) return
+        close()
+        result(tags)
+    }
+    timer.postDelayed({ finish(null) }, 2500L)
+    try {
+        recognizer.checkRecognitionSupport(speechIntent(null), context.mainExecutor, object : RecognitionSupportCallback {
+            override fun onSupportResult(support: RecognitionSupport) = finish(support.installedOnDeviceLanguages)
+            override fun onError(error: Int) = finish(null)
+        })
+    } catch (_: RuntimeException) {
+        finish(null)
+    }
+    return ::close
 }
 
 internal interface VoiceInput {
@@ -149,14 +189,8 @@ private class AndroidVoiceInput(private val recognizer: SpeechRecognizer) : Voic
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
         })
 
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            languageTag?.let { putExtra(RecognizerIntent.EXTRA_LANGUAGE, it) }
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-        }
         timer.postDelayed(listener::timeout, 12_000L)
-        recognizer.startListening(intent)
+        recognizer.startListening(speechIntent(languageTag))
     }
 
     override fun cancel() {

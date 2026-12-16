@@ -7,23 +7,33 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.text.Editable
+import android.text.InputFilter
 import android.text.InputType
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import android.widget.ArrayAdapter
+import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import java.time.LocalDate
+import java.util.Locale
+import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 
 internal object VoicePreference {
@@ -76,7 +86,7 @@ internal class CommandDialogs(
         })
     }
 
-    private fun show(dialog: AlertDialog) {
+    private fun show(dialog: AlertDialog, onDismiss: () -> Unit = {}) {
         dismiss()
         current = dialog
         if (hasTimer()) {
@@ -90,7 +100,10 @@ internal class CommandDialogs(
             @Suppress("DEPRECATION")
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
-        dialog.setOnDismissListener { if (current === dialog) current = null }
+        dialog.setOnDismissListener {
+            if (current === dialog) current = null
+            onDismiss()
+        }
         dialog.show()
         // Older Android dialogs reserve only one row even when buttons stack.
         val actions = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.parent as? View
@@ -302,25 +315,151 @@ internal class CommandDialogs(
         input.onEditorSubmit(EditorInfo.IME_ACTION_DONE, ::accept)
     }
 
-    fun languageName() = when (VoicePreference.language) {
+    fun languageName(language: SpeechLanguage = VoicePreference.language) = when (language) {
         SpeechLanguage.DEVICE -> activity.getString(R.string.voice_default)
         SpeechLanguage.ENGLISH -> "English (US)"
         SpeechLanguage.MANDARIN -> "普通话"
+        else -> requireNotNull(language.tag)
     }
 
     fun language(available: Boolean, changed: () -> Unit) {
-        val names = arrayOf(activity.getString(R.string.voice_default), "English (US)", "普通话")
+        val quick = listOf(
+            SpeechLanguage.DEVICE, SpeechLanguage.ENGLISH, SpeechLanguage.MANDARIN, VoicePreference.language
+        ).distinct()
+        val names = quick.map(::languageName).toTypedArray()
         val title = TextView(activity).apply {
             setText(if (available) R.string.voice_available else R.string.voice_absent)
             textSize = 16f
             setPadding(dp(24), dp(20), dp(24), dp(12))
         }
         show(AlertDialog.Builder(activity).setCustomTitle(title)
-            .setSingleChoiceItems(names, VoicePreference.language.ordinal) { dialog, index ->
+            .setSingleChoiceItems(names, quick.indexOf(VoicePreference.language)) { dialog, index ->
                 if (current !== dialog || current?.isShowing != true) return@setSingleChoiceItems
-                VoicePreference.language = SpeechLanguage.entries[index]
+                VoicePreference.language = quick[index]
                 dismiss()
                 changed()
-            }.setNegativeButton(android.R.string.cancel, null).create())
+            }.setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.voice_more) { dialog, _ ->
+                if (current === dialog && current?.isShowing == true) moreLanguages(available, changed)
+            }.create())
+    }
+
+    private fun moreLanguages(available: Boolean, changed: () -> Unit) {
+        val muted = Color.rgb(171, 197, 209)
+        val query = field(R.string.voice_code_hint, R.id.speech_code).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            filters = arrayOf(InputFilter.LengthFilter(128))
+        }
+        val hint = TextView(activity).apply {
+            setPadding(dp(4), dp(4), dp(4), dp(8))
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        var matches = emptyList<SpeechChoice>()
+        val choices = object : BaseAdapter() {
+            override fun getCount() = matches.size
+            override fun getItem(position: Int) = matches[position]
+            override fun getItemId(position: Int) = position.toLong()
+            override fun getView(position: Int, recycled: View?, parent: ViewGroup): View {
+                val row = recycled as? TextView ?: TextView(activity).apply {
+                    id = R.id.speech_row
+                    minHeight = dp(64)
+                    gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                    setPadding(dp(4), dp(9), dp(4), dp(9))
+                    setTextColor(Color.WHITE)
+                    textSize = 17f
+                }
+                val choice = getItem(position)
+                row.tag = choice
+                val tag = choice.language.tag
+                val detail = if (choice.nativeName == choice.localName) tag else "${choice.nativeName} · $tag"
+                row.text = SpannableString("${choice.localName}\n$detail").apply {
+                    val start = choice.localName.length + 1
+                    setSpan(RelativeSizeSpan(0.82f), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    setSpan(ForegroundColorSpan(muted), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                return row
+            }
+        }
+        val list = ListView(activity).apply {
+            isSaveEnabled = false
+            adapter = choices
+        }
+        val content = column().apply {
+            addView(query)
+            addView(hint)
+            addView(list, LinearLayout.LayoutParams(MATCH_PARENT, dp(320), 1f))
+        }
+        val dialog = AlertDialog.Builder(activity).setTitle(R.string.voice_language)
+            .setView(content)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.voice_use_code, null).create()
+
+        var languages = emptyList<SpeechChoice>()
+        var status = R.string.voice_loading
+        var invalid = false
+        fun refresh() {
+            val term = query.text.toString().trim()
+            matches = languages.filter { it.matches(term) }
+            choices.notifyDataSetChanged()
+            list.setSelection(0)
+            hint.setTextColor(if (invalid) Color.rgb(255, 178, 179) else muted)
+            hint.setText(when {
+                invalid -> R.string.voice_code_error
+                choices.isEmpty && languages.isNotEmpty() -> R.string.voice_no_match
+                else -> status
+            })
+        }
+        fun select(language: SpeechLanguage?) {
+            if (current !== dialog || !dialog.isShowing) return
+            if (language == null) {
+                invalid = true
+                refresh()
+                return
+            }
+            VoicePreference.language = language
+            dismiss()
+            changed()
+        }
+        fun enterCode() = select(SpeechLanguage.parse(query.text.toString()))
+        query.onEditorSubmit(EditorInfo.IME_ACTION_DONE, ::enterCode)
+        query.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                invalid = false
+                refresh()
+            }
+        })
+        list.setOnItemClickListener { _, row, index, _ ->
+            val choice = matches.getOrNull(index) ?: return@setOnItemClickListener
+            if (row.tag === choice) select(choice.language)
+        }
+        var cancelCheck: () -> Unit = {}
+        refresh()
+        show(dialog) { cancelCheck() }
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { enterCode() }
+
+        val displayLocale = activity.resources.configuration.locales[0]
+        fun load(tags: List<String>?) {
+            if (current !== dialog || !dialog.isShowing) return
+            thread(name = "Speech languages") {
+                val packs = speechChoices(tags.orEmpty(), displayLocale)
+                val rows = packs.ifEmpty {
+                    speechChoices(Locale.getAvailableLocales().map(Locale::toLanguageTag), displayLocale)
+                }
+                activity.runOnUiThread {
+                    if (current !== dialog || !dialog.isShowing) return@runOnUiThread
+                    status = when {
+                        !available -> R.string.voice_absent
+                        packs.isNotEmpty() -> R.string.voice_installed
+                        tags == null -> R.string.voice_unverified
+                        else -> R.string.voice_no_packs
+                    }
+                    languages = rows
+                    refresh()
+                }
+            }
+        }
+        if (available) cancelCheck = checkSpeechPacks(activity, ::load) else load(null)
     }
 }

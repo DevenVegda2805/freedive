@@ -3,6 +3,8 @@ package dev.freedive
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.view.View
 import android.widget.EditText
 import android.widget.TextView
@@ -87,6 +89,83 @@ class VoiceStopTest {
 
     private fun tap(id: Int) {
         assertTrue(activity.findViewById<View>(id).performClick())
+    }
+
+    @Test fun customLanguageRequiresAValidCodeAndNeverStartsListeningUntilSpeak() {
+        val device = UiDevice.getInstance(instrumentation)
+        val positive = By.res("android", "button1")
+        val field = By.res(context.packageName, "speech_code")
+        instrumentation.runOnMainSync {
+            tap(R.id.language)
+        }
+        checkNotNull(device.wait(Until.findObject(positive), 5000)).click()
+        checkNotNull(device.wait(Until.findObject(field), 5000)).text = "fr_CA"
+        checkNotNull(device.wait(Until.findObject(positive), 5000)).click()
+        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.voice_code_error))), 5000))
+        instrumentation.runOnMainSync {
+            assertEquals(previous, VoicePreference.language)
+            assertFalse(::latest.isInitialized)
+        }
+        checkNotNull(device.wait(Until.findObject(field), 5000)).text = "fr-ca"
+        checkNotNull(device.wait(Until.findObject(positive), 5000)).click()
+        assertTrue(device.wait(Until.gone(field), 5000))
+        instrumentation.runOnMainSync {
+            assertEquals("fr-CA", VoicePreference.language.tag)
+            assertFalse(::latest.isInitialized)
+            tap(R.id.speak)
+            assertEquals("fr-CA", latest.language)
+            latest.events.error(SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)
+            latest.deliverLateResult()
+            assertEquals(context.getString(R.string.voice_error_language_unavailable), status)
+            assertFalse(confirm.isEnabled)
+            assertTrue(command.text.isEmpty())
+        }
+    }
+
+    @Test fun phoneLanguageSearchWorksWhenNoOfflineEngineExists() {
+        val device = UiDevice.getInstance(instrumentation)
+        val picker = CommandDialogs(activity, { error("Unexpected command") }, { false }, {})
+        val field = By.res(context.packageName, "speech_code")
+        val row = By.res(context.packageName, "speech_row").textEndsWith("ja-JP")
+        try {
+            instrumentation.runOnMainSync { picker.language(available = false) {} }
+            checkNotNull(device.wait(Until.findObject(By.res("android", "button1")), 5000)).click()
+            checkNotNull(device.wait(Until.findObject(field), 5000)).text = "ja-JP"
+            checkNotNull(device.wait(Until.findObject(row), 5000)).click()
+            assertTrue(device.wait(Until.gone(field), 5000))
+            instrumentation.runOnMainSync {
+                assertEquals("ja-JP", VoicePreference.language.tag)
+                assertFalse(::latest.isInitialized)
+            }
+        } finally {
+            instrumentation.runOnMainSync { picker.dismiss() }
+        }
+    }
+
+    @Test fun openingTheLanguageMenuStopsSpeechAndCancelKeepsTheSelection() {
+        val device = UiDevice.getInstance(instrumentation)
+        instrumentation.runOnMainSync {
+            tap(R.id.speak)
+            latest.events.partial("Open camera")
+            tap(R.id.language)
+            latest.deliverLateResult()
+            assertTrue(command.text.isEmpty())
+            assertFalse(confirm.isEnabled)
+        }
+        val cancel = By.res("android", "button2")
+        checkNotNull(device.wait(Until.findObject(cancel), 5000)).click()
+        assertTrue(device.wait(Until.gone(cancel), 5000))
+        instrumentation.runOnMainSync {
+            assertEquals(previous, VoicePreference.language)
+            assertEquals(context.getString(R.string.preview_first), status)
+        }
+    }
+
+    @Test fun recognitionIntentUsesOnlyTheSelectedLanguageOrTheDeviceDefault() {
+        val intent = speechIntent("sr-Latn-RS")
+        assertEquals("sr-Latn-RS", intent.getStringExtra(RecognizerIntent.EXTRA_LANGUAGE))
+        assertTrue(intent.getBooleanExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false))
+        assertFalse(speechIntent(null).hasExtra(RecognizerIntent.EXTRA_LANGUAGE))
     }
 
     @Test fun stopDiscardsAPartialAndBothQueuedAndLateResults() {
