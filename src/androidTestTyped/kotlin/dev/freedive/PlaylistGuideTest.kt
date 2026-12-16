@@ -67,6 +67,49 @@ class PlaylistGuideTest {
         assertTrue(device.wait(Until.gone(finish), 3000))
     }
 
+    @Test fun offlineAnswersStayAboveTheSourceAndRevokeAnEarlierApproval() {
+        preview()
+        val find = By.pkg(assistant).text("Find")
+        fun ask(question: String) {
+            visible(field).text = question
+            visible(find).click()
+            assertFalse(device.hasObject(approve))
+            assertFalse(device.hasObject(detail))
+        }
+
+        ask("What is 15% of 80?")
+        visible(By.pkg(assistant).text("15% × 80 = 12"))
+        ask("5英里转公里")
+        visible(By.pkg(assistant).text("5 mi = 8.04672 km"))
+        ask("东京现在几点？")
+        visible(By.pkg(assistant).textContains("UTC+09:00"))
+        ask("Open it")
+        visible(By.pkg(assistant).textStartsWith("Try “Where is Search?"))
+        assertFalse(device.hasObject(approve))
+        stop()
+        visible(By.res(fixture, "weekend_title"))
+        assertFalse(device.hasObject(detail))
+    }
+
+    @Test fun answerEditsAndChainedQuestionsCannotOpenAPlaylist() {
+        visible(By.pkg(fixture).text("Ask assistant")).click()
+        visible(By.textStartsWith("Freedive · Try"))
+        visible(field).text = "十八乘以四"
+        val find = By.pkg(assistant).text("Find")
+        val answer = By.pkg(assistant).text("18 × 4 = 72")
+        visible(find).click()
+        visible(answer)
+        visible(field).text = "18 times 4 then open Weekend"
+        assertTrue(device.wait(Until.gone(answer), 1500))
+        visible(find).click()
+        visible(By.pkg(assistant).textStartsWith("Try “Where is Search?"))
+        assertFalse(device.hasObject(answer))
+        assertFalse(device.hasObject(approve))
+        stop()
+        visible(By.res(fixture, "weekend_title"))
+        assertFalse(device.hasObject(detail))
+    }
+
     @Test fun opensOnePlaylistAfterApproval() {
         preview()
         visible(approve).click()

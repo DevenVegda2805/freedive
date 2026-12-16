@@ -263,7 +263,7 @@ class MainActivity : Activity() {
                 val parsed = parseCommand(command)
                 if (parsed == Command.Stop) return stop(R.string.stopped)
                 if (parsed == null) {
-                    val answer = convertUnits(command) ?: calculate(command) ?: deviceAnswer(this, command)
+                    val answer = offlineAnswer(this, command)
                     if (answer != null) return home.status.setText(answer)
                     val suggested = suggestCommand(command)
                     if (suggested != null) return showSuggestion(suggested)

@@ -12,7 +12,11 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.text.Editable
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import android.service.voice.VoiceInteractionService
 import android.service.voice.VoiceInteractionSession
 import android.service.voice.VoiceInteractionSessionService
@@ -141,8 +145,15 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
 
     override fun onCreateContentView(): View {
         // Preserve screen coordinates while the keyboard opens and closes.
-        window?.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
-        layer = FrameLayout(context)
+        window?.window?.apply {
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+            addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        layer = FrameLayout(context).apply {
+            isSaveFromParentEnabled = false
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+            importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+        }
         box = View(context).apply {
             background = panel(0x2224efca).apply {
                 cornerRadius = dp(8).toFloat()
@@ -318,6 +329,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         hint = null
         val input = field.text.toString()
         val command = parseCommand(input)
+        if (command == null) offlineAnswer(context, input)?.let { return showAnswer(it) }
         val name = when (command) {
             Command.Stop -> return closeGuide()
             is Command.Guide -> command.name
@@ -353,6 +365,17 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             playlist.preview(input, target.playlist)
         } else {
             status.setText(R.string.guide_only)
+        }
+    }
+
+    private fun showAnswer(answer: String) {
+        context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0)
+        field.clearFocus()
+        positionBar(Gravity.BOTTOM)
+        status.text = SpannableString(answer).apply {
+            val end = answer.substringBefore('\n').length
+            setSpan(ForegroundColorSpan(mint), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (end <= 32) setSpan(RelativeSizeSpan(1.25f), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
     }
 
