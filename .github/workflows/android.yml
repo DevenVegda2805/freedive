@@ -20,19 +20,22 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - run: python3 -m unittest discover -q
       - run: >-
-          ./gradlew testTypedDebugUnitTest testAssistantDebugUnitTest :playlist:testDebugUnitTest
-          assembleDebug assembleTypedDebugAndroidTest assembleAssistantDebugAndroidTest :playlist:assembleDebugAndroidTest
-          lintTypedDebug lintAssistantDebug :playlist:lintDebug
+          ./gradlew testTypedDebugUnitTest testAssistantDebugUnitTest testControlDebugUnitTest :playlist:testDebugUnitTest
+          assembleDebug assembleTypedDebugAndroidTest assembleAssistantDebugAndroidTest assembleControlDebugAndroidTest :playlist:assembleDebugAndroidTest
+          lintTypedDebug lintAssistantDebug lintControlDebug :playlist:lintDebug
       - name: Score the Kotlin baseline on held-out commands
         run: python3 -m benchmarks.evaluate --baseline combined --split heldout
       - name: Check packaged permission sets
         run: |
-          for apk in build/outputs/apk/{typed,assistant}/debug/*.apk playlist/build/outputs/apk/debug/*.apk
+          for apk in build/outputs/apk/{typed,assistant,control}/debug/*.apk playlist/build/outputs/apk/debug/*.apk
           do
             permissions=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk")
             echo "$permissions"
             actual=$(awk -F"'" '/uses-permission/{print $2}' <<< "$permissions")
-            if [[ "$apk" == */assistant/* ]]
+            if [[ "$apk" == */control/* ]]
+            then
+              test "$(sort <<< "$actual")" = "$(printf '%s\n' android.permission.INTERNET android.permission.RECORD_AUDIO)"
+            elif [[ "$apk" == */assistant/* ]]
             then
               test "$actual" = android.permission.RECORD_AUDIO
             else
@@ -45,6 +48,7 @@ jobs:
           path: |
             build/outputs/apk/typed/debug/*.apk
             build/outputs/apk/assistant/debug/*.apk
+            build/outputs/apk/control/debug/*.apk
             playlist/build/outputs/apk/debug/*.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
@@ -53,6 +57,7 @@ jobs:
           path: |
             build/outputs/apk/androidTest/typed/debug/*.apk
             build/outputs/apk/androidTest/assistant/debug/*.apk
+            build/outputs/apk/androidTest/control/debug/*.apk
             playlist/build/outputs/apk/androidTest/debug/*.apk
           if-no-files-found: error
           retention-days: 7
@@ -64,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [debug, typed-android-8]
+        suite: [debug, typed-android-8, control-android-12, control-android-15]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -101,7 +106,7 @@ jobs:
             adb install playlist/build/outputs/apk/androidTest/debug/*.apk
             adb shell cmd role add-role-holder android.app.role.ASSISTANT dev.freedive.assistant
             python3 smoke.py --check-assistant
-            adb shell am instrument -w -r -e playlist true -e notClass dev.freedive.InteractionTimingTest,dev.freedive.SuggestionTimingTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner | tee typed-tests.log
+            adb shell am instrument -w -r -e playlist true -e notClass dev.freedive.InteractionTimingTest,dev.freedive.SuggestionTimingTest,dev.freedive.ControlDemoTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner | tee typed-tests.log
             test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' typed-tests.log)" = 0
             grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.DemoOutcomeTest[[:space:]]*$' typed-tests.log
             grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.SuggestionUiTest[[:space:]]*$' typed-tests.log
@@ -138,3 +143,37 @@ jobs:
             grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.VisibleStopTest[[:space:]]*$' typed-26.log
             grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.CommandToolsTest[[:space:]]*$' typed-26.log
             grep -E '^OK \([1-9][0-9]* tests?\)' typed-26.log
+
+      - uses: reactivecircus/android-emulator-runner@v2
+        if: startsWith(matrix.suite, 'control-')
+        with:
+          api-level: ${{ matrix.suite == 'control-android-12' && 31 || 35 }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 720x1600 -camera-back none -camera-front none
+          disable-animations: true
+          script: |
+            adb shell wm density 280
+            timeout 150 bash .github/prepare-emulator.sh
+            adb install build/outputs/apk/control/debug/*.apk
+            adb install build/outputs/apk/androidTest/control/debug/*.apk
+            adb install build/outputs/apk/typed/debug/*.apk
+            adb install build/outputs/apk/androidTest/typed/debug/*.apk
+            adb install playlist/build/outputs/apk/debug/*.apk
+            adb shell am instrument -w -r -e notClass dev.freedive.InteractionTimingTest,dev.freedive.PlannerEvaluationTest dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner | tee control.log
+            test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' control.log)" = 0
+            grep -q 'INSTRUMENTATION_STATUS: class=dev.freedive.PlannerTransportTest' control.log
+            grep -q 'INSTRUMENTATION_STATUS: class=dev.freedive.ModelSettingsTest' control.log
+            grep -E '^OK \([1-9][0-9]* tests?\)' control.log
+            test "$(adb shell getprop ro.boot.qemu)" = 1
+            adb shell am start -W -n dev.freedive.control/dev.freedive.MainActivity
+            adb shell settings put secure enabled_accessibility_services dev.freedive.control/dev.freedive.ControlService
+            adb shell settings put secure accessibility_enabled 1
+            adb shell am instrument -w -r -e control true -e class dev.freedive.ControlDemoTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner | tee control-demo.log
+            test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' control-demo.log)" = 0
+            grep -q 'INSTRUMENTATION_STATUS: test=planSearchesAndVerifiesVisibleResults' control-demo.log
+            grep -q 'INSTRUMENTATION_STATUS: test=editingTheVerifiedFieldCancelsTheNextStep' control-demo.log
+            grep -E '^OK \([1-9][0-9]* tests?\)' control-demo.log
