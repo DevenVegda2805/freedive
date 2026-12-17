@@ -34,5 +34,8 @@ do
     do
         sleep 1
     done
-    break
+    exit 0
 done
+
+# First-boot SIM setup can take focus and dismiss a preview on Android 12.
+adb -e shell am wait-for-broadcast-idle
