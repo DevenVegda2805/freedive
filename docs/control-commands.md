@@ -1,20 +1,38 @@
 # Screen commands in Freedive Control
 
-Install **Control** and the optional **Playlists** demo from the [v0.2.0 GitHub prerelease](https://github.com/LarryWg/freedive/releases/tag/v0.2.0). These builds were tested only on emulators. Both need Android 12 or newer. For a debug build use `./gradlew assembleControlDebug :playlist:assembleDebug`.
+Install **Control** from the [v0.2.0 prerelease](https://github.com/LarryWg/freedive/releases/tag/v0.2.0) on Android 12 or newer. Add **Playlists** to try the examples with a sample music library. We’ve tested these controls on emulators only. To [build both apps from source](ANDROID.md#build-from-source), run `./gradlew assembleControlDebug :playlist:assembleDebug`.
 
 In the Control build, open **Screen controls and custom model** and review the Android Accessibility disclosure. If you enable Freedive Control, return and tap **Show the manta**. Drag the circle to any free spot on [Home](media/manta-home.png) or over an app. Only the circle receives touches while idle.
 
-Tap the manta to open [**Control phone**](media/manta-type.png). Tap the field to type, then use the arrow or the keyboard’s Go key to run the command. If the keyboard would cover the prompt, the prompt moves up until you dismiss the keyboard. Tapping outside the prompt folds it away.
+## Type, speak and stop
 
-Tap the microphone to speak. **Starting voice…** lasts until Android reports that on-device speech is ready. The manta appears above **Talk or type** and the meter responds to your voice. After a moment of silence, the prompt shrinks to [**Listening**](media/manta-listening.png). Tap the white stop button to cancel, or tap the words or the manta to switch to typing. Only a final transcript can run a command. Voice needs an on-device speech engine and microphone access through **Speak** in Freedive Control.
+<p align="center">
+  <a href="media/manta-type.png"><img src="media/manta-type.png" width="32%" alt="Control phone on Android Home with the microphone off"></a>
+  <a href="media/manta-listening.png"><img src="media/manta-listening.png" width="32%" alt="The manta above Listening with a white Stop button"></a>
+  <a href="media/manta-action.png"><img src="media/manta-action.png" width="32%" alt="The pointer reaches Search in Playlists while the manta shows a red Stop badge near the bottom"></a>
+</p>
 
-![The floating manta opens Control phone and switches to Listening on an Android emulator with simulated speech](media/manta-mic.gif)
+<p align="center"><strong>Mic off · Listening · Tap Search</strong></p>
 
-Hold the mic or submit arrow for **More options**, including labels, quick navigation, a configured model and **Hide**. You can also open these options with the sliders beside the listening manta. Doing so stops listening.
+**To type**, tap the manta to open **Control phone**. The microphone stays off. Tap the field to type, then use the arrow or the keyboard’s Go key to run the command. The prompt moves up if the keyboard would cover it. Tap outside the prompt to fold it away.
 
-When a command runs, the prompt folds away. Tap the manta with the red stop badge to cancel. The circle disappears when you hide it or lock the phone.
+**To speak**, tap the microphone in the prompt. **Starting voice…** lasts until Android is ready. The manta appears above **Talk or type** and the meter responds to your voice. After a moment of silence, the prompt shrinks to **Listening**. Only a final transcript can run a command. Voice input requires an on-device speech engine and microphone access through **Speak** in Freedive Control.
 
-Try `Point to Search` in Playlists. The pointer starts at the manta and travels from its last position on subsequent commands. A tap or scroll uses Android's accessibility action on the rechecked control. Moving the pointer alone cannot activate it. On protected screens such as [Android Settings](media/manta-settings.png), Control can answer local questions like `18 × 4` or `Battery level` without reading labels or operating the screen. The same applies if a launcher withholds screen content. Use [Assist](ANDROID.md#optional-assistant) for one-time guidance on readable Settings pages.
+**To stop listening**, tap the white Stop button. Tap the words or the manta to switch to typing. Once a command starts, the prompt folds away. **To stop the command**, tap anywhere on the manta with the red badge. Stopping cannot undo a completed action.
+
+<p align="center">
+  <a href="media/manta-mic.gif"><img src="media/manta-mic.gif" width="504" alt="The floating manta opens Control phone and switches to Listening on an Android emulator with simulated speech"></a>
+</p>
+
+Hold the mic or submit arrow for **More options**, including labels, quick navigation, a configured model and **Hide**. The sliders beside the listening manta open the same options and stop listening. The circle disappears when you hide it or lock the phone.
+
+## Follow the pointer
+
+Try `Point to Search` in Playlists. The pointer starts at the manta and travels from its last position on subsequent commands. Moving the pointer alone cannot activate a control. A tap or scroll uses Android's accessibility action after rechecking the target.
+
+With [Quick navigation](#what-runs-immediately) on, enter `Tap Search` and tap the manta as soon as the red badge appears. If you stop the pointer before it arrives, Search stays closed. Run the same command again and let it finish to open the Song field.
+
+On protected screens such as [Android Settings](media/manta-settings.png), Control can answer local questions like `18 × 4` or `Battery level` without reading labels or operating the screen. The same applies if a launcher withholds screen content. Use [Assist](ANDROID.md#optional-assistant) for one-time guidance on readable Settings pages.
 
 In the [Android 12 typing demo](media/manta-scroll.mp4?raw=true), the user drags the manta and submits [`Scroll down`](media/manta-swipe.gif), `Scroll up` and [`Tap Search`](media/manta-search.gif) in Playlists. The cursor picks up where it last stopped.
 
@@ -24,7 +42,7 @@ In the [Android 12 typing demo](media/manta-scroll.mp4?raw=true), the user drags
 
 **Quick navigation** starts on in the manta. Direct local requests can open supported Android destinations, move to Home or Recents, scroll, use simple navigation buttons such as Search, and fill an eligible empty Search field. To review those actions, hold the microphone or submit arrow and turn off **Quick navigation**. Control remembers this choice on the device, including after Stop, Hide or a restart. The main app saves its direct requests switch separately.
 
-Other taps, Back, long presses, drags, numbered or coordinate taps, unfamiliar fields and all [model proposals](custom-models.md) require review. Each approval covers one action on the rechecked target. A changed window, expired review, ambiguous match or failed verification stops the plan. Use the red Stop badge while it runs. Stopping does not undo a completed action.
+Other taps, Back, long presses, drags, numbered or coordinate taps, unfamiliar fields and all [model proposals](custom-models.md) require review. Each approval covers one action on the rechecked target. A changed window, expired review, ambiguous match or failed verification stops the plan.
 
 Complete payments, deletions, permission prompts and other sensitive actions yourself. The protection checks cannot recognize every app, label or language. Use test data first. Hide the manta from its options or disable Freedive Control in Android Accessibility settings to disconnect the service.
 
