@@ -31,6 +31,8 @@ internal fun ControlScreen.decision(step: ControlStep, model: Boolean, quick: Bo
     val allow = if (model || !quick) Decision.REVIEW else Decision.DIRECT
     when (step) {
         ControlStep.Stop, ControlStep.Inspect -> return Decision.DIRECT
+        // A selection read uses its own observation path, never an actionable screen.
+        is ControlStep.ReadSelection -> return Decision.MANUAL
         is ControlStep.ReadRow -> return if (model) Decision.MANUAL else Decision.DIRECT
         is ControlStep.Search, is ControlStep.ScrollUntil -> return Decision.MISSING
         is ControlStep.WaitFor -> return if (model) Decision.MANUAL else Decision.DIRECT

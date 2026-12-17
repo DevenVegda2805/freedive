@@ -16,6 +16,7 @@ internal sealed interface ControlStep {
     data class Scroll(val direction: ScrollDirection) : ControlStep
     data class ScrollUntil(val direction: ScrollDirection, val label: String) : ControlStep
     data class Point(val label: String) : ControlStep
+    data class ReadSelection(val label: String) : ControlStep
     data class ReadRow(val label: String, val durationOnly: Boolean = false) : ControlStep
     data class Search(val text: String) : ControlStep
     data class WaitFor(val label: String) : ControlStep
@@ -41,7 +42,7 @@ internal fun List<ControlStep>.validSequence(model: Boolean): Boolean {
         when (val step = get(index)) {
             is ControlStep.WaitFor -> !model && index == lastIndex && controlLabel(step.label) == step.label
             is ControlStep.ScrollUntil -> !model && size == 1 && controlLabel(step.label) == step.label
-            is ControlStep.Numbered, is ControlStep.ReadRow, is ControlStep.Search -> !model && size == 1
+            is ControlStep.Numbered, is ControlStep.ReadRow, is ControlStep.ReadSelection, is ControlStep.Search -> !model && size == 1
             is ControlStep.Drag -> !model && size == 1
             is ControlStep.Type -> step.label != null || !model && size == 1
             is ControlStep.Tap, is ControlStep.Scroll, is ControlStep.TapAt -> true

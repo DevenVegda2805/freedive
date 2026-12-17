@@ -13,6 +13,7 @@ internal class ControlRunner(private val service: ControlService, private val pa
     private val main = Handler(Looper.getMainLooper())
     private val tree get() = service.tree
     private var origin: ControlScreen? = null
+    private var observationSource: SelectionSource? = null
     var windowId: Int? = null
         private set
     private var client: PlannerClient? = null
@@ -34,6 +35,7 @@ internal class ControlRunner(private val service: ControlService, private val pa
         cancel()
         if (clear) {
             origin = null
+            observationSource = null
             windowId = null
         }
         panel.done(message + cost, clear)
@@ -59,11 +61,15 @@ internal class ControlRunner(private val service: ControlService, private val pa
 
     fun start() {
         read({
-            tree.activeWindowId()?.let { id -> id to tree.initialScreen(id) }
+            tree.activeWindowId()?.let { id ->
+                val source = tree.selectionSource()?.takeIf { it.windowId == id }
+                Triple(id, tree.initialScreen(id), source)
+            }
         }) { source ->
             if (source == null) return@read fail(R.string.screen_unavailable, true)
             windowId = source.first
             origin = source.second
+            observationSource = source.third
             panel.showScreen(origin)
             panel.checkWindow()
         }
@@ -93,13 +99,18 @@ internal class ControlRunner(private val service: ControlService, private val pa
             val target = PersonalPhrases(service)[text] ?: return fail(R.string.screen_no_match)
             listOf(Open(target))
         } else command
-        val before = origin ?: return fail(R.string.screen_unavailable)
+        val selection = (steps?.singleOrNull() as? ReadSelection).takeIf { model == null }
+        val source = observationSource
+        val originScreen = origin
+        if (if (selection == null) originScreen == null else source == null) {
+            return fail(R.string.screen_unavailable)
+        }
         panel.working(service.getString(R.string.screen_checking))
         val job = generation
         val started = elapsedRealtime()
         main.postDelayed({ fail(R.string.preview_expired, true) }, Session.LIFETIME_MS)
-        if (model == null && steps?.singleOrNull() is WaitFor) {
-            return advance(before, ControlPlan(requireNotNull(steps), false, quick, started))
+        if (model == null && steps?.singleOrNull() is WaitFor && originScreen != null) {
+            return advance(originScreen, ControlPlan(requireNotNull(steps), false, quick, started))
         }
         // Let the overlay finish folding and the app regain focus before reading.
         fun afterInput() {
@@ -108,6 +119,19 @@ internal class ControlRunner(private val service: ControlService, private val pa
                 return
             }
             if (!panel.stopReady) return fail(R.string.screen_changed, true)
+            if (selection != null && source != null) {
+                if (service.keyboardVisible()) return fail(R.string.screen_changed, true)
+                read({ tree.selectedState(source, selection.label) { job == generation } }) { selected ->
+                    if (tree.selectionSource() != source || service.keyboardVisible()) {
+                        fail(R.string.screen_changed, true)
+                    } else if (selected == null) fail(R.string.screen_no_selection)
+                    else finish(service.getString(
+                        if (selected) R.string.screen_selected else R.string.screen_not_selected, selection.label
+                    ))
+                }
+                return
+            }
+            val before = originScreen ?: return fail(R.string.screen_unavailable)
             read(tree::snapshot) { fresh ->
                 if (fresh != before) return@read fail(R.string.screen_changed, true)
                 if (annotation != null) {

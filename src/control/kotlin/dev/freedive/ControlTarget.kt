@@ -146,6 +146,11 @@ internal fun controlLabel(value: CharSequence?): String? {
     return text.trim().takeIf { it.isNotEmpty() }
 }
 
+internal fun checkEditorLabels(hint: CharSequence?, description: CharSequence?, associated: CharSequence?) {
+    require(!privateControl(hint?.toString()) && !privateControl(description?.toString()) &&
+        !privateControl(associated?.toString()))
+}
+
 internal fun controlName(
     text: CharSequence?,
     hint: CharSequence?,
@@ -154,10 +159,7 @@ internal fun controlName(
     editor: Boolean = false,
     empty: Boolean = false
 ): String? {
-    if (editor) {
-        require(!privateControl(hint?.toString()) && !privateControl(description?.toString()) &&
-            !privateControl(associated?.toString()))
-    }
+    if (editor) checkEditorLabels(hint, description, associated)
     // Keep static names for duplicate detection. An occupied field can echo its value in the description.
     val names = listOfNotNull(if (editor) null else text, hint, if (editor && !empty) null else description, associated)
         .filterNot { it.isBlank() }

@@ -32,6 +32,32 @@ internal class ControlTree(private val service: AccessibilityService) {
         screen.takeIf { entry == null || scan.matches(entry.target, entry.text) }
     }
 
+    fun selectedState(source: SelectionSource, label: String, running: () -> Boolean): Boolean? {
+        if (!selectableLabel(label) || !running()) return null
+        fun observe(): SelectionAnswer? {
+            if (!running()) return null
+            val probe = SelectionProbe(label)
+            return inspect(expectedSource = source, selection = probe, running = running) { _, _ -> probe.answer() }
+        }
+        val first = observe() ?: return null
+        return first.takeIf { running() && it == observe() }?.target?.selected
+    }
+
+    fun selectionSource(): SelectionSource? = try {
+        active { window ->
+            val root = window.root ?: return@active null
+            try {
+                val pkg = root.packageName?.toString() ?: return@active null
+                if (controlApp(pkg, service.packageName)) SelectionSource(window.id, pkg) else null
+            } finally {
+                @Suppress("DEPRECATION")
+                if (Build.VERSION.SDK_INT < 33) root.recycle()
+            }
+        }
+    } catch (_: RuntimeException) {
+        null
+    }
+
     fun activeWindowId(): Int? = try {
         active { it.id }
     } catch (_: RuntimeException) {
@@ -97,21 +123,31 @@ internal class ControlTree(private val service: AccessibilityService) {
             }
         }
 
-    private fun <T> inspect(read: (ControlScreen, Scan) -> T): T? {
+    private fun <T> inspect(
+        expectedSource: SelectionSource? = null, selection: SelectionProbe? = null,
+        running: () -> Boolean = { true }, read: (ControlScreen, Scan) -> T
+    ): T? {
+        if (!running()) return null
         val nodes = mutableListOf<Node>()
         return try {
             val fresh = Build.VERSION.SDK_INT >= 33 && service.clearCache()
             val scan = active { window ->
+                if (!running() || expectedSource != null && window.id != expectedSource.windowId) return@active null
                 val root = window.root ?: return@active null
                 nodes.add(root)
                 val pkg = root.packageName?.toString() ?: return@active null
-                if (!controlApp(pkg, service.packageName)) return@active null
+                if (!controlApp(pkg, service.packageName) ||
+                    expectedSource != null && pkg != expectedSource.packageName) return@active null
                 val bounds = Rect().also(window::getBoundsInScreen)
-                Scan(pkg, window.id, nodes, fresh).apply { visit(root, "0", bounds, true) }
+                Scan(pkg, window.id, nodes, fresh, selection, running).apply { visit(root, "0", bounds, true) }
             } ?: return null
             val screen = scan.screen()
             if (Build.VERSION.SDK_INT >= 33) service.clearCache()
-            if (active { it.id } != screen.windowId) return null
+            if (!running()) return null
+            if (expectedSource != null) {
+                if (selectionSource() != expectedSource) return null
+            } else if (active { it.id } != screen.windowId) return null
+            if (!running()) return null
             read(screen, scan)
         } catch (_: RuntimeException) {
             // Android can invalidate a window at any point during a read.
@@ -140,7 +176,9 @@ private class Scan(
     private val pkg: String,
     private val windowId: Int,
     private val nodes: MutableList<Node>,
-    private val fresh: Boolean
+    private val fresh: Boolean,
+    private val selection: SelectionProbe? = null,
+    private val running: () -> Boolean = { true }
 ) {
     private val deadline = SystemClock.elapsedRealtime() + 2_000
     private val targets = mutableListOf<ControlTarget>()
@@ -148,9 +186,9 @@ private class Scan(
 
     fun screen() = ControlScreen(pkg, windowId, targets.toList())
 
-    fun visit(node: Node, path: String, clip: Rect, enabled: Boolean) {
+    fun visit(node: Node, path: String, clip: Rect, enabled: Boolean, collection: SelectionCollection? = null) {
         // A truncated tree could hide another match.
-        require(nodes.size <= 512 && path.length <= 96 && SystemClock.elapsedRealtime() < deadline)
+        require(running() && nodes.size <= 512 && path.length <= 96 && SystemClock.elapsedRealtime() < deadline)
         // Android 16 can mark a visible row hidden even after clearing the cache.
         if (!fresh || !node.isVisibleToUser) require(node.refresh())
         if (!node.isVisibleToUser) return
@@ -160,7 +198,22 @@ private class Scan(
         if (!visible.intersect(clip)) return
         val id = node.key(path)
         val active = enabled && node.isEnabled
-        val row = describe(node, id, bounds, active && clip.contains(bounds))
+        val available = active && clip.contains(bounds)
+        if (selection != null) {
+            // An observation creates no actionable targets and does not change the normal scan.
+            if (node.isEditor()) {
+                checkEditorLabels(node.hintText, node.contentDescription, associatedLabel(node))
+                return
+            }
+            captureSelection(node, id, bounds, available, collection)
+            val info = node.collectionInfo
+            val children = if (info == null) collection else if (
+                info.selectionMode == Node.CollectionInfo.SELECTION_MODE_SINGLE && info.rowCount > 0 && info.columnCount > 0
+            ) SelectionCollection(id, info.rowCount, info.columnCount) else null
+            visitChildren(node, path, visible, active, children)
+            return
+        }
+        val row = describe(node, id, bounds, available)
         byId[id] = node
         val index = targets.size
         // Keep unreadable siblings in the count when evaluating a container.
@@ -171,11 +224,7 @@ private class Scan(
             targets.add(row)
         }
         if (row.editor) return
-        for (i in 0 until node.childCount) {
-            val child = requireNotNull(node.getChild(i))
-            nodes.add(child)
-            visit(child, "$path.$i", visible, active)
-        }
+        visitChildren(node, path, visible, active)
 
         // Many Android rows expose a title inside an otherwise unnamed button.
         if (!named && (row.clickable || row.longClickable)) {
@@ -184,6 +233,32 @@ private class Scan(
             targets[index] = row.copy(label = title.label, caption = title.node)
             children.removeAt(0)
         }
+    }
+
+    private fun visitChildren(
+        node: Node, path: String, clip: Rect, active: Boolean, collection: SelectionCollection? = null
+    ) {
+        for (i in 0 until node.childCount) {
+            require(running())
+            val child = requireNotNull(node.getChild(i))
+            nodes.add(child)
+            visit(child, "$path.$i", clip, active, collection)
+        }
+    }
+
+    private fun captureSelection(
+        node: Node, id: ControlNode, bounds: Rect, available: Boolean, collection: SelectionCollection?
+    ) {
+        val item = node.collectionItemInfo ?: return
+        val valid = collection != null && available && !node.isHeading && item.rowSpan == 1 && item.columnSpan == 1 &&
+            item.rowIndex in 0 until collection.rows && item.columnIndex in 0 until collection.columns &&
+            item.isSelected == node.isSelected
+        val evidence = if (valid) SelectionEvidence(
+            id, collection, item.rowIndex, item.columnIndex,
+            listOf(bounds.left, bounds.top, bounds.right, bounds.bottom), node.isSelected
+        ) else null
+        selection?.record(listOf(node.text, node.contentDescription, node.hintText, associatedLabel(node)),
+            collection, evidence)
     }
 
     private fun checkReadable(node: Node) {
@@ -196,7 +271,7 @@ private class Scan(
 
     private fun describe(node: Node, id: ControlNode, bounds: Rect, available: Boolean): ControlTarget {
         val actions = node.actionList.map { it.id }
-        val editor = node.isEditor() || Node.ACTION_SET_TEXT in actions
+        val editor = node.isEditor(actions)
         val empty = editor && emptyEditor(node.text, node.hintText, node.isShowingHintText)
         val label = node.controlName(editor, empty, associatedLabel(node))
         return ControlTarget(
@@ -219,8 +294,7 @@ private class Scan(
         nodes.add(label)
         require(label.refresh())
         checkReadable(label)
-        require(label.isVisibleToUser && !label.isEditor() &&
-            label.actionList.none { it.id == Node.ACTION_SET_TEXT })
+        require(label.isVisibleToUser && !label.isEditor())
         return requireNotNull(controlName(label.text, label.hintText, label.contentDescription, null))
     }
 
@@ -279,7 +353,11 @@ private fun Node.key(path: String) = ControlNode(
     if (Build.VERSION.SDK_INT >= 33) uniqueId else null
 )
 
-private fun Node.isEditor() = isEditable || inputType != 0 || className?.contains("EditText") == true
+private fun Node.isEditor(actions: List<Int> = actionList.map { it.id }) =
+    isControlEditor(isEditable, inputType, className?.toString(), actions)
+
+internal fun isControlEditor(editable: Boolean, inputType: Int, className: String?, actions: List<Int>) =
+    editable || inputType != 0 || className?.contains("EditText") == true || Node.ACTION_SET_TEXT in actions
 
 private fun scrollActions(actions: List<Int>): Map<ScrollDirection, Int> = buildMap {
     if (Action.ACTION_SCROLL_UP.id in actions) put(ScrollDirection.UP, Action.ACTION_SCROLL_UP.id)

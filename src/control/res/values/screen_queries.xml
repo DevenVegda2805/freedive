@@ -1,4 +1,8 @@
 <resources>
+    <string name="step_read_selection">Read the selection of “%1$s”</string>
+    <string name="screen_no_selection">I need one visible item with an exact label in a single-selection group.</string>
+    <string name="screen_selected">“%1$s” is marked selected.</string>
+    <string name="screen_not_selected">“%1$s” is not marked selected.</string>
     <string name="step_read_row">Read the row for “%1$s”</string>
     <string name="step_duration">Read the time shown for “%1$s”</string>
     <string name="screen_no_duration">I need one visible row with that title and a labelled duration, or a numbered track row in Playlists.</string>

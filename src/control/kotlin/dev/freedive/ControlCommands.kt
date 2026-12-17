@@ -53,6 +53,9 @@ private val hold = form(
     """(?:(?:long[ -]press|press and hold|mantén pulsado|appuie longuement sur|drücke lange auf) +|长按 *)(.+)"""
 )
 private val point = form("""(?:(?:point to|señala|montre|zeige auf) +|指向 *)(.+)""")
+private val selectionQuestions = listOf(
+    form("""is +(.+?) +selected *[?？]?"""), Regex("""(.+?) *选中了吗 *[?？]?""")
+)
 private val rowForms = listOf(
     form("""(?:read (?:the )?row (?:for|with)|lee la fila de|lis la ligne de|lies die zeile für) +(.+)"""),
     Regex("""读取 *(.+?) *所在行"""), Regex("""(.+)の行を読んで""")
@@ -265,6 +268,11 @@ private class ControlRequest(
             val (argument, action) = match.destructured
             val scroll = actions[action] as? Scroll ?: return null
             return ScrollUntil(scroll.direction, label(argument) ?: return null)
+        }
+        for (pattern in selectionQuestions) {
+            val argument = pattern.matchEntire(body)?.groupValues?.get(1) ?: continue
+            val item = label(argument)?.takeIf(::selectableLabel) ?: return null
+            return ReadSelection(item)
         }
         for (pattern in rowForms) {
             val argument = pattern.matchEntire(body)?.groupValues?.get(1) ?: continue

@@ -555,6 +555,7 @@ internal class ControlPanel(
             is Drag -> getString(R.string.step_drag, step.source, step.destination)
             is Type -> getString(R.string.step_type, step.text, step.label ?: screen.resolve(step)?.label.orEmpty())
             is Point -> getString(R.string.step_point, step.label)
+            is ReadSelection -> getString(R.string.step_read_selection, step.label)
             is ReadRow -> getString(if (step.durationOnly) R.string.step_duration else R.string.step_read_row, step.label)
             is ScrollUntil -> getString(R.string.step_seek, describe(Scroll(step.direction), screen), step.label)
             is Search -> getString(R.string.step_search_app, step.text)
