@@ -5,18 +5,43 @@ private val durationCell = Regex("""[0-9]{1,2}:[0-5][0-9](?::[0-5][0-9])?""")
 
 private val trackNumber = Regex("""[0-9]{2}""")
 
-internal fun ControlScreen.hasPlaylistTrack(title: String): Boolean {
-    val row = readRow(title) ?: return false
-    // The Playlists fixture exposes a track index, title, and time as separate cells.
-    return row.size == 3 && trackNumber.matches(row[0]) && row[1].equals(title, ignoreCase = true) &&
-        durationCell.matches(row[2])
+private fun List<String>.playlistDuration(title: String): String? {
+    // The Playlists fixture exposes a track index, title, and duration as separate cells.
+    if (size != 3 || !trackNumber.matches(this[0]) || !this[1].equals(title, ignoreCase = true)) return null
+    return this[2].takeIf(durationCell::matches)
+}
+
+internal fun ControlScreen.hasPlaylistTrack(title: String) =
+    packageName == PLAYLIST_PACKAGE && readRow(title)?.playlistDuration(title) != null
+
+private val durationRoles = setOf("duration", "track duration", "runtime", "duración", "durée", "dauer", "时长", "時長", "演奏時間")
+private fun String.isDurationRole() = trim().lowercase() in durationRoles
+
+private fun String.labelledDuration(): String? {
+    val colon = indexOfFirst { it == ':' || it == '：' }
+    if (colon <= 0 || !substring(0, colon).isDurationRole()) return null
+    return substring(colon + 1).trim()
 }
 
 internal fun ControlScreen.rowAnswer(step: ControlStep.ReadRow): String? {
     val row = readRow(step.label) ?: return null
     if (!step.durationOnly) return row.joinToString(" · ")
-    // Quote the visible time without interpreting units or choosing between competing values.
-    return row.singleOrNull { !it.equals(step.label, ignoreCase = true) && durationCell.matches(it) }
+    if (packageName == PLAYLIST_PACKAGE) row.playlistDuration(step.label)?.let { return it }
+
+    // A clock-shaped value might be a preview, offset or schedule. Require the role in this row.
+    // Keep the original row order: never pair a role and value across the requested title.
+    val titleIndex = row.indexOfFirst { it.equals(step.label, ignoreCase = true) }
+    if (titleIndex != 0 && (titleIndex != 1 || !trackNumber.matches(row.first()))) return null
+    val fields = row.drop(titleIndex + 1)
+    val firstField = fields.firstOrNull() ?: return null
+    if (fields.count { it.isDurationRole() || it.labelledDuration() != null } != 1) return null
+    firstField.labelledDuration()?.let { value ->
+        if (fields.any(durationCell::matches)) return null
+        return value.takeIf(durationCell::matches)
+    }
+    return fields.getOrNull(1)?.takeIf {
+        fields.size == 2 && firstField.isDurationRole() && durationCell.matches(it)
+    }
 }
 
 private fun ControlTarget.readableCell() =

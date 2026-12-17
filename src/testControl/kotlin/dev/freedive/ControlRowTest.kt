@@ -32,8 +32,8 @@ class ControlRowTest {
         assertNull(controlSteps("Search here for Sea Glass then how long is Sea Glass?"))
         assertNull(controlSteps("How long is “Password”?"))
         assertNull(controlSteps("How long is “418392”?"))
-        assertEquals("4:08", screen(number, song, duration).rowAnswer(question))
-        assertEquals("1:23:45", screen(song, duration.copy(label = "1:23:45")).rowAnswer(question))
+        assertEquals("4:08", screen(number, song, duration).copy(packageName = PLAYLIST_PACKAGE).rowAnswer(question))
+        assertEquals("1:23:45", screen(song, duration.copy(label = "Duration: 1:23:45")).rowAnswer(question))
         assertEquals("02 · Sea Glass · 4:08", screen(number, song, duration).rowAnswer(question.copy(durationOnly = false)))
         for (page in listOf(
             screen(number, song), screen(song, duration.copy(label = "3:91")),
@@ -41,7 +41,40 @@ class ControlRowTest {
             screen(song, duration.copy(top = 90, bottom = 120)),
             screen(song, duration.copy(clickable = true)), screen(song, duration.copy(available = false)),
             screen(number, song, duration, cell("0.2.1", "SEA GLASS", 0, 110, 80, 100))
-        )) assertNull(page.rowAnswer(question))
+        )) assertNull(page.copy(packageName = PLAYLIST_PACKAGE).rowAnswer(question))
+    }
+
+    @Test fun aClockShapeIsNotByItselfEvidenceOfDuration() {
+        val title = "Studio Handoff"
+        val anchor = cell("0.1.4", title, 20, 260, 32, 68)
+        val question = ControlStep.ReadRow(title, durationOnly = true)
+        fun row(vararg fields: String): ControlScreen = screen(anchor, *fields.mapIndexed { i, field ->
+            cell("0.1.${5 + i}", field, 260 + 90 * i, 350 + 90 * i)
+        }.toTypedArray())
+        for (fields in listOf(
+            listOf("Preview", "0:48"), listOf("Offset", "1:15"), listOf("Ends", "11:20"),
+            listOf("4:08"), listOf("Expires: 3:09"), listOf("Playback position", "2:26"),
+            listOf("Duration: 4:08", "Duration: 2:15"),
+            listOf("Duration: 4:08", "2:15"),
+            listOf("Duration", "Preview: 1:08", "4:08"),
+            listOf("Preview: 1:08", "Duration", "4:08"),
+            listOf("Duration: 4:08–5:01")
+        )) assertNull(fields.toString(), row(*fields.toTypedArray()).rowAnswer(question))
+
+        for (role in listOf("Duration", "Duración")) {
+            val beforeTitle = number.copy(label = role)
+            assertNull(role, screen(beforeTitle, anchor, duration).rowAnswer(question))
+            assertNull(role, screen(beforeTitle.copy(label = "$role: 11:20"), anchor, duration).rowAnswer(question))
+        }
+        val bareAlbumShape = screen(number, anchor, duration)
+        assertNull(bareAlbumShape.rowAnswer(question))
+        assertNull(bareAlbumShape.copy(packageName = "example.playlist").rowAnswer(question))
+        assertEquals("4:08", bareAlbumShape.copy(packageName = PLAYLIST_PACKAGE).rowAnswer(question))
+        assertEquals("02 · Studio Handoff · 4:08", bareAlbumShape.rowAnswer(question.copy(durationOnly = false)))
+        assertEquals("4:08", row("Duration: 4:08", "Preview: 0:47").rowAnswer(question))
+        assertEquals("4:08", row("Duración", "4:08").rowAnswer(question))
+        assertEquals("4:08", row("Durée\u202F:\u00A04:08").rowAnswer(question))
+        assertEquals("4:08", row("时长：4:08").rowAnswer(question))
     }
 
     @Test fun readsOnlyTheRequestedTrackEvenWhenAndroidFlattensTheList() {

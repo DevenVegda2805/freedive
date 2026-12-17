@@ -77,8 +77,12 @@ class PlaylistDurationContextTest {
         assertNull(answer("How long does “Password” run?", screen(row("Password"))))
         assertNull(answer("How long does “1234” run?", screen(row("1234"))))
         assertEquals("4:13", answer("How long does CAFÉ BLEU run?", screen(row("Café Bleu"))))
-        // Ordinary exact row reads keep working outside the fixture.
-        assertEquals("4:13", answer("How long is Ocean Light?", screen(app = "example.music")))
+        // The same bare time outside the Playlists fixture is not necessarily a duration.
+        val otherApp = screen(app = "example.music")
+        assertNull(answer("How long is Ocean Light?", otherApp))
+        assertEquals("4:13", answer("How long is Ocean Light?", otherApp.copy(
+            targets = row(duration = "Duration: 4:13")
+        )))
     }
 
     @Test fun requestsWithAnotherActionModifierOrWithdrawalCannotMatchEvenAnAdversarialTitle() {
