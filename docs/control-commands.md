@@ -1,6 +1,6 @@
 # Screen commands in Freedive Control
 
-Install **Control** from the [v0.2.0 prerelease](https://github.com/LarryWg/freedive/releases/tag/v0.2.0) on Android 12 or newer. Add **Playlists** to try the examples with a sample music library. We’ve tested these controls on emulators only. To [build both apps from source](ANDROID.md#build-from-source), run `./gradlew assembleControlDebug :playlist:assembleDebug`.
+Install **Control** from the [v0.2.1 prerelease](https://github.com/LarryWg/freedive/releases/tag/v0.2.1) on Android 12 or newer. Add **Playlists** to try the examples with a sample music library. We’ve tested these controls on emulators only. To [build both apps from source](ANDROID.md#build-from-source), run `./gradlew assembleControlDebug :playlist:assembleDebug`.
 
 In the Control build, open **Screen controls and custom model** and review the Android Accessibility disclosure. If you enable Freedive Control, return and tap **Show the manta**. Drag the circle to any free spot on [Home](media/manta-home.png) or over an app. Only the circle receives touches while idle.
 

@@ -1,6 +1,6 @@
 # Android roadmap
 
-The [v0.2.0 prerelease](https://github.com/LarryWg/freedive/releases/tag/v0.2.0) is **emulator-tested only**. [Control](control-commands.md) adds foreground actions, short sequences and an optional [model client](custom-models.md). [Typed and Assist](ANDROID.md) keep their offline permission sets. The [Android timing test](../benchmarks/DEVICE.md) measures the command parser separately from drawing or switching apps.
+The [v0.2.1 prerelease](https://github.com/LarryWg/freedive/releases/tag/v0.2.1) is **emulator-tested only**. [Control](control-commands.md) adds foreground actions, short sequences and an optional [model client](custom-models.md). [Typed and Assist](ANDROID.md) keep their offline permission sets. The [Android timing test](../benchmarks/DEVICE.md) measures the command parser separately from drawing or switching apps.
 
 ## Before a stable release
 
