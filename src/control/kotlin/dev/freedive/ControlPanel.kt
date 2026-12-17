@@ -399,7 +399,7 @@ internal class ControlPanel(
     private fun listen() {
         if (!ready) return
         if (service.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            return done(service.getString(R.string.voice_disabled), false)
+            return done(service.getString(mantaMicrophoneOffMessage(voice)), false)
         }
         keyboard(false)
         service.clearCursor()
@@ -575,3 +575,6 @@ internal class ControlPanel(
         }
     }
 }
+
+internal fun mantaMicrophoneOffMessage(voice: LocalVoice) =
+    if (voice.isAvailable()) R.string.voice_disabled else R.string.voice_error_engine
