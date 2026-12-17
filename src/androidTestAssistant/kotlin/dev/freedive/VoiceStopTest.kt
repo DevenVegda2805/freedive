@@ -28,20 +28,28 @@ import org.junit.Before
 import org.junit.Test
 
 class VoiceStopTest {
-    private class Input : VoiceInput {
+    private class Input(private val deferLocale: Boolean = false) : VoiceInput {
         lateinit var events: VoiceInput.Listener
         var language: String? = null
         var cancellations = 0
         var releases = 0
+        var starts = 0
+        lateinit var onLocale: (OfflineSpeechSupport) -> Unit
+
+        override fun checkLocale(languageTag: String?, result: (OfflineSpeechSupport) -> Unit) {
+            onLocale = result
+            if (!deferLocale) result(OfflineSpeechSupport.LEGACY)
+        }
 
         override fun listen(listener: VoiceInput.Listener, languageTag: String?) {
+            starts++
             events = listener
             language = languageTag
         }
 
         override fun cancel() {
             cancellations++
-            events.result("Open camera")
+            if (::events.isInitialized) events.result("Open camera")
         }
 
         override fun destroy() {
@@ -62,6 +70,7 @@ class VoiceStopTest {
     private val previous = VoicePreference.language
     private lateinit var activity: MainActivity
     private lateinit var latest: Input
+    private var deferLocale = false
     private val command get() = activity.findViewById<EditText>(R.id.command)
     private val status get() = activity.findViewById<TextView>(R.id.status).text.toString()
     private val confirm get() = activity.findViewById<View>(R.id.confirm)
@@ -76,7 +85,7 @@ class VoiceStopTest {
         // The substitute lives only in the test process. Android grants no permission.
         val factory = object : SingleActivityFactory<MainActivity>(MainActivity::class.java) {
             override fun create(intent: Intent) = object : MainActivity() {
-                override val voice by lazy { LocalVoice(this::getString) { Input().also { latest = it } } }
+                override val voice by lazy { LocalVoice(this::getString) { Input(deferLocale).also { latest = it } } }
 
                 override fun checkSelfPermission(permission: String): Int =
                     if (permission == Manifest.permission.RECORD_AUDIO) PackageManager.PERMISSION_GRANTED
@@ -101,6 +110,22 @@ class VoiceStopTest {
 
     private fun tap(id: Int) {
         assertTrue(activity.findViewById<View>(id).performClick())
+    }
+
+    @Test fun stopCancelsTheSelectedLanguageCheckBeforeTheMicrophoneStarts() {
+        instrumentation.runOnMainSync {
+            deferLocale = true
+            VoicePreference.language = SpeechLanguage.MANDARIN
+            tap(R.id.speak)
+            val cancelled = latest
+            assertEquals(0, cancelled.starts)
+            tap(R.id.stop)
+            cancelled.onLocale(OfflineSpeechSupport.INSTALLED)
+            assertEquals(0, cancelled.starts)
+            assertEquals(1, cancelled.releases)
+            assertTrue(command.text.isEmpty())
+            assertFalse(confirm.isEnabled)
+        }
     }
 
     @Test fun customLanguageRequiresAValidCodeAndNeverStartsListeningUntilSpeak() {

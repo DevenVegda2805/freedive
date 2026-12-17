@@ -34,9 +34,21 @@ class LocalVoiceTest {
         var cancelled = 0
         var destroyed = 0
         var failStart = false
+        var deferLocale = false
+        var starts = 0
+        var checkedTag: String? = null
+        lateinit var onLocale: (OfflineSpeechSupport) -> Unit
+
+        override fun checkLocale(languageTag: String?, result: (OfflineSpeechSupport) -> Unit) {
+            checkedTag = languageTag
+            onLocale = result
+            if (!deferLocale) result(OfflineSpeechSupport.LEGACY)
+        }
+
         var onCancel: () -> Unit = {}
 
         override fun listen(listener: VoiceInput.Listener, languageTag: String?) {
+            starts++
             this.languageTag = languageTag
             events = listener
             if (failStart) throw SecurityException()
@@ -354,4 +366,83 @@ class LocalVoiceTest {
         assertEquals(listOf("Tap"), partials)
         assertTrue(finals.isEmpty() && errors.isEmpty())
     }
+
+    @Test fun selectedLanguageIsCheckedBeforeStartingTheMicrophone() {
+        first.deferLocale = true
+        voice.language = SpeechLanguage.MANDARIN
+        start()
+        assertEquals("zh-CN", first.checkedTag)
+        assertEquals(0, first.starts)
+        first.onLocale(OfflineSpeechSupport.INSTALLED)
+        first.onLocale(OfflineSpeechSupport.INSTALLED)
+        assertEquals(1, first.starts)
+        assertEquals("zh-CN", first.languageTag)
+    }
+
+    @Test fun cancelledPackCheckCannotStartSpeechOrDismissReplacement() {
+        first.deferLocale = true
+        voice.language = SpeechLanguage.ENGLISH
+        start()
+        first.onCancel = { first.onLocale(OfflineSpeechSupport.INSTALLED) }
+        voice.cancel()
+        val second = FakeInput()
+        input = second
+        start()
+        first.onLocale(OfflineSpeechSupport.INSTALLED)
+        first.onLocale(OfflineSpeechSupport.DOWNLOADABLE)
+        first.assertReleased()
+        assertEquals(0, first.starts)
+        assertTrue(voice.isListening)
+        assertTrue(errors.isEmpty())
+    }
+
+    @Test fun unavailablePackStatesNeverStartSpeech() {
+        voice.language = SpeechLanguage.MANDARIN
+        for ((support, status) in listOf(
+            OfflineSpeechSupport.PENDING to R.string.voice_error_language_pending,
+            OfflineSpeechSupport.DOWNLOADABLE to R.string.voice_error_language_download,
+            OfflineSpeechSupport.UNSUPPORTED to R.string.voice_error_language_unsupported,
+            OfflineSpeechSupport.UNAVAILABLE to R.string.voice_error_language_unavailable
+        )) {
+            val next = FakeInput().apply { deferLocale = true }
+            input = next
+            start()
+            next.onLocale(support)
+            next.onLocale(OfflineSpeechSupport.INSTALLED)
+            next.assertReleased()
+            assertEquals(0, next.starts)
+            assertEquals(english(status), errors.last())
+        }
+        assertEquals(4, errors.size)
+    }
+
+    @Test fun unknownSupportStillAllowsTheExplicitOnDeviceAttempt() {
+        first.deferLocale = true
+        voice.language = requireNotNull(SpeechLanguage.parse("es-MX"))
+        start()
+        assertEquals("es-MX", first.checkedTag)
+        first.onLocale(OfflineSpeechSupport.UNKNOWN)
+        assertEquals("es-MX", first.languageTag)
+        assertEquals(1, first.starts)
+    }
+
+    @Test fun deviceDefaultStartsWithoutAnExtraPackCheck() {
+        first.deferLocale = true
+        start()
+        assertNull(first.checkedTag)
+        assertNull(first.languageTag)
+        assertEquals(1, first.starts)
+    }
+
+    @Test fun packReportsDistinguishInstalledPendingDownloadableAndUnknown() {
+        fun classify(tag: String) = offlineSpeechSupport(
+            tag, listOf("EN-us", "sr-Latn-RS"), listOf("zh-CN"), listOf("es-ES", "zh-CN")
+        )
+        assertEquals(OfflineSpeechSupport.INSTALLED, classify("en-US"))
+        assertEquals(OfflineSpeechSupport.PENDING, classify("zh-CN"))
+        assertEquals(OfflineSpeechSupport.DOWNLOADABLE, classify("es-ES"))
+        assertEquals(OfflineSpeechSupport.UNKNOWN, classify("sr-Cyrl-RS"))
+        assertEquals(OfflineSpeechSupport.UNKNOWN, classify("en-GB"))
+    }
+
 }

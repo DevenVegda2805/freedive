@@ -131,6 +131,17 @@ adb install -r build/outputs/apk/androidTest/typed/debug/*.apk
 adb shell am instrument -w -r -e notClass dev.freedive.InteractionTimingTest,dev.freedive.SuggestionTimingTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
+### Offline voice on a physical phone
+
+The emulator speech tests inject transcripts. To verify the microphone and the phone's recognition engine, use a spare or dedicated test phone with Freedive Assist or Control installed. Record the Freedive revision, phone model, Android version, speech provider and selected language. Start with a recent Pixel and a lower-cost phone from a different manufacturer if available.
+
+1. While online, install the test language pack through the phone's speech settings, if the provider offers it. Select the same language in Freedive. Android 12 can report that an on-device recognizer exists, but the provider can still lack the selected language. On Android 13 or later, providers that implement [recognition support](https://developer.android.com/reference/android/speech/RecognitionSupport) can report installed, pending and downloadable languages.
+2. Turn on airplane mode and disable Wi-Fi and Bluetooth if either stays on. Disconnect tethering or wired network access. With no connection, speak a harmless command such as **Set a timer for two minutes** or **设一个两分钟的计时器**. Check the recognized text and the exact timer duration. Record whether the command reaches the expected preview or running timer for the current app settings. Do not count recognition alone as execution.
+3. Repeat with a supported language that is not installed, where available. The phone might not provide a result; verify that typing still works. A missing pack, an unsupported language and a provider that cannot report support are different outcomes. Verify Stop during startup and mid-utterance prevents a timer from starting.
+4. Restore connectivity and any test-only settings. Report device and language results separately; a pass does not establish offline support on other phones.
+
+[Firebase Test Lab](https://firebase.google.com/docs/test-lab/android/firebase-console#instrumentation_test) can run instrumentation on physical devices after APK uploads. This is useful for device compatibility, but a synthetic transcript or injected recording is not a physical microphone test.
+
 ## Launch shortcuts
 
 Long-press the Freedive or Freedive Assist icon and choose the timer, command catalog or place search. For a blank command, edit Android’s Quick Settings tiles and add **New command**. Unlock the phone when asked.
