@@ -1,4 +1,5 @@
 <resources>
+    <string name="guide_brand" translatable="false">Freedive</string>
     <string name="guide_short_filter">Filter</string>
     <string name="guide_short_prompt">Ask</string>
     <string name="guide_search_hint">Where is Search?</string>

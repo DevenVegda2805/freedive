@@ -280,8 +280,13 @@ Open Android Settings, invoke Assist and type a command, then tap the submit arr
 | Sketch | Draw a wave | 画一道波浪 |
 | Sketch | Draw a star | 画星星 |
 | Sketch | Draw a heart | 画一颗爱心 |
+| Note near a label | Write “Try later” near Display | 在显示旁写“稍后查看” |
 
-The mark stays inside the assistant window. It cannot tap, open or authorize anything. Duplicate labels stay unmarked. Drag the manta to reposition it, tap it to edit your command, or tap the small red square to close the guide before using the app underneath. Sketches require a readable screen and draw immediately when Android animations are disabled.
+To put a note in free space, type `Overlay “Try later”`. Other examples over Playlists are `Escribe “Favorita” junto a Weekend`, `Écris “Favori” près de Weekend`, `Schreib “Favorit” neben Weekend` and `Weekendの横に「お気に入り」と書いて`. Notes display locally and never type into a field. A sketch or note looks for room between known controls and labels, away from Stop. If it cannot fit, try a less crowded screen. Android may not expose every element.
+
+In Assist, the mark stays inside the assistant window. It cannot tap, open or authorize anything. Duplicate labels stay unmarked. Drag the manta to reposition it, tap it to edit your command, or tap the small red square to close the guide before using the app underneath. Sketches require a readable screen and draw immediately when Android animations are disabled.
+
+In Control, open Playlists and submit `Write “Try later” near Weekend` or `Draw a heart` through the floating manta. The artwork does not intercept touches. Stop clears it, as does an observed screen change or a 12-second timeout. Control does not inspect protected screens such as Settings.
 
 ## Verify an action across two apps
 

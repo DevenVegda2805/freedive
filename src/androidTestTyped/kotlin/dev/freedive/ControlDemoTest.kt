@@ -307,6 +307,44 @@ class ControlDemoTest {
         assertFalse(device.hasObject(By.pkg(playlist).text("3:42")))
     }
 
+    @Test fun oneLookupReadsPlaylistsAfterOnlyTheSongReview() {
+        enter("Look up “Sea Glass” in this app")
+        visible(view("screen_approve"))
+        assertTrue(status().orEmpty().contains("Song"))
+        assertFalse(visible(song()).text == "Sea Glass")
+        device.tapControlApproval(control)
+        visible(view("screen_progress").text("02 · Sea Glass · 4:08"))
+        assertFalse(device.hasObject(view("screen_approve")))
+    }
+
+    @Test fun quickLookupWaitsForTheRowWithoutAReview() {
+        openFields("delayedLookup", "Find")
+        enter("Search here for “Blue Reef” then read its row")
+        visible(By.pkg("dev.freedive.test").text("Loading"))
+        visible(view("screen_progress").text("Blue Reef · 3:48"))
+        assertFalse(device.hasObject(view("screen_approve")))
+    }
+
+    @Test fun stopDuringLookupIgnoresTheLateRow() {
+        openFields("delayedLookup", "Find")
+        enter("Look up “Blue Reef” here")
+        visible(By.pkg("dev.freedive.test").text("Loading"))
+        tap("screen_cancel")
+        visible(view("control_handle"))
+        visible(By.pkg("dev.freedive.test").text("3:48"))
+        assertFalse(device.hasObject(view("screen_panel")))
+        assertFalse(device.hasObject(view("screen_approve")))
+    }
+
+    @Test fun changedQueryCannotSupplyAResult() {
+        openFields("editedLookup", "Find")
+        enter("Look up “Blue Reef” here")
+        visible(By.pkg("dev.freedive.test").text("Another song"))
+        visible(view("screen_progress").textStartsWith("The screen changed."))
+        visible(By.pkg("dev.freedive.test").text("3:48"))
+        assertFalse(status().orEmpty().contains("Blue Reef"))
+    }
+
     @Test fun aSingleSearchRequestStopsBeforeAnUnfamiliarField() {
         enter("在此应用搜索“Sea Glass”")
         visible(view("screen_approve"))
@@ -569,6 +607,23 @@ class ControlDemoTest {
         assertFalse(device.hasObject(By.pkg(playlist).text("3:42")))
     }
 
+    @Test fun durationQuestionsNeverOpenSearchOrReadAnotherTrack() {
+        enter("How long is Sea Glass?")
+        visible(view("screen_progress").textStartsWith("I need one visible row"))
+        visible(By.pkg(playlist).text("Search"))
+        assertFalse(device.hasObject(song()))
+        dismissEntry()
+        visible(By.pkg(playlist).text("Weekend")).click()
+        visible(By.pkg(playlist).text("4:08"))
+        reopen()
+        enter("How long is Sea Glass?")
+        visible(view("screen_progress").text("4:08"))
+        enter("“Golden Hour”有多长？")
+        visible(view("screen_progress").text("3:42"))
+        assertFalse(device.hasObject(view("screen_approve")))
+        assertFalse(device.hasObject(song()))
+    }
+
     @Test fun aNamedPlaylistOpensOnlyAfterReview() {
         enter("Tap Weekend then wait for Tracks")
         visible(view("screen_approve"))
@@ -597,5 +652,39 @@ class ControlDemoTest {
         enter("Tap Narwhal")
         visible(view("screen_progress").textStartsWith("No unique"))
         assertFalse(device.hasObject(view("screen_approve")))
+    }
+
+    private fun waitForArtwork() {
+        // Non-touchable overlays are absent from UiAutomator's window list.
+        // Stop announces the mark only after WindowManager has accepted it.
+        var state: String? = null
+        val shown = Condition<UiDevice, Boolean> { ui ->
+            state = ui.findObject(view("screen_cancel"))?.accessibilityNodeInfo?.stateDescription?.toString()
+            state == "Screen annotation"
+        }
+        if (!device.wait(shown, 5000)) error("No annotation: $state, status=" + status())
+    }
+
+    @Test fun overlayNeverTapsAndStopClearsIt() {
+        enter("Write “Try later” near Weekend")
+        waitForArtwork()
+        assertFalse(device.hasObject(view("screen_approve")))
+        tap("screen_cancel")
+        visible(view("control_handle"))
+        assertFalse(device.hasObject(view("screen_cancel")))
+        assertFalse(device.hasObject(By.res(playlist, "weekend_detail")))
+    }
+
+    @Test @SdkSuppress(minSdkVersion = 32)
+    fun anInPlaceRefreshDismissesTheDrawing() {
+        openDragBoard(moveTarget = false)
+        enter("Draw a heart")
+        waitForArtwork()
+        val host = checkNotNull(board)
+        instrumentation.runOnMainSync {
+            host.setContentView(android.widget.TextView(host).apply { text = "Different screen" })
+        }
+        assertTrue(device.wait(Until.hasObject(view("control_handle")), 4000))
+        assertFalse(device.hasObject(view("screen_cancel")))
     }
 }

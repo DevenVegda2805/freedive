@@ -81,7 +81,9 @@ class GuideActivity : Activity() {
 private data class Target(val label: String, val box: Rect?, val playlist: PlaylistTarget?)
 private val playlistActivity = ComponentName(PLAYLIST_PACKAGE, "$PLAYLIST_PACKAGE.PlaylistActivity")
 
-private fun AssistStructure.targets(activity: VoiceInteractionSession.ActivityId, display: Int?): List<Target> {
+private fun AssistStructure.targets(
+    activity: VoiceInteractionSession.ActivityId, display: Int?, occupied: MutableList<Rect>
+): List<Target> {
     if (windowNodeCount != 1) return emptyList()
     val window = getWindowNodeAt(0)
     if (display != null && window.displayId != display) return emptyList()
@@ -92,15 +94,19 @@ private fun AssistStructure.targets(activity: VoiceInteractionSession.ActivityId
     fun visit(node: AssistStructure.ViewNode, x: Int, y: Int, clip: Rect, depth: Int) {
         // Truncated trees could hide a second match.
         require(--budget >= 0 && depth < 64)
-        if (node.isAssistBlocked || !node.isEnabled || node.visibility != View.VISIBLE || node.alpha <= 0f ||
-            node.transformation?.isIdentity == false || node.autofillType != View.AUTOFILL_TYPE_NONE ||
-            !node.autofillHints.isNullOrEmpty() || isGuideField(node.className, node.idEntry, node.inputType)) return
+        if (node.visibility != View.VISIBLE || node.alpha <= 0f || node.transformation?.isIdentity == false) return
 
         val left = x + node.left
         val top = y + node.top
         val bounds = Rect(left, top, left + node.width, top + node.height)
         val complete = clip.contains(bounds)
         if (bounds.isEmpty || !bounds.intersect(clip)) return
+        // Reserve geometry even for private fields and clipped labels. Never
+        // inspect their contents or offer them as annotation targets.
+        val excluded = node.isAssistBlocked || !node.isEnabled || node.autofillType != View.AUTOFILL_TYPE_NONE ||
+            !node.autofillHints.isNullOrEmpty() || isGuideField(node.className, node.idEntry, node.inputType)
+        if (excluded || node.childCount == 0 || node.isClickable) occupied.add(bounds)
+        if (excluded) return
         val named = playlist || node.textIdEntry != null || node.isCheckable ||
             (node.isClickable && node.className == "android.widget.Button") ||
             (activityComponent?.packageName == "com.android.settings" && node.idEntry == "title")
@@ -149,6 +155,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     private val current get() = active && usable && SystemClock.elapsedRealtime() < deadline &&
         VoiceInteractionService.isActiveService(context, ComponentName(context, DiveService::class.java))
     private var targets = emptyList<Target>()
+    private var occupied = emptyList<Rect>()
     private var hint: GuideHint<Target>? = null
     private var source: ActivityId? = null
     private var checkingHost: ((AssistState) -> Unit)? = null
@@ -185,6 +192,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             PlaylistAction.Stage.WORKING -> show(Mode.CHECKING)
             PlaylistAction.Stage.FINISHED -> {
                 targets = emptyList()
+                occupied = emptyList()
                 hint = null
                 voice.cancel()
                 playlist.cancel()
@@ -320,16 +328,18 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         }
         if (visibleSource != null && visibleSource != state.activityId) return closeGuide()
         var playlistScreen = false
+        val boxes = ArrayList<Rect>()
         val labels = try {
             if (source == null && state.count == 1 && state.isFocused) {
                 val structure = state.assistStructure
                 playlistScreen = structure?.activityComponent == playlistActivity
-                structure?.targets(state.activityId, panel.layer.display?.displayId).orEmpty()
+                structure?.targets(state.activityId, panel.layer.display?.displayId, boxes).orEmpty()
             } else emptyList()
         } catch (_: RuntimeException) {
             emptyList()
         }
         source = state.activityId
+        occupied = boxes
         hint = null
         awaitingVisibility = null
         // Android can deliver the snapshot before the initial visibility callback.
@@ -603,12 +613,12 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
                 ?: return panel.status.setText(R.string.guide_help)
             return review(request)
         }
-        if (command == null) guideMark(input)?.let { mark ->
+        if (command == null) screenAnnotation(input)?.let { mark ->
             if (targets.isEmpty()) return panel.status.setText(R.string.guide_empty)
             val target = mark.label?.let { unique(it, R.string.guide_missing) ?: return }
             dismissKeyboard()
             if (target != null && target.box == null) return panel.status.setText(R.string.guide_clipped)
-            return panel.annotate(mark.shape, target?.box)
+            return panel.annotate(mark, target?.box, occupied)
         }
         if (command == null) offlineAnswer(ui, input)?.let { return showAnswer(it) }
         if (command == null || command is Command.Open) suggestedPage(input)?.let { destination ->
@@ -711,6 +721,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         visibleSource = null
         awaitingVisibility = null
         targets = emptyList()
+        occupied = emptyList()
         hint = null
         if (::panel.isInitialized) {
             resetAction()

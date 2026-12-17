@@ -85,7 +85,8 @@ internal class ControlRunner(private val service: ControlService, private val pa
             service.showHandle()
             return
         }
-        val steps = if (model == null && command == null) {
+        val annotation = if (command == null) screenAnnotation(text) else null
+        val steps = if (model == null && command == null && annotation == null) {
             offlineAnswer(service, text)?.let { return finish(it) }
             val target = PersonalPhrases(service)[text] ?: return fail(R.string.screen_no_match)
             listOf(Open(target))
@@ -107,6 +108,17 @@ internal class ControlRunner(private val service: ControlService, private val pa
             if (!panel.stopReady) return fail(R.string.screen_changed, true)
             read(tree::snapshot) { fresh ->
                 if (fresh != before) return@read fail(R.string.screen_changed, true)
+                if (annotation != null) {
+                    if (service.keyboardVisible()) return@read fail(R.string.screen_changed, true)
+                    val target = annotation.label?.let { label ->
+                        before.resolve(Point(label))?.takeUnless { it.editor }
+                            ?: return@read fail(R.string.screen_missing)
+                    }
+                    cancel()
+                    if (panel.annotate(annotation, target, before)) watchArtwork(before)
+                    else fail(R.string.guide_no_space)
+                    return@read
+                }
                 if (model == null) {
                     advance(before, ControlPlan(requireNotNull(steps), false, quick && command != null, started))
                 } else {
@@ -145,6 +157,17 @@ internal class ControlRunner(private val service: ControlService, private val pa
         main.postDelayed(::afterInput, 220)
     }
 
+    // A feed can refresh without changing window id. While the short-lived
+    // artwork is up, allow only one read at a time. Stop cancels the chain.
+    private fun watchArtwork(before: ControlScreen) {
+        main.postDelayed({
+            read(tree::snapshot) { latest ->
+                if (latest != before || service.keyboardVisible()) service.showHandle()
+                else watchArtwork(before)
+            }
+        }, 600)
+    }
+
     fun confirm() {
         val accept = approval ?: return
         approval = null
@@ -153,7 +176,10 @@ internal class ControlRunner(private val service: ControlService, private val pa
 
     private fun advance(screen: ControlScreen, plan: ControlPlan) {
         if (!plan.valid(elapsedRealtime())) return fail(R.string.preview_expired, true)
-        if (!plan.prepareSearch(screen)) return fail(R.string.screen_no_search)
+        if (!plan.prepareSearch(screen)) {
+            if (plan.current is Search) return fail(R.string.screen_no_search)
+            return fail(R.string.screen_changed, true)
+        }
         if (plan.until != null && seekFinished(screen, plan.until, exhausted = false)) return
         val step = plan.current
         val position = service.getString(R.string.screen_progress, plan.position + 1, plan.steps.size,
@@ -216,10 +242,14 @@ internal class ControlRunner(private val service: ControlService, private val pa
             Inspect -> inspect()
             Stop -> service.showHandle()
             is ReadRow -> {
-                val row = screen.readRow(step.label) ?: return fail(R.string.screen_no_row)
-                finish(row.joinToString(" · "))
+                val answer = screen.rowAnswer(step)
+                    ?: return fail(if (step.durationOnly) R.string.screen_no_duration else R.string.screen_no_row)
+                finish(answer)
             }
-            is WaitFor -> observe(screen, plan, step, position)
+            is WaitFor -> {
+                panel.working(position)
+                observe(screen, plan, step)
+            }
             is Open, Back, Home, Recents -> navigate(step)
             else -> {
                 val target = screen.resolve(step) ?: return fail(R.string.screen_missing)
@@ -242,10 +272,11 @@ internal class ControlRunner(private val service: ControlService, private val pa
     }
 
     private fun verify(before: ControlScreen, plan: ControlPlan, since: Long) {
+        val step = plan.current
+        val next = plan.steps.getOrNull(plan.position + 1)
+        if (next is ReadRow) return observe(before, plan, WaitFor(next.label), next)
         main.postDelayed({
             panel.clicking = false
-            val step = plan.current
-            val next = plan.steps.getOrNull(plan.position + 1)
             read({ tree.observedAfter(before, step, next) }) { current ->
                 if (current != null && !before.sameApp(current)) return@read fail(R.string.screen_handoff, true)
                 if (current == null) {
@@ -277,33 +308,45 @@ internal class ControlRunner(private val service: ControlService, private val pa
         }, if (plan.current is Scroll) 400L else 200L)
     }
 
-    private fun observe(before: ControlScreen, plan: ControlPlan, step: WaitFor, position: String) {
-        panel.working(position)
+    private fun observe(before: ControlScreen, plan: ControlPlan, step: WaitFor, row: ReadRow? = null) {
+        // A lookup must keep its exact verified editor and query throughout the wait.
+        val entry = if (row == null) null else plan.entries.singleOrNull()?.takeIf { it.text == row.label }
+            ?: return fail(R.string.screen_changed, true)
+        var candidate: ControlScreen? = null
         val deadline = plan.waitDeadline(elapsedRealtime())
         fun timeout() {
             if (!plan.valid(elapsedRealtime())) return fail(R.string.preview_expired, true)
+            if (row != null) return fail(R.string.screen_no_row, true)
             finish(service.getString(R.string.screen_wait_timeout, step.label), true)
         }
         fun check() {
             if (elapsedRealtime() >= deadline) return timeout()
-            read(tree::snapshot) { current ->
+            read({ tree.snapshot(entry) }) { current ->
+                panel.clicking = false
                 if (elapsedRealtime() >= deadline) return@read timeout()
                 if (current == null || !before.sameApp(current)) return@read fail(R.string.screen_changed, true)
-                when (current.match(step)) {
-                    LabelMatch.ABSENT -> main.postDelayed({ check() }, 200)
-                    LabelMatch.UNAVAILABLE -> fail(R.string.screen_missing, true)
-                    LabelMatch.FOUND -> {
-                        origin = current
-                        panel.changed(current)
-                        val result = service.getString(R.string.screen_found, step.label)
-                        finish(service.getString(R.string.screen_progress, plan.position + 1, plan.steps.size, result))
-                    }
+                val match = current.match(step)
+                if (match == LabelMatch.UNAVAILABLE) return@read fail(R.string.screen_missing, true)
+                // Lists often paint the title before the rest of its row. Never retry the tap.
+                if (match == LabelMatch.ABSENT || row != null &&
+                    (current != candidate || !before.canContinue(plan.current, row, current))) {
+                    candidate = current
+                    main.postDelayed({ check() }, 200)
+                    return@read
                 }
+                origin = current
+                panel.changed(current)
+                if (row != null) {
+                    plan.advance(before)
+                    return@read advance(current, plan)
+                }
+                val result = service.getString(R.string.screen_found, step.label)
+                finish(service.getString(R.string.screen_progress, plan.position + 1, plan.steps.size, result))
             }
         }
         // Expire even if a read is still in flight. Stop cancels both callbacks.
         main.postDelayed({ timeout() }, (deadline - elapsedRealtime()).coerceAtLeast(0))
-        main.postDelayed({ check() }, 220)
+        if (row == null) main.postDelayed({ check() }, 220) else check()
     }
 
     private fun navigate(step: ControlStep) {

@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
@@ -32,6 +33,7 @@ internal class ControlPanel(
     private val model = ModelSession.current
     private val runner = ControlRunner(service, this)
     private val voicePill = VoicePill(service)
+    private var artwork: ScreenArtwork? = null
     private val root = object : LinearLayout(service) {
         override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
             super.onWindowFocusChanged(hasWindowFocus)
@@ -296,10 +298,45 @@ internal class ControlPanel(
         false
     }
 
+    fun annotate(request: GuideAnnotation, target: ControlTarget?, screen: ControlScreen): Boolean {
+        val area = service.area
+        val safe = Rect(0, 0, area.width(), area.height()).apply { inset(ui.dp(5), ui.dp(5)) }
+        fun local(item: ControlTarget) = Rect(item.left, item.top, item.right, item.bottom).apply {
+            offset(-area.left, -area.top)
+        }
+        val position = IntArray(2)
+        stop.getLocationOnScreen(position)
+        val controls = Rect(0, 0, stop.width, stop.height).apply {
+            offset(position[0] - area.left, position[1] - area.top)
+        }
+        val occupied = screen.targets.filterNot { it.scrollable && !it.clickable && !it.editor }.map(::local)
+        val layer = ScreenArtwork(service)
+        if (!layer.render(request, target?.let(::local), safe, occupied, controls)) return false
+        val params = service.layout(area.width()).apply {
+            height = area.height()
+            flags = flags or LayoutParams.FLAG_NOT_TOUCHABLE
+        }
+        try {
+            manager.addView(layer, params)
+        } catch (_: RuntimeException) {
+            layer.clear()
+            return false
+        }
+        artwork = layer
+        stop.stateDescription = service.getString(R.string.guide_annotation)
+        main.postDelayed(collapse, 12_000)
+        return true
+    }
+
     fun close() {
         active = false
         main.removeCallbacksAndMessages(null)
         runner.cancel()
+        artwork?.let {
+            it.clear()
+            if (it.parent != null) manager.removeViewImmediate(it)
+        }
+        artwork = null
         voice.cancel()
         voicePill.reset()
         service.clearCursor()
@@ -518,7 +555,7 @@ internal class ControlPanel(
             is Drag -> getString(R.string.step_drag, step.source, step.destination)
             is Type -> getString(R.string.step_type, step.text, step.label ?: screen.resolve(step)?.label.orEmpty())
             is Point -> getString(R.string.step_point, step.label)
-            is ReadRow -> getString(R.string.step_read_row, step.label)
+            is ReadRow -> getString(if (step.durationOnly) R.string.step_duration else R.string.step_read_row, step.label)
             is ScrollUntil -> getString(R.string.step_seek, describe(Scroll(step.direction), screen), step.label)
             is Search -> getString(R.string.step_search_app, step.text)
             is WaitFor -> getString(R.string.step_wait, step.label)

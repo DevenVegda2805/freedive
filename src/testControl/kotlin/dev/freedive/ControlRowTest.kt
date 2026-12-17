@@ -1,6 +1,7 @@
 package dev.freedive
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -13,6 +14,35 @@ class ControlRowTest {
     private val song = cell("0.1.4", "Sea Glass", 20, 260, 32, 68)
     private val duration = cell("0.1.5", "4:08", 260, 300)
     private fun screen(vararg cells: ControlTarget) = ControlScreen("example.music", 9, cells.toList())
+
+    @Test fun aDurationQuestionOnlyReadsTheNamedVisibleRow() {
+        val question = ControlStep.ReadRow("Sea Glass", durationOnly = true)
+        for (text in listOf(
+            "How long is Sea Glass?", "What's the duration of “Sea Glass”?",
+            "Could you tell me how long Sea Glass is?", "“Sea Glass”的时长是多少？",
+            "¿Cuánto dura Sea Glass?", "Combien de temps dure «Sea Glass» ?",
+            "Wie lange dauert Sea Glass?", "「Sea Glass」は何分ですか？"
+        )) {
+            assertEquals(text, listOf(question), controlSteps(text))
+            assertFalse(text, validPlannerInput(text, listOf("Sea Glass", "Search")))
+            assertFalse(text, validPlannerInput(text, emptyList()))
+        }
+        assertFalse(listOf(question).validSequence(model = true))
+        assertNull(controlSteps("How long is Sea Glass then tap Find"))
+        assertNull(controlSteps("Search here for Sea Glass then how long is Sea Glass?"))
+        assertNull(controlSteps("How long is “Password”?"))
+        assertNull(controlSteps("How long is “418392”?"))
+        assertEquals("4:08", screen(number, song, duration).rowAnswer(question))
+        assertEquals("1:23:45", screen(song, duration.copy(label = "1:23:45")).rowAnswer(question))
+        assertEquals("02 · Sea Glass · 4:08", screen(number, song, duration).rowAnswer(question.copy(durationOnly = false)))
+        for (page in listOf(
+            screen(number, song), screen(song, duration.copy(label = "3:91")),
+            screen(number.copy(label = "3:26"), song, duration),
+            screen(song, duration.copy(top = 90, bottom = 120)),
+            screen(song, duration.copy(clickable = true)), screen(song, duration.copy(available = false)),
+            screen(number, song, duration, cell("0.2.1", "SEA GLASS", 0, 110, 80, 100))
+        )) assertNull(page.rowAnswer(question))
+    }
 
     @Test fun readsOnlyTheRequestedTrackEvenWhenAndroidFlattensTheList() {
         val tracks = screen(

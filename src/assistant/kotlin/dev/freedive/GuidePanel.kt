@@ -66,9 +66,7 @@ internal class GuidePanel(private val context: Context) {
         importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
     }
     val voicePill = VoicePill(context)
-    private val annotation = GuideInk(context).apply {
-        contentDescription = context.getString(R.string.guide_annotation)
-    }
+    private val annotation = ScreenArtwork(context)
     private var pendingInk: (() -> Unit)? = null
     private val box = View(context).apply {
         val border = tile(Color.TRANSPARENT, 10).apply { setStroke(dp(5), ink) }
@@ -249,6 +247,7 @@ internal class GuidePanel(private val context: Context) {
                 maxOf(safe.left, safe.right - markControls.width).toFloat())
             markControls.y = (markControls.y + dy).coerceIn(safe.top.toFloat(),
                 maxOf(safe.top, safe.bottom - markControls.height).toFloat())
+            annotation.avoid(markControlsBounds())
         }
         // Wait for the keyboard to close and the bar to take its final position.
         val drawGuide = ViewTreeObserver.OnPreDrawListener {
@@ -272,6 +271,7 @@ internal class GuidePanel(private val context: Context) {
             }
             override fun onViewDetachedFromWindow(view: View) {
                 view.viewTreeObserver.removeOnPreDrawListener(drawGuide)
+                pendingInk = null
                 preferred = Gravity.BOTTOM
                 previousTip = null
                 grip.isPressed = false
@@ -469,21 +469,25 @@ internal class GuidePanel(private val context: Context) {
         return Rect(edges.left, edges.top, layer.width - edges.right, layer.height - bottom)
     }
 
-    fun annotate(shape: InkShape, screenBounds: Rect?) {
-        val target = screenBounds?.let(::localBounds)
+    private fun markControlsBounds() = Rect(0, 0, markControls.width, markControls.height).apply {
+        offset(markControls.x.roundToInt(), markControls.y.roundToInt())
+    }
+
+    fun annotate(request: GuideAnnotation, screenBounds: Rect?, occupied: List<Rect>) {
         show(Mode.MARK, true)
-        position(if (target != null && target.bottom > layer.height - dp(138)) Gravity.TOP else Gravity.BOTTOM)
+        position(if (screenBounds != null && localBounds(screenBounds).bottom > layer.height - dp(138))
+            Gravity.TOP else Gravity.BOTTOM)
         pendingInk = {
             val safe = visibleArea()
+            val target = screenBounds?.let(::localBounds)
             markControls.x = (safe.right - markControls.width - dp(4)).toFloat()
             markControls.y = (if (placement == Gravity.TOP) safe.top + dp(8)
                 else safe.bottom - markControls.height - dp(8)).toFloat()
-            if (target == null) safe.bottom -= dp(60)
             safe.inset(dp(5), dp(5))
-            if (safe.isEmpty || (target != null && !safe.contains(target)) ||
-                !annotation.drawMark(shape, target, safe)) {
+            if (!annotation.render(request, target, safe, occupied.map(::localBounds), markControlsBounds())) {
                 show(Mode.ASK, true)
-                status.setText(if (target == null) R.string.guide_no_space else R.string.guide_clipped)
+                status.setText(if (target != null && !safe.contains(target)) R.string.guide_clipped
+                    else R.string.guide_no_space)
             } else if (target != null) {
                 val start = previousTip ?: PointF(markControls.x + dp(24), markControls.y + dp(24))
                 val end = PointF(target.exactCenterX(), target.exactCenterY())

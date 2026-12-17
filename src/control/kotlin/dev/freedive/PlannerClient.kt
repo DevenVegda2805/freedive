@@ -72,7 +72,7 @@ internal fun plannerInputError(goal: String, labels: List<String>): PlannerError
     }
     val request = ParsedRequest(goal)
     if (request.command == Command.Stop) return PlannerError.INVALID_INPUT
-    if (labels.any { controlLabel(it) == null } || !request.canShare(labels.isNotEmpty())) return PlannerError.REFUSED
+    if (labels.any { controlLabel(it) == null } || !request.canShare(labels)) return PlannerError.REFUSED
     return null
 }
 

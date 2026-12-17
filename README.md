@@ -55,6 +55,10 @@ Open the APK and tap **Install**. If prompted, temporarily allow your browser or
 2. Open Playlists and tap the manta. Type `Search this app for “Sea Glass”` and tap the arrow. Check the proposed entry in the Song field. Approve it once, or tap **Stop** to cancel.
 3. After Find runs, ask `Read the row for “Sea Glass”`. Look for the title and duration `4:08`.
 
+**[Source build only](docs/ANDROID.md#build-from-source) (not in v0.2.1).** On the Playlists home screen, enter `Look up “Sea Glass” in this app` and approve the Song entry. Freedive waits for the match and shows `02 · Sea Glass · 4:08` offline. If the song is already visible, `How long is Sea Glass?` reads its duration without tapping anything. Back on the Playlists home screen, try `Which button lets me look up a song?` with a [custom model](docs/custom-models.md#describe-a-control-when-you-dont-know-its-name): review the labels before sharing them, then review any suggestion to highlight a control without tapping it.
+
+In a source build, try `Write “Try later” near Weekend` or `Draw a heart`. The [screen guide](docs/ANDROID.md#mark-the-screen) places ink away from known controls and clears it when you stop or the screen changes.
+
 [More screen commands](docs/control-commands.md) · [Supported languages](docs/languages.md) · [Custom models and cost](docs/custom-models.md)
 
 ### Try a command in Typed or Assist

@@ -70,6 +70,23 @@ class PlannerReplyTest {
             format("Tap Browse then type “Glass Beach” into “Song”"))
     }
 
+    @Test fun semanticPromptsExposeOnlyTheRequestedActionWithEitherTemplate() {
+        val goals = mapOf(
+            "Which button lets me narrow results?" to "point",
+            "Tap the button that narrows results" to "tap"
+        )
+        for ((goal, action) in goals) for (noThinking in listOf(true, false)) {
+            val request = plannerBody("tiny", goal, listOf("Browse", "Filter"), noThinking)
+            val messages = JSONObject(request.decodeToString()).getJSONArray("messages")
+            assertEquals(2, messages.length())
+            val prompt = messages.getJSONObject(0).getString("content")
+            assertEquals("""[{"$action":"<label>"}]""", prompt.lineSequence().last())
+            assertFalse(prompt.contains("Browse"))
+            assertFalse(prompt.contains("Filter"))
+            assertFalse(prompt.contains(goal))
+        }
+    }
+
     @Test fun aPlanMayUseLaterLabelsOnlyWhenTheUserSpecifiedThoseActions() {
         val request = "Tap Search then type “Sea Glass” into “Song” then tap Find"
         val visible = listOf("Search")

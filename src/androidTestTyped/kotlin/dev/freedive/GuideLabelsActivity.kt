@@ -64,6 +64,44 @@ class GuideLabelsActivity : Activity(), View.OnClickListener {
             setContentView(group)
             return
         }
+        val editQuery = intent.getBooleanExtra("editedLookup", false)
+        if (editQuery || intent.getBooleanExtra("delayedLookup", false)) {
+            val form = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                fitsSystemWindows = true
+                isFocusableInTouchMode = true
+                requestFocus()
+            }
+            val query = EditText(this).apply {
+                hint = "Search"
+                showSoftInputOnFocus = false
+            }
+            val status = TextView(this)
+            val row = LinearLayout(this).apply {
+                visibility = View.GONE
+                addView(TextView(this@GuideLabelsActivity).apply { text = "Blue Reef" })
+                addView(TextView(this@GuideLabelsActivity).apply { text = "3:48" })
+            }
+            form.addView(query)
+            form.addView(Button(this).apply {
+                text = "Find"
+                isAllCaps = false
+                setOnClickListener {
+                    if ("Blue Reef".equals(query.text.toString())) {
+                        status.text = "Loading"
+                        if (editQuery) query.setText("Another song")
+                        row.postDelayed({
+                            status.text = "One track"
+                            row.visibility = View.VISIBLE
+                        }, 2200)
+                    }
+                }
+            })
+            form.addView(status)
+            form.addView(row)
+            setContentView(form)
+            return
+        }
         if (intent.getBooleanExtra("searchEditors", false)) {
             val fields = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL

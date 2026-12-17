@@ -1,6 +1,14 @@
 package dev.freedive
 
 private val ControlTarget.parentPath get() = node.path.substringBeforeLast('.', "")
+private val durationCell = Regex("""[0-9]{1,2}:[0-5][0-9](?::[0-5][0-9])?""")
+
+internal fun ControlScreen.rowAnswer(step: ControlStep.ReadRow): String? {
+    val row = readRow(step.label) ?: return null
+    if (!step.durationOnly) return row.joinToString(" · ")
+    // Quote the visible time without interpreting units or choosing between competing values.
+    return row.singleOrNull { !it.equals(step.label, ignoreCase = true) && durationCell.matches(it) }
+}
 
 private fun ControlTarget.readableCell() =
     available && !editor && !actionable && checked == null && caption == null &&

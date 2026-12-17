@@ -17,7 +17,7 @@ private fun form(pattern: String) = Regex(pattern, RegexOption.IGNORE_CASE)
 
 private val separator = form(
     """->|→|(?:, *| )(?:(?:and )?then|(?:y )?(?:luego|después)|(?:et )?puis|(?:und )?dann) +""" +
-        """|(?:[，、,] *)?(?:然后|接着|次に|それから)"""
+        """| +and +(?=read its row[?？]?$)|(?:[，、,] *)?(?:然后|接着|次に|それから)"""
 )
 private val polite = form(
     """^(?:please +|can you +|could you +|请 *(?=点击|点按|轻点|长按|指向|向|输入|在|查看|读取|显示|返回|回到|等))"""
@@ -57,10 +57,23 @@ private val rowForms = listOf(
     form("""(?:read (?:the )?row (?:for|with)|lee la fila de|lis la ligne de|lies die zeile für) +(.+)"""),
     Regex("""读取 *(.+?) *所在行"""), Regex("""(.+)の行を読んで""")
 )
+private val durationForms = listOf(
+    form("""(?:how long is|what(?:['’]s| is) the (?:duration|length) of|¿?cuánto dura|""" +
+        """combien de temps dure|wie lange dauert|wie lang ist) +(.+?) *[?？]?"""),
+    form("""tell me how long +(.+?) +is *[?？]?"""),
+    Regex("""(.+?) *(?:有多长|的?时长是多少) *[?？]?"""),
+    Regex("""(.+?) *(?:の長さは|は何分(?:何秒)?(?:ですか)?) *[?？]?""")
+)
 private val searchForms = listOf(
     form("""(?:search this app for|search here for|cherche dans cette appli|suche in dieser app nach) +(.+)"""),
     form("""busca +(.+) +en esta app"""),
-    Regex("""在(?:此|这个)应用(?:中)?搜索 *(.+)"""), Regex("""このアプリで(.+)を検索""")
+    Regex("""在(?:此|这个)应用(?:中)?搜索 *(.+)"""), Regex("""このアプリで *(.+?) *を検索(?:して)?""")
+)
+// A lookup is scoped to this app, not a web request or an invitation to choose a result.
+private val lookup = form("""(?:please +)?look +up +(.+?) +(?:in +this +app|here)(?: +for +me)?[?？]?""")
+private val readResult = form(
+    """(?:read (?:its|the matching) row|read (?:the )?result|show me (?:its|the matching) row|""" +
+        """读取所在行|读出这一行|lee su fila|lis sa ligne|lies die zeile|その行を読んで)[?？]?"""
 )
 private val waitFor = listOf(
     form("""attends +que +(.+) +apparaisse"""),
@@ -151,10 +164,17 @@ private class ControlRequest(private val inspection: ControlScreen?) {
         val body = if (syntax.last() in ".!。！") syntax.dropLast(1) else syntax
         val parts = separator.split(body)
         if (parts.size !in 1..MAX_STEPS) return null
+        if (parts.size == 1) lookup.matchEntire(body.replaceFirst(polite, ""))?.let {
+            val argument = it.groupValues[1]
+            if (argument.endsWith(" for me", ignoreCase = true)) return null // quote ambiguous titles
+            val query = label(argument) ?: return null
+            return listOf(Search(query), ReadRow(query)).takeIf { steps -> steps.validSequence(model = false) }
+        }
         val steps = mutableListOf<ControlStep>()
         for (part in parts) {
             val command = part.trim(' ').replaceFirst(polite, "")
-            val step = parseStep(command)
+            val search = steps.singleOrNull() as? Search
+            val step = if (search != null && readResult.matches(command)) ReadRow(search.text) else parseStep(command)
             if (step != null) {
                 steps += step
             } else {
@@ -234,6 +254,12 @@ private class ControlRequest(private val inspection: ControlScreen?) {
         for (pattern in rowForms) {
             val argument = pattern.matchEntire(body)?.groupValues?.get(1) ?: continue
             return ReadRow(label(argument) ?: return null)
+        }
+        for (pattern in durationForms) {
+            val argument = pattern.matchEntire(body)?.groupValues?.get(1) ?: continue
+            val title = label(argument) ?: return null
+            if (controlLabel(title) != title || !title.any(Char::isLetter)) return null
+            return ReadRow(title, durationOnly = true)
         }
         for (pattern in searchForms) {
             val argument = pattern.matchEntire(body)?.groupValues?.get(1) ?: continue

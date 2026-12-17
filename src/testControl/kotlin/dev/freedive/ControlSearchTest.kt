@@ -50,7 +50,55 @@ class ControlSearchTest {
             screen(song, find).searchSteps(request, canOpen = true))
     }
 
-    @Test fun searchAndRowCommandsStayStandaloneAndLocal() {
+    @Test fun generatedSearchNeverRebindsAfterTyping() {
+        val form = screen(song, find)
+        val filled = song.copy(editable = false)
+        for (steps in listOf(listOf(request), listOf(request, ReadRow(request.text)))) {
+            val plan = ControlPlan(steps, model = false, quick = true, started = 10L)
+            assertTrue(plan.prepareSearch(form))
+            plan.advance(form)
+            assertEquals(Tap("Find"), plan.current)
+            assertTrue(plan.prepareSearch(screen(filled, find)))
+            for (changed in listOf(
+                screen(filled, find.copy(node = find.node.copy(source = 77))),
+                screen(filled, find.copy(top = find.top + 1)),
+                screen(filled, find.copy(checked = false)),
+                screen(filled, find, start),
+                screen(filled, song.copy(node = song.node.copy(source = 88)), find),
+                screen(filled.copy(node = song.node.copy(source = 88)), find)
+            )) assertFalse(plan.prepareSearch(changed))
+            if (!plan.last) assertFalse(plan.prepareSearch(screen(filled, find, node(4, request.text))))
+        }
+    }
+
+    @Test fun onlyAnExactLocalLookupCanFinishWithItsOwnRow() {
+        val expected = listOf(request, ReadRow(request.text))
+        assertFalse(expected.validSequence(model = true))
+        for (text in listOf(
+            "Look up “Sea Glass” in this app", "Can you look up Sea Glass here?",
+            "Could you please look up Sea Glass in this app for me?",
+            "Search this app for Sea Glass and read its row", "Search here for Sea Glass then read its row?",
+            "Search here for “Sea Glass” then read the row for “Sea Glass”",
+            "在此应用搜索“Sea Glass”然后读取所在行", "Busca “Sea Glass” en esta app luego lee su fila",
+            "Cherche dans cette appli “Sea Glass” puis lis sa ligne",
+            "Suche in dieser App nach “Sea Glass” dann lies die Zeile",
+            "このアプリで「Sea Glass」を検索して、次にその行を読んで", "このアプリでSea Glass を検索、次にその行を読んで"
+        )) {
+            assertEquals(text, expected, controlSteps(text))
+            assertFalse(text, validPlannerInput(text, listOf("Search", "Find")))
+            assertFalse(text, validPlannerInput(text, emptyList()))
+        }
+        for (text in listOf(
+            "Read its row", "Look up Sea Glass", "Look up Sea Glass for me in this app",
+            "Look up “418392” here", "Look up “Password” in this app", "Look up " + "x".repeat(97) + " here",
+            "Search here for Sea Glass then read the row for Weekend",
+            "Search here for Sea Glass then read its row then tap Find",
+            "Tap Search then search here for Sea Glass then read its row",
+            "Tap Find then read its row", "Search here for Sea Glass then read its row twice"
+        )) assertNull(text, controlSteps(text))
+    }
+
+    @Test fun standaloneSearchAndRowCommandsStayLocal() {
         for (text in listOf("Search this app for “Sea Glass”", "Search here for Sea Glass",
             "在此应用搜索“Sea Glass”", "Busca “Sea Glass” en esta app", "Cherche dans cette appli “Sea Glass”",
             "Suche in dieser App nach “Sea Glass”", "このアプリで「Sea Glass」を検索")) {

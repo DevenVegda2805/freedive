@@ -55,6 +55,10 @@ Freedive 是一款开源 Android 助手。内置指令可离线使用，无需�
 2. 打开「歌单」，点按悬浮蝠鲼。输入 `在此应用中搜索“Sea Glass”`，再点按箭头。核对即将填入歌曲栏的内容。确认一次即可继续，也可以点按**停止**取消。
 3. 查找完成后，输入 `读取“Sea Glass”所在行`，核对歌名和时长 `4:08`。
 
+**仅限[从源码构建](docs/ANDROID.md#build-from-source)的版本（v0.2.1 安装包不包含此功能）。** 在「歌单」首页输入 `在此应用搜索“Sea Glass”然后读取所在行`，核对并确认歌曲栏的输入。Freedive 会离线等待匹配结果，并显示 `02 · Sea Glass · 4:08`。回到首页，也可用[自定义模型](docs/custom-models.md#describe-a-control-when-you-dont-know-its-name)试问 `哪个按钮能查找歌曲？`：分享前核对标签，收到建议后再确认，Freedive 只会高亮控件，不会点按。
+
+从源码构建后，也可以输入 `在 Weekend 旁写“收藏”` 或 `Draw a heart`。[屏幕标注](docs/ANDROID.md#mark-the-screen)会避开已识别的控件，点按停止或屏幕变化时会清除。
+
 [更多屏幕指令](docs/control-commands.md) · [支持的语言](docs/languages.md) · [自定义模型与费用](docs/custom-models.md)
 
 ### 在文字版或助手版试试第一条指令
