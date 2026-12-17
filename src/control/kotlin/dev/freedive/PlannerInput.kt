@@ -169,6 +169,8 @@ internal fun ParsedRequest.canShare(labels: List<String>): Boolean {
     if (chineseStop.containsMatchIn(instruction) || veto.containsMatchIn(instruction) ||
         externalAction.containsMatchIn(instruction)) return false
     if (command is Command.Timer || command == Command.FollowUp || isMapRequest(text) || isAppRequest(text)) return false
+    // A visible-duration question is local even if the track isn't on screen.
+    if (contextualDurationTitle(text) != null) return false
     val local = controlSteps(text)
     if (local?.any { it.localOnly() } == true) return false
     val description = describedControl(text)
