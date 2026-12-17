@@ -3,11 +3,16 @@ package dev.freedive
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Rect
+import android.os.SystemClock
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.view.MotionEvent
 import android.view.View
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.MonitoringInstrumentation
@@ -173,6 +178,62 @@ class VoiceStopTest {
         assertEquals("sr-Latn-RS", intent.getStringExtra(RecognizerIntent.EXTRA_LANGUAGE))
         assertTrue(intent.getBooleanExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false))
         assertFalse(speechIntent(null).hasExtra(RecognizerIntent.EXTRA_LANGUAGE))
+    }
+
+    @Test fun pillShowsSeparateStopAndProgressBeforeRecognitionIsReady() {
+        lateinit var pill: VoicePill
+        val input = Input()
+        val finals = mutableListOf<String>()
+        val errors = mutableListOf<String>()
+        val voice = LocalVoice(context::getString) { input }
+        instrumentation.runOnMainSync {
+            pill = VoicePill(activity).apply {
+                cancel = {
+                    voice.cancel()
+                    reset()
+                }
+                begin()
+            }
+            val content = FrameLayout(activity)
+            content.addView(pill, FrameLayout.LayoutParams(pill.preferredWidth, FrameLayout.LayoutParams.WRAP_CONTENT))
+            activity.setContentView(content)
+            voice.start(pill, pill::partial, finals::add, errors::add)
+        }
+        instrumentation.waitForIdleSync()
+        lateinit var startupStop: Rect
+        instrumentation.runOnMainSync {
+            val stop = pill.findViewById<ImageButton>(R.id.pill_stop)
+            val progress = pill.findViewById<View>(R.id.pill_meter)
+            startupStop = Rect()
+            val progressBounds = Rect()
+            assertTrue(stop.isShown && stop.isClickable && stop.drawable != null)
+            assertTrue(stop.getGlobalVisibleRect(startupStop))
+            assertTrue(progress.getGlobalVisibleRect(progressBounds))
+            assertFalse(Rect.intersects(startupStop, progressBounds))
+            val hit = Rect(0, 0, stop.width, stop.height)
+            pill.offsetDescendantRectToMyCoords(stop, hit)
+            val now = SystemClock.uptimeMillis()
+            val press = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, hit.exactCenterX(), hit.exactCenterY(), 0)
+            try {
+                assertTrue(pill.dispatchTouchEvent(press))
+            } finally {
+                press.recycle()
+            }
+            input.deliverLateResult()
+            assertFalse(voice.isListening)
+            assertFalse(pill.isShown)
+            assertTrue(finals.isEmpty() && errors.isEmpty())
+            pill.begin()
+            pill.ready()
+        }
+        instrumentation.waitForIdleSync()
+        instrumentation.runOnMainSync {
+            val readyStop = Rect()
+            val stop = pill.findViewById<ImageButton>(R.id.pill_stop)
+            assertTrue(stop.drawable != null && stop.getGlobalVisibleRect(readyStop))
+            assertEquals(startupStop.left, readyStop.left)
+            assertEquals(startupStop.right, readyStop.right)
+        }
     }
 
     @Test fun stopDiscardsAPartialAndBothQueuedAndLateResults() {

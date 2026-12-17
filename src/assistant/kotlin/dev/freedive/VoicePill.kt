@@ -69,7 +69,7 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
     // Keep Stop in one place as the label changes, including at large text sizes.
     private val expandedWidth = run {
         fun labelWidth(id: Int) = message.paint.measureText(context.getString(id)).roundToInt()
-        val widest = maxOf(labelWidth(R.string.pill_starting), labelWidth(R.string.pill_finishing),
+        val widest = maxOf(labelWidth(R.string.pill_starting) + dp(20), labelWidth(R.string.pill_finishing),
             labelWidth(R.string.pill_talk) + dp(20))
         maxOf(dp(240), widest + message.paddingStart + dp(52))
     }
@@ -88,15 +88,10 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
         filterTouchesWhenObscured = true
         setOnClickListener { cancel() }
     }
-    private val startup = VoiceMeter(context).apply { spinner = true }
     private val capsule = LinearLayout(context).apply {
         addView(message, LayoutParams(0, WRAP_CONTENT, 1f))
         addView(meter, dp(20), dp(24))
-        addView(FrameLayout(context).apply {
-            addView(stop, dp(48), dp(48))
-            addView(startup, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.END or Gravity.CENTER_VERTICAL)
-                .apply { marginEnd = dp(6) })
-        }, dp(48), dp(48))
+        addView(stop, dp(48), dp(48))
     }
     private val logo = ImageButton(context).apply {
         id = R.id.pill_logo
@@ -191,9 +186,10 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
         val entering = showLogo && mascot.visibility != VISIBLE
         mascot.visibility = if (showLogo) VISIBLE else GONE
         settings.visibility = if (options != null) VISIBLE else GONE
-        startup.visibility = if (starting) VISIBLE else GONE
-        meter.visibility = if (stage == Stage.TALK) VISIBLE else GONE
-        stop.setImageResource(if (starting) 0 else R.drawable.pill_stop)
+        meter.spinner = starting
+        meter.visibility = if (starting || stage == Stage.TALK) VISIBLE else GONE
+        if (starting || stage == Stage.TALK) meter.invalidate()
+        stop.setImageResource(R.drawable.pill_stop)
         stop.scaleType = ImageView.ScaleType.FIT_CENTER
         // Keep 48 dp touch targets around the smaller visible listening control.
         capsule.pillSurface(compact)
@@ -260,6 +256,7 @@ private class VoiceMeter(context: Context) : View(context) {
             }
             if (animate) postInvalidateDelayed(75)
         } else {
+            paint.alpha = 255
             heights.forEachIndexed { index, height ->
                 val x = (index - 1.5f) * 4.3f * unit
                 val h = (0.45f + height * strength / 2f) * unit

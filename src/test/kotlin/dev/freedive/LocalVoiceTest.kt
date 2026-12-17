@@ -316,6 +316,25 @@ class LocalVoiceTest {
         assertEquals(listOf("Open Reef"), finals)
     }
 
+    @Test fun stopBeforeReadyDiscardsAllQueuedStartupCallbacks() {
+        voice.start(feedback, partials::add, finals::add, errors::add)
+        fun deliver() = with(first.events) {
+            ready()
+            level(8f)
+            partial("Open Reef")
+            processing()
+            result("Open Reef")
+            error(SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
+            timeout()
+        }
+        first.onCancel = ::deliver
+        voice.cancel()
+        deliver()
+        first.assertReleased()
+        assertFalse(voice.isListening)
+        assertTrue(updates.isEmpty() && partials.isEmpty() && finals.isEmpty() && errors.isEmpty())
+    }
+
     @Test fun cancelledStartupCannotLightUpTheNextMicrophone() {
         voice.start(feedback, partials::add, finals::add, errors::add)
         val second = FakeInput()
