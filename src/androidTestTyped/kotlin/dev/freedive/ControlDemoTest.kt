@@ -366,11 +366,16 @@ class ControlDemoTest {
     @Test fun typingStaysAboveTheKeyboardAndRestoresTheAnchor() {
         dismissEntry()
         val handle = visible(view("control_handle")).visibleBounds
-        val x = device.displayWidth / 2
+        // A repeated run can start at the previous drop point.
+        val width = device.displayWidth
+        val x = if (handle.centerX() > width / 2) width / 3 else 2 * width / 3
         val y = device.displayHeight - 2 * handle.height()
-        device.swipe(handle.centerX(), handle.centerY(), x, y, 35)
-        assertTrue(visible(view("control_handle")).visibleBounds.contains(x, y))
+        assertTrue(device.swipe(handle.centerX(), handle.centerY(), x, y, 35))
+        val dropped = visible(view("control_handle")).visibleBounds
+        assertTrue("Manta at $dropped missed ($x, $y)", dropped.contains(x, y))
         reopen()
+        val prompt = visible(view("screen_panel")).visibleBounds
+        assertTrue("Prompt at $prompt missed ($x, $y)", prompt.contains(x, y))
         val field = visible(view("screen_text"))
         val original = field.visibleBounds
         showKeyboard(field)
@@ -383,7 +388,7 @@ class ControlDemoTest {
         assertEquals("Tap Search", field.text)
         tap("screen_submit")
         visible(song())
-        visible(view("control_handle"))
+        assertEquals(dropped, visible(view("control_handle")).visibleBounds)
     }
 
     @Test fun settingsAllowsLocalAnswersButNoScreenActions() {

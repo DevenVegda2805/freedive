@@ -72,16 +72,19 @@ class ControlService : AccessibilityService() {
             LayoutParams.FLAG_SECURE or LayoutParams.FLAG_HARDWARE_ACCELERATED,
         PixelFormat.TRANSLUCENT
     ).apply {
-        fitInsetsTypes = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
-        fitInsetsSides = WindowInsets.Side.all()
+        // Android 12 can ignore system bar insets for accessibility overlays.
+        fitInsetsTypes = 0
+        layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        gravity = Gravity.TOP or horizontalGravity
+        x = area.left
+        y = area.top
         if (Build.VERSION.SDK_INT >= 34) setCanPlayMoveAnimation(false)
     }
 
     private fun handlePosition() = layout(size).apply {
-        gravity = Gravity.TOP or horizontalGravity
         height = size
-        x = anchorX
-        y = anchorY
+        x += anchorX
+        y += anchorY
     }
 
     internal fun showHandle(): Boolean {
@@ -156,8 +159,8 @@ class ControlService : AccessibilityService() {
             }.also { tip.offset(-it.x / 2, -it.y / 2) }
         } else null
         if (pointer.parent == null) {
-            val params = layout(LayoutParams.MATCH_PARENT).apply {
-                height = LayoutParams.MATCH_PARENT
+            val params = layout(bounds.width()).apply {
+                height = bounds.height()
                 flags = flags or LayoutParams.FLAG_NOT_TOUCHABLE
             }
             try {

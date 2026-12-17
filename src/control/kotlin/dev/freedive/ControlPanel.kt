@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
-import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -161,25 +160,26 @@ internal class ControlPanel(
         val inset = minOf(ui.dp(8), service.area.width() / 4)
         val gutter = if (showStop) 0 else inset
         position.width = minOf(width, service.area.width() - 2 * gutter)
-        position.x = (service.anchorX + (service.size - position.width) / 2)
+        val left = (service.anchorX + (service.size - position.width) / 2)
             .coerceIn(gutter, service.area.width() - position.width - gutter)
         if (details) {
             // Inset the card without moving the stop target.
             val margins = body.layoutParams as LinearLayout.LayoutParams
-            margins.leftMargin = (inset - position.x).coerceAtLeast(0)
-            margins.rightMargin = (position.x + position.width + inset - service.area.width()).coerceAtLeast(0)
+            margins.leftMargin = (inset - left).coerceAtLeast(0)
+            margins.rightMargin = (left + position.width + inset - service.area.width()).coerceAtLeast(0)
         }
         if (showStop) {
             stop.layoutParams = LinearLayout.LayoutParams(service.size, service.size).apply {
                 gravity = service.horizontalGravity
-                leftMargin = service.anchorX - position.x
+                leftMargin = service.anchorX - left
             }
         }
-        position.gravity = service.horizontalGravity or Gravity.TOP
         root.measure(View.MeasureSpec.makeMeasureSpec(position.width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(availableHeight, View.MeasureSpec.AT_MOST))
         val offset = if (above || speaking) service.size - root.measuredHeight else 0
-        position.y = (service.anchorY + offset).coerceIn(0, availableHeight - root.measuredHeight)
+        val top = (service.anchorY + offset).coerceIn(0, availableHeight - root.measuredHeight)
+        position.x = service.area.left + left
+        position.y = service.area.top + top
         if (active) manager.updateViewLayout(root, position)
     }
 
@@ -309,7 +309,7 @@ internal class ControlPanel(
         }
     }
 
-    // Some overlays still overlap the keyboard after Android fits the window.
+    // Move the prompt once, with a small gap above the keyboard.
     private fun fitAboveKeyboard() {
         val metrics = manager.currentWindowMetrics
         val top = metrics.bounds.bottom - metrics.windowInsets.getInsets(WindowInsets.Type.ime()).bottom
@@ -329,7 +329,6 @@ internal class ControlPanel(
         val ime = service.getSystemService(InputMethodManager::class.java)
         if (open) {
             voice.cancel()
-            position.fitInsetsTypes = position.fitInsetsTypes or WindowInsets.Type.ime()
             position.flags = position.flags and LayoutParams.FLAG_NOT_FOCUSABLE.inv()
             manager.updateViewLayout(root, position)
             input.requestFocus()
@@ -339,7 +338,6 @@ internal class ControlPanel(
             root.requestFocus()
             keyboardShown = false
             availableHeight = service.area.height()
-            position.fitInsetsTypes = position.fitInsetsTypes and WindowInsets.Type.ime().inv()
             position.flags = position.flags or LayoutParams.FLAG_NOT_FOCUSABLE
             if (active) place()
         }
