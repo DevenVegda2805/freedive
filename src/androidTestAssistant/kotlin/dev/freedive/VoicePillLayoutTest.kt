@@ -3,6 +3,7 @@ package dev.freedive
 import android.content.res.Configuration
 import android.view.ContextThemeWrapper
 import android.view.View
+import android.widget.ImageButton
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.Locale
@@ -31,7 +32,7 @@ class VoicePillLayoutTest {
                     val panel = GuidePanel(ui)
                     val pill = panel.voicePill
                     val label = pill.findViewById<TextView>(R.id.pill_message)
-                    val stop = pill.findViewById<View>(R.id.pill_stop)
+                    val stop = pill.findViewById<ImageButton>(R.id.pill_stop)
                     val logo = pill.findViewById<View>(R.id.pill_logo)
                     val meter = pill.findViewById<View>(R.id.pill_meter)
                     val density = ui.resources.displayMetrics.density
@@ -55,7 +56,10 @@ class VoicePillLayoutTest {
                     pill.begin()
                     measure()
                     assertTrue(!logo.displayed())
-                    assertTrue(!meter.displayed())
+                    assertTrue(meter.displayed())
+                    assertTrue(stop.displayed() && stop.drawable != null)
+                    assertTrue(stop.width >= dp(48) && stop.height >= dp(48))
+                    assertTrue(meter.right <= stop.left || stop.right <= meter.left)
                     assertEquals(ui.getString(R.string.pill_starting), label.text.toString())
                     assertWholeLabel()
                     val expanded = pill.width
