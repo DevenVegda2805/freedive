@@ -2,7 +2,11 @@ package dev.freedive
 
 internal enum class InkShape { CIRCLE, POINT, UNDERLINE, WAVE, STAR, HEART }
 
-internal data class GuideMark(val shape: InkShape, val label: String? = null)
+internal sealed interface GuideAnnotation {
+    val label: String?
+}
+
+internal data class GuideMark(val shape: InkShape, override val label: String? = null) : GuideAnnotation
 
 private val punctuation = Regex("[.!?。！？]$")
 private val polite = Regex(

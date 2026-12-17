@@ -34,6 +34,28 @@ class GuideMarksTest {
         matches(GuideMark(InkShape.HEART), "DRAW A HEART.", "画爱心", "画一颗爱心")
     }
 
+    @Test fun explicitNotesKeepLiteralTextSeparateFromTheTarget() {
+        for (text in listOf("Write “Try later” near Weekend", "Label Weekend \"Try later\"",
+            "Escribe “Try later” junto a Weekend", "Écris “Try later” près de Weekend",
+            "Schreib “Try later” neben Weekend", "在 Weekend 旁写“Try later”",
+            "Weekendの横に「Try later」と書いて")) {
+            assertEquals(text, GuideNote("Try later", "Weekend"), screenAnnotation(text))
+        }
+        assertEquals(GuideNote("收藏！"), screenAnnotation("Overlay “收藏！”"))
+        assertEquals(GuideNote("Later"), screenAnnotation("Write “Later” on screen"))
+        assertEquals(GuideMark(InkShape.STAR), screenAnnotation("画星星"))
+    }
+
+    @Test fun notesCannotBecomeTypingOrChainedCommands() {
+        for (text in listOf("Write “Try later”", "Write “Try later” in Weekend",
+            "Write “Try later” near it", "Write “Try later” near Weekend then tap Search",
+            "Write “Try later” near Password", "Label Weekend “Code 123456”", "Overlay “Tap”",
+            "Overlay “A\u202EB”", "在 Weekend 旁写“密码”", "Overlay “draft”\n",
+            "Overlay “" + "X".repeat(65) + "”", "Overlay “wrong quote\"")) {
+            assertNull(text, screenAnnotation(text))
+        }
+    }
+
     @Test fun neverInterpretsActionsLabelsOrChainedRequestsAsMarks() {
         refuses("", "Weekend", "Where is Weekend?", "Open Weekend", "Open it", "Stop", "打开它", "停",
             "Circle", "Point to", "Underline", "给画下划线", "圈出", "指向", "Draw a circle", "Draw a triangle",

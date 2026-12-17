@@ -71,7 +71,7 @@ private val deviceChange = Regex(
 
 private val locationQuestion = Regex(
     """^(?:where (?:do i|can i|is|are)|how (?:do|can) i (?:find|get to|reach)|""" +
-        """(?:please )?(?:can|could|would) you (?:please )?(?:show|take|help) me|""" +
+        """(?:please )?(?:can|could|would) you (?:please )?(?:show my|(?:show|take|help) me)|""" +
         """i(?:['’]d| would) like to (?:see|find|visit))\b""" +
         """|^(?:请问|请|麻烦)?(?:能不能|可以|能否|怎么|如何|哪里|在哪|我想知道|帮我找|帮我看)"""
 )
@@ -81,18 +81,82 @@ private val translatedQuestion = Regex(
         """где (?:находится|находятся|найти)|dove (?:trovo|si trova)|أين|di mana)\s+\S|""" +
         """(?:どこ|どこにある|어디에 있어|nasıl ulaşırım|दिखाओ|दिखाइए|कहाँ है)[?？.!।]?$"""
 )
-private val screenRequest = Regex(
-    """^(?:tap|point|touch|highlight|scroll|type|locate|search|busca|buscar|cherche|trouve|suche)\b|""" +
-        """^(?:指向|点按|轻点|查看|搜索)"""
-)
+private val pointRequest = Regex("""^(?:point|highlight|locate)\b|^(?:指向|查看)""")
+private val searchRequest = Regex("""^(?:search|busca|buscar|cherche|trouve|suche)\b|^搜索""")
 
 private fun normalizedGoal(text: String) =
     spaces.replace(Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase().trim(), " ")
 
+// Identify the user's requested operation locally. Only the choice of visible label is semantic.
+internal enum class DescribedControl(val action: String) {
+    POINT("point"), TAP("tap");
+
+    fun candidates(labels: List<String>) = when (this) {
+        POINT -> labels.filterNot { veto.containsMatchIn(it.lowercase()) || consequentialControl(it) }
+        TAP -> labels.filter { it.lowercase() in navigationLabels }
+    }
+
+    fun accepts(step: ControlStep?, labels: List<String>) = when (this) {
+        POINT -> step is Point && step.label in candidates(labels)
+        TAP -> step is Tap && !step.hold && step.label in candidates(labels)
+    }
+}
+
+private const val CONTROL = "(?:button|control|icon|tab|menu|option|field)"
+private val guidance = Regex(
+    """^(?:(?:which|what) $CONTROL |where (?:do|can|should) i (?:tap|click|press) to |""" +
+        """how (?:do|can|should) i (?=.+\b(?:here|this|these|screen|list|results)\b)|""" +
+        """(?:(?:can|could|would) you )?(?:please )?(?:point to|show me|find) the $CONTROL (?:that|which|for|to) |""" +
+        """¿?qué (?:botón|opción|icono|pestaña) |quel(?:le)? (?:bouton|option|icône|onglet) |""" +
+        """welche(?:r|s)? (?:taste|schaltfläche|symbol|option) |qual (?:botão|opção|ícone) |""" +
+        """(?:请问)?哪一?[个個](?:按钮|按鈕|图标|圖示|选项|選項|控件)|""" +
+        """どの(?:ボタン|アイコン|タブ)|어떤 (?:버튼|아이콘|탭))\p{L}.*"""
+)
+private val describedTap = Regex(
+    """^(?:(?:(?:can|could|would) you )?(?:please )?(?:tap|click|press)(?: on)? the $CONTROL (?:that|which|for|to) |""" +
+        """(?:toca|pulsa) el botón (?:que|de) |(?:appuie|clique) sur le bouton (?:qui|pour) |""" +
+        """tippe auf die (?:taste|schaltfläche),? die )\p{L}.*|""" +
+        """^请?(?:点击|点按|轻点)(?:能|可以|用来|用于)\p{L}.+的(?:按钮|图标|选项|控件)[。!.]?"""
+)
+private val purposePreposition = Regex("""\b(?:uso|sirve|serve) para (?=\p{L}+(?:ar|er|ir)\b)""")
+private val conflictingDescription = Regex(
+    """\b(?:but|actually|rather|wait|unless|while|later|abort|hold on|on second thought|just point|only point|""" +
+        """skip (?:this|that|it)|only if|warte|lass es|y|o|luego|pero|mejor|et|ou|puis|mais|plutôt|""" +
+        """und|dann|aber|doch|e|depois|mas)\b|""" +
+        """[;,] *(?:tap|click|press|type|scroll|point|open)\b|;|并且|但是|等等|改成|次に|それから|やっぱり|그리고|하지만"""
+)
+
+// The UI denylist uses imperative labels ("Delete"); requests also use verbs like "deletes".
+private val inflectedVerb = Regex("""\b([a-z]{3,}?)(?:es|s|ing)\b""")
+private val otherSensitiveVerbs = Regex(
+    """\b(?:(?:sign|log)(?:s|ging|ing)? (?:(?:me|us|you) )?(?:in|up)|(?:en|dis)ables?|clears?|""" +
+        """(?:turns|switches) (?:on|off)|env[ií]\p{L}*|borr\p{L}*|compr[ao]\p{L}*|""" +
+        """pag[ao]\p{L}*|supprim\p{L}*|envoi\p{L}*|paie\p{L}*|lösch\p{L}*|bezahl\p{L}*|""" +
+        """sendet|kauft)\b|关闭|關閉|刪除|發送|購買|轉帳|確認|授權|登入|보내"""
+)
+
+private fun sensitiveDescription(text: String) = consequentialControl(text) ||
+    otherSensitiveVerbs.containsMatchIn(text) || inflectedVerb.findAll(text).any {
+        val stem = it.groupValues[1]
+        consequentialControl(stem) || consequentialControl(stem + "e")
+    }
+
+internal fun describedControl(goal: String): DescribedControl? {
+    // Quoted labels are literal targets, not descriptions.
+    if (controlLiteral.containsMatchIn(goal)) return null
+    val text = normalizedGoal(goal)
+    return when {
+        guidance.matches(text) -> DescribedControl.POINT
+        describedTap.matches(text) -> DescribedControl.TAP
+        else -> null
+    }
+}
+
 private fun ControlStep.localOnly() = this is WaitFor || this is ReadRow || this is Search ||
     this is ScrollUntil || this is Numbered || this is Drag || this is Type && label == null
 
-internal fun ParsedRequest.canShare(withLabels: Boolean): Boolean {
+internal fun ParsedRequest.canShare(labels: List<String>): Boolean {
+    val withLabels = labels.isNotEmpty()
     val normalized = normalizedGoal(text)
     if (privateControl(normalized) || privateData.containsMatchIn(normalized) || mentionsNumberedTarget(normalized)) {
         return false
@@ -107,11 +171,17 @@ internal fun ParsedRequest.canShare(withLabels: Boolean): Boolean {
     if (command is Command.Timer || command == Command.FollowUp || isMapRequest(text) || isAppRequest(text)) return false
     val local = controlSteps(text)
     if (local?.any { it.localOnly() } == true) return false
-    if (local != null) return withLabels
-    // In “Role para baixo”, para is a preposition.
-    if (containsTranslatedStop(instruction) || translatedVeto.containsMatchIn(instruction) ||
+    val description = describedControl(text)
+    if (description == null && local != null) return withLabels
+    // In “¿Qué botón uso para buscar?”, para introduces a purpose. A separate stop still wins.
+    val stopText = if (description == DescribedControl.POINT) purposePreposition.replace(instruction, " ") else instruction
+    if (containsTranslatedStop(stopText) || translatedVeto.containsMatchIn(instruction) ||
         reported.containsMatchIn(instruction) || unresolved.containsMatchIn(instruction) ||
         deviceChange.containsMatchIn(instruction)) return false
+    if (description != null) {
+        return description.candidates(labels).isNotEmpty() && !multiple.containsMatchIn(instruction) &&
+            !conflictingDescription.containsMatchIn(instruction) && !sensitiveDescription(instruction)
+    }
     if (suggestCommand { false } != null) return true
     if (command != null) return withLabels && command is Command.Guide
 
@@ -119,7 +189,11 @@ internal fun ParsedRequest.canShare(withLabels: Boolean): Boolean {
     if (namedNavigation.containsMatchIn(instruction) || Destination.entries.any {
         it.title.equals(normalized, true) || it.chineseName == normalized || normalized in it.aliases
     }) return false
-    if (withLabels && screenRequest.containsMatchIn(instruction)) return true
+    if (withLabels && searchRequest.containsMatchIn(instruction)) {
+        return !multiple.containsMatchIn(instruction) && controlLiteral.findAll(text).singleOrNull() != null
+    }
+    // Unparsed taps, scrolling and free-form typing cannot pass the response checks.
+    if (withLabels && pointRequest.containsMatchIn(instruction)) return true
     if (multiple.containsMatchIn(instruction)) return false
     // Unfamiliar wording still has to ask for navigation.
     return locationQuestion.containsMatchIn(instruction) || translatedQuestion.containsMatchIn(instruction) ||
@@ -139,10 +213,28 @@ internal fun PlannerResult.checkedFor(goal: String, labels: List<String>): Plann
     if (steps.any { it.localOnly() }) return invalid
     if (labels.isEmpty() && steps.singleOrNull() !is Open) return invalid
     val parsed = ParsedRequest(goal)
-    if (labels.isNotEmpty() && steps.any { it is Open } && !parsed.canShare(false)) return invalid
+    describedControl(goal)?.let { description ->
+        return if (description.accepts(steps.singleOrNull(), labels) && parsed.canShare(labels)) this else invalid
+    }
+    if (steps.any { it is Open } && !parsed.canShare(emptyList())) return invalid
     val expected = when (val command = parsed.command) {
         is Command.Guide -> listOf(Point(command.name))
-        else -> controlSteps(goal) ?: suggestCommand(goal) { false }?.let(::controlSteps) ?: return this
+        else -> controlSteps(goal) ?: suggestCommand(goal) { false }?.let(::controlSteps)
+    }
+    if (expected == null) {
+        // An unfamiliar goal is not permission to compose an arbitrary sequence.
+        if (!parsed.canShare(labels)) return invalid
+        val step = steps.singleOrNull()
+        val allowed = when (step) {
+            is Open -> true // Already checked against destination-only preflight.
+            is Point -> step.label in DescribedControl.POINT.candidates(labels) &&
+                pointRequest.containsMatchIn(normalizedGoal(goal))
+            is Type -> step.label in labels && step.label?.lowercase() in searchLabels &&
+                searchRequest.containsMatchIn(normalizedGoal(goal)) &&
+                controlLiteral.findAll(goal).singleOrNull()?.value?.drop(1)?.dropLast(1) == step.text
+            else -> false
+        }
+        return if (allowed) this else invalid
     }
     if (steps.size != expected.size || steps.indices.any { !steps[it].matches(expected[it]) }) return invalid
     return this

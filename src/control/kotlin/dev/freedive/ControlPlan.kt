@@ -20,10 +20,12 @@ private val consequential = Regex(
     RegexOption.IGNORE_CASE
 )
 
+internal fun consequentialControl(text: String) = consequential.containsMatchIn(text)
+
 internal val searchLabels = setOf(
     "search", "find", "filter", "搜索", "查找", "筛选", "buscar", "rechercher", "suchen", "検索"
 )
-private val navigation = searchLabels + setOf("show more", "expand", "collapse", "show less", "展开", "收起")
+internal val navigationLabels = searchLabels + setOf("show more", "expand", "collapse", "show less", "展开", "收起")
 
 internal fun ControlScreen.decision(step: ControlStep, model: Boolean, quick: Boolean): Decision {
     val allow = if (model || !quick) Decision.REVIEW else Decision.DIRECT
@@ -44,7 +46,7 @@ internal fun ControlScreen.decision(step: ControlStep, model: Boolean, quick: Bo
     return when (step) {
         is ControlStep.Drag -> if (model || privateControl(step.destination) ||
             consequential.containsMatchIn(step.destination)) Decision.MANUAL else Decision.REVIEW
-        is ControlStep.Tap -> if (step.hold || target.label.lowercase() !in navigation) Decision.REVIEW else targetDecision
+        is ControlStep.Tap -> if (step.hold || target.label.lowercase() !in navigationLabels) Decision.REVIEW else targetDecision
         is ControlStep.Type -> when {
             privateControl(step.text) || model && step.label == null -> Decision.MANUAL
             step.label != null && target.label.lowercase() in searchLabels && controlLabel(step.text) != null -> targetDecision
@@ -62,6 +64,12 @@ internal fun ControlScreen.canContinue(step: ControlStep, next: ControlStep, aft
     if (!sameApp(after) || this == after) return false
     if (next is ControlStep.WaitFor) return true
     if (next is ControlStep.Search) return after.searchSteps(next, canOpen = false) != null
+    if (next is ControlStep.ReadRow) {
+        // A row already on screen, even beside a changed counter, is not a fresh result.
+        val submit = searchButton(opening = false) ?: return false
+        return step == ControlStep.Tap(submit.label) &&
+            match(ControlStep.WaitFor(next.label)) == LabelMatch.ABSENT && after.readRow(next.label) != null
+    }
     if (resolve(next) == null && after.resolve(next) != null) return true
     val target = resolve(step) ?: return false
     val current = after.targets.singleOrNull { it.node == target.node }
@@ -115,6 +123,7 @@ internal class ControlPlan(
         private set
     var position = 0
         private set
+    private var submit: ControlTarget? = null
     val current get() = steps[position]
     val last get() = position == steps.lastIndex
 
@@ -124,9 +133,18 @@ internal class ControlPlan(
     }
 
     fun prepareSearch(screen: ControlScreen): Boolean {
+        // Suggestions can replace the form's button with a different "Find" after typing.
+        if (current is ControlStep.Tap && submit != null) {
+            val entry = entries.singleOrNull() ?: return false
+            val row = steps.getOrNull(position + 1) as? ControlStep.ReadRow
+            return screen.targets.singleOrNull { it.editor }?.node == entry.target.node &&
+                screen.searchButton(opening = false) == submit &&
+                (row == null || screen.match(ControlStep.WaitFor(row.label)) == LabelMatch.ABSENT)
+        }
         val search = current as? ControlStep.Search ?: return true
         val form = screen.searchSteps(search, canOpen = position == 0) ?: return false
-        steps = steps.take(position) + form
+        if (form.last() is ControlStep.Tap) submit = screen.resolve(form.last()) ?: return false
+        steps = steps.take(position) + form + steps.drop(position + 1)
         return true
     }
 

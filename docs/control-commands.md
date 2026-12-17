@@ -63,6 +63,8 @@ Use the exact label shown by the app. The built-in parser works offline and has 
 | `Drag “Blue Reef” to “Weekend”` | Review a native drag between two distinct named targets on Android 12L (API 32) or later. The app must expose [drag actions](https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo.AccessibilityAction#ACTION_DRAG_START). |
 | `Search this app for “Sea Glass”` | Locate Search, find one empty editor and use Find or Search. Try it in Playlists. |
 | `Read the row for “Sea Glass”` | Show related visible text on the same row, such as `02 · Sea Glass · 4:08`. |
+| `Look up “Sea Glass” in this app` | In a source build, search and read the new result in one request. |
+| `How long is Sea Glass?` | In a source build, open Weekend first. Control reads `4:08` from the visible track row. It never starts a search or chooses between two times. |
 | `Scroll down until “Blue Reef”` | Stop at one matching label or after at most six scrolls. |
 | `Wait for “4:08”` | Look for a unique visible result for up to five seconds. |
 | `Scroll down` | Scroll an available region. Also try `Scroll up`, `Scroll left` and `Scroll right`. |
@@ -82,7 +84,9 @@ Tap "Search" then type "Sea Glass" into "Song" then tap "Find"
 
 Try adding `then wait for “4:08”` to the three-step example. Waiting must be the final step. The whole request has a 45-second lifetime. A tap can change a screen without completing the intended task. Look for the expected result, especially if Android hands control to another app.
 
-The parser checks the whole request before it starts. Use inspection, pointing, numbered actions, reading a row, single-field typing, dragging, searching, scrolling until a label, global navigation and opening a destination as separate requests. Text entered earlier in a sequence must still match before the next action.
+**One-request lookup (source build).** Try `Search this app for “Sea Glass” then read its row` from the Playlists home screen. With Quick navigation on, review the Song field once. Control then taps Find, waits up to five seconds for a new, stable row, and shows `02 · Sea Glass · 4:08`. A form with one eligible empty Search field and a unique Find button can run without review. Control stops if the editor changes, the submit button is replaced before the tap, the window changes or the result is ambiguous. It never picks a result or retries the tap. The lookup runs locally; the app you search may still use its network.
+
+The parser checks the whole request before it starts. Only a matching row read can follow a search. Use inspection, pointing, numbered actions, single-field typing, dragging, scrolling until a label, global navigation and opening a destination as separate requests. Text entered earlier in a sequence must still match before the next action.
 
 ## Other languages
 

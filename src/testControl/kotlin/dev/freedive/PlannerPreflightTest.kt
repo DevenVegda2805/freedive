@@ -63,9 +63,18 @@ class PlannerPreflightTest {
         for (goal in listOf(
             "Tap Search then type \"Sea Glass\" into \"Song\" then tap Find",
             "Type “Stop or go” into “Song”", "Busca «No te vayas»", "在“歌曲”输入“不要停”然后点击“查找”",
-            "在搜索输入“海浪 请停”", "Tap \"Search\" and scroll down", "Find the search box", "Scroll down"
+            "在搜索输入“海浪 请停”", "Tap \"Search\" then scroll down", "Find the search box", "Scroll down"
         )) assertTrue(goal, validPlannerInput(goal, labels))
         assertFalse(validPlannerInput("Don’t type “Stop or go” into “Song”", labels))
+    }
+
+    @Test fun unsupportedScreenRequestsCannotStartAProviderCall() {
+        for (goal in listOf(
+            "Touch Filter", "Scroll to the top", "Type my playlist title by hand",
+            "Tap \"Search\" and scroll down", "Search here for Moon Jelly then read the row for Weekend"
+        )) assertEquals(goal, PlannerError.REFUSED, plannerInputError(goal, labels))
+        assertTrue(validPlannerInput("Highlight Search", labels))
+        assertTrue(validPlannerInput("Locate Search", labels))
     }
 
     @Test fun dragsAndUnspecifiedFieldsNeverGoToAModel() {

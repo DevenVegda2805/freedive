@@ -1,5 +1,6 @@
 package dev.freedive
 
+import android.graphics.Rect
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -94,5 +95,22 @@ class GuideInkTest {
         askAssistant()
         find("Circle Weekend", marked = false)
         stop()
+    }
+
+    @Test fun captionsAvoidTheAnchorAndStopAndDisappearOnEdit() {
+        val label = visible(weekend).visibleBounds
+        askAssistant()
+        val note = By.pkg(assistant).textContains("Try later")
+        find("Write “Try later” near Weekend")
+        val card = visible(note).visibleBounds
+        assertFalse(Rect.intersects(label, card))
+        assertFalse(Rect.intersects(visible(By.pkg(assistant).desc("Stop")).visibleBounds, card))
+        find("Open it", marked = false)
+        assertFalse(device.hasObject(note))
+        find("在 Weekend 旁写“收藏”")
+        val chinese = By.pkg(assistant).textContains("收藏")
+        visible(chinese)
+        stop()
+        assertFalse(device.hasObject(chinese))
     }
 }

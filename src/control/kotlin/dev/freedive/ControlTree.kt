@@ -26,7 +26,11 @@ internal class ControlTree(private val service: AccessibilityService) {
     private val lock = service.getSystemService(KeyguardManager::class.java)
     private val power = service.getSystemService(PowerManager::class.java)
 
-    fun snapshot(): ControlScreen? = inspect { screen, _ -> screen }
+    fun snapshot(): ControlScreen? = snapshot(null)
+
+    fun snapshot(entry: VerifiedEntry?): ControlScreen? = inspect { screen, scan ->
+        screen.takeIf { entry == null || scan.matches(entry.target, entry.text) }
+    }
 
     fun activeWindowId(): Int? = try {
         active { it.id }

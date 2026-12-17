@@ -15,13 +15,18 @@ import org.junit.Test
 class PlannerTransportTest {
     private val body = """{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"[{\"open\":\"CAMERA\"}]"}}]}"""
 
-    private fun exchange(reply: (Socket, PlannerClient) -> Unit): PlannerResult {
+    private fun exchange(
+        goal: String = "打开相机",
+        labels: List<String> = emptyList(),
+        expectedLabels: List<String> = labels,
+        reply: (Socket, PlannerClient) -> Unit
+    ): PlannerResult {
         val worker = Executors.newSingleThreadExecutor()
         try {
             ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
                 server.soTimeout = 5000
                 val client = PlannerClient(PlannerConfig("http://127.0.0.1:${server.localPort}/v1", "tiny"))
-                val result = worker.submit<PlannerResult> { client.plan("打开相机") }
+                val result = worker.submit<PlannerResult> { client.plan(goal, labels) }
                 server.accept().use { socket ->
                     socket.soTimeout = 5000
                     val input = socket.getInputStream().bufferedReader(Charsets.ISO_8859_1)
@@ -32,8 +37,10 @@ class PlannerTransportTest {
                         .substringAfter(':').trim().toInt()
                     val json = JSONObject(ByteArray(length) { input.read().toByte() }.decodeToString())
                     assertEquals("tiny", json.getString("model"))
-                    val goal = json.getJSONArray("messages").getJSONObject(1).getString("content")
-                    assertEquals("打开相机", JSONObject(goal).getString("goal"))
+                    val inputData = JSONObject(json.getJSONArray("messages").getJSONObject(1).getString("content"))
+                    assertEquals(goal, inputData.getString("goal"))
+                    val sent = inputData.getJSONArray("labels")
+                    assertEquals(expectedLabels, List(sent.length()) { sent.getString(it) })
                     reply(socket, client)
                 }
                 return result.get(5, TimeUnit.SECONDS)
@@ -50,6 +57,25 @@ class PlannerTransportTest {
         assertNull(result.error)
         assertNull(result.usage)
         assertEquals(listOf(ControlStep.Open(Destination.CAMERA)), result.steps)
+    }
+
+    @Test fun modelCanChooseAnExactLabelButCannotChangeTheRequestedAction() {
+        val labels = listOf("Browse", "Filter", "Search")
+        val question = "哪个按钮能筛选结果？"
+        val request = "Tap the control that lets me narrow results"
+        fun propose(goal: String, action: String, label: String): PlannerResult {
+            val expected = if (goal == request) listOf("Filter", "Search") else labels
+            return exchange(goal, labels, expected) { socket, _ ->
+                val content = JSONObject.quote("""[{"$action":"$label"}]""")
+                val response = """{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":$content}}]}"""
+                socket.getOutputStream().write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n$response".toByteArray())
+            }
+        }
+        assertEquals(listOf(ControlStep.Point("Filter")), propose(question, "point", "Filter").steps)
+        assertEquals(listOf(ControlStep.Tap("Filter")), propose(request, "tap", "Filter").steps)
+        assertEquals(PlannerError.INVALID_REPLY, propose(question, "tap", "Filter").error)
+        assertEquals(PlannerError.INVALID_REPLY, propose(request, "tap", "Browse").error)
+        assertEquals(PlannerError.INVALID_REPLY, propose(request, "tap", "Find").error)
     }
 
     @Test fun cancelDiscardsAReplyInFlight() {
