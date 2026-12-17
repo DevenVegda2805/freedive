@@ -10,22 +10,19 @@
 </p>
 
 <p align="center">
-  <a href="docs/media/manta-voice.gif"><img src="docs/media/manta-voice.gif" width="32%" alt="Drag the manta across Android Home, open the typing field and tap the mic to listen"></a>
-  <a href="docs/media/manta-scroll.gif"><img src="docs/media/manta-scroll.gif" width="32%" alt="Typed commands scroll Playlists down and up, then the cursor travels from its last position to Search"></a>
-  <a href="docs/media/manta-plan.gif"><img src="docs/media/manta-plan.gif" width="32%" alt="Freedive opens Search, pauses for confirmation, enters Sea Glass and finds the 4:08 track"></a>
+  <a href="docs/media/manta-listen.gif"><img src="docs/media/manta-listen.gif" width="32%" alt="The manta listens, folds back to the text field, then listens again when the mic is tapped"></a>
+  <a href="docs/media/manta-tap.gif"><img src="docs/media/manta-tap.gif" width="32%" alt="The cursor travels to Search in Playlists and opens the Song field"></a>
+  <a href="docs/media/manta-confirm.gif"><img src="docs/media/manta-confirm.gif" width="32%" alt="After confirmation, Freedive enters Sea Glass and finds the track with a duration of 4:08"></a>
 </p>
 
-<p align="center">
-  <a href="docs/media/manta-voice.gif"><strong>Talk or type</strong></a> ·
-  <a href="docs/media/manta-scroll.gif"><strong>Scroll</strong></a> ·
-  <a href="docs/media/manta-plan.gif"><strong>Find a song</strong></a>
-</p>
+<p align="center"><strong>Speak · Follow the cursor · Confirm the entry</strong></p>
 
-**v0.2.0 prerelease · Emulator testing only.** The demos above use Android 12 and 15 emulators and simulated speech results.
+**v0.2.1 prerelease · Emulator testing only.** The demos use Android 12 and 15 emulators with simulated speech results.
 
 <p align="center">
-  <a href="https://github.com/LarryWg/freedive/releases/download/v0.2.0/Freedive-Control.apk"><strong>Download Control · Android 12+</strong></a> ·
-  <a href="https://github.com/LarryWg/freedive/releases/tag/v0.2.0">Other APKs and checksums</a>
+  <a href="https://github.com/LarryWg/freedive/releases/download/v0.2.1/Freedive-demo.mp4"><strong>Watch the 20-second demo</strong></a> ·
+  <a href="https://github.com/LarryWg/freedive/releases/download/v0.2.1/Freedive-Control.apk"><strong>Download Control · Android 12+</strong></a> ·
+  <a href="https://github.com/LarryWg/freedive/releases/tag/v0.2.1">Other APKs and checksums</a>
 </p>
 
 ## Quick start
@@ -41,16 +38,16 @@ Freedive is an open-source Android assistant. Its built-in commands work offline
 
 We haven’t tested physical phones, manufacturer-specific settings or real microphone input. [Download the stable release (v0.1.0)](https://github.com/LarryWg/freedive/releases/tag/v0.1.0) for the earlier feature set.
 
-Choose an assistant from the [signed v0.2.0 downloads](https://github.com/LarryWg/freedive/releases/tag/v0.2.0). Add Playlists for a practice screen.
+Choose an assistant from the [signed v0.2.1 downloads](https://github.com/LarryWg/freedive/releases/tag/v0.2.1). Add Playlists for a practice screen.
 
 | APK | Android | What to try |
 | --- | --- | --- |
-| [Control](https://github.com/LarryWg/freedive/releases/download/v0.2.0/Freedive-Control.apk) | 12+ | Use the floating manta to inspect a screen, tap, scroll and type. Enable Accessibility only if you want screen control. Includes Assist and an optional model client. |
-| [Assist](https://github.com/LarryWg/freedive/releases/download/v0.2.0/Freedive-Assist.apk) | 12+ | Ask by voice or text. Invoke the digital assistant for one-screen guidance. |
-| [Typed](https://github.com/LarryWg/freedive/releases/download/v0.2.0/Freedive.apk) | 8+ | Type commands without granting any permissions. |
-| [Playlists](https://github.com/LarryWg/freedive/releases/download/v0.2.0/Playlists.apk) | 12+ | Search an invented song library. This separate demo requires no account. |
+| [Control](https://github.com/LarryWg/freedive/releases/download/v0.2.1/Freedive-Control.apk) | 12+ | Use the floating manta to inspect a screen, tap, scroll and type. Enable Accessibility only if you want screen control. Includes Assist and an optional model client. |
+| [Assist](https://github.com/LarryWg/freedive/releases/download/v0.2.1/Freedive-Assist.apk) | 12+ | Ask by voice or text. Invoke the digital assistant for one-screen guidance. |
+| [Typed](https://github.com/LarryWg/freedive/releases/download/v0.2.1/Freedive.apk) | 8+ | Type commands without granting any permissions. |
+| [Playlists](https://github.com/LarryWg/freedive/releases/download/v0.2.1/Playlists.apk) | 12+ | Search an invented song library. This separate demo requires no account. |
 
-Open the APK and tap **Install**. If prompted, temporarily allow your browser or file manager to install apps, then turn that access off. [Check a download](docs/ANDROID.md#build-or-install) · [SHA256SUMS](https://github.com/LarryWg/freedive/releases/download/v0.2.0/SHA256SUMS)
+Open the APK and tap **Install**. If prompted, temporarily allow your browser or file manager to install apps, then turn that access off. [Check a download](docs/ANDROID.md#build-or-install) · [SHA256SUMS](https://github.com/LarryWg/freedive/releases/download/v0.2.1/SHA256SUMS)
 
 ### Try a task in Control
 
@@ -72,61 +69,27 @@ Explore the [command catalog and timer](docs/ANDROID.md#quick-tools), [launcher 
 
 Voice and screen guidance are optional. For screen guidance, tap **Choose digital assistant** in Freedive Assist and follow the [setup guide](docs/ANDROID.md#optional-assistant). Open Android Settings. When **Display** is visible, invoke the assistant, type `Where is Display?` and tap **Find**.
 
-For a verified action across two apps, install the optional [Playlists demo](https://github.com/LarryWg/freedive/releases/download/v0.2.0/Playlists.apk). Tap **Ask assistant**, enter `Where is Weekend?` and tap **Find**. Choose **Open it** and **Confirm**. Freedive checks that the right playlist opened.
-
-<details>
-<summary>See the signed Assist release in Playlists · v0.1.0</summary>
-
-<p align="center">
-  <a href="docs/media/v0.1.0/ask.png"><img src="docs/media/v0.1.0/ask.png" width="32%" alt="Ask Assist where Weekend is in Playlists"></a>
-  <a href="docs/media/v0.1.0/find.png"><img src="docs/media/v0.1.0/find.png" width="32%" alt="Weekend is highlighted with an Open it button"></a>
-  <a href="docs/media/v0.1.0/confirm.png"><img src="docs/media/v0.1.0/confirm.png" width="32%" alt="Review the selected playlist and choose Confirm, Edit or Stop"></a>
-</p>
-
-<p align="center"><strong>Ask · Find · Confirm</strong></p>
-
-</details>
+For a verified action across two apps, install the optional [Playlists demo](https://github.com/LarryWg/freedive/releases/download/v0.2.1/Playlists.apk). Tap **Ask assistant**, enter `Where is Weekend?` and tap **Find**. Choose **Open it** and **Confirm**. Freedive checks that the right playlist opened.
 
 ## Android demos
 
-### The floating manta
-
-Tap the manta to type with the mic off. Tap the microphone and the manta appears above the field as soon as Android is ready to listen. Tap the white Stop button to cancel, or tap the manta to switch back to typing.
+Drag the manta where you want it. Tap it to type with the mic off. Tap the microphone to speak. The white Stop button cancels voice input.
 
 <p align="center">
-  <a href="docs/media/manta-mic.gif"><img src="docs/media/manta-mic.gif" width="504" alt="Close-up of Control phone changing to Starting voice, Talk or type and Listening, then folding back into a circle"></a>
-</p>
-
-In [Control](docs/control-commands.md), the manta can sit at the edge of Settings. In Playlists, say `Tap Search` and follow the cursor to the button. Tap the red badge to stop an action. Assist can answer `18 × 4` without leaving the app.
-
-<p align="center">
-  <a href="docs/media/manta-settings.png"><img src="docs/media/manta-settings.png" width="32%" alt="The floating manta at the right edge of Android Settings"></a>
-  <a href="docs/media/floating-manta.gif"><img src="docs/media/floating-manta.gif" width="32%" alt="A simulated Tap Search transcript sends the cursor to Search and opens the song field"></a>
-  <a href="docs/media/assist-answer.png"><img src="docs/media/assist-answer.png" width="32%" alt="Freedive Assist answers 18 times 4 with 72 over Playlists"></a>
-</p>
-
-<p align="center"><strong>Settings · Search · Quick math</strong></p>
-
-### More to try
-
-These three recordings use an Android 15 emulator in airplane mode. Tap a caption for the original video. You can also [build from source](docs/ANDROID.md#build-from-source).
-
-<p align="center">
-  <a href="docs/media/practice.gif"><img src="docs/media/practice.gif" width="32%" alt="Circle Tide, point to Reef and convert five miles to kilometres in the practice list"></a>
-  <a href="docs/media/screen-guide.gif"><img src="docs/media/screen-guide.gif" width="32%" alt="Assist circles Apps, points to Battery and draws a wave in Android Settings"></a>
-  <a href="docs/media/guide-playlists.gif"><img src="docs/media/guide-playlists.gif" width="32%" alt="Move the guide, find Weekend and confirm that the right playlist opened"></a>
+  <a href="docs/media/manta-voice.gif"><img src="docs/media/manta-voice.gif" width="32%" alt="Drag the manta across Android Home, open the prompt and tap the mic"></a>
+  <a href="docs/media/manta-scroll.gif"><img src="docs/media/manta-scroll.gif" width="32%" alt="Type Scroll down and Scroll up in Playlists and watch the cursor move"></a>
+  <a href="docs/media/manta-plan.gif"><img src="docs/media/manta-plan.gif" width="32%" alt="Open Search, review the Song field and find Sea Glass in Playlists"></a>
 </p>
 
 <p align="center">
-  <a href="docs/media/practice.mp4?raw=true"><strong>Practice</strong></a> ·
-  <a href="docs/media/screen-guide.mp4?raw=true"><strong>Draw</strong></a> ·
-  <a href="docs/media/guide-playlists.mp4?raw=true"><strong>Playlists</strong></a>
+  <a href="docs/media/manta-voice.mp4?raw=true"><strong>Move the manta</strong></a> · <a href="docs/media/manta-scroll.mp4?raw=true"><strong>Scroll a list</strong></a> · <a href="docs/media/manta-plan.mp4?raw=true"><strong>Find a song</strong></a>
 </p>
 
-- Tap **Circle Tide** in the practice list. Follow the button through [all six marks](docs/media/practice.mp4?raw=true) and tap **Stop** to clear them. No assistant setup needed.
-- Type `18 × 4` or `5 miles to km` on the [home screen](docs/media/home-live.png). The answer appears as you type.
-- With Assist, ask `Time in Tokyo` or `What is 15% of 80?` above your current app. Try [Circle Apps, Point to Battery or Draw a wave](docs/ANDROID.md#mark-the-screen) in Settings. **Stop** closes the panel.
-- Hold the mic or submit arrow to open the Assist tools. Tap or swipe the handle to [move the guide](docs/media/guide-playlists.mp4?raw=true) without losing what you typed.
+Select a caption for the full recording. You can also [watch a simulated voice request open Search](docs/media/floating-manta.gif) or [try more Control commands](docs/control-commands.md).
+
+- Tap **Circle Tide** in the practice list to try six ways of marking a target. **Stop** clears the marks.
+- Type `18 × 4` or `5 miles to km` on the home screen. The answer appears as you type.
+- In Settings, ask Assist to [circle Apps, point to Battery or draw a wave](docs/ANDROID.md#mark-the-screen). Hold the mic or submit arrow to open the tools and move the guide.
 
 <details>
 <summary>More commands and setup tips</summary>
@@ -141,12 +104,12 @@ These three recordings use an Android 15 emulator in airplane mode. Tap a captio
 
 ## What stays in your control
 
-In Settings, ask Assist to `Pull up WiFi for me`. Review the suggestion, then confirm the destination. Android opens the Internet settings page and leaves Wi-Fi off. [Watch the GIF](docs/media/wifi-handoff.gif) · [Android 12 video · 16s](docs/media/wifi-handoff.mp4?raw=true)
+Try `Tap Search` in Playlists. Tap the manta with the red badge before the cursor arrives and Search stays closed. Stop can’t undo a completed tap. For a quick calculation, Assist can show the answer over the current app.
 
 <p align="center">
-  <a href="docs/media/wifi-offer.png"><img src="docs/media/wifi-offer.png" width="32%" alt="Assist suggests opening Wi-Fi settings"></a>
-  <a href="docs/media/wifi-preview.png"><img src="docs/media/wifi-preview.png" width="32%" alt="Freedive previews the destination and waits for confirmation"></a>
-  <a href="docs/media/wifi-arrival.png"><img src="docs/media/wifi-arrival.png" width="32%" alt="Android opens the Internet settings page with the Wi-Fi switch still off"></a>
+  <a href="docs/media/manta-settings.png"><img src="docs/media/manta-settings.png" width="32%" alt="The manta floats at the right edge of Android Settings"></a>
+  <a href="docs/media/manta-action.png"><img src="docs/media/manta-action.png" width="32%" alt="While the cursor moves to Search the manta shows a red Stop badge"></a>
+  <a href="docs/media/assist-answer.png"><img src="docs/media/assist-answer.png" width="32%" alt="Assist displays 18 × 4 = 72 above Playlists"></a>
 </p>
 
 - **Direct requests.** Control can immediately open apps and settings pages, start new timers and navigate familiar controls. Turn off direct requests in the app and **Quick navigation** in the manta to review those actions. Control remembers both switches on this device. Typed and Assist start with previews. Shared data, replacements and model suggestions need review. A changed target or a lost window stops a pending action.

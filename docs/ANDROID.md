@@ -1,6 +1,6 @@
 # Freedive on Android
 
-**The [v0.2.0 GitHub prerelease](https://github.com/LarryWg/freedive/releases/tag/v0.2.0) has emulator testing only.** We have not verified physical phones or real microphone input. The [previous release](https://github.com/LarryWg/freedive/releases/tag/v0.1.0) has no Control APK.
+**The [v0.2.1 GitHub prerelease](https://github.com/LarryWg/freedive/releases/tag/v0.2.1) has emulator testing only.** We have not verified physical phones or real microphone input. The [stable release](https://github.com/LarryWg/freedive/releases/tag/v0.1.0) has no Control APK.
 
 | APK | Device | Capabilities |
 | --- | --- | --- |
@@ -13,11 +13,19 @@ The apps have separate package IDs. Only Control requests Internet access. Andro
 
 ## Build or install
 
-Download the APKs and `SHA256SUMS` from the [v0.2.0 release page](https://github.com/LarryWg/freedive/releases/tag/v0.2.0). To check one file on a computer, run `shasum -a 256 Freedive-Control.apk` and compare the complete hash with the same filename in `SHA256SUMS`. With all four files present, use `shasum -a 256 -c SHA256SUMS`.
+Download the APKs and `SHA256SUMS` from the [v0.2.1 release page](https://github.com/LarryWg/freedive/releases/tag/v0.2.1). To check one file on a computer, run `shasum -a 256 Freedive-Control.apk` and compare the complete hash with the same filename in `SHA256SUMS`. With all four files present, use `shasum -a 256 -c SHA256SUMS`.
 
-Open the APK in Android's file manager and review the installation prompt. Temporarily allow the installer if necessary, then turn that permission off. A signed release can update the same signed app from v0.1.0. A debug build uses a different signing key. Uninstalling it erases that app's data.
+Open the APK in Android's file manager and review the installation prompt. Temporarily allow the installer if necessary, then turn that permission off. A signed release can update the same signed app from v0.2.0 or v0.1.0. A debug build uses a different signing key. Uninstalling it erases that app's data.
 
 For Control, you can test built-in commands and configure a model without granting Accessibility access. [Read the disclosure and try the floating manta](control-commands.md) before using it with personal apps. Some phones restrict Accessibility for sideloaded applications. Read [Android's restricted settings guidance](https://support.google.com/android/answer/12623953?hl=en) before deciding whether to allow access.
+
+<p align="center">
+  <a href="media/manta-listen.gif"><img src="media/manta-listen.gif" width="32%" alt="Activate the microphone in the compact prompt"></a>
+  <a href="media/manta-tap.gif"><img src="media/manta-tap.gif" width="32%" alt="Follow the cursor as it opens Search in Playlists"></a>
+  <a href="media/manta-confirm.gif"><img src="media/manta-confirm.gif" width="32%" alt="Check the text before it goes into Song"></a>
+</p>
+
+[Try the floating manta](control-commands.md#type-speak-and-stop) on an Android 12 or newer device. The close-ups use emulator recordings with simulated speech.
 
 ### Build from source
 
@@ -64,7 +72,7 @@ shasum -a 256 Freedive.apk Freedive-Assist.apk Freedive-Control.apk Playlists.ap
 
 These examples use Typed or Assist in the default preview mode. Control starts with **Run direct requests for apps, pages and new timers** enabled. When enabled, an exact request submitted with **Run**, the keyboard or a final voice result can launch a destination or start a new timer immediately. Turn it off to preview first. Follow-ups, data sent to another app and replacing a running timer still need review. The floating manta has a separate **Quick navigation** setting. Control saves both switches independently on the device. Turning either off keeps review enabled there until you turn it back on. Typed and Assist start new command screens in preview mode.
 
-Tap **Circle Tide** in the practice list. The button changes to the next example. Tap through all six, or type **Point to Reef**, **给潮汐画下划线** or **Draw a wave** and press Enter. You can also search for **ink** in Browse commands. This only draws on the practice cards. It works without changing the default assistant. [Watch the practice demo](media/practice.mp4?raw=true).
+Tap **Circle Tide** in the practice list. The button changes to the next example. Tap through all six, or type **Point to Reef**, **给潮汐画下划线** or **Draw a wave** and press Enter. You can also search for **ink** in Browse commands. This only draws on the practice cards. It works without changing the default assistant.
 
 Tap **Stop**, edit the command, scroll or change the list to clear the mark. With duplicate Tide cards, **Circle Tide** must refuse to choose. Drawing never activates **Confirm** or creates a target for **Open it**.
 
@@ -205,13 +213,7 @@ Try **Take me to the camera** or **带我去相机**. If there is one supported 
 
 With Assist on a readable screen, type the same request and tap the submit arrow, or speak it. Check “Did you mean…?” before tapping **Preview**. The separate Freedive screen still needs **Confirm**. **Labels** only searches the current screen and never offers commands.
 
-In this [Android 12 recording](media/wifi-handoff.mp4?raw=true), “Pull up WiFi for me” opens a suggestion. Confirming the preview takes you to the Internet page. Wi-Fi stays off and airplane mode stays on.
-
-<p align="center">
-  <img src="media/wifi-offer.png" width="30%" alt="Freedive suggests opening Wi-Fi settings">
-  <img src="media/wifi-preview.png" width="30%" alt="Wi-Fi settings preview with Confirm and Stop">
-  <img src="media/wifi-arrival.png" width="30%" alt="Android Internet page with Wi-Fi still off">
-</p>
+For example, try `Pull up WiFi for me`. Review the suggestion and confirm the preview to open Android’s Internet settings. Opening that page leaves the Wi-Fi switch unchanged.
 
 Suggestions cover all 22 built-in destinations. Try **Go to date and time settings**, **Can I see my contacts?** or **我想看看日历**. “Show me” still searches for a label. “Go to” asks for a destination. Neither phrase can change a setting.
 
@@ -258,7 +260,7 @@ On Android 13 or later, choose English or Simplified Chinese separately for Free
 8. Type **What is 15% of 80?**, **5英里转公里** or **Time in Tokyo** and tap the submit arrow. A final spoken question works too. The answer appears just above the prompt. It uses only your question and local information. Edit the prompt to clear the answer or tap outside to close it.
 9. Restore the previous assistant under Android’s default apps settings. Microphone access can be revoked independently.
 
-If the guide covers the part you need, open the guide tools and tap or swipe the move handle up or down. The panel moves to that edge and keeps your draft. [Watch it move above Playlists](media/guide-playlists.mp4?raw=true). The move handle hides during highlights, drawings and action reviews. Tap the manta while drawing or **Edit** during a review to return to the prompt. A new session starts at the bottom.
+If the guide covers the part you need, open the guide tools and tap or swipe the move handle up or down. The panel moves to that edge and keeps your draft. The move handle hides during highlights, drawings and action reviews. Tap the manta while drawing or **Edit** during a review to return to the prompt. A new session starts at the bottom.
 
 If a label is cut off, dismiss the guide, scroll until you can see the entire label and invoke Assist again. A partially visible duplicate still counts as a second match.
 
@@ -267,10 +269,6 @@ On Android 12L and later, Android tells the guide when the captured app leaves t
 Android may expose app text and layout to the selected assistant. Freedive disables screenshot context and uses a single assist structure in memory. It skips editable, blocked, transformed and known sensitive fields and declines multi-window snapshots. These filters cannot identify all private text. Use the guide on non-sensitive screens. Some apps omit labels. Coordinates can be inaccurate with custom layouts, keyboards or scrolling. The session clears on dismissal, screen lock or after 45 seconds. No screen text becomes an instruction.
 
 ### Mark the screen
-
-[Watch the earlier Android 15 recording](media/screen-guide.mp4?raw=true) · 25 seconds, airplane mode. The current guide replaces the Edit and Stop bar with a draggable manta and stop icon.
-
-<a href="media/screen-guide.mp4?raw=true"><img src="media/point-to-battery.png" width="260" alt="Freedive points to Battery in Android Settings with Edit and Stop below"></a>
 
 Open Android Settings, invoke Assist and type a command, then tap the submit arrow. You can also speak it. For a control, use its exact label in the language shown on the phone.
 
@@ -290,12 +288,6 @@ The mark stays inside the assistant window. It cannot tap, open or authorize any
 On Android 12 (API 31) the guide checks that Playlists still offers the same action for a unique Weekend row before showing the shortcut. Playlists signals changes after discovery and rechecks its action before opening a list.
 
 With Freedive Assist selected, install Playlists and open it. Tap **Ask assistant**. Ask “Where is Weekend?” or hold the mic and choose **Find Weekend** to highlight the row. **Open it** previews the action. Only **Confirm** opens the playlist. Look for **Verified** and tap **Done** to inspect the track list. Return to the library, add a duplicate and repeat. The shortcut disappears and the guide refuses to choose a row.
-
-<p align="center">
-  <img src="media/v0.1.0/ask.png" width="30%" alt="Ask Freedive Assist where Weekend is">
-  <img src="media/v0.1.0/find.png" width="30%" alt="Weekend is highlighted with an Open it button">
-  <img src="media/v0.1.0/confirm.png" width="30%" alt="Review the playlist and choose Confirm, Edit or Stop">
-</p>
 
 Only the cooperating Playlists activity offers this action. The assistant rechecks the activity and playlist revision, requests the action once, then checks that the rendered detail offers Back for the same revision. Playlists checks the title, mix subtitle and last track against its current state before reporting success. Other apps get label guidance only. Stop cancels pending work and cannot undo an action already received by Playlists.
 
