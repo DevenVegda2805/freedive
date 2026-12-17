@@ -3,6 +3,15 @@ package dev.freedive
 private val ControlTarget.parentPath get() = node.path.substringBeforeLast('.', "")
 private val durationCell = Regex("""[0-9]{1,2}:[0-5][0-9](?::[0-5][0-9])?""")
 
+private val trackNumber = Regex("""[0-9]{2}""")
+
+internal fun ControlScreen.hasPlaylistTrack(title: String): Boolean {
+    val row = readRow(title) ?: return false
+    // The Playlists fixture exposes a track index, title, and time as separate cells.
+    return row.size == 3 && trackNumber.matches(row[0]) && row[1].equals(title, ignoreCase = true) &&
+        durationCell.matches(row[2])
+}
+
 internal fun ControlScreen.rowAnswer(step: ControlStep.ReadRow): String? {
     val row = readRow(step.label) ?: return null
     if (!step.durationOnly) return row.joinToString(" · ")

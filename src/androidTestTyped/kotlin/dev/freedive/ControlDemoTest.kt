@@ -624,6 +624,28 @@ class ControlDemoTest {
         assertFalse(device.hasObject(song()))
     }
 
+    @Test fun paraphrasedDurationQuestionsBindToOneVisiblePlaylistTrack() {
+        enter("How long does Sea Glass run?")
+        visible(view("screen_progress").textStartsWith("I need one visible row"))
+        visible(By.pkg(playlist).text("Search"))
+        assertFalse(device.hasObject(song()))
+        dismissEntry()
+        visible(By.pkg(playlist).text("Weekend")).click()
+        visible(By.pkg(playlist).text("4:08"))
+        reopen()
+        enter("How long does Sea Glass run?")
+        visible(view("screen_progress").text("4:08"))
+        enter("What’s Golden Hour’s track length?")
+        visible(view("screen_progress").text("3:42"))
+        enter("Sea Glass这首歌多长？")
+        visible(view("screen_progress").text("4:08"))
+        enter("How long does Glass run?")
+        visible(view("screen_progress").textStartsWith("I need one visible row"))
+        visible(By.pkg(playlist).text("Tracks"))
+        assertFalse(device.hasObject(view("screen_approve")))
+        assertFalse(device.hasObject(song()))
+    }
+
     @Test fun aNamedPlaylistOpensOnlyAfterReview() {
         enter("Tap Weekend then wait for Tracks")
         visible(view("screen_approve"))

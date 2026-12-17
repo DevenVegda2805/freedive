@@ -77,7 +77,7 @@ internal class ControlRunner(private val service: ControlService, private val pa
 
     fun run(text: String, quick: Boolean, model: ModelSession?, share: Boolean) {
         cancel()
-        val command = controlSteps(text, panel.inspection)
+        val command = controlSteps(text, panel.inspection, context = origin.takeIf { model == null })
         if (command?.singleOrNull() is Numbered && (model != null || origin == null || panel.inspection !== origin)) {
             return fail(R.string.screen_inspect_first)
         }
@@ -85,6 +85,8 @@ internal class ControlRunner(private val service: ControlService, private val pa
             service.showHandle()
             return
         }
+        if (model == null && command == null && origin?.packageName == PLAYLIST_PACKAGE &&
+            contextualDurationTitle(text) != null) return fail(R.string.screen_no_duration)
         val annotation = if (command == null) screenAnnotation(text) else null
         val steps = if (model == null && command == null && annotation == null) {
             offlineAnswer(service, text)?.let { return finish(it) }
