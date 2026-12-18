@@ -106,6 +106,11 @@ internal class AgentStrip(
 
     fun show() = manager.addView(root, params)
 
+    fun afterPreview(run: () -> Unit) {
+        root.doOnPreDraw { root.post(run) }
+        root.invalidate()
+    }
+
     // Move only between steps, and only when the controls would hide the target.
     fun reveal(target: ControlTarget? = null) {
         val box = bounds

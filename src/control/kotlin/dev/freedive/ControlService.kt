@@ -232,9 +232,27 @@ class ControlService : AccessibilityService() {
         lastTip = null
     }
 
+    // Receive in-app changes only while a user-initiated run has screen access.
+    internal fun watchContent(enabled: Boolean) {
+        val info = serviceInfo ?: return
+        val content = AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or AccessibilityEvent.TYPE_VIEW_SCROLLED or
+            AccessibilityEvent.TYPE_VIEW_SELECTED or AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
+        val types = if (enabled) info.eventTypes or content else info.eventTypes and content.inv()
+        if (types == info.eventTypes) return
+        info.eventTypes = types
+        info.notificationTimeout = if (enabled) 24L else 60L
+        serviceInfo = info
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        panel?.checkWindow()
-        agent?.checkWindow()
+        val window = event == null || event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
+            event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        if (window) panel?.checkWindow()
+        val run = agent ?: return
+        if (window) run.checkWindow()
+        if (event != null && event.packageName != packageName) {
+            run.screenChanged(event.windowId, window)
+        }
     }
 
     override fun onInterrupt() = hide()

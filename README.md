@@ -1,10 +1,10 @@
 <p align="center">
-  <a href="website/assets/freedive.mp4?raw=true"><img src="docs/media/freedive.webp" width="100%" alt="Freedive for Android. Meet Pip, a fluffy white companion sitting beside the app."></a>
+  <a href="website/assets/freedive.mp4?raw=true"><img src="docs/media/freedive.webp" width="100%" alt="Pip and a pearl cursor next to an Android emulator drawing a whale."></a>
 </p>
 
 <p align="center">
   <strong>Tell Pip what you want to do on your phone.</strong><br>
-  Speak or type a goal. Follow the orange cursor. Tap the red square to stop.
+  Speak or type a goal. Follow Pip’s little pearl cursor. Tap the red square to stop.
 </p>
 
 <p align="center">
@@ -24,11 +24,13 @@ Install [**Freedive Control**](https://github.com/LarryWg/freedive/releases/tag/
 3. In Freedive settings, turn on **Agent mode** to share visible text and controls with your model. Screenshots have their own switch. Both start off.
 4. Tap **Show Pip**, go Home and ask *“Where’s the timer in Clock?”*
 
-Pip reads the current screen, previews one action and checks what changed before deciding the next move. Quick navigation handles searches and ordinary taps. Edits need a separate approval. If Pip loses the app or can’t verify a result, it tells you.
+Pip previews the next action and checks what changed. Quick navigation handles searches and ordinary taps. Edits need approval. If Pip loses the app or can’t verify a result, it tells you.
+
+Ask *“What’s a lap time?”* and the answer appears alongside the stopwatch. Drag it out of the way, or tap the little handle to move it.
 
 [![Pip draws a hummingbird and a flower in 29 strokes on a Pixel 9.](docs/media/ink.gif)](website/assets/freedive.mp4?raw=true)
 
-The model supplies the lines. Pip draws them one at a time. Tap **Save** to keep the picture, or [watch Pip draw in a second app on a Pixel 8a](website/assets/24-strokes.mp4?raw=true).
+With streaming enabled, Pip can start sketching as your model sends the first strokes. Tap **Save** to keep the picture, or [watch Pip draw in a second app on a Pixel 8a](website/assets/24-strokes.mp4?raw=true).
 
 The [film](website/assets/freedive.mp4?raw=true) uses a physical Pixel 9, synthetic speech and shorter waits. [See what ran on the phone](docs/device-testing.md).
 

@@ -2,6 +2,7 @@ package dev.freedive
 
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.common.GenAiException
+import com.google.mlkit.genai.common.StreamingCallback
 import com.google.mlkit.genai.prompt.Candidate
 import com.google.mlkit.genai.prompt.Generation
 import com.google.mlkit.genai.prompt.GenerativeModel
@@ -37,17 +38,27 @@ internal fun phoneOutputBudget(limit: Int, inputTokens: Int, turn: AgentTurn?): 
     return minOf(requested, limit - inputTokens)
 }
 
-internal fun phonePlan(job: Job, goal: String, labels: List<String>, turn: AgentTurn? = null): PlannerResult {
+internal fun phonePlan(
+    transport: ModelTransport, job: Job, goal: String, labels: List<String>, turn: AgentTurn?,
+    delta: ((String) -> Unit)?
+): PlannerResult {
     val messages = turn?.messages(ModelProvider.PHONE) ?: plannerMessages(goal, labels)
     val input = (0 until messages.length()).joinToString("\n") { messages.getJSONObject(it).getString("content") }
     val reply = try {
         runBlocking(job) {
-            withPhoneModel { model ->
-                val prompt = TextPart(input)
-                val count = model.countTokens(generateContentRequest(prompt) {}).totalTokens
-                val budget = phoneOutputBudget(model.getTokenLimit(), count, turn)
-                model.generateContent(generateContentRequest(prompt) { maxOutputTokens = budget })
+            val model = transport.phone()
+            if (model.checkStatus() != FeatureStatus.AVAILABLE) return@runBlocking null
+            val prompt = TextPart(input)
+            val count = model.countTokens(generateContentRequest(prompt) {}).totalTokens
+            val budget = phoneOutputBudget(model.getTokenLimit(), count, turn)
+            val request = generateContentRequest(prompt) {
+                maxOutputTokens = budget
+                enableThinking = false
             }
+            if (delta == null) model.generateContent(request)
+            else model.generateContent(request, object : StreamingCallback {
+                override fun onNewText(additionalText: String) = delta(additionalText)
+            })
         }
     } catch (failure: ProviderFailure) {
         return PlannerResult(error = failure.reason)

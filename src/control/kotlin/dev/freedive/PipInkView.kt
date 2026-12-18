@@ -19,13 +19,13 @@ import kotlin.math.sin
 @SuppressLint("ViewConstructor")
 internal class PipInkView(
     context: Context,
-    drawing: InkDrawing,
+    drawing: InkDrawing?,
     private val page: RectF,
     private val paper: RectF?,
     private val stop: RectF
 ) : View(context) {
     private val dp = resources.displayMetrics.density
-    private val nib = PipDrop(dp)
+    private val nib = PipDrop(resources)
     private val brush = Paint(Paint.ANTI_ALIAS_FLAG)
     private val backgroundInk = paper?.inkPaper()
     private val placement = Matrix()
@@ -41,39 +41,83 @@ internal class PipInkView(
     private var playback: ValueAnimator? = null
     var detached: (() -> Unit)? = null
     val covered get() = RectF.intersects(page, stop)
-    val lines = drawing.strokes.map { InkLine(it, page) }
-    private val starts = LongArray(lines.size)
+    private val ink = mutableListOf<InkLine>()
+    val lines: List<InkLine> get() = ink
+    private val starts = LongArray(InkDrawing.MAX_STROKES)
     private val tip = FloatArray(2)
     private var index = 0
     private var progress = 0f
     private var lift = 0f
     private var fade = 0f
     private var entrance = 0f
-    val duration: Long
+    private var streaming = drawing == null && paper != null
+    private var completed: (() -> Unit)? = null
+    private var played = 0L
+    // Streamed ink starts as the paper arrives, even for a single dot.
+    private val entranceTime = if (streaming) 120L else 170L
+    private var endOfInk = if (streaming) 0L else entranceTime
+    val duration get() = endOfInk + 300L
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         importantForContentCapture = IMPORTANT_FOR_CONTENT_CAPTURE_NO
-        var time = 170L
-        lines.forEachIndexed { i, line ->
-            if (i > 0) time += travelTime(i)
-            starts[i] = time
-            time += line.duration
-        }
-        duration = time + 300L
+        drawing?.strokes?.forEach(::addLine)
+    }
+
+    private fun addLine(stroke: InkStroke) {
+        val line = InkLine(stroke, page)
+        ink.add(line)
+        val i = ink.lastIndex
+        if (i > 0) endOfInk += travelTime(i)
+        starts[i] = endOfInk
+        endOfInk += line.duration
+    }
+
+    fun append(stroke: InkStroke): Boolean {
+        if (!streaming || ink.size >= InkDrawing.MAX_STROKES) return false
+        addLine(stroke)
+        advance()
+        return true
+    }
+
+    // Keep the current pen position only if the validated drawing agrees with every previewed line.
+    fun complete(drawing: InkDrawing, finished: () -> Unit): Boolean {
+        if (!streaming || ink.size > drawing.strokeCount) return false
+        if (ink.indices.any { ink[it].stroke != drawing.strokes[it] }) return false
+        for (i in ink.size until drawing.strokeCount) addLine(drawing.strokes[i])
+        play(finished)
+        return true
     }
 
     fun play(finished: () -> Unit) {
-        cancel()
+        streaming = false
+        completed = finished
+        advance()
+    }
+
+    // Drain available lines once. Wait without animating if the model falls behind.
+    private fun advance() {
+        if (playback != null || ink.isEmpty()) return
+        val start = played
+        val end = if (streaming) endOfInk else duration
+        if (start >= end) return
+        val queued = end - start
         val animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = this@PipInkView.duration.coerceAtMost(24_000L)
+            // Speed up long queues while preserving pauses between strokes.
+            duration = minOf(queued, (queued + 1_000L) / 2L, 24_000L)
             interpolator = null
             addUpdateListener {
                 if (playback !== it) return@addUpdateListener
-                seek((it.animatedFraction * this@PipInkView.duration).toLong())
-                if (it.animatedFraction == 1f) {
-                    playback = null
-                    finished()
+                seek(start + (it.animatedFraction * queued).toLong())
+                if (it.animatedFraction < 1f) return@addUpdateListener
+                playback = null
+                played = end
+                if (played == this@PipInkView.duration) {
+                    val finished = completed
+                    completed = null
+                    finished?.invoke()
+                } else {
+                    advance()
                 }
             }
         }
@@ -82,6 +126,8 @@ internal class PipInkView(
     }
 
     fun cancel() {
+        streaming = false
+        completed = null
         val previous = playback
         playback = null
         previous?.cancel()
@@ -123,7 +169,7 @@ internal class PipInkView(
     fun seek(time: Long) {
         val i = lines.indices.firstOrNull { time < starts[it] + lines[it].duration } ?: lines.lastIndex
         val line = lines[i]
-        entrance = (time / 170f).coerceIn(0f, 1f)
+        entrance = (time.toFloat() / entranceTime).coerceIn(0f, 1f)
         fade = ((time - duration + 300L) / 300f).coerceIn(0f, 1f)
         if (time < starts[i] && i > 0) {
             approach(i, 1f - (starts[i] - time).toFloat() / travelTime(i))
@@ -155,6 +201,7 @@ internal class PipInkView(
     }
 
     override fun onDraw(canvas: Canvas) = canvas.withSave {
+        if (ink.isEmpty()) return@withSave
         canvas.clipOutRect(stop)
         paper?.let { sheet ->
             canvas.concat(placement)

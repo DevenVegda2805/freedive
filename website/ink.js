@@ -83,14 +83,16 @@ function showTime(ms) {
   ctx.setTransform(unit,0,0,unit,paper.width*.075,paper.width*.075)
   let drawn = 0
   let nib
+  let lift = 0
   for (const line of lines) {
     if (elapsed < line.begins) {
       const from = lines[drawn-1]?.end || line.start
       const f = 1 - limit((line.begins - elapsed) / line.travel)
       const eased = f*f*(3-2*f)
+      lift = Math.sin(Math.PI*f)
       nib = {
         x: from.x + (line.start.x - from.x)*eased,
-        y: from.y + (line.start.y - from.y)*eased - 3*Math.sin(Math.PI*f)
+        y: from.y + (line.start.y - from.y)*eased - 3*lift
       }
       break
     }
@@ -103,6 +105,7 @@ function showTime(ms) {
   if (nib) {
     pen.style.left = (7.5+nib.x*.85) + '%'
     pen.style.top = (7.5+nib.y*.85) + '%'
+    pen.style.transform = `translate(-8.8%,-8.8%) rotate(${-5-13*lift}deg) scale(${1+.17*lift})`
   }
   progress.value = Math.round(1000*elapsed/duration)
   const label = drawn + ' / ' + lines.length

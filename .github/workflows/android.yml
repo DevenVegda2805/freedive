@@ -82,8 +82,7 @@ jobs:
           - suite: control-android-15
             api: 35
             image: default
-            # 37.3.10 exits during the overlay tests on Linux.
-            emulator: 14472402
+            gpu: lavapipe
     steps:
       - uses: actions/checkout@v7
         with:
@@ -178,16 +177,16 @@ jobs:
           api-level: ${{ matrix.api }}
           arch: x86_64
           target: ${{ matrix.image || 'google_apis' }}
-          emulator-build: ${{ matrix.emulator }}
           profile: pixel_6
           cores: 4
           ram-size: 4096M
-          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -skin 720x1600 -camera-back none -camera-front none
+          emulator-options: -no-window -gpu ${{ matrix.gpu || 'swiftshader' }} -no-snapshot -noaudio -no-boot-anim -skin 720x1600 -camera-back none -camera-front none
           disable-animations: true
           script: |
             adb shell wm density 280
             timeout 150 bash .github/prepare-emulator.sh
             adb shell settings put secure show_ime_with_hard_keyboard 1
+            adb logcat -v threadtime ActivityManager:I AndroidRuntime:E TEST:W "*:S" > device.log 2>&1 < /dev/null &
             adb install build/outputs/apk/control/debug/*.apk
             adb install build/outputs/apk/androidTest/control/debug/*.apk
             adb install build/outputs/apk/typed/debug/*.apk
@@ -208,3 +207,8 @@ jobs:
             grep -q 'INSTRUMENTATION_STATUS: test=stopDiscardsAnOutstandingReply' control-voice.log
             grep -q 'INSTRUMENTATION_STATUS: test=stopRetiresThePendingCanvasCheck' control-voice.log
             grep -E '^OK \([1-9][0-9]* tests?\)' control-voice.log
+      - name: Diagnose emulator exits
+        if: failure() && startsWith(matrix.suite, 'control-')
+        run: |
+          tail -70 device.log || true
+          sudo dmesg | grep -Ei 'qemu|oom|killed process|segfault' | tail -20 || true

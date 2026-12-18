@@ -9,18 +9,22 @@ internal data class AgentScreen(
 ) {
     fun item(id: Int): AgentItem? = items.getOrNull(id - 1)?.takeIf { it.id == id }
 
-    fun evidence(quote: String) = items.any { item ->
-        !item.target.editor && item.target.label.isNotEmpty() && item.label.equals(quote, true) &&
-            (item.target.selected || !item.target.clickable && item.target.caption == null)
+    fun evidence(quote: String): Boolean {
+        val matches = items.filter { !it.target.editor && it.target.label.isNotEmpty() && it.label.equals(quote, true) }
+        // Some tabs expose the same label twice, once as plain text.
+        if (matches.any { it.target.selected }) return true
+        return matches.none { it.target.clickable } && matches.any { it.target.caption == null }
     }
 
     fun hasSearchResult(search: WebSearch): Boolean {
-        val results = items.filter { !it.target.editor && !it.target.selected && it.target.label.isNotEmpty() }
-        if (results.any { !it.target.clickable && searchResults.matches(it.label) }) return true
-        return results.any { item ->
-            !item.target.clickable && item.label.contains(search.query, ignoreCase = true) &&
-                !item.label.equals(search.query, true)
+        val labels = items.filter { !it.target.editor && !it.target.selected &&
+            !it.target.clickable && it.target.label.isNotEmpty() }.map { it.label }
+        val topics = labels.mapNotNull { resultHeading.matchEntire(it)?.groupValues?.get(1) }
+        if (topics.isNotEmpty()) return topics.all {
+            it.trim(' ', '"', '“', '”', '‘', '’').equals(search.query, true)
         }
+        if (labels.any(searchResults::matches) && labels.any { it.equals(search.query, true) }) return true
+        return labels.any { !it.equals(search.query, true) && it.mentions(search.query) }
     }
 
     fun failedVideoSearch(search: WebSearch): Boolean {
@@ -29,6 +33,14 @@ internal data class AgentScreen(
         // A failed launch can leave the old query on screen. Retry only the original request.
         return items.any { it.target.clickable && it.label.equals("Retry", true) } &&
             items.any { !it.target.clickable && it.label == "There was a problem with the server [400]" }
+    }
+
+    // A launcher label alone cannot prove that an app opened or a search ran.
+    fun canFinishHere(goal: String, applications: List<String>): Boolean {
+        if (webSearch(goal) != null || wantsDrawing(goal)) return false
+        if (!navigationRequest.containsMatchIn(goal)) return true
+        if (applications.isNotEmpty() && applications.none { it.equals(app, true) }) return false
+        return goal.mentions(app) || items.any { goal.mentions(it.label) && evidence(it.label) }
     }
 
     fun result(goal: String, quote: String): String? {
@@ -50,6 +62,22 @@ internal data class AgentScreen(
 }
 
 internal fun ControlScreen.stillMatches(fresh: ControlScreen?) = this == fresh && !requiresPerson()
+
+// A launch animation can resize every row. Only bounds may differ before a direct tap.
+internal fun AgentScreen.afterLayout(fresh: ControlScreen?, row: AgentItem): AgentScreen? {
+    if (fresh == null || source.requiresPerson() || fresh.requiresPerson() ||
+        source.copy(targets = fresh.targets) != fresh || source.targets.size != fresh.targets.size ||
+        row != item(row.id) || row.target.editor || !row.target.clickable ||
+        items.singleOrNull { it.target.clickable && it.label.equals(row.label, true) } != row) return null
+    for (index in source.targets.indices) {
+        val old = source.targets[index]
+        val now = fresh.targets[index]
+        if (old.editor || old.copy(left = now.left, top = now.top, right = now.right, bottom = now.bottom) != now) {
+            return null
+        }
+    }
+    return fresh.forAgent(app)
+}
 
 // Late rows may justify a new decision. They never authorize the old one.
 internal fun AgentScreen.loadedMore(fresh: ControlScreen?, target: ControlTarget): Boolean {
@@ -106,8 +134,9 @@ internal data class AgentItem(val id: Int, val label: String, val target: Contro
     }.joinToString(" ").ifBlank { "read" }
 }
 
-private val navigationRequest = Regex("""\b(?:open|show|switch|go to|take me|tab|select)\b|打开|切换|转到""", RegexOption.IGNORE_CASE)
-private val searchResults = Regex("""search results(?: for .+)?|no (?:search )?results(?: (?:found|for .+))?|搜索结果|未找到结果""", RegexOption.IGNORE_CASE)
+private val navigationRequest = Regex("""\b(?:open|launch|show|switch|go to|take me|tab|select)\b|打开|切换|转到""", RegexOption.IGNORE_CASE)
+private val resultHeading = Regex("""(?:search results|no (?:search )?results(?: found)?) for (.+)""", RegexOption.IGNORE_CASE)
+private val searchResults = Regex("""search results|no (?:search )?results(?: found)?|搜索结果|未找到结果""", RegexOption.IGNORE_CASE)
 private val verification = Regex(
     """captcha|not a robot|unusual traffic|(?:verify|prove|confirm) (?:that )?you(?: are|['’]re) (?:human|a person)|""" +
         """by continuing,? (?:you|I) agree|agree to (?:the |our )?terms of service|人机验证|不是机器人|继续即表示您同意""",
@@ -244,7 +273,7 @@ internal fun AgentItem.entryDecision(goal: String, text: String, app: String, st
 private val politeStart = Regex("""^(?:(?:can|could|would|will) you +)?(?:please +)?""", RegexOption.IGNORE_CASE)
 private val politeEnd = Regex("""(?: +(for me|please))?[.!?。！？]*$""", RegexOption.IGNORE_CASE)
 private val nextInstruction = Regex(
-    """(?:,? (?:and )?then | and (?=(?:open|show|tap|select|switch|scroll|go to|search (?:google|youtube) for)\b))""",
+    """(?:,? (?:and )?then |,? and (?=(?:open|show|tap|select|switch|scroll|go to|explain|summari[sz]e|describe|tell me|search (?:google|youtube) for)\b))""",
     RegexOption.IGNORE_CASE
 )
 private val localScope = Regex(
@@ -282,9 +311,15 @@ private val watchTopic = Regex(
 private val videoPrefix = Regex("""^(?:(?:a|some|the) )?videos? (?:on|of|about|for) +""", RegexOption.IGNORE_CASE)
 private val onYouTube = Regex(" on youtube$", RegexOption.IGNORE_CASE)
 
+private fun String.requestClauses() =
+    nextInstruction.split(this).map { it.replaceFirst(politeStart, "").replaceFirst(politeEnd, "") }
+
+internal fun startsWithWebSearch(goal: String) =
+    !localScope.containsMatchIn(goal) && webSearch(goal.requestClauses().first()) != null
+
 internal fun WebSearch.agentDecision(goal: String, continuing: Boolean = false): Decision {
     if (!validWebQuery(query) || privateControl(query) || localScope.containsMatchIn(goal)) return Decision.MANUAL
-    val requests = nextInstruction.split(goal).map { it.replaceFirst(politeStart, "").replaceFirst(politeEnd, "") }
+    val requests = goal.requestClauses()
     // After navigation, "search" alone could mean the open app. Require an explicit destination.
     if (continuing && !editIntent.containsMatchIn(goal) && requests.drop(1).any { clause ->
             val search = webSearch(clause, requireSite = true)

@@ -30,7 +30,7 @@ internal class GuideInk(context: Context) : View(context) {
     }
     private val mark = Path()
     private val trace = Path()
-    private val drop = PipDrop(dp)
+    private val drop = PipDrop(resources)
     private val tip = FloatArray(2)
     private var penDown = false
     private var reveal: ValueAnimator? = null

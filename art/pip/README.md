@@ -10,6 +10,14 @@
 | Paused | Error | Done | Blink |
 | ![Paused](renders/paused.png) | ![Error](renders/error.png) | ![Done](renders/done.png) | ![Blink](renders/blink.png) |
 
+## The cursor
+
+[Pip’s cursor](cursor.py) has a pearl shell, a lavender edge and a small smile. The Blender scene renders both directions so the face stays upright when the tip moves near an edge.
+
+```sh
+blender -b --factory-startup -t 4 --python-exit-code 1 -P art/pip/cursor.py -- --out ~/Pip --save
+```
+
 ## Render
 
 Run from the repository root with Blender 5.2. Save the editable scene and a first preview outside the checkout.

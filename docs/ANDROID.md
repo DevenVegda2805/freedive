@@ -1,6 +1,6 @@
 # Freedive on Android
 
-**Control** is the app in the [launch film](../website/assets/freedive.mp4?raw=true). Pip can use a model you choose to navigate Android, show you where to tap and draw. The other builds share the phone tools.
+In **Control**, Pip uses a model you choose to answer questions over apps, navigate Android, point to controls and draw. All three builds include phone tools.
 
 | Build | Android | What it adds |
 | --- | --- | --- |
@@ -25,8 +25,8 @@ For an APK without installing, run `./gradlew assembleControlDebug`. The output 
 1. Open **Freedive → Choose a model** and select a [connection](custom-models.md).
 2. Tap **Set up Pip**. Read what Accessibility allows, then enable **Freedive Control** in Android settings. If Android restricts a sideloaded app, review [Android’s guidance](https://support.google.com/android/answer/12623953) and the origin of the APK first.
 3. Return to Freedive, open **Settings** and choose **Agent mode** for tasks that need the screen. This shares visible text and controls with the selected model. **Share screenshots** is a separate choice on Android 14+.
-4. Tap **Show Pip**. On Home, tap Pip and type `Open Clock and show me the stopwatch`. The orange cursor moves to the selected control. Try `Where is the timer in Clock?` to have Pip point to it.
-5. Tap **Pause** while Pip is planning or previewing a quick step. Tap Pip’s red square to stop. To disconnect, disable the Accessibility service in Android settings.
+4. Tap **Show Pip**. On Home, tap Pip and type `Open Clock and show me the stopwatch`. Watch the cursor move to the control. Try `Where is the timer in Clock?` to have Pip point to it.
+5. Tap **Pause** during planning or a quick preview. Resuming checks the screen again. Tap the red square to stop and cancel the current request. To disconnect, disable the Accessibility service in Android settings.
 
 <p align="center">
   <img src="../website/assets/home.webp" width="30%" alt="Freedive with Pip sitting in the hills">
@@ -34,15 +34,17 @@ For an APK without installing, run `./gradlew assembleControlDebug`. The output 
   <img src="../website/assets/settings.webp" width="30%" alt="Settings with separate text and screenshot switches">
 </p>
 
+### Answers
+
+Ask `Why do we have leap years?` with screen access off. Pip displays the answer in a movable card. With **Agent mode** on, you can also ask about a visible label. Pip tries to keep the referenced text in view. [Moving and dismissing answers](control-commands.md#answers-over-apps).
+
 ### Voice
 
 Tap the microphone and grant microphone access when Android asks. Speak after the listening indicator appears. The final transcript starts a request. Partial words cannot authorize a step. Recognition depends on the language and speech service available on the phone. If listening fails, check **Settings → Microphone** or type the request.
 
 ### Drawing
 
-Ask `Draw a curious little otter holding a flower`. Pip follows the model’s pen paths on a temporary page. Tap **Save** to put the finished PNG in **Pictures/Freedive**. Closing it without saving discards it.
-
-You can also name an app from Home. In the [Pixel 8a recording](../website/assets/24-strokes.mp4?raw=true), Pip opens a test sketchpad and draws a cabin after one approval.
+Ask `Draw a curious little otter holding a flower`. With Quick navigation on, Pip can show strokes on a temporary page while the model streams. Tap **Save** after the drawing passes its final check to put the PNG in **Pictures/Freedive**. Closing it without saving discards it.
 
 To draw inside a compatible app, open a blank canvas and name it in your request. The app must expose a visible, unobstructed drawing area through Accessibility. Review the proposed stroke count before allowing it. The receiving app supplies the brush and handles saving. [Drawing behavior and limits](control-commands.md#drawing).
 
@@ -57,6 +59,8 @@ If you want the Android assistant gesture, select Freedive Assist or Control as 
 ## Tests and packaging
 
 Use Python 3.10+ for the smoke tests. [Device tests](device-testing.md) cover the real model and physical-phone checks. The [Android workflow](../.github/workflows/android.yml) includes permission checks, smoke tests and the device matrix.
+
+Control includes OkHttp and Okio for [model sessions](custom-models.md#sessions-and-streaming). Their [notices](../src/control/assets/licenses/NETWORK-NOTICES.txt) and [Apache 2.0 license](../src/control/assets/licenses/Apache-2.0.txt) ship in the APK under `assets/licenses`.
 
 ```sh
 python3 -m unittest discover -q

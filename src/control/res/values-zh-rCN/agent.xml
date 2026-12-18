@@ -1,4 +1,5 @@
 <resources>
+    <string name="agent_painting">正在绘画…</string>
     <string name="agent_system_handoff">请在 %1$s 中继续。Pip 无法读取安卓系统设置。</string>
     <string name="agent_use_model">使用我的模型</string>
     <string name="agent_use_named">使用 %1$s</string>

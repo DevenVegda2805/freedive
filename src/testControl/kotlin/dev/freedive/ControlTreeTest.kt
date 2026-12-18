@@ -161,6 +161,20 @@ class ControlTreeTest {
         assertNull(controlName(null, null, "Private content", null, editor = true))
     }
 
+    @Test fun opaqueWidgetsBlockAmbiguousCaptionsAndOverlappingInkWithoutBecomingTargets() {
+        val widget = ControlNode("0.3", 13, "android.appwidget.AppWidgetHostView", null, null)
+            .opaqueWidget(120, 70, 230, 185)
+        val title = song.copy(clickable = false)
+        assertNull(controlCaption(listOf(title, widget)))
+        val canvas = ControlTarget("Canvas", node.copy(path = "1"), 0, 0, 360, 500)
+        val page = screen(widget, canvas)
+        assertEquals(listOf(canvas), page.numberedTargets)
+        assertEquals(listOf(canvas), page.forAgent("Sketch").items.map { it.target })
+        assertNull(page.resolve(ControlStep.TapAt(140, 80)))
+        assertFalse(page.clearCanvas(canvas))
+        assertTrue(screen(widget.copy(top = 500, bottom = 600), canvas).clearCanvas(canvas))
+    }
+
     @Test fun onlyAnUnambiguousCaptionCanNameAButton() {
         val name = song.copy(label = "Search", clickable = false)
         val send = name.copy(label = "Send")

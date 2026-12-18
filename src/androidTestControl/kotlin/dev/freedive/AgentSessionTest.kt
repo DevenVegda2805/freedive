@@ -1,7 +1,9 @@
 package dev.freedive
 
 import android.app.UiAutomation
+import android.view.accessibility.AccessibilityEvent
 import android.os.SystemClock
+import android.view.inspector.WindowInspector
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Configurator
@@ -79,8 +81,8 @@ class AgentSessionTest {
         val json = JSONObject(ByteArray(length) { input.read().toByte() }.decodeToString())
         val sent = JSONObject(json.getJSONArray("messages").getJSONObject(1).getString("content"))
         assertEquals(goal, sent.getString("goal"))
-        assertFalse(sent.has("screen"))
-        assertFalse(sent.has("namedApps"))
+        assertEquals(context.agentScreenAccess, sent.has("screen"))
+        if (!context.agentScreenAccess) assertFalse(sent.has("namedApps"))
         return connection
     }
 
@@ -97,9 +99,50 @@ class AgentSessionTest {
         }
     }
 
+    private fun assertWatching(expected: Boolean) {
+        main {
+            val mask = AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED or
+                AccessibilityEvent.TYPE_VIEW_SELECTED or AccessibilityEvent.TYPE_VIEW_SCROLLED
+            val types = service.serviceInfo.eventTypes
+            assertEquals(if (expected) mask else 0, types and mask)
+            assertTrue(types and AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED != 0)
+        }
+    }
+
+    @Test fun screenObservationStopsOnPauseAndOnAnswer() {
+        val question = "Why is the sky blue?"
+        assertWatching(false)
+        main { context.agentScreenAccess = true }
+        request(question).use {
+            assertWatching(true)
+            ready(R.string.pause).click()
+            ready(R.string.resume)
+            assertWatching(false)
+        }
+        ready(R.string.resume).click()
+        request(question, start = false).use {
+            assertWatching(true)
+            it.reply("""{"answer":"Air scatters blue light."}""")
+        }
+        visible("pip_answer_text")
+        assertWatching(false)
+        visible("pip_answer_close").click()
+        visible("control_handle")
+        assertWatching(false)
+    }
+
+    @Test fun aQuestionCannotLaunchAnUnrequestedSearch() {
+        val goal = "Why do bees dance?"
+        request(goal).use { it.reply("""{"search":"GOOGLE","query":"bees"}""") }
+        request(goal, start = false).use { it.reply("""{"answer":"To share directions."}""") }
+        assertEquals("To share directions.", visible("pip_answer_text").text)
+        assertWatching(false)
+    }
+
     @Test fun stopDiscardsAnOutstandingReply() {
         val before = device.currentPackageName
         request("Open Clock").use { request ->
+            assertWatching(false)
             visible("screen_cancel").click()
             visible("control_handle")
             request.lateReply()
@@ -136,5 +179,73 @@ class AgentSessionTest {
         request("Find my camera").use { it.reply("""{"tap":1}""") }
         assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_needs_screen))), 6_000))
         assertFalse(device.hasObject(view("screen_approve")))
+    }
+
+    private fun Socket.sendInk(last: Boolean) {
+        val data = if (last) ",[4,3,20,65,80,65]]}" else """{"draw":[[0,3,20,35,80,35]"""
+        val reason = if (last) "\"stop\"" else "null"
+        val message = buildString {
+            if (!last) append("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n")
+            append("""data: {"choices":[{"index":0,"delta":{"content":${JSONObject.quote(data)}},"finish_reason":$reason}]}""")
+            append("\n\n")
+            if (last) append("data: [DONE]\n\n")
+        }
+        getOutputStream().write(message.toByteArray())
+    }
+
+    private fun paper() = WindowInspector.getGlobalWindowViews().filterIsInstance<PipInkView>().singleOrNull()
+
+    private fun Socket.previewInk(): PipInkView {
+        sendInk(last = false)
+        var preview: PipInkView? = null
+        val deadline = SystemClock.uptimeMillis() + 6_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            main { preview = paper()?.takeIf { it.isShown && it.lines.size == 1 } }
+            if (preview != null) break
+            SystemClock.sleep(40)
+        }
+        assertFalse(device.hasObject(view("agent_action").text(context.getString(R.string.agent_save))))
+        return checkNotNull(preview) { "The first stroke never appeared while the stream was open" }
+    }
+
+    @Test fun streamingInkStopsImmediatelyAndOnlyOffersSaveForACompleteDrawing() {
+        val goal = "Draw two parallel lines"
+        request(goal).use { socket ->
+            val preview = socket.previewInk()
+            visible("screen_cancel").click()
+            visible("control_handle")
+            main { assertFalse(preview.isAttachedToWindow) }
+            try {
+                socket.sendInk(last = true)
+            } catch (_: IOException) {
+                // Stop can close the connection before the last line.
+            }
+        }
+        val page = request(goal).use { socket ->
+            socket.previewInk().also { socket.sendInk(last = true) }
+        }
+        ready(R.string.agent_save)
+        main {
+            assertTrue(paper() === page)
+            assertEquals(2, page.lines.size)
+        }
+    }
+
+    @Test fun anAnswerWithoutScreenAccessCanBeMovedAndDismissed() {
+        val text = "A waggle dance tells the hive where to find food."
+        request("Why do bees dance?").use { it.reply("""{"answer":"$text"}""") }
+        assertEquals(text, visible("pip_answer_text").text)
+        assertFalse(device.hasObject(view("screen_approve")))
+        val handle = visible("pip_answer_drag")
+        val start = handle.visibleCenter.y
+        handle.click()
+        val deadline = SystemClock.uptimeMillis() + 3_000
+        while (SystemClock.uptimeMillis() < deadline && visible("pip_answer_drag").visibleCenter.y == start) {
+            SystemClock.sleep(40)
+        }
+        assertTrue(visible("pip_answer_drag").visibleCenter.y != start)
+        visible("pip_answer_close").click()
+        visible("control_handle")
+        assertFalse(device.hasObject(view("pip_answer_text")))
     }
 }

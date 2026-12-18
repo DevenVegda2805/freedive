@@ -121,12 +121,14 @@ internal class ProviderAccount private constructor(
         refresh = replacement
     }
 
-    @Synchronized fun bearer(): String {
+    @Synchronized fun bearer(
+        requestToken: (String, String) -> String = { endpoint, body -> https(endpoint, body) }
+    ): String {
         if (access.isBlank()) throw ProviderFailure(PlannerError.SIGN_IN)
         if (System.currentTimeMillis() / 1000 + 30 >= expires) {
             try {
                 if (refresh.isBlank()) throw ProviderFailure(PlannerError.SIGN_IN)
-                update(checkedObject(https(TOKEN, form("grant_type" to "refresh_token", "refresh_token" to refresh,
+                update(checkedObject(requestToken(TOKEN, form("grant_type" to "refresh_token", "refresh_token" to refresh,
                     "client_id" to client, "resource" to RESOURCE))))
             } catch (failure: ProviderFailure) {
                 if (failure.reason == PlannerError.SIGN_IN) clear()

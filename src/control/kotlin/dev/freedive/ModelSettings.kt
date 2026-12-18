@@ -52,9 +52,18 @@ internal data class TokenRates(val input: BigDecimal, val output: BigDecimal) {
 
 internal class ModelSession(val config: PlannerConfig, val rates: TokenRates?) {
     @Volatile var access = ScreenAccess.GOAL
+    private val transport = ModelTransport()
+
+    fun newRequest() = PlannerClient(config, transport)
 
     companion object {
         @Volatile var current: ModelSession? = null
+            @Synchronized set(value) {
+                val previous = field
+                if (previous === value) return
+                field = value
+                previous?.transport?.close()
+            }
     }
 
     fun description(context: Context) = when {
@@ -516,7 +525,8 @@ class ModelSettings : Activity() {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             text = ready
         }
-        fun config(id: String) = PlannerConfig(provider.url, id, provider = provider, account = account)
+        fun config(id: String, effort: String? = null) =
+            PlannerConfig(provider.url, id, provider = provider, account = account, effort = effort)
         val reconnect = button(if (chat) R.string.sign_in_chatgpt else R.string.sign_in_openrouter).apply {
             id = if (chat) R.id.login_chatgpt else R.id.login_openrouter
             isGone = true
@@ -548,7 +558,7 @@ class ModelSettings : Activity() {
                         status.setTextColor(mint)
                         status.text = ready
                         showModels(catalog.models) { selected ->
-                            ModelSession.current = ModelSession(config(selected.id), null)
+                            ModelSession.current = ModelSession(config(selected.id, selected.effort), null)
                             finish()
                         }
                     }

@@ -1,5 +1,6 @@
 package dev.freedive
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -14,15 +15,13 @@ internal class AgentLaunch(
     val app: LaunchableApp? = null,
     val systemPage: Boolean = false
 ) {
-    fun dispatch(context: Context, ready: () -> Boolean): Boolean = try {
+    // Recheck after preview on the read executor. Keep package scans off the Stop button's thread.
+    fun checkedIntent(context: Context): Intent? = try {
         val current = if (app == null) intent else AppDirectory(context).checkedIntent(app)
-        if (current == null || current.resolveActivity(context.packageManager)?.packageName != packageName || !ready()) false
-        else {
-            context.startActivity(current.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            true
-        }
+        current?.takeIf { it.resolveActivity(context.packageManager)?.packageName == packageName }
+            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     } catch (_: RuntimeException) {
-        false
+        null
     }
 }
 
@@ -74,7 +73,7 @@ internal fun Context.agentLaunch(
             }
             app = resolveApp(action.app, apps) ?: return null
             label = app.label
-            intent = AppDirectory(this).checkedIntent(app) ?: return null
+            intent = Intent.makeMainActivity(ComponentName(app.packageName, app.className))
             decision = if (goal.mentions(label)) Decision.DIRECT else Decision.REVIEW
         }
         is AgentAction.Search -> {

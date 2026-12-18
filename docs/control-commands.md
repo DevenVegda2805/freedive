@@ -6,11 +6,12 @@
 
 | Ask | Watch for |
 | --- | --- |
-| “Search for axolotl.” | A brief preview of the query, then a [Google search](../website/assets/search.mp4?raw=true). |
+| “Why do leaves change color?” | A short answer appears over the current app. |
+| “Search for axolotl.” | A brief preview of the query, then a Google search. |
 | “Show me the timer in Clock, then search Google for leaf sheep.” | Pip visits Timer before switching apps. Name the site when a search follows another step. |
-| “Open Clock, then show me the stopwatch.” | Pip opens Clock, reads the available controls and [finds the stopwatch](../website/assets/voice.mp4?raw=true). |
-| “Where is the timer in Clock?” | The [orange pointer](../website/assets/point.mp4?raw=true) lands on Timer and waits. |
-| “What is 7 times 9 in Calculator?” | The [keypad sequence](../website/assets/math.mp4?raw=true) ends with a check for 63. |
+| “Open Clock, then show me the stopwatch.” | Pip opens Clock, reads the available controls and finds the stopwatch. |
+| “Where is the timer in Clock?” | Pip’s cursor points to Timer without tapping. |
+| “What is 7 times 9 in Calculator?” | Pip taps the keypad and checks the result for 63. |
 | “Open Files and search for orchids.” | The query goes into the named app’s empty search field. |
 | “Draw a hummingbird at a flower.” | The drawing builds up line by line. Save it or dismiss it. |
 
@@ -18,17 +19,24 @@ These requests show the kind of goal you can give a model. Results depend on the
 
 ## What Pip can see
 
-**Goal only** is the default after choosing a model. It can propose opening a named app, submitting a public search or drawing on Pip’s page. Check the destination yourself after a handoff.
+**Goal only** is the default after choosing a model. Pip can answer general questions, open a named app, submit a public search or draw on its own page. Check the destination yourself after a handoff.
 
 **Agent mode** shares the goal, the foreground app’s name, visible labels and controls, relevant app names and recent progress with [your selected model](custom-models.md). At each step the model can propose one action. Pip checks it against what Android currently exposes. Controls, images and model replies can contain misleading instructions. Only the request you supplied sets the goal.
 
 **Share screenshots** adds an image of the active app window on supported Android 14+ devices. It starts off. Pip can still use labels without an image. Keep private information off screen when testing.
 
+## Answers over apps
+
+Ask a general question, or enable **Agent mode** and ask `What does this screen mean?` Pip shows up to 480 characters of plain text. With screen access, it looks for space near the relevant label and tries to keep that label, controls and the keyboard visible.
+
+Drag the header to move the card or tap it to switch between the top and bottom. Scroll inside the card to read more. Use the close button to dismiss it. A tap outside also reaches the app beneath it. Treat the reply as the model’s explanation and check important details yourself.
+
 ## Pause, review and stop
 
+- While a run has screen access, Android reports changes to the current window. Pip rechecks the target before acting and looks for the result before choosing another step. It also checks after a short wait if the app sends no event.
 - **Quick navigation** is on initially. Public searches, opening a named app, ordinary navigation and entering the requested search topic into an eligible empty search field can run after a short preview. Turn Quick navigation off in Settings to review steps individually.
 - **Allow once** applies to the step shown. Changes such as editing another empty field or drawing inside an app need review. A changed target invalidates approval. Pip leaves purchases, sending, deletion, login and permission decisions to you.
-- **Pause** interrupts planning or a quick preview. Resume checks the screen again. The [red square](../website/assets/stop.mp4?raw=true) ends the run and discards pending callbacks. Android can finish an action already dispatched. Stop cannot undo completed changes or recall data already sent.
+- **Pause** interrupts planning or a quick preview and pauses screen updates. **Resume** checks the screen again. Tap the red square to stop the run, cancel the request and discard pending replies. Android can finish an action already dispatched. Stop cannot undo changes or recall data already sent.
 - **Done** can quote a visible result, identify a selected tab, confirm a local numerical comparison, point to a target or finish Pip’s own drawing. **Check the result** means another app needs you to verify the outcome. A model can still choose the wrong control or misinterpret a label.
 
 ## Search from Home
@@ -39,9 +47,11 @@ For a local search, name the app and the topic. Pip checks the app and the full 
 
 ## Drawing
 
-Each illustration is an ordered series of pen paths. The cursor follows the curves with a tapered line, pauses between strokes and lifts before moving to the next line. Pip’s own page supports eight colors. **Save** writes a PNG to **Pictures/Freedive** on the device.
+Pip’s cursor follows each curve and lifts between strokes. Its own page supports eight colors. **Save** writes a finished PNG to **Pictures/Freedive** on the device.
 
-For a separate drawing app, open a blank document and ask `Sketch a mountain on this canvas`. The app needs to expose a clear drawing area such as **Drawing canvas**. Review the destination and stroke count once. Pip checks the canvas and the windows above it before each stroke. A keyboard, overlapping control or changed window stops the drawing. The current app controls brush width and color. A successful Android gesture cannot prove that the app painted or saved the line.
+With **Quick navigation** on and a streaming model, Pip can preview complete strokes on its own page while the model draws. Each stroke passes a separate check. Pip validates the full drawing and compares it with the preview before offering **Save**. Stopping the run or receiving an invalid drawing clears the preview.
+
+For a separate drawing app, open a blank document and ask `Sketch a mountain on this canvas`. The app needs to expose a clear drawing area such as **Drawing canvas**. Pip waits for the complete drawing and your approval of the destination and stroke count. It checks the canvas and the windows above it before each stroke. A keyboard, overlapping control or changed window stops the drawing. The receiving app controls the brush. An accepted gesture cannot prove that the app painted or saved the line.
 
 ## Manual controls
 

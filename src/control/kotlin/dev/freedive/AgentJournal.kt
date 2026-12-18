@@ -9,6 +9,8 @@ internal class AgentJournal {
     private var failures = 0
     var feedback: String? = null
         private set
+    var progressed = false
+        private set
     var turns = 0
         private set
 
@@ -36,6 +38,7 @@ internal class AgentJournal {
     }
 
     fun observed(summary: String, result: String) {
+        progressed = true
         events.add("$summary → $result")
         feedback = null
         failures = 0

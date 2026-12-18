@@ -393,7 +393,7 @@ class ControlActivity : Activity() {
         plannerInputError(text, emptyList())?.let {
             return cancel(if (it == PlannerError.REFUSED) R.string.model_refused else R.string.model_invalid)
         }
-        val client = PlannerClient(session.config)
+        val client = session.newRequest()
         pending = client
         updateActions()
         status.text = getString(R.string.model_pending, session.config.model)

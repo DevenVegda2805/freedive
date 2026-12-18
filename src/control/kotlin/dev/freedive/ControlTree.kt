@@ -2,6 +2,7 @@ package dev.freedive
 
 import android.accessibilityservice.AccessibilityService
 import android.app.KeyguardManager
+import android.appwidget.AppWidgetHostView
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
@@ -215,10 +216,17 @@ private class Scan(
         if (!fresh || !node.isVisibleToUser) require(node.refresh())
         if (!node.isVisibleToUser) return
         checkReadable(node)
+        val widget = agent && node.className == AppWidgetHostView::class.java.name
+        if (widget) visionSafe = false
         val bounds = Rect().also(node::getBoundsInScreen)
         val visible = Rect(bounds)
         if (!visible.intersect(clip)) return
         val id = node.key(path)
+        if (widget) {
+            require(targets.size < 160)
+            targets.add(id.opaqueWidget(visible.left, visible.top, visible.right, visible.bottom))
+            return
+        }
         val active = enabled && node.isEnabled
         val available = active && clip.contains(bounds)
         if (selection != null) {
@@ -333,6 +341,7 @@ private class Scan(
         nodes.add(label)
         require(label.refresh())
         checkReadable(label)
+        require(!agent || label.className != AppWidgetHostView::class.java.name)
         require(label.isVisibleToUser && !label.isEditor())
         return requireNotNull(controlName(label.text, label.hintText, label.contentDescription, null))
     }
@@ -389,6 +398,10 @@ private class Scan(
         return node.isEditable && !node.isShowingHintText && node.text?.toString() == expected
     }
 }
+
+// A widget can intercept touches and invalidate a sibling caption. Its contents stay opaque.
+internal fun ControlNode.opaqueWidget(left: Int, top: Int, right: Int, bottom: Int) =
+    ControlTarget("", this, left, top, right, bottom, available = false, clickable = true)
 
 private fun Node.key(path: String) = ControlNode(
     path, hashCode(), className?.toString(), viewIdResourceName,

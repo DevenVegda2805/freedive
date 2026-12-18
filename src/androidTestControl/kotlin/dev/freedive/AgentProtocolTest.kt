@@ -22,6 +22,8 @@ class AgentProtocolTest {
             reply("""{"query":"new word","search":"google"}""").action)
         assertEquals(AgentAction.Tap(1), reply("""{"tap":1}""").action)
         assertEquals(AgentAction.Point(4), reply("""{"point":4}""").action)
+        assertEquals(AgentAction.Answer("Two thirds"), reply("""{"answer":"Two thirds"}""").action)
+        assertEquals(AgentAction.Answer("Tides\nrise.", 2), reply("""{"anchor":2,"answer":"Tides\nrise."}""").action)
         assertEquals(AgentAction.Done("Tide chart"), reply("""{"done":"Tide chart"}""").action)
         assertEquals(AgentAction.Blocked, reply("""{"blocked":true}""").action)
     }
@@ -34,7 +36,9 @@ class AgentProtocolTest {
             """{"type":1}""", """{"scroll":"away"}""", """{"scroll":"up","canvas":1}""",
             """{"open":"\q"}""", """{"open":"a\u202eb"}""", """{"search":"file","query":"x"}""",
             """{"draw":[]}""", """{"draw":[[1,4,0,0,100,101]]}""", """{"draw":[[1,4,0,0,2.5,9]]}""",
-            """{"draw":[[1,4,0,0,1,1]],"id":2}""", """{"done":"   "}""", """{"answer":"OK"}""",
+            """{"draw":[[1,4,0,0,1,1]],"id":2}""", """{"done":"   "}""", """{"answer":"OK","tap":1}""",
+            """{"answer":"OK","anchor":0}""", """{"answer":"OK","anchor":"2"}""", """{"answer":true}""",
+            """{"answer":"OK","id":1}""", """{"answer":"OK","answer":"later"}""", """{"tap":1,"anchor":1}""",
             """{"tap":1,"id":4}""", """{"open":"A"} extra""", """{"done":"${"a".repeat(16384)}"}"""
         )) {
             assertEquals(proposal.take(40), PlannerError.INVALID_REPLY, reply(proposal).error)
@@ -78,6 +82,18 @@ class AgentProtocolTest {
         val parts = chat.getJSONArray("input").getJSONObject(0).getJSONArray("content")
         assertEquals("input_text", parts.getJSONObject(0).getString("type"))
         assertEquals(photo, parts.getJSONObject(1).getString("image_url"))
+    }
+
+    @Test fun questionsOfferRepliesWithoutWebOrNavigationTools() {
+        val question = AgentTurn("Why do bees dance?", null, emptyList(), emptyList())
+        for (provider in listOf(ModelProvider.PHONE, ModelProvider.CUSTOM, ModelProvider.CHATGPT)) {
+            val rules = question.messages(provider).getJSONObject(0).getString("content")
+            assertTrue(rules.contains("\"answer\""))
+            for (key in listOf("open", "search", "tap", "point", "done")) {
+                assertFalse(rules.contains("\"$key\""))
+            }
+        }
+        assertFalse(question.copy(goal = "Search for bees").readOnlyQuestion())
     }
 
     @Test fun goalOnlyModeDoesNotContainScreenOrInventory() {

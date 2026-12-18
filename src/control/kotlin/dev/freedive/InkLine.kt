@@ -17,7 +17,7 @@ private val inkColors = intArrayOf(
 )
 
 // Sample the centerline once. Both the pressure ribbon and the nib use its arc length.
-internal class InkLine(stroke: InkStroke, page: RectF) {
+internal class InkLine(val stroke: InkStroke, page: RectF) {
     private val unit = page.width() / 100f
     private val nib = unit * (0.24f + 0.17f * stroke.width)
     private val color = inkColors[stroke.colorIndex]

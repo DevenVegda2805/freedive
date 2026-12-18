@@ -209,8 +209,7 @@ stamp.append(symbol)
 mark.append(stamp)
 
 function home() {
-  pointer.style.removeProperty('left')
-  pointer.style.removeProperty('top')
+  pointer.style.removeProperty('translate')
 }
 
 for (const button of all('[data-mood]')) {
@@ -224,17 +223,25 @@ for (const button of all('[data-mood]')) {
     pad.dataset.mode = mood
     $('.mode-preview img').src = photo.src
     $('.mode-preview span').textContent = button.querySelector('span').textContent
+    mark.hidden = !signs[mood]
     symbol.setAttribute('d', signs[mood] || '')
   })
 }
-pad.addEventListener('pointermove', event => {
+function trackPointer(event) {
   if (reduced.matches || pad.dataset.mode !== 'idle') return
   const rect = pad.getBoundingClientRect()
-  const limit = n => Math.min(.82, Math.max(.18, n)) * 100 + '%'
-  pointer.style.left = limit((event.clientX - rect.left) / rect.width + .1)
-  pointer.style.top = limit((event.clientY - rect.top) / rect.height + .08)
-})
+  // Align the nib with the finger and keep the face above the label.
+  const size = pointer.offsetWidth
+  const fit = (n,max) => Math.min(max - size / 2, Math.max(size / 2, n + .412 * size))
+  const x = fit(event.clientX - rect.left, rect.width) - rect.width * .5
+  const y = fit(event.clientY - rect.top, rect.height * .77) - rect.height * .43
+  pointer.style.translate = x + 'px ' + y + 'px'
+}
+pad.addEventListener('pointerdown', trackPointer)
+pad.addEventListener('pointermove', trackPointer)
 pad.addEventListener('pointerleave', home)
+reduced.addEventListener('change', home)
+window.addEventListener('resize', home)
 
 const shot = $('#settings-shot')
 for (const button of all('[data-screen]')) {

@@ -79,6 +79,52 @@ class PlannerTransportTest {
         assertEquals(PlannerError.INVALID_REPLY, propose(request, "tap", "Find").error)
     }
 
+    @Test fun turnsShareOneConnectionAndRetiringTheSessionCancelsOnlyItsOwnWork() {
+        ServerSocket(0, 2, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 5_000
+            val config = PlannerConfig("http://127.0.0.1:${server.localPort}/v1", "tiny")
+            val transport = ModelTransport()
+            val turn = AgentTurn("Open Calendar", null, emptyList(), emptyList())
+            fun send() = FutureTask { PlannerClient(config, transport).next(turn) }.also { Thread(it).start() }
+            try {
+                val first = send()
+                server.accept().use { socket ->
+                    socket.soTimeout = 5_000
+                    val input = socket.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+                    fun readRequest() {
+                        assertEquals("POST /v1/chat/completions HTTP/1.1", input.readLine())
+                        val headers = generateSequence { input.readLine() }.takeWhile { it.isNotEmpty() }
+                        val length = headers.single { it.startsWith("Content-Length:", true) }
+                            .substringAfter(':').trim().toInt()
+                        val bytes = ByteArray(length) { input.read().toByte() }
+                        assertTrue(JSONObject(bytes.decodeToString()).getBoolean("stream"))
+                    }
+                    readRequest()
+                    val content = JSONObject.quote("""{"open":"Calendar"}""")
+                    val chunk = """{"choices":[{"delta":{"content":$content},"finish_reason":"stop"}]}"""
+                    val events = "data: $chunk\n\ndata: [DONE]\n\n"
+                    val headers = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: ${events.length}\r\n\r\n"
+                    socket.getOutputStream().write((headers + events).toByteArray())
+                    assertEquals(AgentAction.Open("Calendar"), first.get(5, TimeUnit.SECONDS).action)
+                    val second = send()
+                    // A second connection would leave this read waiting for the wrong socket.
+                    readRequest()
+                    transport.close()
+                    val cancelled = second.get(5, TimeUnit.SECONDS)
+                    assertEquals(PlannerError.CANCELLED, cancelled.error)
+                    assertNull(cancelled.action)
+                    assertEquals(PlannerError.CANCELLED, PlannerClient(config, transport).next(turn).error)
+                }
+            } finally {
+                transport.close()
+            }
+            val fresh = exchange { socket, _ ->
+                socket.getOutputStream().write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n$body".toByteArray())
+            }
+            assertEquals(listOf(ControlStep.Open(Destination.CAMERA)), fresh.steps)
+        }
+    }
+
     @Test fun cancelDiscardsAReplyInFlight() {
         val result = exchange { _, client -> client.cancel() }
         assertEquals(PlannerError.CANCELLED, result.error)

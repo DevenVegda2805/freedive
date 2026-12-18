@@ -128,6 +128,67 @@ class PipInkTest {
         }
     }
 
+    @Test fun paintsBeforeTheLastChunkAndKeepsTheFirstLineThroughValidation() = withHost { host ->
+        val paper = RectF(10f, 10f, 190f, 190f)
+        val page = RectF(20f, 20f, 180f, 180f)
+        val image = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(image)
+        val painted = CountDownLatch(1)
+        val finished = CountDownLatch(1)
+        val first = """{"draw":[[0,8,10,20,90,20]"""
+        val last = ",[4,8,10,80,90,80]]}"
+        lateinit var view: PipInkView
+        lateinit var stream: InkStream
+        instrumentation.runOnMainSync {
+            view = PipInkView(host.context, null, page, paper, RectF())
+            host.addView(view, 200, 200)
+            stream = InkStream { assertTrue(view.append(it)) }
+            stream.feed(first)
+            view.postOnAnimation(object : Runnable {
+                override fun run() {
+                    if (!view.isAttachedToWindow) return
+                    view.draw(canvas)
+                    if (image.getPixel(80, 52) == 0xFF352737.toInt()) painted.countDown()
+                    else view.postOnAnimation(this)
+                }
+            })
+        }
+        assertTrue(painted.await(10, TimeUnit.SECONDS))
+        instrumentation.runOnMainSync {
+            val line = view.lines.single()
+            stream.feed(last)
+            val final = (parseAgentAction(first + last) as AgentAction.Draw).drawing
+            assertTrue(view.complete(final) { finished.countDown() })
+            assertTrue(view.lines.first() === line)
+            assertFalse(view.append(final.strokes.first()))
+        }
+        assertTrue(finished.await(10, TimeUnit.SECONDS))
+        instrumentation.runOnMainSync {
+            view.draw(canvas)
+            assertEquals(0xFF352737.toInt(), image.getPixel(115, 52))
+            assertEquals(0xFF387BDC.toInt(), image.getPixel(115, 148))
+            image.recycle()
+        }
+    }
+
+    @Test fun mismatchesCancellationAndExternalCanvasesRejectPartialInk() {
+        val original = requireNotNull(read("[[1,2,0,0,10,10]]"))
+        val changed = requireNotNull(read("[[1,2,0,0,10,11]]"))
+        instrumentation.runOnMainSync {
+            val paper = RectF(0f, 0f, 200f, 200f)
+            val preview = PipInkView(instrumentation.targetContext, null, paper.inkPage(), paper, RectF())
+            val external = PipInkView(instrumentation.targetContext, original, paper, null, RectF())
+            val stroke = original.strokes.single()
+            assertFalse(external.append(stroke))
+            assertFalse(external.complete(original) { error("External gesture") })
+            assertTrue(preview.append(stroke))
+            assertFalse(preview.complete(changed) { error("Mismatched drawing") })
+            preview.cancel()
+            assertFalse(preview.append(stroke))
+            assertFalse(preview.complete(original) { error("Late response") })
+        }
+    }
+
     @Test fun detachingOrStoppingInkCannotCompleteAStaleDrawing() = withHost { host ->
         val drawing = requireNotNull(read("[[0,3,20,40,80,60]]"))
         val completed = CountDownLatch(1)
@@ -225,6 +286,25 @@ class PipInkTest {
                 }
             }
         }
+    }
+
+    @Test fun cursorTipStaysOnTargetAtEveryCorner() {
+        val resources = instrumentation.targetContext.resources
+        val pointer = PipDrop(resources)
+        val image = Bitmap.createBitmap(144, 144, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(image)
+        val scale = 2f / resources.displayMetrics.density
+        for (dx in listOf(1, -1)) for (dy in listOf(1, -1)) for (tilt in listOf(-12f, 0f, 12f)) {
+            val x = 72 - dx * 64
+            val y = 72 - dy * 64
+            image.eraseColor(Color.TRANSPARENT)
+            pointer.draw(canvas, x.toFloat(), y.toFloat(), scale, tilt)
+            assertEquals(1, canvas.saveCount)
+            assertTrue(Color.alpha(image.getPixel(x + 2 * dx, y + 2 * dy)) > 180)
+            assertEquals(Color.TRANSPARENT, image.getPixel(x - 3 * dx, y - 3 * dy))
+            assertEquals(255, Color.alpha(image.getPixel(x + 24 * dx, y + 24 * dy)))
+        }
+        image.recycle()
     }
 
     @Test fun aNewCursorFlightRetiresThePreviousAction() {

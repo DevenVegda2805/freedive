@@ -1,0 +1,5 @@
+<resources>
+    <string name="pip_answer_title">Pip 的回答</string>
+    <string name="pip_answer_move">移动 Pip 的回答</string>
+    <string name="pip_answer_close">关闭 Pip 的回答</string>
+</resources>

@@ -27,24 +27,31 @@ internal class AgentRun(
     private val journal = AgentJournal()
     private var lastIssue = R.string.agent_stuck
     private val ink = PipInkOverlay(service)
+    private val answer = AnswerOverlay(service, manager)
     private val strip = AgentStrip(service, manager, ::outside).apply { onBoundsChange = ink::onBoundsChange }
     private val began = elapsedRealtime()
     private val sharing = service.agentScreenAccess
     private val vision = sharing && service.agentVision
     private val quick = service.quickNavigation
     private var apps: List<LaunchableApp> = emptyList()
+    private var directoryReady = false
     private var namedApps: List<String> = emptyList()
     private var launched: LaunchableApp? = null
     private var client: PlannerClient? = null
     private var source: SelectionSource? = null
     private var startingApp: String? = null
     private var currentSearch: WebSearch? = null
+    private var needsSearch = startsWithWebSearch(goal)
+    private val drawing = wantsDrawing(goal)
     private var triedBrowser = false
     private var navigatedInApp = false
     private var screen: AgentScreen? = null
     private var output: ControlTarget? = null
     private var phase = Phase.STARTING
     private var pendingClick = false
+    private var changeWait: Runnable? = null
+    private var refreshing = false
+    private var changedAgain = false
     @Volatile private var generation = 0L
     @Volatile private var active = true
 
@@ -65,7 +72,21 @@ internal class AgentRun(
         if (!validAgentGoal(goal)) return fail(R.string.model_refused)
         strip.update(PipMood.THINKING, model.config.model, text(R.string.agent_starting))
         main.postDelayed({ fail(R.string.agent_limit) }, MAX_RUN_MS)
-        later(if (originWindow == null) 380 else 100) { startWhenReady() }
+        // Resolve installed apps in parallel with the keyboard closing and focus settling.
+        service.requests.execute {
+            val entries = runCatching { AppDirectory(service).entries() }.getOrDefault(emptyList())
+            val names = if (!sharing) emptyList() else entries.asSequence().filter { entry ->
+                goal.mentions(entry.label) && controlApp(entry.packageName, service.packageName)
+            }.map { it.label }.distinct().take(12).toList()
+            main.post {
+                if (!active) return@post
+                apps = entries
+                namedApps = names
+                directoryReady = true
+                if (source != null) observe()
+            }
+        }
+        later(if (originWindow == null) 150 else 0) { startWhenReady() }
     }
 
     private fun startWhenReady() {
@@ -75,19 +96,14 @@ internal class AgentRun(
     private fun startFrom(current: SelectionSource?) {
         if (current == null || !strip.visible || service.keyboardVisible()) {
             if (elapsedRealtime() - began > 3200) return fail(R.string.screen_unavailable)
-            return later(95, ::startWhenReady)
+            return later(48, ::startWhenReady)
         }
         if (originWindow != null && current.windowId != originWindow) return fail(R.string.agent_focus)
         source = current
         startingApp = current.packageName
         phase = Phase.OBSERVING
-        read({ AppDirectory(service).entries() }) {
-            apps = it
-            if (sharing) namedApps = apps.filter { entry ->
-                goal.mentions(entry.label) && controlApp(entry.packageName, service.packageName)
-            }.map { entry -> entry.label }.distinct().take(12)
-            observe()
-        }
+        if (sharing) service.watchContent(true)
+        if (directoryReady) observe()
     }
 
     private fun later(delay: Long, work: () -> Unit) {
@@ -120,6 +136,51 @@ internal class AgentRun(
         if (source != null && !main.hasCallbacks(verify)) main.postDelayed(verify, 90)
     }
 
+    // An event wakes one pending check. Slow or silent apps still get a bounded fallback.
+    private fun afterChange(timeout: Long, work: () -> Unit) {
+        val token = generation
+        changeWait?.let(main::removeCallbacks)
+        val next = Runnable {
+            changeWait = null
+            if (active && token == generation) work()
+        }
+        changeWait = next
+        main.postDelayed(next, timeout)
+    }
+
+    fun screenChanged(windowId: Int, window: Boolean) {
+        if (!active || !sharing || phase == Phase.PAUSED || source == null) return
+        if (windowId != source?.windowId && !(window && phase == Phase.CHECKING)) return
+        changeWait?.let {
+            main.removeCallbacks(it)
+            changeWait = null
+            main.post(it)
+            return
+        }
+        if (phase != Phase.PLANNING && phase != Phase.PREVIEW && phase != Phase.REVIEW) return
+        if (refreshing) changedAgain = true
+        else if (!main.hasCallbacks(refresh)) main.postDelayed(refresh, 48)
+    }
+
+    private val refresh: Runnable = Runnable {
+        val origin = source ?: return@Runnable
+        val previous = screen ?: return@Runnable
+        if (!active || phase != Phase.PLANNING && phase != Phase.PREVIEW && phase != Phase.REVIEW) return@Runnable
+        refreshing = true
+        read({ tree.agentSnapshot(origin, ::valid) }) { fresh ->
+            refreshing = false
+            if (source != origin || screen !== previous) return@read
+            if (phase != Phase.PLANNING && phase != Phase.PREVIEW && phase != Phase.REVIEW) return@read
+            if (fresh?.requiresPerson() == true) return@read fail(R.string.agent_challenge)
+            if (fresh != null && (previous.source.editorSizes != fresh.editorSizes ||
+                    phase == Phase.REVIEW && !previous.source.stillMatches(fresh))) return@read fail(R.string.agent_focus)
+            if (changedAgain) {
+                changedAgain = false
+                screenChanged(origin.windowId, false)
+            }
+        }
+    }
+
     // Reading another app's root can block. Check its package on the read executor.
     private fun focused() = valid() && strip.visible && source != null && tree.activeWindowId() == source?.windowId
 
@@ -148,7 +209,7 @@ internal class AgentRun(
             if (!guard()) return@read
             if (fresh == null) {
                 val limit = if (search == null) 1200L else SEARCH_LOAD_MS
-                if (elapsedRealtime() - since < limit) later(240) { observe(since, search) }
+                if (elapsedRealtime() - since < limit) afterChange(160) { observe(since, search) }
                 else fail(R.string.agent_private)
                 return@read
             }
@@ -163,8 +224,10 @@ internal class AgentRun(
             val settling = previous != null || search != null || launched != null && screen == null
             val budget = if (search == null) SETTLE_MS else SEARCH_LOAD_MS
             if (settling && elapsedRealtime() - since < budget) {
-                if (search != null && !fresh.hasSearchResult(search)) return@read later(360) { observe(since, search) }
-                if (fresh.source != previous) return@read later(650) { observe(since, search, fresh.source) }
+                if (search != null && !fresh.hasSearchResult(search)) return@read afterChange(240) { observe(since, search) }
+                if (fresh.source != previous) return@read later(if (search == null) 85 else 140) {
+                    observe(since, search, fresh.source)
+                }
             }
             screen = fresh
             if (vision && fresh.source.visionSafe) {
@@ -191,30 +254,51 @@ internal class AgentRun(
         if (!guard()) return
         if (!journal.nextTurn()) return fail(R.string.agent_limit)
         phase = Phase.PLANNING
+        val search = currentSearch
+        if (needsSearch && search != null && search.agentDecision(goal) == Decision.DIRECT &&
+            screen?.hasSearchResult(search) == true) needsSearch = false
         screen?.let { journal.rememberSelection(it, goal) }
         val checkNumber = output?.let { screen?.source?.targets?.contains(it) } == true
-        val turn = AgentTurn(goal, screen, journal.history, namedApps, journal.feedback, image, checkNumber)
+        val turn = AgentTurn(goal, screen, journal.history, namedApps, journal.feedback, image,
+            checkNumber, journal.progressed)
         val status = when {
             image != null -> R.string.agent_seeing
             sharing -> R.string.agent_thinking
             else -> R.string.agent_no_screen
         }
         strip.update(PipMood.THINKING, heading, text(status), R.string.pause, clicked = ::pause)
-        val request = PlannerClient(model.config)
+        val request = model.newRequest()
         client = request
         val token = generation
         val expected = source
+        val sketch = quick && drawing && !wantsCanvas(goal) && drawingApp(goal, namedApps) == null
+        var painting = false
+        val stream = if (!sketch) null else InkStream { stroke ->
+            main.post {
+                if (token != generation || client !== request || !active || !guard()) return@post
+                if (!painting) {
+                    strip.reveal()
+                    strip.update(PipMood.WORKING, heading, text(R.string.agent_painting), R.string.pause, clicked = ::pause)
+                    painting = true
+                }
+                if (!ink.append(stroke, strip.bounds)) fail(R.string.agent_canvas_missing)
+            }
+        }
         service.requests.execute {
             if (token != generation || !valid() || tree.selectionSource() != expected || token != generation) request.cancel()
-            val result = request.next(turn)
+            val result = request.next(turn, stream?.let { it::feed })
             main.post {
                 if (!active || client !== request || token != generation) return@post
                 client = null
                 if (!guard()) return@post
+                if (painting && (result.action !is AgentAction.Draw || result.action.canvas != null)) ink.clear()
                 if (result.error == PlannerError.INVALID_REPLY) {
                     retry("Malformed action. Reply with exactly one supported JSON object.", R.string.agent_format)
                 } else if (result.action == null) {
                     fail(result.problem() ?: R.string.agent_format)
+                } else if (turn.readOnlyQuestion() && result.action !is AgentAction.Answer &&
+                    result.action !is AgentAction.Point && result.action != AgentAction.Blocked) {
+                    retry("Answer directly. Do not navigate or search.", R.string.agent_manual)
                 } else consider(result.action)
             }
         }
@@ -222,24 +306,44 @@ internal class AgentRun(
 
     private fun pause() {
         if (!active || phase !in setOf(Phase.PLANNING, Phase.PREVIEW)) return
-        generation++
+        advance()
         client?.cancel()
         client = null
+        ink.clear()
+        service.clearCursor()
+        service.watchContent(false)
         phase = Phase.PAUSED
         strip.update(PipMood.PAUSED, heading, text(R.string.agent_paused), R.string.resume) {
-            if (phase == Phase.PAUSED && guard()) observe()
+            if (phase == Phase.PAUSED && guard()) {
+                if (sharing) service.watchContent(true)
+                observe()
+            }
         }
+    }
+
+    private fun advance() {
+        generation++
+        main.removeCallbacks(refresh)
+        changeWait?.let(main::removeCallbacks)
+        changeWait = null
+        refreshing = false
+        changedAgain = false
     }
 
     private fun retry(issue: String, failure: Int = R.string.agent_stuck) {
         lastIssue = failure
         if (!journal.retry(issue)) return fail(failure)
+        ink.clear()
         phase = Phase.OBSERVING
         strip.update(PipMood.THINKING, heading, text(R.string.agent_retry))
-        later(260) { observe() }
+        afterChange(100) { observe() }
     }
 
     private fun consider(action: AgentAction) {
+        if (action is AgentAction.Answer || action is AgentAction.Done || action is AgentAction.Point) {
+            if (drawing) return retry("The drawing is missing. Provide the requested strokes.", R.string.agent_unverified)
+            if (needsSearch) return retry("The requested search is not verified yet.", R.string.agent_unverified)
+        }
         when (action) {
             AgentAction.Blocked -> fail(when {
                 !sharing -> R.string.agent_needs_screen
@@ -248,6 +352,7 @@ internal class AgentRun(
             })
             is AgentAction.Open, is AgentAction.Search -> launch(action)
             is AgentAction.Draw -> draw(action)
+            is AgentAction.Answer -> reply(action)
             else -> {
                 val current = screen ?: return fail(R.string.agent_needs_screen)
                 when (action) {
@@ -255,7 +360,7 @@ internal class AgentRun(
                     AgentAction.Wait -> {
                         if (!journal.begin(current, action)) return fail(R.string.agent_stuck)
                         strip.update(PipMood.THINKING, heading, text(R.string.agent_wait))
-                        later(950) { observe() }
+                        waitForUpdate(current, elapsedRealtime() + 850)
                     }
                     AgentAction.Back -> back()
                     else -> target(action, current)
@@ -264,8 +369,52 @@ internal class AgentRun(
         }
     }
 
+    private fun waitForUpdate(current: AgentScreen, until: Long) {
+        // Spinner events are frequent. Don't spend a model turn on every frame.
+        afterChange((until - elapsedRealtime()).coerceAtLeast(0)) {
+            if (elapsedRealtime() >= until) return@afterChange observe()
+            val origin = source ?: return@afterChange fail(R.string.agent_focus)
+            read({ tree.agentSnapshot(origin, ::valid)?.forAgent(current.app) }) { fresh ->
+                if (!guard()) return@read
+                if (fresh?.source?.requiresPerson() == true) return@read fail(R.string.agent_challenge)
+                if (fresh != null && fresh.source.editorSizes != current.source.editorSizes) {
+                    return@read fail(R.string.agent_focus)
+                }
+                if (fresh != null && fresh.fingerprint() != current.fingerprint()) observe()
+                else waitForUpdate(current, until)
+            }
+        }
+    }
+
+    private fun reply(action: AgentAction.Answer) {
+        val missingResult = currentSearch?.let { screen?.hasSearchResult(it) != true } == true
+        if (!canAnswer(goal, journal.progressed) || missingResult || output != null) {
+            return retry("An answer cannot confirm that action. Verify the requested result.", R.string.agent_unverified)
+        }
+        val observed = screen
+        if (!isValidAnswer(action, observed)) return fail(R.string.agent_manual)
+        val origin = source ?: return fail(R.string.agent_focus)
+        fun show() {
+            stop()
+            service.clearCursor()
+            ink.clear()
+            strip.close()
+            if (!answer.show(action, observed)) service.showHandle()
+        }
+        if (observed == null) {
+            if (guard()) show()
+        } else read({ tree.agentSnapshot(origin, ::valid) }) { fresh ->
+            if (!guard()) return@read
+            if (!observed.source.stillMatches(fresh)) return@read fail(R.string.agent_focus)
+            show()
+        }
+    }
+
     private fun finishWithEvidence(quote: String) {
         val current = source ?: return fail(R.string.agent_focus)
+        if (!journal.progressed && screen?.canFinishHere(goal, namedApps) != true) {
+            return retry("The task has not started. Choose a step that advances the goal.", R.string.agent_unverified)
+        }
         val check = output?.outputCheck(quote)
         if (check != null) {
             // A failed private comparison ends the run without feedback to the model.
@@ -302,21 +451,26 @@ internal class AgentRun(
         fun proceed() {
             if (!active || token != generation || phase !in setOf(Phase.PREVIEW, Phase.REVIEW)) return
             if (!guard()) return
-            generation++
+            advance()
             if (!journal.begin(screen, action)) return retry("Already tried on this screen. Do something different.")
             if (action !is AgentAction.Tap) output = null
             phase = Phase.ACTING
             strip.update(PipMood.WORKING, heading, label)
             val observed = screen
             val origin = source
-            if (review && observed != null && origin != null) {
+            val launching = action is AgentAction.Open || action is AgentAction.Search
+            if ((review || launching) && observed != null && origin != null) {
                 read({ tree.agentSnapshot(origin, ::valid) }) { current ->
-                    if (guard()) {
-                        if (observed.source.stillMatches(current)) run()
-                        else fail(R.string.agent_focus)
+                    if (!guard()) return@read
+                    when {
+                        current == null -> fail(R.string.agent_private)
+                        current.requiresPerson() -> fail(R.string.agent_challenge)
+                        current.editorSizes != observed.source.editorSizes -> fail(R.string.agent_focus)
+                        review && !observed.source.stillMatches(current) -> fail(R.string.agent_focus)
+                        else -> run()
                     }
                 }
-            } else if (action is AgentAction.Open || action is AgentAction.Search) {
+            } else if (launching) {
                 read(tree::selectionSource) { current ->
                     if (guard() && current == origin) run() else fail(R.string.agent_focus)
                 }
@@ -330,7 +484,7 @@ internal class AgentRun(
             later(APPROVAL_MS) { if (phase == Phase.REVIEW) fail(R.string.preview_expired) }
         } else {
             strip.update(PipMood.WORKING, heading, label, R.string.pause, clicked = ::pause)
-            later(if (action is AgentAction.Search) SEARCH_PREVIEW_MS else 580L, ::proceed)
+            strip.afterPreview(::proceed)
         }
     }
 
@@ -348,14 +502,22 @@ internal class AgentRun(
                 else -> text(R.string.agent_open, launch.label)
             }
             preview(action, label, launch.decision) {
-                phase = Phase.CHECKING
-                if (!launch.dispatch(service, ::focused)) return@preview fail(R.string.agent_missing)
-                if (launch.systemPage) {
-                    source = null
-                    return@preview finish(text(R.string.agent_system_handoff, launch.label), PipMood.PAUSED)
+                read({ launch.checkedIntent(service) }) dispatch@{ intent ->
+                    if (!guard()) return@dispatch
+                    if (intent == null) return@dispatch fail(R.string.agent_missing)
+                    phase = Phase.CHECKING
+                    try {
+                        service.startActivity(intent)
+                    } catch (_: RuntimeException) {
+                        return@dispatch fail(R.string.agent_missing)
+                    }
+                    if (launch.systemPage) {
+                        source = null
+                        return@dispatch finish(text(R.string.agent_system_handoff, launch.label), PipMood.PAUSED)
+                    }
+                    val since = elapsedRealtime()
+                    afterChange(100) { awaitLaunch(launch, action, since) }
                 }
-                val since = elapsedRealtime()
-                later(450) { awaitLaunch(launch, action, since) }
             }
         }
     }
@@ -369,14 +531,14 @@ internal class AgentRun(
     ) {
         if (current?.packageName != launch.packageName) {
             if ((current == source || current == null) && elapsedRealtime() - since < LAUNCH_MS) {
-                return later(150) { awaitLaunch(launch, action, since) }
+                return afterChange(100) { awaitLaunch(launch, action, since) }
             }
             return fail(R.string.agent_handoff)
         }
         if (!valid()) return fail(R.string.agent_focus)
         if (current != candidate) {
             if (elapsedRealtime() - since >= LAUNCH_MS) return fail(R.string.agent_unverified)
-            return later(390) { awaitLaunch(launch, action, since, current) }
+            return later(65) { awaitLaunch(launch, action, since, current) }
         }
         source = current
         launched = launch.app
@@ -393,7 +555,7 @@ internal class AgentRun(
         phase = Phase.OBSERVING
         if (action is AgentAction.Search) {
             strip.update(PipMood.THINKING, heading, text(R.string.agent_wait))
-            later(900) { observe(search = action.request) }
+            observe(search = action.request)
         } else observe()
     }
 
@@ -455,31 +617,38 @@ internal class AgentRun(
             val origin = source ?: return@preview fail(R.string.agent_focus)
             read({ tree.agentSnapshot(origin, ::valid) }) { fresh ->
                 if (!guard()) return@read
-                if (!current.source.stillMatches(fresh)) {
-                    if (quick && decision == Decision.DIRECT && action is AgentAction.Tap &&
-                        current.loadedMore(fresh, item.target)) {
+                val directTap = quick && decision == Decision.DIRECT && action is AgentAction.Tap
+                val verified = when {
+                    current.source.stillMatches(fresh) -> current
+                    directTap && !vision -> current.afterLayout(fresh, item)
+                    else -> null
+                }
+                if (verified == null) {
+                    if (directTap && current.loadedMore(fresh, item.target)) {
                         retry("More rows loaded. Nothing was tapped. Choose the next action on the updated screen.")
                     } else fail(R.string.agent_focus)
                     return@read
                 }
-                service.fly(item.target, step) {
+                val target = verified.item(item.id)?.target ?: return@read fail(R.string.agent_focus)
+                if (verified !== current) strip.reveal(target)
+                service.fly(target, step) {
                     if (!guard()) return@fly
                     if (step is ControlStep.Point) {
                         read({ tree.agentSnapshot(origin, ::valid) }) check@{ pointed ->
-                            if (!guard() || !current.source.stillMatches(pointed)) return@check fail(R.string.agent_focus)
+                            if (!guard() || !verified.source.stillMatches(pointed)) return@check fail(R.string.agent_focus)
                             finish(label, PipMood.DONE, keepCursor = true)
                         }
                         return@fly
                     }
                     pendingClick = true
                     phase = Phase.CHECKING
-                    read({ tree.agentPerform(origin, item.target, step, current.source, ::valid) }) performed@{ accepted ->
+                    read({ tree.agentPerform(origin, target, step, verified.source, ::valid) }) performed@{ accepted ->
                         if (!accepted) {
                             pendingClick = false
                             return@performed fail(R.string.agent_focus)
                         }
-                        val entry = if (step is ControlStep.Type) VerifiedEntry(item.target, step.text) else null
-                        outcome(current, label, entry, tapped = step is ControlStep.Tap)
+                        val entry = if (step is ControlStep.Type) VerifiedEntry(target, step.text) else null
+                        outcome(verified, label, entry, tapped = step is ControlStep.Tap)
                     }
                 }
             }
@@ -491,7 +660,7 @@ internal class AgentRun(
         fun check(): Unit = read(tree::selectionSource) settled@{ now ->
             pendingClick = false
             val remaining = elapsedRealtime() - since < SETTLE_MS
-            if (now == null && remaining) return@settled later(150, ::check)
+            if (now == null && remaining) return@settled afterChange(95, ::check)
             if (now == null || now.packageName != before.source.packageName) return@settled fail(R.string.agent_handoff)
             if (entry != null && now != source) return@settled fail(R.string.agent_focus)
             source = now
@@ -499,8 +668,9 @@ internal class AgentRun(
                 if (entry != null && !tree.agentMatches(now, entry, ::valid)) null
                 else tree.agentSnapshot(now, ::valid)?.forAgent(before.app)
             }) { after ->
+                if (after?.source?.requiresPerson() == true) return@read fail(R.string.agent_challenge)
                 if (after == null || after.fingerprint() == before.fingerprint() && entry == null) {
-                    if (remaining) return@read later(180, ::check)
+                    if (remaining) return@read afterChange(120, ::check)
                     if (entry != null || after == null) return@read fail(R.string.agent_unverified)
                     journal.accepted(summary)
                     return@read retry("Android accepted $summary. No labels changed. Filled fields are hidden. Do not repeat it.")
@@ -520,11 +690,15 @@ internal class AgentRun(
                     else -> changed.ifBlank { "screen changed" }
                 })
                 phase = Phase.OBSERVING
-                if (tapped && output == null) later(230) { observe(previous = after.source) }
-                else observe()
+                // The post-action snapshot is already fresh. Plan while the animation settles.
+                if (vision || after.items.isEmpty()) observe()
+                else {
+                    screen = after
+                    plan(null)
+                }
             }
         }
-        later(340, ::check)
+        afterChange(85, ::check)
     }
 
     private fun draw(action: AgentAction.Draw) {
@@ -612,7 +786,8 @@ internal class AgentRun(
     private fun stop() {
         active = false
         phase = Phase.FINISHED
-        generation++
+        advance()
+        service.watchContent(false)
         main.removeCallbacksAndMessages(null)
         client?.cancel()
         client = null
@@ -625,6 +800,7 @@ internal class AgentRun(
     override fun close() {
         stop()
         source = null
+        answer.close()
         ink.close()
         service.clearCursor()
         strip.close()

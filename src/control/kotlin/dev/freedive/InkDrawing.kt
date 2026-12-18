@@ -7,7 +7,7 @@ import kotlin.math.hypot
 
 internal data class InkPoint(val x: Int, val y: Int)
 
-internal class InkStroke(val colorIndex: Int, val width: Int, val points: List<InkPoint>) {
+internal data class InkStroke(val colorIndex: Int, val width: Int, val points: List<InkPoint>) {
     val closed = points.size > 3 && points.first() == points.last()
 
     // The tangent bisects the two pen directions, even at uneven point spacing.
@@ -41,36 +41,43 @@ internal class InkStroke(val colorIndex: Int, val width: Int, val points: List<I
 internal class InkDrawing private constructor(val strokes: List<InkStroke>) {
     val strokeCount get() = strokes.size
 
+    // Apply the same row and page limits to previews and final drawings.
+    class Builder {
+        private val strokes = mutableListOf<InkStroke>()
+        private var total = 0
+
+        fun add(row: List<Int>): InkStroke? {
+            if (strokes.size >= MAX_STROKES || row.size !in 6..MAX_ROW || row.size % 2 != 0) return null
+            if (row[0] !in 0..7 || row[1] !in 1..8 || total + (row.size - 2) / 2 > MAX_POINTS) return null
+            val points = (2 until row.size step 2).map { i ->
+                if (row[i] !in 0..100 || row[i + 1] !in 0..100) return null
+                InkPoint(row[i], row[i + 1])
+            }
+            total += points.size
+            return InkStroke(row[0], row[1], points).also { strokes.add(it) }
+        }
+
+        fun finish() = if (strokes.isEmpty()) null else InkDrawing(strokes.toList())
+    }
+
     companion object {
-        private const val MAX_STROKES = 64
+        const val MAX_STROKES = 64
         private const val MAX_POINTS = 768
-        private const val MAX_ROW = 2 + 2 * 64
+        const val MAX_ROW = 2 + 2 * 64
 
         fun from(rows: List<List<Int>>): InkDrawing? {
-            if (rows.size !in 1..MAX_STROKES) return null
-            var total = 0
-            val strokes = rows.map { row ->
-                if (row.size !in 6..MAX_ROW || row.size % 2 != 0) return null
-                if (row[0] !in 0..7 || row[1] !in 1..8) return null
-                total += (row.size - 2) / 2
-                if (total > MAX_POINTS) return null
-                val points = (2 until row.size step 2).map { i ->
-                    if (row[i] !in 0..100 || row[i + 1] !in 0..100) return null
-                    InkPoint(row[i], row[i + 1])
-                }
-                InkStroke(row[0], row[1], points)
-            }
-            return InkDrawing(strokes)
+            val drawing = Builder()
+            for (row in rows) drawing.add(row) ?: return null
+            return drawing.finish()
         }
 
         fun read(reader: JsonReader): InkDrawing? {
-            val rows = mutableListOf<List<Int>>()
-            var points = 0
+            val drawing = Builder()
             try {
                 if (reader.peek() != JsonToken.BEGIN_ARRAY) return null
                 reader.beginArray()
                 while (reader.hasNext()) {
-                    if (rows.size == MAX_STROKES || reader.peek() != JsonToken.BEGIN_ARRAY) return null
+                    if (reader.peek() != JsonToken.BEGIN_ARRAY) return null
                     reader.beginArray()
                     val row = mutableListOf<Int>()
                     while (reader.hasNext()) {
@@ -78,16 +85,13 @@ internal class InkDrawing private constructor(val strokes: List<InkStroke>) {
                         row += reader.nextString().toIntOrNull() ?: return null
                     }
                     reader.endArray()
-                    if (row.size < 6) return null
-                    points += (row.size - 2) / 2
-                    if (points > MAX_POINTS) return null
-                    rows += row
+                    drawing.add(row) ?: return null
                 }
                 reader.endArray()
             } catch (_: IOException) {
                 return null
             }
-            return from(rows)
+            return drawing.finish()
         }
     }
 }

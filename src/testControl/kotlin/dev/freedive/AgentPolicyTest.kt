@@ -184,6 +184,24 @@ class AgentPolicyTest {
         assertEquals("Red kite", ui.result(goal, "Red kite"))
     }
 
+    @Test fun aLabelOnTheLauncherDoesNotProveNavigationOrSearch() {
+        val launcher = screen(target("At a glance"), target("Maps", 2).copy(clickable = true))
+        assertFalse(launcher.canFinishHere("Open Clock then show the stopwatch", listOf("Clock")))
+        assertFalse(launcher.canFinishHere("Open Maps", listOf("Maps")))
+        assertFalse(launcher.canFinishHere("Search for sea ice", emptyList()))
+        assertFalse(launcher.canFinishHere("Draw a boat", emptyList()))
+        val notes = screen(target("Recent").copy(selected = true))
+        assertTrue(notes.canFinishHere("Show Recent", emptyList()))
+        val journal = AgentJournal()
+        journal.rememberSelection(notes, "Open Recent and explain")
+        assertTrue(journal.history.isNotEmpty())
+        assertFalse(journal.progressed)
+        journal.observed("open Notes", "opened Notes")
+        assertTrue(journal.progressed)
+        val goal = "Search for sea ice and explain the results"
+        assertEquals(Decision.DIRECT, WebSearch(SearchSite.GOOGLE, "sea ice").agentDecision(goal))
+    }
+
     @Test fun onlyObservedContentCanSupportCompletion() {
         val ui = screen(target("Weather").copy(clickable = true), target("London", 2).copy(selected = true),
             target("28", 3), target("Sunny skies", 4))
@@ -199,6 +217,13 @@ class AgentPolicyTest {
         assertFalse(screen(target("Sunny").copy(clickable = true)).hasSearchResult(topic))
         assertFalse(screen(target("Sunny")).hasSearchResult(topic))
         assertTrue(screen(target("Search results"), target("Sunny", 2)).hasSearchResult(topic))
+        assertFalse(screen(target("Search results")).hasSearchResult(topic))
+        assertFalse(screen(target("Search results for fog"), target("Sunny", 2)).hasSearchResult(topic))
+        assertFalse(screen(target("No results found for rain")).hasSearchResult(topic))
+        assertFalse(screen(target("Search results for sunny days")).hasSearchResult(topic))
+        assertTrue(screen(target("Search results for “Sunny”")).hasSearchResult(topic))
+        assertTrue(startsWithWebSearch("Please search for sunny and explain the results"))
+        assertFalse(startsWithWebSearch("Search my files for sunny"))
         assertTrue(screen(target("Verify you are human")).source.requiresPerson())
         assertTrue(screen(target("Unusual traffic")).source.requiresPerson())
         assertFalse(ui.source.requiresPerson())
@@ -210,6 +235,7 @@ class AgentPolicyTest {
         val empty = target("No alarms")
         assertNull(screen(empty, timer, alarm).result("Go to the Timer tab", "No alarms"))
         assertNull(screen(empty, timer).result("Open Timer", "No alarms"))
+        assertNull(screen(empty, timer, target("TIMER", 4)).result("Open Timer", "TIMER"))
         assertNull(screen(empty, timer, alarm).result("Open Alarm and then Timer", "Alarm"))
         val ready = screen(timer.copy(selected = true), alarm.copy(clickable = true, selected = false))
         assertEquals("Timer", ready.result("Open Alarm and then Timer", "Timer"))
@@ -307,6 +333,27 @@ class AgentPolicyTest {
         assertFalse(loading.loadedMore(screen(heading, button, weather.copy(label = "Tomorrow", clickable = true)).source, button))
         assertFalse(loading.loadedMore(screen(heading.copy(label = "New page"), weather, button).source, button))
         assertFalse(loading.loadedMore(screen(heading, weather, button.copy(left = 16)).source, button))
+    }
+
+    @Test fun launchAnimationMayResizeTheSameRowsButCannotChangeATarget() {
+        val page = target("Weather")
+        val tab = target("Forecast", 2).copy(clickable = true)
+        val before = screen(page, tab)
+        val row = requireNotNull(before.item(2))
+        val resized = tab.copy(left = 12, top = 28)
+        val ready = screen(page.copy(top = 1), resized)
+        assertEquals(ready, before.afterLayout(ready.source, row))
+        assertFalse(before.source.stillMatches(ready.source))
+        for (other in listOf(
+            null, ready.source.copy(windowId = 9), ready.source.copy(packageName = "elsewhere"),
+            ready.source.copy(needsUser = true), ready.source.copy(editorSizes = listOf(2)),
+            screen(page, resized.copy(label = "Send")).source, screen(page, resized.copy(selected = true)).source,
+            screen(page, resized.copy(node = page.node)).source, screen(page, resized.copy(editor = true)).source,
+            screen(page, resized, page.copy(label = "Confirm")).source,
+            screen(page.copy(label = "Details"), resized).source
+        )) assertNull(before.afterLayout(other, row))
+        val twice = screen(tab, tab.copy(node = page.node))
+        assertNull(twice.afterLayout(twice.source, requireNotNull(twice.item(1))))
     }
 
     @Test fun canvasMustRemainClearAndUnambiguous() {

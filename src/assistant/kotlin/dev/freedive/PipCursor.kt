@@ -14,15 +14,15 @@ import kotlin.math.sin
 
 internal class PipCursor(context: Context) : View(context) {
     private val dp = resources.displayMetrics.density
-    private val drop = PipDrop(dp)
+    private val drop = PipDrop(resources)
     private val trail = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeCap = Paint.Cap.ROUND
-        color = 0xFFFF673E.toInt()
+        color = 0xFF8869EB.toInt()
     }
-    private val easing = PathInterpolator(0.36f, 0f, 0.18f, 1f)
+    private val easing = PathInterpolator(0.28f, 0.08f, 0.24f, 1f)
     private var flight: ValueAnimator? = null
     private val tip = PointF()
-    private val tail = Array(12) { PointF() }
+    private val tail = Array(9) { PointF() }
     private var tilt = 0f
     private var pulse = 0f
     private var pointingSince: Long? = null
@@ -50,8 +50,9 @@ internal class PipCursor(context: Context) : View(context) {
         var bendX = dy * bend
         var bendY = -dx * bend
         var fitted = false
-        val durationMs = (295 + distance / dp * 0.58f).toLong().coerceAtMost(680)
-        val linger = if (swipe == null) 415L else 525L
+        // Dispatch at contact. The tap ripple can finish while the app responds.
+        val durationMs = (90 + distance / dp * 0.12f).toLong().coerceAtMost(160)
+        val linger = if (swipe == null) 290L else 420L
         fun position(time: Float, point: PointF) {
             val t = easing.getInterpolation((time / durationMs).coerceIn(0f, 1f))
             val arc = 2f * t * (1 - t)
@@ -81,10 +82,10 @@ internal class PipCursor(context: Context) : View(context) {
                 val contact = !reached && time >= durationMs
                 val visibleTime = if (contact) durationMs.toFloat() else time
                 position(visibleTime, tip)
-                tail.forEachIndexed { i, point -> position(visibleTime - (tail.size - i) * 5f, point) }
+                tail.forEachIndexed { i, point -> position(visibleTime - (tail.size - i) * 2.5f, point) }
                 pulse = ((time - durationMs) / linger).coerceIn(0f, 1f)
                 tilt = ((tip.x - tail.first().x) / dp * 0.12f).coerceIn(-10f, 10f)
-                alpha = minOf(1f, time / 72f, (1f - pulse) * 3).coerceAtLeast(0f)
+                alpha = minOf(1f, time / 32f, (1f - pulse) * 3).coerceAtLeast(0f)
                 invalidate()
                 if (contact) {
                     reached = true
@@ -129,17 +130,17 @@ internal class PipCursor(context: Context) : View(context) {
                 postInvalidateOnAnimation()
                 (SystemClock.uptimeMillis() - start) % 1_250L / 1_250f
             } else 0.34f
-            drop.draw(canvas, tip.x, tip.y, 1.08f, pulse = ring)
+            drop.draw(canvas, tip.x, tip.y, pulse = ring)
             return
         }
         tail.forEachIndexed { i, p ->
             val next = tail.getOrNull(i + 1) ?: tip
             val t = (i + 1f) / tail.size
-            trail.strokeWidth = (0.4f + 1.5f * t) * dp
-            trail.alpha = (88f * t * t).roundToInt()
+            trail.strokeWidth = (0.5f + 2f * t) * dp
+            trail.alpha = (112f * t * t).roundToInt()
             canvas.drawLine(p.x, p.y, next.x, next.y, trail)
         }
         val press = sin((pulse * 2.5f).coerceIn(0f, 1f) * Math.PI).toFloat()
-        drop.draw(canvas, tip.x, tip.y, 1.08f - 0.16f * press, tilt, pulse)
+        drop.draw(canvas, tip.x, tip.y, 1f - 0.1f * press, tilt, pulse)
     }
 }

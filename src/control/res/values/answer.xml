@@ -1,0 +1,10 @@
+<resources>
+    <item type="id" name="pip_answer" />
+    <item type="id" name="pip_answer_text" />
+    <item type="id" name="pip_answer_close" />
+    <item type="id" name="pip_answer_drag" />
+    <string name="pip_answer_name" translatable="false">Pip</string>
+    <string name="pip_answer_title">Pip’s answer</string>
+    <string name="pip_answer_move">Move Pip’s answer</string>
+    <string name="pip_answer_close">Dismiss Pip’s answer</string>
+</resources>

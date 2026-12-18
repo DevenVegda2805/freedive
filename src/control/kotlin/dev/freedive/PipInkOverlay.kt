@@ -22,8 +22,22 @@ internal class PipInkOverlay(private val service: ControlService) : AutoCloseabl
     var touching = false
         private set
 
+    fun append(stroke: InkStroke, stopBounds: Rect): Boolean {
+        val view = layer ?: run {
+            val paper = prepare(drawing = null, canvas = null, stop = stopBounds) ?: return false
+            if (!attach(paper)) return false
+            paper
+        }
+        return view.append(stroke)
+    }
+
     fun show(drawing: InkDrawing, stopBounds: Rect, onFinished: () -> Unit): Boolean {
-        clear()
+        val preview = layer
+        if (preview != null) {
+            val accepted = preview.complete(drawing) { if (layer === preview) onFinished() }
+            if (!accepted) clear()
+            return accepted
+        }
         val view = prepare(drawing, null, stopBounds) ?: return false
         if (!attach(view)) return false
         view.play { if (layer === view) onFinished() }
@@ -166,7 +180,7 @@ internal class PipInkOverlay(private val service: ControlService) : AutoCloseabl
         }
     }
 
-    private fun prepare(drawing: InkDrawing, canvas: Rect?, stop: Rect): PipInkView? {
+    private fun prepare(drawing: InkDrawing?, canvas: Rect?, stop: Rect): PipInkView? {
         val frame = placement(canvas, stop) ?: return null
         if (frame.width() < 96 * dp) return null
         val sheet = if (canvas == null) frame else null

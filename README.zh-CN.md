@@ -1,10 +1,10 @@
 <p align="center">
-  <a href="website/assets/freedive.mp4?raw=true"><img src="docs/media/freedive.webp" width="100%" alt="Android 版 Freedive 和毛茸茸的小助手 Pip"></a>
+  <a href="website/assets/freedive.mp4?raw=true"><img src="docs/media/freedive.webp" width="100%" alt="毛茸茸的 Pip 和珍珠白光标，旁边的 Android 模拟器上正在画一条鲸鱼。"></a>
 </p>
 
 <p align="center">
   <strong>告诉 Pip，你想用手机做什么。</strong><br>
-  说出或输入目标，跟着橙色光标看进度。轻点红色方块，随时停止。
+  说出或输入目标，跟着珍珠白的小光标看进度。轻点红色方块，随时停止。
 </p>
 
 <p align="center">
@@ -26,9 +26,11 @@
 
 Pip 会观察当前画面，预览下一步并在执行后检查结果。快速导航可以自动搜索和点按普通控件，修改内容前会请你确认。如果应用失去焦点或操作结果无法核实，Pip 会提醒你。
 
+试着问“什么是单圈时间？”答案会显示在秒表旁边。拖动回答卡片或轻点卡片上的小横条，就能调整位置。
+
 [![Pip 在 Pixel 9 上用 29 笔画出一只蜂鸟和一朵花。](docs/media/ink.gif)](website/assets/freedive.mp4?raw=true)
 
-模型提供每一笔的路径，Pip 一笔一笔画出来。轻点**保存**就能留下这幅画。也可以[看看 Pip 在 Pixel 8a 上如何用另一个应用画画](website/assets/24-strokes.mp4?raw=true)。
+如果模型支持流式输出，Pip 收到最先生成的几笔就能开始画。轻点**保存**就能留下这幅画。也可以[看看 Pip 在 Pixel 8a 上如何用另一个应用画画](website/assets/24-strokes.mp4?raw=true)。
 
 [短片](website/assets/freedive.mp4?raw=true)在 Pixel 9 真机上录制，使用合成语音，并缩短了等待时间。[查看真机测试记录](docs/device-testing.md)。
 

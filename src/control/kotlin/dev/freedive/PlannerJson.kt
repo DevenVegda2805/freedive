@@ -119,29 +119,61 @@ internal fun plannerMessages(goal: String, labels: List<String>, noThinking: Boo
     return messages
 }
 
+// Only send reasoning controls to providers and models that support them.
+internal fun fastEffort(model: String): String? = when (model.replace(Regex("""-\d{4}-\d{2}-\d{2}$"""), "")) {
+    "gpt-5", "gpt-5-mini", "gpt-5-nano" -> "minimal"
+    "gpt-5.1", "gpt-5.2", "gpt-5.4", "gpt-5.4-mini", "gpt-5.4-nano" -> "none"
+    "gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra" -> "low"
+    else -> null
+}
+
+private fun geminiEffort(model: String): String? = when (model.removePrefix("models/")) {
+    "gemini-2.5-flash", "gemini-2.5-flash-lite" -> "none"
+    "gemini-3-flash", "gemini-3-flash-preview", "gemini-3.1-flash-lite",
+    "gemini-3.1-flash-lite-preview", "gemini-helium" -> "minimal"
+    "gemini-2.5-pro", "gemini-3-pro-preview", "gemini-3.1-pro-preview",
+    "gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-neon" -> "low"
+    else -> null
+}
+
 internal fun plannerBody(
     model: String, goal: String, labels: List<String>, noThinking: Boolean = false,
-    provider: ModelProvider = ModelProvider.CUSTOM, turn: AgentTurn? = null
+    provider: ModelProvider = ModelProvider.CUSTOM, turn: AgentTurn? = null, effort: String? = null
 ): ByteArray {
     val messages = turn?.messages(provider) ?: plannerMessages(goal, labels, noThinking && provider != ModelProvider.CHATGPT)
     if (provider == ModelProvider.CHATGPT) {
-        return JSONObject().put("model", model)
+        val request = JSONObject().put("model", model)
             .put("instructions", messages.getJSONObject(0).getString("content"))
             .put("input", JSONArray().put(messages.getJSONObject(1)))
-            .put("store", false).put("stream", true).toString().toByteArray()
+            .put("store", false).put("stream", true)
+        if (turn != null && effort in listOf("none", "minimal", "low")) {
+            request.put("reasoning", JSONObject().put("effort", effort))
+        }
+        return request.toString().toByteArray()
     }
     val request = JSONObject()
         .put("model", model)
         .put("messages", messages)
-        .put("stream", false)
+        .put("stream", turn != null)
     val tokens = outputBudget(turn)
     if (provider == ModelProvider.OPENAI) {
         request.put("max_completion_tokens", tokens)
+        if (turn != null) {
+            fastEffort(model)?.let { request.put("reasoning_effort", it) }
+            request.put("stream_options", JSONObject().put("include_usage", true))
+        }
     } else {
         request.put("max_tokens", tokens)
         if (provider == ModelProvider.CUSTOM || provider.url.startsWith("http://")) request.put("temperature", 0)
+        if (turn != null && provider == ModelProvider.GEMINI) {
+            geminiEffort(model)?.let { request.put("reasoning_effort", it) }
+        }
+        if (turn != null && provider == ModelProvider.DEEPSEEK &&
+            model in setOf("deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro")) {
+            request.put("thinking", JSONObject().put("type", "disabled"))
+        }
     }
-    if (noThinking) {
+    if (noThinking && (provider == ModelProvider.CUSTOM || provider.url.startsWith("http://"))) {
         request.put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
     }
     return request.toString().toByteArray()
