@@ -18,11 +18,15 @@ class AnswerTest {
     @Test fun questionsAndExplanationsHaveAnAnswerModeSeparateFromActions() {
         for (goal in listOf(
             "Why do bees dance?", "What is this button for", "Explain the three options",
-            "Could you summarize this page", "Translate this into French", "这是什么", "请解释这句话"
+            "Could you summarize this page", "Translate this into French", "这是什么", "请解释这句话",
+            "Could you explain how to select Library?", "How do I switch to the Timer tab?",
+            "Can you tell me how to set a timer?", "Can you view my screen?"
         )) assertTrue(goal, canAnswer(goal))
         for (goal in listOf(
             "Can you open Clock?", "Find me a file", "Please search for bees",
-            "What is 11 plus 11 in Calculator", "Draw an otter", "搜索美食"
+            "What is 11 plus 11 in Calculator", "Draw an otter", "搜索美食",
+            "Can you switch to the Timer tab in Clock?", "Could you please select Library?",
+            "Would you view the Favorites tab in Trails?", "Can you set a timer for ten minutes?"
         )) assertFalse(goal, canAnswer(goal))
     }
 

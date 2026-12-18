@@ -142,7 +142,7 @@ class PipInkTest {
         instrumentation.runOnMainSync {
             view = PipInkView(host.context, null, page, paper, RectF())
             host.addView(view, 200, 200)
-            stream = InkStream { assertTrue(view.append(it)) }
+            stream = InkStream { assertTrue(it.all(view::append)) }
             stream.feed(first)
             view.postOnAnimation(object : Runnable {
                 override fun run() {

@@ -1,15 +1,16 @@
 package dev.freedive
 
 // Only complete rows may reach Pip's paper. The final action still needs a full parse.
-internal class InkStream(private val emit: (InkStroke) -> Unit) {
+internal class InkStream(private val emit: (List<InkStroke>) -> Unit) {
     private val drawing = InkDrawing.Builder()
     private val pending = StringBuilder()
     private var prefix = FIRST
     private var remaining = AGENT_REPLY_LIMIT
 
     fun feed(delta: String) {
+        var rows: MutableList<InkStroke>? = null
         for (c in delta) {
-            if (remaining == 0) return
+            if (remaining == 0) break
             remaining--
             if (c != ']') {
                 pending.append(c)
@@ -20,11 +21,14 @@ internal class InkStream(private val emit: (InkStroke) -> Unit) {
             // An outer closing bracket or a malformed row ends the preview stream.
             if (stroke == null) {
                 remaining = 0
-                return
+                break
             }
             prefix = NEXT
-            emit(stroke)
+            if (rows == null) rows = mutableListOf()
+            rows.add(stroke)
         }
+        // One UI update even when a provider sends the whole page at once.
+        rows?.let(emit)
     }
 
     private fun readStroke(): InkStroke? {

@@ -11,8 +11,9 @@ private val asksQuestion = Regex(
 )
 private val asksForAction = Regex(
     """^(?:please\s+)?(?:(?:can|could|would|will) you\s+)?(?:please\s+)?""" +
-        """(?:open|launch|tap|press|search|find|look up|type|enter|scroll|go to|take me|show me|draw|sketch)\b|""" +
-        """\b(?:in|using|with) (?:the )?calculator\b|^(?:请|请你|帮我)?先?(?:打开|切换|搜索|点击|输入|画)""",
+        """(?:$NAVIGATION_VERB|(?:show|view)(?=\s+.*\btab\b)|launch|bring up|press|search|find|look up|""" +
+        """type|enter|scroll|take me|draw|sketch|set|start|stop)\b|""" +
+        """\b(?:in|using|with) (?:the )?calculator\b|^(?:请|请你|帮我)?先?(?:打开|启动|切换|选择|转到|搜索|点击|输入|画)""",
     RegexOption.IGNORE_CASE
 )
 private val followUp = Regex(

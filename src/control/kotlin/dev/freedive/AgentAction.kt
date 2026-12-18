@@ -63,10 +63,12 @@ private const val DRAW_RULES = """For a request to draw, sketch, illustrate or d
 private val asksLocation = Regex("""^where\b|在哪|哪里|哪儿""", RegexOption.IGNORE_CASE)
 
 // Mentioning an installed app in a question does not request opening it.
-internal fun AgentTurn.readOnlyQuestion(): Boolean {
+internal fun readOnlyQuestion(goal: String, canLocateApp: Boolean): Boolean {
     if (!canAnswer(goal) || wantsDrawing(goal) || requestedSettingsPage(goal) != null) return false
-    return applications.isEmpty() || !asksLocation.containsMatchIn(goal)
+    return !canLocateApp || !asksLocation.containsMatchIn(goal)
 }
+
+internal fun AgentTurn.readOnlyQuestion() = readOnlyQuestion(goal, applications.isNotEmpty())
 
 internal fun AgentTurn.requestedLaunch() =
     if (progressed || screen == null) null else firstLaunch(goal, screen.app, applications)

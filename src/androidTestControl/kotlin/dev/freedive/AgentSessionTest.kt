@@ -1,8 +1,9 @@
 package dev.freedive
 
 import android.app.UiAutomation
-import android.view.accessibility.AccessibilityEvent
 import android.os.SystemClock
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
 import android.view.inspector.WindowInspector
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -186,6 +187,20 @@ class AgentSessionTest {
         assertEquals(before, device.currentPackageName)
     }
 
+    @Test fun aPoliteTabRequestReachesTheNamedApp() {
+        val goal = "Can you switch to the Timer tab in Clock?"
+        main { context.agentScreenAccess = true }
+        request(goal).use {
+            assertFalse(lastRequest.has("screen"))
+            it.reply("""{"open":"Clock"}""")
+        }
+        request(goal, start = false).use {
+            assertEquals("Clock", lastRequest.optString("app"))
+            assertTrue(lastRequest.has("screen"))
+            it.reply("""{"blocked":true}""")
+        }
+    }
+
     @Test fun openingAnAppAloneCannotCompleteALaterSearch() {
         val goal = "Open Clock, then search Google for leaf sheep"
         main { context.agentScreenAccess = true }
@@ -329,6 +344,23 @@ class AgentSessionTest {
             assertTrue(paper() === page)
             assertEquals(2, page.lines.size)
         }
+    }
+
+    @Test fun losingThePaperStopsStreamingAndDiscardsLateStrokes() {
+        request("Draw two parallel lines").use { socket ->
+            val paper = socket.previewInk()
+            main { service.getSystemService(WindowManager::class.java).removeViewImmediate(paper) }
+            val error = context.getString(R.string.agent_paper_lost)
+            assertTrue(device.wait(Until.hasObject(view("screen_progress").text(error)), 6_000))
+            try {
+                socket.sendInk(last = true)
+            } catch (_: IOException) {
+                // Cancelling the request may already have closed the socket.
+            }
+        }
+        device.waitForIdle()
+        main { assertTrue(paper() == null) }
+        assertFalse(device.hasObject(view("agent_action").text(context.getString(R.string.agent_save))))
     }
 
     @Test fun anAnswerWithoutScreenAccessCanBeMovedAndDismissed() {

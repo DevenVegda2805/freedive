@@ -15,7 +15,10 @@ import android.view.accessibility.AccessibilityWindowInfo
 import java.util.concurrent.RejectedExecutionException
 import kotlin.math.roundToInt
 
-internal class PipInkOverlay(private val service: ControlService) : AutoCloseable {
+internal class PipInkOverlay(
+    private val service: ControlService,
+    private val onLost: () -> Unit = {}
+) : AutoCloseable {
     private val manager = service.getSystemService(WindowManager::class.java)
     private val dp = service.resources.displayMetrics.density
     @Volatile private var layer: PipInkView? = null
@@ -219,6 +222,7 @@ internal class PipInkOverlay(private val service: ControlService) : AutoCloseabl
                 if (layer === view) {
                     layer = null
                     touching = false
+                    onLost()
                 }
             }
             manager.addView(view, params)

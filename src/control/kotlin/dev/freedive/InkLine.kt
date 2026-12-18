@@ -44,7 +44,8 @@ internal class InkLine(val stroke: InkStroke, page: RectF) {
     val duration = (108 + length / unit * 5.2f + stroke.points.size * 8).toLong().coerceAtMost(1_680)
     val gestureDuration = duration.coerceIn(145, 420)
 
-    init {
+    // Only sample a ribbon when its turn comes under the pen.
+    private fun sampleEdges() {
         for (i in 0..count) {
             val t = i.toFloat() / count
             sample(t)
@@ -96,6 +97,7 @@ internal class InkLine(val stroke: InkStroke, page: RectF) {
             if (length == 0f) {
                 outline.addCircle(startX, startY, nib * (0.25f + 0.95f * t), Path.Direction.CW)
             } else {
+                if (drawn < 0f) sampleEdges()
                 val last = (t * count).toInt()
                 sample(t)
                 val radius = radius(t)

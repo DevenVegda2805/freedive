@@ -137,7 +137,7 @@ class AgentStreamTest {
             try {
                 val ink = InkStream {
                     assertTrue(source.available() > 0)
-                    assertTrue(view.append(it))
+                    assertTrue(it.all(view::append))
                     view.seek(110L)
                     view.draw(Canvas(image))
                 }
@@ -215,7 +215,7 @@ class AgentStreamTest {
                 preview(first) + preview(last) + completed(first + last) + event("[DONE]")
         )
         val lines = mutableListOf<InkStroke>()
-        val ink = InkStream { lines.add(it) }
+        val ink = InkStream { lines.addAll(it) }
         val progress = mutableListOf<Int>()
         val reply = chatGptReply(source, "Draw two lines", emptyList(), agent = true) {
             assertTrue(source.available() > 0)
@@ -232,7 +232,7 @@ class AgentStreamTest {
         val first = """{"draw":[[0,3,22,14,67,80]"""
         val source = fragmented(preview(first) + preview("]}") + completed(tap) + event("[DONE]"))
         val strokes = mutableListOf<InkStroke>()
-        val ink = InkStream { strokes.add(it) }
+        val ink = InkStream { strokes.addAll(it) }
         val reply = chatGptReply(source, "Draw a line", emptyList(), agent = true, delta = ink::feed)
         assertEquals(1, strokes.size)
         rejected(reply)

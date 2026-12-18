@@ -378,7 +378,8 @@ private fun String.requestClauses() =
 
 private val launchPrefix = Regex("""^(?:(?:open|launch|go to|take me to|bring up) (?:the )?|(?:打开|启动) *)""", RegexOption.IGNORE_CASE)
 
-private const val TAB_VERB = "(?:open|show(?: me)?|go to|take me to|switch to|select|tap|view)"
+internal const val NAVIGATION_VERB = "(?:open|show me|go to|take me to|switch to|select|tap)"
+private const val TAB_VERB = "(?:$NAVIGATION_VERB|show|view)"
 private val tabInApp = Regex("""$TAB_VERB [\p{L}\p{N}][\p{L}\p{N} ’'-]* tab in (.+)""", RegexOption.IGNORE_CASE)
 
 // Seeing a tab proves navigation only. The last request must end there.

@@ -9,13 +9,20 @@ class InkStreamTest {
     private val other = listOf(7, 8, 0, 0, 100, 100)
 
     private fun strokes(vararg chunks: String) = buildList {
-        val stream = InkStream { add(it) }
+        val stream = InkStream { addAll(it) }
         chunks.forEach(stream::feed)
+    }
+
+    @Test fun aBurstDeliversOneBatchWithoutLosingTheLastCompletedStroke() {
+        val batches = mutableListOf<List<InkStroke>>()
+        val stream = InkStream { batches.add(it) }
+        stream.feed("""{"draw":[$line,$other,[]]}""")
+        assertEquals(listOf(requireNotNull(InkDrawing.from(listOf(line, other))).strokes), batches)
     }
 
     @Test fun emitsFirstStrokeBeforeTheNextLineOrClosingObjectArrives() {
         val actual = mutableListOf<InkStroke>()
-        val stream = InkStream { actual.add(it) }
+        val stream = InkStream { actual.addAll(it) }
         val drawing = requireNotNull(InkDrawing.from(listOf(line, other)))
         stream.feed("""{"draw":[[0,3,12,34,56,78""")
         assertTrue(actual.isEmpty())

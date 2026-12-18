@@ -26,7 +26,7 @@ internal class AgentRun(
     private val tree get() = service.tree
     private val journal = AgentJournal()
     private var lastIssue = R.string.agent_stuck
-    private val ink = PipInkOverlay(service)
+    private val ink = PipInkOverlay(service) { fail(R.string.agent_paper_lost) }
     private val answer = AnswerOverlay(service, manager)
     private val strip = AgentStrip(service, manager, ::outside).apply { onBoundsChange = ink::onBoundsChange }
     private val began = elapsedRealtime()
@@ -72,7 +72,13 @@ internal class AgentRun(
         if (!validAgentGoal(goal)) return fail(R.string.model_refused)
         strip.update(PipMood.THINKING, model.config.model, text(R.string.agent_starting))
         main.postDelayed({ fail(R.string.agent_limit) }, MAX_RUN_MS)
-        // Resolve installed apps in parallel with the keyboard closing and focus settling.
+        // Read-only questions never need an installed app list.
+        directoryReady = readOnlyQuestion(goal, canLocateApp = sharing)
+        if (!directoryReady) loadApps()
+        later(if (originWindow == null) 150 else 0) { startWhenReady() }
+    }
+
+    private fun loadApps() {
         service.requests.execute {
             val entries = runCatching { AppDirectory(service).entries() }.getOrDefault(emptyList())
             val names = if (!sharing) emptyList() else entries.asSequence().filter { entry ->
@@ -86,7 +92,6 @@ internal class AgentRun(
                 if (source != null) observe()
             }
         }
-        later(if (originWindow == null) 150 else 0) { startWhenReady() }
     }
 
     private fun startWhenReady() {
@@ -275,7 +280,7 @@ internal class AgentRun(
         val expected = source
         val sketch = quick && drawing && !wantsCanvas(goal) && drawingApp(goal, namedApps) == null
         var painting = false
-        val stream = if (!sketch) null else InkStream { stroke ->
+        val stream = if (!sketch) null else InkStream { strokes ->
             main.post {
                 if (token != generation || client !== request || !active || !guard()) return@post
                 if (!painting) {
@@ -283,7 +288,8 @@ internal class AgentRun(
                     strip.update(PipMood.WORKING, heading, text(R.string.agent_painting), R.string.pause, clicked = ::pause)
                     painting = true
                 }
-                if (!ink.append(stroke, strip.bounds)) fail(R.string.agent_canvas_missing)
+                val bounds = strip.bounds
+                if (!strokes.all { ink.append(it, bounds) }) fail(R.string.agent_canvas_missing)
             }
         }
         service.requests.execute {

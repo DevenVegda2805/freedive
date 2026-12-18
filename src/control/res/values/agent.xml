@@ -41,6 +41,7 @@
     <string name="agent_scroll">Scroll %1$s</string>
     <string name="agent_point">Here is %1$s</string>
     <string name="agent_canvas_missing">No clear space to draw here. Try a larger canvas.</string>
+    <string name="agent_paper_lost">The drawing surface closed. Check the app and try again.</string>
     <plurals name="agent_canvas">
         <item quantity="one">Draw %1$d stroke on %2$s using the current brush</item>
         <item quantity="other">Draw %1$d strokes on %2$s using the current brush</item>
