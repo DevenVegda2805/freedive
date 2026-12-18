@@ -120,12 +120,31 @@ internal fun AgentScreen.stableTarget(fresh: ControlScreen?, target: ControlTarg
     return unique(source) && unique(fresh)
 }
 
-// Late rows may justify a new decision. They never authorize the old one.
+// Adding a row can rebuild every node. A matching menu permits a new turn, never a tap.
+private fun ControlScreen.sameMenu(fresh: ControlScreen, target: ControlTarget): Boolean {
+    fun ControlScreen.menu() = targets.filter {
+        it.available && !it.editor && it.label.isNotBlank() && (it.clickable || it.selected)
+    }
+    val before = menu()
+    val after = fresh.menu()
+    fun kept(row: ControlTarget): Boolean {
+        fun matches(item: ControlTarget) = item.label.equals(row.label, true)
+        if (before.singleOrNull(::matches) != row) return false
+        val next = after.singleOrNull(::matches) ?: return false
+        return row.clickable == next.clickable && row.selected == next.selected && row.checked == next.checked &&
+            row.node.className == next.node.className && row.node.viewId == next.node.viewId
+    }
+    if (!kept(target) || before.any { it.selected && !kept(it) }) return false
+    return before.count { it != target && kept(it) } >= 2
+}
+
 internal fun AgentScreen.loadedMore(fresh: ControlScreen?, target: ControlTarget): Boolean {
     if (fresh == null || fresh.targets.size <= source.targets.size ||
-        !target.clickable || !stableTarget(fresh, target)) return false
+        !target.clickable || !source.canRefresh(fresh)) return false
     val peers = source.targets.filter { it.actionable && it != target }
-    if (!fresh.targets.containsAll(source.targets) && (peers.isEmpty() || !fresh.targets.containsAll(peers))) return false
+    val unchanged = stableTarget(fresh, target) && (fresh.targets.containsAll(source.targets) ||
+        peers.isNotEmpty() && fresh.targets.containsAll(peers))
+    if (!unchanged && !source.sameMenu(fresh, target)) return false
     return fresh.forAgent(app).fingerprint() != fingerprint()
 }
 

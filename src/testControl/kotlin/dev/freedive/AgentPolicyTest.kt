@@ -377,6 +377,30 @@ class AgentPolicyTest {
         assertFalse(page.stableTarget(screen(a.copy(node = b.node), b, c).source, a))
     }
 
+    @Test fun aRebuiltNavigationBarCanPromptAFreshDecisionButCannotReuseCoordinates() {
+        val selected = target("Overview").copy(selected = true)
+        val destination = target("Explore", 2).copy(clickable = true)
+        val third = target("More", 3).copy(clickable = true)
+        val prior = screen(selected, destination, third)
+        val rebuilt = prior.source.targets.map {
+            it.copy(top = it.top + 6, node = it.node.copy(path = "1." + it.node.path, source = it.node.source + 10))
+        }
+        val after = prior.source.copy(targets = listOf(target("Weather")) + rebuilt)
+        assertTrue(prior.loadedMore(after, destination))
+        assertFalse(prior.stableTarget(after, destination))
+        assertNull(prior.afterLayout(after, prior.items[1]))
+        assertFalse(prior.loadedMore(after.copy(windowId = 2), destination))
+        assertFalse(prior.loadedMore(after.copy(needsUser = true), destination))
+        fun withReplacement(index: Int, value: ControlTarget) =
+            after.copy(targets = after.targets.toMutableList().also { it[index] = value })
+        assertFalse(prior.loadedMore(withReplacement(0, destination), destination))
+        assertFalse(prior.loadedMore(withReplacement(0, target("Find").copy(editor = true)), destination))
+        assertFalse(prior.loadedMore(withReplacement(1, selected.copy(selected = false)), destination))
+        assertFalse(prior.loadedMore(withReplacement(2, destination.copy(checked = true)), destination))
+        assertFalse(prior.loadedMore(withReplacement(2, destination.copy(label = "New")), destination))
+        assertFalse(prior.loadedMore(withReplacement(3, third.copy(label = "A different page")), destination))
+    }
+
     @Test fun lateRowsRequireANewDecisionAndCannotHideEditsOrAmbiguity() {
         val heading = target("Forecast")
         val button = target("Tomorrow", 2).copy(clickable = true)

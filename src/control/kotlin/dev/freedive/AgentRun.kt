@@ -641,9 +641,9 @@ internal class AgentRun(
                     else -> null
                 }
                 fun changed(before: AgentScreen, after: ControlScreen?, target: ControlTarget) {
-                    if (directTap && before.loadedMore(after, target)) {
+                    if ((directTap || directPoint) && before.loadedMore(after, target)) {
                         service.clearCursor()
-                        retry("More rows loaded. Nothing was tapped. Choose the next action on the updated screen.")
+                        retry("More rows loaded. No action was taken. Use the updated IDs for the next action.")
                     } else fail(R.string.agent_focus)
                 }
                 if (verified == null) return@read changed(current, fresh, item.target)
@@ -655,7 +655,7 @@ internal class AgentRun(
                         read({ tree.agentSnapshot(origin, ::valid) }) check@{ pointed ->
                             if (!guard()) return@check
                             if (!verified.source.stillMatches(pointed) && !(directPoint && verified.stableTarget(pointed, target))) {
-                                return@check fail(R.string.agent_focus)
+                                return@check changed(verified, pointed, target)
                             }
                             finish(label, PipMood.DONE, keepCursor = true)
                         }
