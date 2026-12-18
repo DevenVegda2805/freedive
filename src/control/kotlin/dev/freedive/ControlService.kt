@@ -255,13 +255,18 @@ class ControlService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val window = event == null || event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
             event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-        if (window) panel?.checkWindow()
-        if (event != null && event.packageName != packageName) panel?.contentChanged(event.windowId)
-        val run = agent ?: return
-        if (window) run.checkWindow()
-        if (event != null && event.packageName != packageName) {
-            run.screenChanged(event.windowId, window)
+        if (window) {
+            panel?.checkWindow()
+            agent?.checkWindow()
         }
+        if (event == null || event.packageName == packageName) return
+        // setText can replace a field with only a content change event.
+        val edited = event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED ||
+            event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+            event.contentChangeTypes and AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT != 0 &&
+            event.className?.let { it.contains("EditText") || it.endsWith("AutoCompleteTextView") } == true
+        panel?.contentChanged(event.windowId, edited)
+        agent?.screenChanged(event.windowId, window, edited)
     }
 
     override fun onInterrupt() = hide()

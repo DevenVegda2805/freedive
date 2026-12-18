@@ -2,7 +2,30 @@ package dev.freedive
 
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import org.junit.Assume.assumeTrue
+
+// The typed variant provides a real editor in a different Android window.
+internal fun UiDevice.withTypedEditor(service: ControlService, run: (UiObject2) -> Unit) {
+    assumeTrue(executeShellCommand("pm path dev.freedive").startsWith("package:"))
+    executeShellCommand("am start -W -n dev.freedive/.MainActivity")
+    val field = By.res("dev.freedive", "command")
+    val editor = checkNotNull(wait(Until.findObject(field), 5_000))
+    editor.click()
+    try {
+        editor.text = "cat"
+        waitForIdle()
+        if (service.keyboardVisible()) pressBack()
+        waitForIdle()
+        check(editor.text == "cat")
+        run(editor)
+    } finally {
+        findObject(field)?.takeIf { it.text == "cat" || it.text == "dog" }?.text = ""
+    }
+}
 
 // Instrumentation can detach the service. Never replace another accessibility service.
 internal fun UiDevice.awaitControl(): ControlService {

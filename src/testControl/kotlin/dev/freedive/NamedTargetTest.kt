@@ -1,7 +1,9 @@
 package dev.freedive
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NamedTargetTest {
@@ -65,6 +67,27 @@ class NamedTargetTest {
         assertNull(screen(caption).namedTarget("Locate Timer in Clock", "Timer"))
         assertNull(ui.namedTarget("Locate Timer in Clocks", "Timer"))
         assertNull(ui.namedTarget("Point to Timer in Clock then open Alarm", "Timer"))
+    }
+
+    @Test fun anUnfinishedTabBarCannotAuthorizeATap() {
+        val goal = "Show me the Alarm tab in Clock"
+        val loading = screen(timer, alarm, stopwatch.copy(available = false))
+        assertTrue(loading.hasLoadingTabs("Alarm"))
+        assertFalse(loading.hasLoadingTabs("Weather"))
+        assertNull(loading.namedTarget(goal, "Alarm"))
+        val ready = screen(timer, alarm, stopwatch)
+        assertFalse(ready.hasLoadingTabs("Alarm"))
+        assertEquals(AgentAction.Tap(2, true), ready.namedTarget(goal, "Alarm"))
+    }
+
+    @Test fun aHeadingCannotReplaceASelectedTabOnTheSecondRead() {
+        val goal = "Show me the Timer tab in Clock"
+        val before = screen(timer, alarm, stopwatch)
+        val heading = timer.copy(selected = false, node = timer.node.copy(className = "android.widget.TextView", viewId = null))
+        assertTrue(before.sameNamedSelection(before, goal, "Timer"))
+        assertFalse(screen(heading, alarm, stopwatch).sameNamedSelection(before, goal, "Timer"))
+        assertFalse(screen(timer.copy(node = timer.node.copy(uniqueId = "other")), alarm).sameNamedSelection(before, goal, "Timer"))
+        assertFalse(before.source.copy(windowId = 8).forAgent("Clock").sameNamedSelection(before, goal, "Timer"))
     }
 
     @Test fun aNavigationIdAloneDoesNotAuthorizeTapping() {

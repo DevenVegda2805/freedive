@@ -18,7 +18,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class RealtimeChannelTest {
@@ -28,7 +27,7 @@ class RealtimeChannelTest {
     private val drawing = """{"draw":[[0,3,20,35,80,35],[4,3,20,65,80,65]]}"""
 
     // Small, uncompressed text frames keep these tests on loopback with no account or tools.
-    private class Peer(socket: Socket) {
+    internal class Peer(socket: Socket) {
         private val input = socket.source().buffer()
         private val output = socket.sink().buffer()
         private lateinit var metadata: JSONObject
@@ -71,6 +70,7 @@ class RealtimeChannelTest {
         }
 
         fun item() = read("conversation.item.create").getJSONObject("item")
+        fun disconnected() = input.exhausted()
         fun deleted() = read("conversation.item.delete").getString("item_id")
 
         fun begin(): JSONArray {
@@ -162,9 +162,17 @@ class RealtimeChannelTest {
     }
 
     @Test fun onlyAnExactImageMatchCanReplaceTheFinalImage() = withChannel { channel, next ->
-        assumeTrue(android.os.Build.VERSION.SDK_INT >= 34)
         val image = "data:image/jpeg;base64,AAAA"
         channel.screen(frame, image)
+        if (android.os.Build.VERSION.SDK_INT < 34) {
+            assertEquals(PlannerError.REFUSED, next(turn.copy(image = image), null).await().error)
+            val result = next(turn, null)
+            val input = begin()
+            assertFalse(input.toString().contains("input_image"))
+            done(drawing)
+            assertNull(result.await().error)
+            return@withChannel
+        }
         val view = item()
         val picture = view.getJSONArray("content").getJSONObject(1)
         assertEquals("input_image", picture.get("type"))

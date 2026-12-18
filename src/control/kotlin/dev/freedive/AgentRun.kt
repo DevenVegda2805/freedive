@@ -182,10 +182,12 @@ internal class AgentRun(
         main.postDelayed(next, timeout)
     }
 
-    fun screenChanged(windowId: Int, window: Boolean) {
+    fun screenChanged(windowId: Int, window: Boolean, edited: Boolean = false) {
         if (!active || !sharing || phase == Phase.PAUSED || source == null) return
-        feed?.changed(windowId)
         if (windowId != source?.windowId && !(window && phase == Phase.CHECKING)) return
+        // Our own entry also raises an edit event. Its value is verified in CHECKING.
+        if (edited && phase != Phase.CHECKING) return fail(R.string.agent_focus)
+        feed?.changed(windowId)
         changeWait?.let {
             main.removeCallbacks(it)
             changeWait = null
@@ -274,12 +276,16 @@ internal class AgentRun(
             }
             if (named != null && quick && !drawing && pendingSearches.isEmpty()) {
                 val action = fresh.namedTarget(goal, named)
+                // Android may expose the navigation bar before its last tab is enabled.
+                if (action == null && elapsedRealtime() - since < 750 && fresh.hasLoadingTabs(named)) {
+                    return@read afterChange(120) { observe(since, search, fresh.source, named) }
+                }
                 if (action != null) {
                     if (!journal.nextTurn()) return@read fail(R.string.agent_limit)
                     screen = fresh
                     feed?.follow(current.windowId)
                     if (action is AgentAction.Tap && fresh.item(action.id)?.target?.selected == true) {
-                        return@read finishWithEvidence(named)
+                        return@read finishWithEvidence(named, selectedIn = fresh)
                     }
                     return@read target(action, fresh, fromLaunch = true)
                 }
@@ -510,7 +516,7 @@ internal class AgentRun(
         }
     }
 
-    private fun finishWithEvidence(quote: String, keepCursor: Boolean = false) {
+    private fun finishWithEvidence(quote: String, keepCursor: Boolean = false, selectedIn: AgentScreen? = null) {
         val current = source ?: return fail(R.string.agent_focus)
         if (!journal.progressed && screen?.canFinishHere(goal, namedApps) != true) {
             return retry("The task has not started. Choose a step that advances the goal.", R.string.agent_unverified)
@@ -528,6 +534,9 @@ internal class AgentRun(
         read({ tree.agentSnapshot(current, ::valid)?.forAgent(appName(current.packageName)) }) { fresh ->
             if (!guard()) return@read
             if (fresh?.source?.requiresPerson() == true) return@read fail(R.string.agent_challenge)
+            if (selectedIn != null && fresh?.sameNamedSelection(selectedIn, goal, quote) != true) {
+                return@read fail(R.string.agent_unverified)
+            }
             val result = fresh?.result(goal, quote)?.takeIf {
                 screen?.evidence(quote) == true && currentSearch?.let(fresh::hasSearchResult) != false
             }

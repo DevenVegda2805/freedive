@@ -161,6 +161,10 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
         logo.level = strength
     }
 
+    fun endLive() {
+        liveLabel = null
+    }
+
     fun partial(text: String) {
         removeCallbacks(fold)
         message.text = text

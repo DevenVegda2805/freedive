@@ -8,6 +8,9 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import java.net.InetAddress
+import java.net.ServerSocket
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -161,6 +164,81 @@ class ControlVoiceTest {
         assertFalse(voice.isListening)
         assertFalse(device.hasObject(view("screen_submit")))
         assertFalse(device.hasObject(By.pkg(clock)))
+    }
+
+    private fun withLiveVoice(run: (ServerSocket) -> Unit) {
+        val original = ModelSession.current
+        ServerSocket(0, 2, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 6000
+            try {
+                main {
+                    service.hide()
+                    val config = PlannerConfig("http://127.0.0.1:${server.localPort}/v1", "realtime/demo")
+                    ModelSession.current = ModelSession(config, null)
+                    context.agentScreenAccess = true
+                    context.agentLive = true
+                    check(service.showHandle())
+                    service.open(voice)
+                }
+                check(device.wait(Until.hasObject(view("screen_voice").enabled(true)), 6000))
+                visible("screen_voice").click()
+                run(server)
+            } finally {
+                main {
+                    service.hide()
+                    ModelSession.current = original
+                }
+            }
+        }
+    }
+
+    @Test fun spokenDraftDisconnectsLiveWhileRecognitionContinues() = withLiveVoice { server ->
+        val goal = "Draft an email thanking the team"
+        server.accept().use { socket ->
+            val peer = RealtimeChannelTest.Peer(socket)
+            val first = peer.item().getJSONArray("content").getJSONObject(0)
+            assertTrue(JSONObject(first.getString("text")).has("untrusted_screen"))
+            main { latest.partial("Draft an email") }
+            assertEquals("Draft an email", visible("pill_message").text)
+            assertTrue(peer.disconnected())
+            main { latest.partial("Draft a note") }
+            assertEquals("Draft a note", visible("pill_message").text)
+            main { latest.processing() }
+            assertEquals(context.getString(R.string.pill_finishing), visible("pill_message").text)
+            assertTrue(voice.isListening)
+        }
+        main { latest.result(goal) }
+        server.accept().use { socket ->
+            val peer = RealtimeChannelTest.Peer(socket)
+            val request = peer.begin()
+            assertEquals(1, request.length())
+            val first = request.getJSONObject(0).getJSONArray("content").getJSONObject(0)
+            val payload = JSONObject(first.getString("text"))
+            assertEquals(setOf("goal"), payload.keys().asSequence().toSet())
+            assertEquals(goal, payload.getString("goal"))
+            peer.done("""{"subject":"Thanks","body":"Thank you for your help!"}""")
+            assertEquals("Thanks", visible("pip_draft_subject").text)
+        }
+    }
+
+    @Test fun replacingTextWhileListeningDiscardsLateSpeech() {
+        main { service.hide() }
+        device.withTypedEditor(service) { editor ->
+            withLiveVoice { server ->
+                server.accept().use { socket ->
+                    val peer = RealtimeChannelTest.Peer(socket)
+                    peer.item()
+                    assertTrue(voice.isListening)
+                    editor.text = "dog"
+                    assertEquals(context.getString(R.string.agent_focus), visible("screen_progress").text)
+                    assertTrue(peer.disconnected())
+                    main { latest.result("Open Clock") }
+                    assertFalse(voice.isListening)
+                    assertFalse(device.hasObject(view("agent_panel")))
+                    assertEquals("dog", editor.text)
+                }
+            }
+        }
     }
 
     @Test fun onlyTheFinalTranscriptCanOpenClock() {

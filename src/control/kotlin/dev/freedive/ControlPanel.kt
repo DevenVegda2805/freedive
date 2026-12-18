@@ -341,7 +341,18 @@ internal class ControlPanel(
         main.postDelayed(verifyWindow, 100)
     }
 
-    fun contentChanged(id: Int) = feed?.changed(id)
+    fun contentChanged(id: Int, edited: Boolean) {
+        val live = feed ?: return
+        if (id != runner.windowId) return
+        if (edited) lostFocus() else live.changed(id)
+    }
+
+    private fun lostFocus() {
+        endFeed()
+        voice.cancel()
+        voicePill.reset()
+        done(service.getString(R.string.agent_focus), true)
+    }
 
     private fun endFeed(goal: String? = null): LiveFeed? {
         val live = feed ?: return null
@@ -482,17 +493,16 @@ internal class ControlPanel(
         if (model != null && model === ModelSession.current && useAgent.isChecked && service.agentLive &&
             window != null && model.config.isValid) {
             val channel = model.connectRealtime()
-            feed = LiveFeed(service, model, channel) {
-                endFeed()
-                voice.cancel()
-                voicePill.reset()
-                done(service.getString(R.string.agent_focus), true)
-            }
+            feed = LiveFeed(service, model, channel, ::lostFocus)
             service.watchContent(true)
             feed?.listen(window)
         }
         voicePill.begin(if (feed != null) service.getString(R.string.agent_live_listening) else null)
         voice.start(voicePill, { partial ->
+            if (feed != null && wantsEmailDraft(partial)) {
+                endFeed()
+                voicePill.endLive()
+            }
             feed?.speech(partial)
             voicePill.partial(if (feed != null) service.getString(R.string.agent_live_active, partial) else partial)
         }, { final ->

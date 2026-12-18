@@ -273,16 +273,24 @@ class AgentSessionTest {
     }
 
     @Test fun oneReplyCanNameTheAppAndItsVerifiedFinalTab() {
-        // This shortcut needs Google Clock's native tab group.
-        val clock = resolveApp("Clock", AppDirectory(context).entries())
-        assumeTrue(clock?.packageName == "com.google.android.deskclock")
+        val clock = checkNotNull(resolveApp("Clock", AppDirectory(context).entries()))
         val goal = "Show me the Timer tab in Clock"
         main { context.agentScreenAccess = true }
         request(goal).use { it.reply("""{"open":"Clock","target":"Timer"}""") }
         val done = view("screen_progress").text(context.getString(R.string.agent_evidence, "Timer"))
-        assertTrue(device.wait(Until.hasObject(done), 6_000))
-        assertEquals(clock?.packageName, device.currentPackageName)
-        val selected = By.pkg(requireNotNull(clock).packageName).selected(true)
+        val finished = device.wait(Until.hasObject(done), 6_000)
+        assertEquals(clock.packageName, device.currentPackageName)
+        // AOSP Clock can lack a native tab group. Verify the next turn uses its screen.
+        if (!finished && clock.packageName != "com.google.android.deskclock") {
+            request(goal, start = false).use {
+                assertEquals("Clock", lastRequest.getString("app"))
+                assertTrue(lastRequest.has("screen"))
+                it.reply("""{"blocked":true}""")
+            }
+            return
+        }
+        assertTrue("Pip status " + device.findObject(view("screen_progress"))?.text, finished)
+        val selected = By.pkg(clock.packageName).selected(true)
         assertTrue(device.hasObject(selected.desc("Timer")) ||
             device.hasObject(By.selected(true).text("Timer")) ||
             device.hasObject(By.selected(true).hasDescendant(By.text("Timer"))))
@@ -408,6 +416,21 @@ class AgentSessionTest {
         if (device.hasObject(view("screen_approve"))) allow.click()
         assertTrue(device.wait(Until.gone(view("screen_approve")), 5_000))
         assertFalse(device.hasObject(By.pkg("com.google.android.deskclock")))
+    }
+
+    @Test fun replacingTextWithTheSameLengthCancelsPendingApproval() = device.withTypedEditor(service) { editor ->
+        main {
+            context.agentScreenAccess = true
+            context.quickNavigation = false
+        }
+        request("Open Clock").use { it.reply("""{"open":"Clock"}""") }
+        assertTrue(device.wait(Until.hasObject(view("screen_approve").enabled(true)), 6_000))
+        editor.text = "dog"
+        val stopped = view("screen_progress").text(context.getString(R.string.agent_focus))
+        assertTrue(device.wait(Until.hasObject(stopped), 3_000))
+        assertFalse(device.hasObject(view("screen_approve")))
+        assertEquals("dog", editor.text)
+        assertWatching(false)
     }
 
     @Test fun goalOnlySessionDoesNotAcceptScreenActions() {

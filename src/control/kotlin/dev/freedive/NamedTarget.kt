@@ -28,6 +28,21 @@ internal fun AgentScreen.namedTarget(goal: String, expected: String): AgentActio
     return AgentAction.Tap(row.id, finishOnSelection = true)
 }
 
+internal fun AgentScreen.hasLoadingTabs(expected: String): Boolean {
+    val tabs = source.targets.filter { it.node.navigationRole() }
+    return tabs.any { it.label.equals(expected, true) } && tabs.any { !it.available }
+}
+
+internal fun AgentScreen.sameNamedSelection(before: AgentScreen, goal: String, name: String): Boolean {
+    if (!before.source.canRefresh(source)) return false
+    fun AgentScreen.selectedTab(): ControlTarget? {
+        val action = namedTarget(goal, name) as? AgentAction.Tap ?: return null
+        return item(action.id)?.target?.takeIf { it.selected }
+    }
+    val selected = before.selectedTab() ?: return false
+    return selectedTab()?.node == selected.node
+}
+
 private fun String.pointsAt(label: String, app: String) = Regex(
     """(?:where(?: is|['’]s)|point (?:to|out)|locate) (?:the )?${Regex.escape(label)}(?: tab| button)? in ${Regex.escape(app)}""",
     RegexOption.IGNORE_CASE
