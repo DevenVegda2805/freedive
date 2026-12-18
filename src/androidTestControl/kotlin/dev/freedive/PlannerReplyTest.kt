@@ -1,9 +1,11 @@
 package dev.freedive
 
+import com.google.mlkit.genai.prompt.Candidate
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,6 +42,48 @@ class PlannerReplyTest {
         val ids = """{"data":[{"id":"models/demo"},{"id":"models/demo"},{"id":" "},{"id":"bad\nname"}]}"""
         assertEquals(listOf("demo"), parseModelIds(ids.toByteArray(), ModelProvider.GEMINI))
         assertEquals(listOf("models/demo"), parseModelIds(ids.toByteArray(), ModelProvider.OPENROUTER))
+    }
+
+    @Test fun agentBudgetsMatchTheTaskAndTheAvailablePhoneContext() {
+        val turn = AgentTurn("Open Calendar", null, emptyList(), emptyList())
+        val drawing = turn.copy(goal = "Draw a sunflower")
+        fun body(provider: ModelProvider, request: AgentTurn) = JSONObject(
+            plannerBody("chosen", request.goal, emptyList(), provider = provider, turn = request).decodeToString()
+        )
+        assertEquals(1024, body(ModelProvider.OPENAI, turn).getInt("max_completion_tokens"))
+        assertEquals(4096, body(ModelProvider.OPENAI, drawing).getInt("max_completion_tokens"))
+        assertEquals(4096, body(ModelProvider.OPENROUTER, drawing).getInt("max_tokens"))
+        val chat = body(ModelProvider.CHATGPT, drawing)
+        for (key in listOf("max_tokens", "max_output_tokens", "max_completion_tokens", "temperature")) {
+            assertFalse(chat.has(key))
+        }
+        assertEquals(512, phoneOutputBudget(4000, 1000, null))
+        assertEquals(1024, phoneOutputBudget(4000, 1000, turn))
+        assertEquals(1536, phoneOutputBudget(4000, 1000, drawing))
+        assertEquals(820, phoneOutputBudget(4000, 3180, drawing))
+        val failure = assertThrows(ProviderFailure::class.java) { phoneOutputBudget(4000, 3990, drawing) }
+        assertEquals(PlannerError.INPUT_LIMIT, failure.reason)
+    }
+
+    @Test fun incompleteOrDeclinedAnswersNeverProposeAnAction() {
+        val valid = envelope(open)
+        val cases = listOf(
+            valid.replace("\"stop\"", "\"length\"") to PlannerError.OUTPUT_LIMIT,
+            valid.replace("\"refusal\":null", "\"refusal\":\"declined\"") to PlannerError.PROVIDER_REFUSED,
+            """{"choices":[{"message":{"content":null,"role":"assistant"},"finish_reason":"content_filter"}]}""" to
+                PlannerError.PROVIDER_REFUSED,
+            """{"error":{"code":429}}""" to PlannerError.LIMIT
+        )
+        for ((text, reason) in cases) {
+            val result = decode(text)
+            assertEquals(reason, result.error)
+            assertTrue(result.steps.isEmpty())
+            assertNull(result.action)
+        }
+        val phone = phoneReply("""{"draw":[[1,3,0,1,2,3]]}""", "Draw a line", emptyList(),
+            agent = true, finishReason = Candidate.FinishReason.MAX_TOKENS)
+        assertEquals(PlannerError.OUTPUT_LIMIT, phone.error)
+        assertNull(phone.action)
     }
 
     @Test fun requestEncodesTheGoalAndSharedLabelsSeparately() {
@@ -169,11 +213,10 @@ class PlannerReplyTest {
     @Test fun rejectsCutOffContentMultipleChoicesToolCallsOrInvalidUsage() {
         val valid = envelope(open)
         for (invalid in listOf(
-            "[]", valid.dropLast(1), valid + "{}", valid.replace("\"stop\"", "\"length\""),
+            "[]", valid.dropLast(1), valid + "{}",
             valid.replace("\"assistant\"", "\"user\""), valid.replace("\"assistant\"", "1"),
             valid.replace("\"choices\"", "\"choices\":[],\"choices\""),
             valid.replace("\"tool_calls\":[]", "\"tool_calls\":[{\"function\":\"run\"}]"),
-            valid.replace("\"refusal\":null", "\"refusal\":\"declined\""),
             valid.replace("\"refusal\":null", "\"function_call\":{\"arguments\":\"go\"}"),
             valid.replace("\"stop\"}", "\"stop\"},{}"),
             valid.replace("\"content\"", "\"content\":null,\"content\""),

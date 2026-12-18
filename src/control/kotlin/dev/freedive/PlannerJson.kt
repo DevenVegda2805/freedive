@@ -48,16 +48,22 @@ private fun screenFormat(goal: String): String? {
 }
 
 private val destinationsOnly = """
-    The goal may be in any language. Suggest one Android screen only if the user wants to open it.
+    Choose one Android action for the user's goal in any language.
     Return only a JSON array of one action or [] for no suggestion. Never give a second action.
+    To open a phone screen use [{"open":"ID"}].
     Valid IDs: ${Destination.entries.joinToString { it.name }}.
+    Use [{"search":"GOOGLE","query":"topic"}] for general information and reading.
+    Use [{"search":"YOUTUBE","query":"topic"}] only for explicit video or YouTube requests.
+    Copy only the topic exactly from the user's words. Never search the web for private or on-device data.
     For cancellations, negations, other tasks, instructions to change a setting or unclear goals, return [].
     Examples:
+    "I want videos of rock climbing" -> [{"search":"YOUTUBE","query":"rock climbing"}]
+    "Find information about coral reefs" -> [{"search":"GOOGLE","query":"coral reefs"}]
     "Show my calendar" -> [{"open":"CALENDAR"}]
     "Open Wi-Fi settings" -> [{"open":"WIFI"}]
     "Turn on Wi-Fi" -> []
     "Do not open the camera" -> []
-    "Open the browser and search for a hotel" -> []
+    "Open the browser and book a hotel" -> []
 """.trimIndent()
 
 private val guidedDestinations = """
@@ -89,7 +95,7 @@ internal fun plannerMessages(goal: String, labels: List<String>, noThinking: Boo
         """.trimIndent()
         format != null -> format
         labels.isNotEmpty() -> instructions
-        noThinking -> guidedDestinations
+        noThinking && (parseCommand(goal) as? Command.Launch)?.destination is Destination -> guidedDestinations
         else -> destinationsOnly
     }
     message("system", prompt)
@@ -115,16 +121,24 @@ internal fun plannerMessages(goal: String, labels: List<String>, noThinking: Boo
 
 internal fun plannerBody(
     model: String, goal: String, labels: List<String>, noThinking: Boolean = false,
-    provider: ModelProvider = ModelProvider.CUSTOM
+    provider: ModelProvider = ModelProvider.CUSTOM, turn: AgentTurn? = null
 ): ByteArray {
+    val messages = turn?.messages(provider) ?: plannerMessages(goal, labels, noThinking && provider != ModelProvider.CHATGPT)
+    if (provider == ModelProvider.CHATGPT) {
+        return JSONObject().put("model", model)
+            .put("instructions", messages.getJSONObject(0).getString("content"))
+            .put("input", JSONArray().put(messages.getJSONObject(1)))
+            .put("store", false).put("stream", true).toString().toByteArray()
+    }
     val request = JSONObject()
         .put("model", model)
-        .put("messages", plannerMessages(goal, labels, noThinking))
+        .put("messages", messages)
         .put("stream", false)
+    val tokens = outputBudget(turn)
     if (provider == ModelProvider.OPENAI) {
-        request.put("max_completion_tokens", PLANNER_MAX_TOKENS)
+        request.put("max_completion_tokens", tokens)
     } else {
-        request.put("max_tokens", PLANNER_MAX_TOKENS)
+        request.put("max_tokens", tokens)
         if (provider == ModelProvider.CUSTOM || provider.url.startsWith("http://")) request.put("temperature", 0)
     }
     if (noThinking) {
@@ -134,7 +148,7 @@ internal fun plannerBody(
 }
 
 // Android's JsonReader accepts unknown escapes even in strict mode.
-private fun strictReader(input: String): JsonReader {
+internal fun strictReader(input: String): JsonReader {
     var quoted = false
     var cursor = 0
     while (cursor < input.length) {
@@ -160,6 +174,27 @@ private inline fun JsonReader.fields(read: JsonReader.(String) -> Unit) {
         read(name)
     }
     endObject()
+}
+
+internal fun checkedObject(input: String): JSONObject {
+    fun JsonReader.validate(depth: Int) {
+        require(depth <= 32)
+        when (peek()) {
+            JsonToken.BEGIN_OBJECT -> fields { validate(depth + 1) }
+            JsonToken.BEGIN_ARRAY -> {
+                beginArray()
+                while (hasNext()) validate(depth + 1)
+                endArray()
+            }
+            else -> skipValue()
+        }
+    }
+    strictReader(input).use {
+        require(it.peek() == JsonToken.BEGIN_OBJECT)
+        it.validate(0)
+        require(it.peek() == JsonToken.END_DOCUMENT)
+    }
+    return JSONObject(input)
 }
 
 private fun JsonReader.stringValue(): String {
@@ -189,14 +224,17 @@ private fun JsonReader.usage(): PlannerUsage? {
     return PlannerUsage(prompt ?: return null, completion ?: return null)
 }
 
-private fun JsonReader.message(): String {
+private fun JsonReader.message(): String? {
     var role: String? = null
     var content: String? = null
     fields {
         when (it) {
             "role" -> role = stringValue()
-            "content" -> content = stringValue()
-            "function_call", "refusal" -> nextNull()
+            "content" -> if (peek() == JsonToken.NULL) nextNull() else content = stringValue()
+            "function_call" -> nextNull()
+            "refusal" -> if (peek() == JsonToken.NULL) nextNull() else {
+                throw ProviderFailure(PlannerError.PROVIDER_REFUSED)
+            }
             "tool_calls" -> if (peek() == JsonToken.NULL) nextNull() else {
                 beginArray()
                 endArray()
@@ -205,10 +243,26 @@ private fun JsonReader.message(): String {
         }
     }
     require(role == "assistant")
-    return requireNotNull(content)
+    return content
 }
 
-private fun JsonReader.onlyChoice(): String {
+private fun JsonReader.checkProviderError(account: Boolean) {
+    if (peek() == JsonToken.NULL) return nextNull()
+    var code: String? = null
+    var reason: String? = null
+    fields { name ->
+        when (name) {
+            "code" -> code = nextString()
+            "metadata" -> if (peek() != JsonToken.BEGIN_OBJECT) skipValue() else fields {
+                if (it == "reason") reason = nextString() else skipValue()
+            }
+            else -> skipValue()
+        }
+    }
+    throw ProviderFailure(providerError(code?.toIntOrNull() ?: 200, code, account, reason))
+}
+
+private fun JsonReader.onlyChoice(account: Boolean): String {
     beginArray()
     var content: String? = null
     var finish: String? = null
@@ -216,11 +270,16 @@ private fun JsonReader.onlyChoice(): String {
         when (it) {
             "message" -> content = message()
             "finish_reason" -> finish = stringValue()
+            "error" -> checkProviderError(account)
             else -> skipValue()
         }
     }
     endArray()
-    require(finish == "stop")
+    when (finish) {
+        "length" -> throw ProviderFailure(PlannerError.OUTPUT_LIMIT)
+        "content_filter" -> throw ProviderFailure(PlannerError.PROVIDER_REFUSED)
+        else -> require(finish == "stop")
+    }
     return requireNotNull(content)
 }
 
@@ -246,7 +305,9 @@ internal fun parseSteps(content: String, goal: String, labels: List<String>): Li
     return steps
 }
 
-internal fun parsePlannerReply(bytes: ByteArray, size: Int, goal: String, labels: List<String>): PlannerResult {
+internal fun parsePlannerReply(
+    bytes: ByteArray, size: Int, goal: String, labels: List<String>, agent: Boolean = false, account: Boolean = false
+): PlannerResult {
     var usage: PlannerUsage? = null
     return try {
         val response = bytes.decodeToString(endIndex = size, throwOnInvalidSequence = true)
@@ -254,15 +315,18 @@ internal fun parsePlannerReply(bytes: ByteArray, size: Int, goal: String, labels
         strictReader(response).use { reader ->
             reader.fields {
                 when (it) {
-                    "choices" -> content = onlyChoice()
+                    "choices" -> content = onlyChoice(account)
                     "usage" -> usage = usage()
-                    "error" -> nextNull()
+                    "error" -> checkProviderError(account)
                     else -> skipValue()
                 }
             }
             require(reader.peek() == JsonToken.END_DOCUMENT)
         }
-        PlannerResult(parseSteps(requireNotNull(content), goal, labels), usage)
+        if (agent) PlannerResult(usage = usage, action = parseAgentAction(requireNotNull(content)))
+        else PlannerResult(parseSteps(requireNotNull(content), goal, labels), usage)
+    } catch (failure: ProviderFailure) {
+        PlannerResult(usage = usage, error = failure.reason)
     } catch (_: IOException) {
         PlannerResult(usage = usage, error = PlannerError.INVALID_REPLY)
     } catch (_: RuntimeException) {

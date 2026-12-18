@@ -6,9 +6,9 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AppLaunchSessionTest {
-    private val target = LaunchableApp("Playlists", "dev.freedive.playlist",
-        "dev.freedive.playlist.PlaylistActivity", 1, 10, 10101)
-    private val command = "Launch app Playlists"
+    private val target = LaunchableApp("Notebooks", "example.notes",
+        "example.notes.NotebookActivity", 1, 10, 10101)
+    private val command = "Launch app Notebooks"
     private val screen = Screen(0, listOf(Item(1, "Tide")))
     private var time = 0L
     private val session = Session { time }
@@ -16,7 +16,7 @@ class AppLaunchSessionTest {
     @Test fun onlyOneExactApprovalForAnApp() {
         assertNull(session.preview(command, screen))
         assertNull(session.previewApp("Launch app Camera", screen, target))
-        assertNull(session.previewApp("Launch app Playlists then open settings", screen, target))
+        assertNull(session.previewApp("Launch app Notebooks then open settings", screen, target))
         assertEquals(LaunchApp(target), session.previewApp(command, screen, target))
         assertEquals(LaunchApp(target), session.confirm(command, screen))
         assertNull(session.confirm(command, screen))
@@ -29,7 +29,7 @@ class AppLaunchSessionTest {
         session.edit()
         assertNull(session.confirm(command, screen))
         session.previewApp(command, screen, target)
-        assertNull(session.confirm("启动应用 Playlists", screen))
+        assertNull(session.confirm("启动应用 Notebooks", screen))
         session.previewApp(command, screen, target)
         time += Session.LIFETIME_MS
         assertNull(session.confirm(command, screen))

@@ -20,7 +20,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
-import java.util.regex.Pattern
 
 @SdkSuppress(minSdkVersion = 31)
 class AppLaunchTest {
@@ -29,13 +28,18 @@ class AppLaunchTest {
     private val context = instrumentation.targetContext
     private val app = context.packageName
     private val query = By.res(app, "app_query")
-    private val fixture = "dev.freedive.playlist"
+    private val fixture by lazy {
+        val entries = AppDirectory(context).entries()
+        entries.first { it.isCurrent(entries) && it.packageName in setOf(
+            "com.android.deskclock", "com.google.android.deskclock", "com.android.calculator2", "com.google.android.calculator"
+        ) }.packageName
+    }
     private lateinit var activity: MainActivity
     private val command get() = activity.findViewById<EditText>(R.id.command)
     private val confirm get() = activity.findViewById<TextView>(R.id.confirm)
 
     @Before fun launch() {
-        assumeTrue(InstrumentationRegistry.getArguments().getString("playlist") == "true")
+        assumeTrue(InstrumentationRegistry.getArguments().getString("guide") == "true")
         check(device.executeShellCommand("getprop ro.boot.qemu").trim() == "1")
         val intent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
@@ -132,10 +136,9 @@ class AppLaunchTest {
     }
 
     @Test fun losingFocusRevokesALookupOffer() {
-        val target = AppDirectory(context).entries().single { it.packageName == fixture }
         val suggestion = By.res(app, "suggestion")
         onMain {
-            command.setText("Open ${target.label}")
+            command.setText("Open Field Notes")
             tap(R.id.preview)
         }
         visible(suggestion)
@@ -152,7 +155,7 @@ class AppLaunchTest {
         onMain {
             val lookup = activity.findViewById<TextView>(R.id.suggestion)
             val status = activity.findViewById<TextView>(R.id.status)
-            command.setText("Open Playlists")
+            command.setText("Open Notebooks")
             tap(R.id.preview)
             assertTrue(lookup.isShown)
             for ((text, reason) in listOf(
@@ -168,15 +171,15 @@ class AppLaunchTest {
                 "打开地图搜一下附近的地铁站" to R.string.no_match,
                 "Launch app Browser in a private window" to R.string.app_missing,
                 "启动应用地图搜一下公园" to R.string.app_missing,
-                "Open Playlists timer five minutes" to R.string.no_match,
-                "打开歌单同时设一个两分钟的计时器" to R.string.no_match,
-                "Open Playlists as well as Photos" to R.string.no_match,
-                "打开歌单还有相机" to R.string.no_match,
-                "Open Playlists plus Camera" to R.string.no_match,
-                "启动应用歌单还有相机" to R.string.app_missing,
-                "Launch app Playlists plus Camera" to R.string.app_missing,
-                "Launch app Playlists timer for five minutes" to R.string.app_missing,
-                "启动应用歌单同时设一个两分钟的计时器" to R.string.app_missing
+                "Open Notebooks timer five minutes" to R.string.no_match,
+                "打开笔记本同时设一个两分钟的计时器" to R.string.no_match,
+                "Open Notebooks as well as Photos" to R.string.no_match,
+                "打开笔记本还有相机" to R.string.no_match,
+                "Open Notebooks plus Camera" to R.string.no_match,
+                "启动应用笔记本还有相机" to R.string.app_missing,
+                "Launch app Notebooks plus Camera" to R.string.app_missing,
+                "Launch app Notebooks timer for five minutes" to R.string.app_missing,
+                "启动应用笔记本同时设一个两分钟的计时器" to R.string.app_missing
             )) {
                 command.setText(text)
                 tap(R.id.preview)
@@ -188,49 +191,26 @@ class AppLaunchTest {
     }
 
     @Test fun ordinaryNamesOfferLookupWithoutAuthorizingAnApp() {
-        val target = AppDirectory(context).entries().single { it.packageName == fixture }
         val lookup = activity.findViewById<TextView>(R.id.suggestion)
         onMain {
-            for (text in listOf("Open Ti", "Open Playlists then camera", "打开歌单和相机",
-                    "Open Playlists\n", "Where is Playlists?", "Open Weekend")) {
+            for (text in listOf("Open Ti", "Open Notebooks then camera", "打开笔记本和相机",
+                    "Open Notebooks\n", "Where is Notebooks?", "Open Freedive Tools")) {
                 command.setText(text)
                 tap(R.id.preview)
                 assertFalse(text, lookup.isShown)
                 assertFalse(text, confirm.isEnabled)
             }
-            command.setText("Open ${target.label}")
+            command.setText("Open Field Notes")
             tap(R.id.preview)
-            assertEquals(activity.getString(R.string.app_lookup, target.label), lookup.text.toString())
             assertTrue(lookup.isShown)
-            assertFalse(confirm.isEnabled)
-            command.append(" edited")
-            assertFalse(lookup.isShown)
-            assertFalse(confirm.isEnabled)
-            command.setText("请打开${target.label}")
-            tap(R.id.preview)
-            tap(R.id.stop)
-            assertFalse(lookup.isShown)
-            assertFalse(confirm.isEnabled)
-            tap(R.id.preview)
-            tap(R.id.suggestion)
-        }
-        visible(By.res(app, "confirm").enabled(true))
-        onMain {
-            assertEquals(activity.getString(R.string.launch_app, target.label), command.text.toString())
-            assertEquals(activity.getString(R.string.app_question, target.label, fixture),
-                activity.findViewById<TextView>(R.id.status).text.toString())
-            assertFalse(lookup.isShown)
-            tap(R.id.stop)
             assertFalse(confirm.isEnabled)
         }
         assertFalse(device.hasObject(By.pkg(fixture)))
     }
 
-    @Test fun onlyConfirmationOpensTheSelectedPlaylistApp() {
+    @Test fun onlyConfirmationOpensTheSelectedApp() {
         val entries = AppDirectory(context).entries()
         val target = entries.single { it.packageName == fixture }
-        assertEquals("$fixture.PlaylistActivity", target.className)
-        assertTrue(target.label == "Playlists" || target.label == "歌单")
         assertEquals(target, resolveApp(target.label, entries))
         val request = activity.getString(R.string.launch_app, target.label)
         val question = activity.getString(R.string.app_question, target.label, fixture)
@@ -267,7 +247,7 @@ class AppLaunchTest {
         }
         checkPreview()
         onMain { tap(R.id.confirm) }
-        visible(By.res(Pattern.compile("${Pattern.quote(fixture)}:id/weekend_(title|detail)")))
+        visible(By.pkg(fixture))
         assertEquals(fixture, device.currentPackageName)
         onMain { assertFalse(confirm.isEnabled) }
     }

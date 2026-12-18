@@ -272,7 +272,9 @@ class VoiceStopTest {
             assertFalse(confirm.isEnabled)
         }
         val device = UiDevice.getInstance(instrumentation)
-        checkNotNull(device.wait(Until.findObject(By.res(context.packageName, "stop")), 3000)).click()
+        // A short display pins Stop outside the scrolling form.
+        val stop = By.pkg(context.packageName).text(context.getString(R.string.stop)).clickable(true).enabled(true)
+        checkNotNull(device.wait(Until.findObject(stop), 3000)).click()
         assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.stopped))), 3000))
         instrumentation.runOnMainSync {
             latest.deliverLateResult()

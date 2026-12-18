@@ -17,7 +17,6 @@ import android.graphics.Rect
 import android.os.Binder
 import android.os.Build
 import android.os.Bundle
-import android.os.CancellationSignal
 import android.os.PowerManager
 import android.os.SystemClock
 import android.service.voice.VisibleActivityInfo
@@ -56,7 +55,10 @@ class GuideActivity : Activity() {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
-        window.setDecorFitsSystemWindows(false)
+        if (Build.VERSION.SDK_INT < 35) {
+            @Suppress("DEPRECATION")
+            window.setDecorFitsSystemWindows(false)
+        }
     }
 
     override fun onResume() {
@@ -78,16 +80,12 @@ class GuideActivity : Activity() {
     }
 }
 
-private data class Target(val label: String, val box: Rect?, val playlist: PlaylistTarget?)
-private val playlistActivity = ComponentName(PLAYLIST_PACKAGE, "$PLAYLIST_PACKAGE.PlaylistActivity")
+private data class Target(val label: String, val box: Rect?)
 
-private fun AssistStructure.targets(
-    activity: VoiceInteractionSession.ActivityId, display: Int?, occupied: MutableList<Rect>
-): List<Target> {
+private fun AssistStructure.targets(display: Int?, occupied: MutableList<Rect>): List<Target> {
     if (windowNodeCount != 1) return emptyList()
     val window = getWindowNodeAt(0)
     if (display != null && window.displayId != display) return emptyList()
-    val playlist = activityComponent == playlistActivity
     val out = mutableListOf<Target>()
     var budget = 1500
 
@@ -107,18 +105,15 @@ private fun AssistStructure.targets(
             !node.autofillHints.isNullOrEmpty() || isGuideField(node.className, node.idEntry, node.inputType)
         if (excluded || node.childCount == 0 || node.isClickable) occupied.add(bounds)
         if (excluded) return
-        val named = playlist || node.textIdEntry != null || node.isCheckable ||
+        val named = node.textIdEntry != null || node.isCheckable ||
             (node.isClickable && node.className == "android.widget.Button") ||
             (activityComponent?.packageName == "com.android.settings" && node.idEntry == "title")
         if (named && node.childCount == 0) {
             val label = guideLabel(node.text ?: node.contentDescription)
             if (label != null) {
                 require(out.size < 128)
-                val revision = if (complete && playlist && label == "Weekend" && node.idEntry == "weekend_title" &&
-                    node.idPackage == PLAYLIST_PACKAGE && node.extras?.getString("item") == "weekend")
-                    node.extras?.getString("revision")?.takeIf { it.length == 36 } else null
                 // Count a clipped duplicate without using its partial rectangle as a target.
-                out.add(Target(label, bounds.takeIf { complete }, revision?.let { PlaylistTarget(activity, it) }))
+                out.add(Target(label, bounds.takeIf { complete }))
             }
         }
         for (i in 0 until node.childCount) {
@@ -130,7 +125,7 @@ private fun AssistStructure.targets(
     return out
 }
 
-/** One invocation, one snapshot. Only the assistant flavor declares the services. */
+/** One invocation, one snapshot. Screen labels are for guidance only. */
 private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     // The assistant window can inherit the device language instead of the app language.
     private val ui = if (Build.VERSION.SDK_INT >= 33) {
@@ -164,12 +159,6 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     private var stopWatching: (() -> Unit)? = null
     private lateinit var panel: GuidePanel
     private val timeout = Runnable { if (active) closeGuide() }
-    private fun weekend(labels: List<Target> = targets) =
-        labels.singleOrNull { it.label.equals("Weekend", true) }?.playlist
-
-    private val playlist = PlaylistAction(this, { target ->
-        current && panel.layer.isAttachedToWindow && weekend() == target
-    }, ::showProgress)
 
     private fun show(mode: Mode) {
         panel.show(mode, targets.isNotEmpty())
@@ -179,27 +168,8 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             panel.compact && mode == Mode.LABELS -> R.string.guide_short_filter
             panel.compact -> R.string.guide_short_prompt
             mode == Mode.LABELS -> R.string.guide_filter
-            weekend() != null -> R.string.guide_weekend_hint
             else -> R.string.guide_search_hint
         })
-    }
-
-    private fun showProgress(message: Int, stage: PlaylistAction.Stage) {
-        if (!active) return
-        panel.status.setText(message)
-        when (stage) {
-            PlaylistAction.Stage.PREVIEW -> show(Mode.PREVIEW)
-            PlaylistAction.Stage.WORKING -> show(Mode.CHECKING)
-            PlaylistAction.Stage.FINISHED -> {
-                targets = emptyList()
-                occupied = emptyList()
-                hint = null
-                voice.cancel()
-                playlist.cancel()
-                show(Mode.DONE)
-                panel.input.text.clear()
-            }
-        }
     }
 
     override fun onCreateContentView(): View {
@@ -218,7 +188,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
                 override fun afterTextChanged(s: Editable?) {
-                    if (!active || mode == Mode.DONE) return
+                    if (!active) return
                     if (!current) return closeGuide()
                     if (mode == Mode.LABELS) return updateChoices()
                     resetAction()
@@ -239,24 +209,12 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             voicePill.type = { edit.performClick() }
             primary.setOnClickListener {
                 if (!current) return@setOnClickListener closeGuide()
-                when (mode) {
-                    Mode.SUGGESTION -> {
-                        if (input.text.hasAmbiguousFormatting()) return@setOnClickListener closeGuide()
-                        val destination = suggestedPage(input.text.toString()) ?: return@setOnClickListener closeGuide()
-                        return@setOnClickListener review(DestinationReview.intent(context, destination))
-                    }
-                    Mode.SHORTCUT -> {
-                        if (weekend() == null || input.text.isNotEmpty()) return@setOnClickListener
-                        input.setText(R.string.guide_weekend_hint)
-                    }
-                    Mode.HINT -> input.setText(R.string.open_it)
-                    else -> Unit
+                if (mode == Mode.SUGGESTION) {
+                    if (input.text.hasAmbiguousFormatting()) return@setOnClickListener closeGuide()
+                    val destination = suggestedPage(input.text.toString()) ?: return@setOnClickListener closeGuide()
+                    return@setOnClickListener review(DestinationReview.intent(context, destination))
                 }
                 submit()
-            }
-            approve.setOnClickListener {
-                if (!current || input.text.hasAmbiguousFormatting()) closeGuide()
-                else if (mode == Mode.PREVIEW) playlist.confirm(input.text.toString())
             }
             edit.setOnClickListener {
                 if (!current) return@setOnClickListener closeGuide()
@@ -268,7 +226,6 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
                 keyboard.showSoftInput(input, 0)
             }
             stop.setOnClickListener { closeGuide() }
-            done.setOnClickListener { closeGuide() }
             layer.setOnClickListener { closeGuide() }
         }
         return panel.layer
@@ -321,19 +278,16 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
 
     override fun onHandleAssist(state: AssistState) {
         // A disabled screen can supply a placeholder activity ID.
-        if (!active || screenContextOff || panel.mode == Mode.DONE) return
+        if (!active || screenContextOff) return
         if (!current) return closeGuide()
         if (Build.VERSION.SDK_INT == 31 && stopWatching != null) {
             return checkingHost?.invoke(state) ?: closeGuide()
         }
         if (visibleSource != null && visibleSource != state.activityId) return closeGuide()
-        var playlistScreen = false
         val boxes = ArrayList<Rect>()
         val labels = try {
             if (source == null && state.count == 1 && state.isFocused) {
-                val structure = state.assistStructure
-                playlistScreen = structure?.activityComponent == playlistActivity
-                structure?.targets(state.activityId, panel.layer.display?.displayId, boxes).orEmpty()
+                state.assistStructure?.targets(panel.layer.display?.displayId, boxes).orEmpty()
             } else emptyList()
         } catch (_: RuntimeException) {
             emptyList()
@@ -346,8 +300,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         if (Build.VERSION.SDK_INT >= 32 && visibleSource == null && labels.isNotEmpty()) {
             awaitingVisibility = labels
         } else if (Build.VERSION.SDK_INT == 31 && labels.isNotEmpty()) {
-            if (playlistScreen) watchPlaylist(state.activityId, labels)
-            else hostGuide(labels)
+            hostGuide(labels)
         } else showTargets(labels)
     }
 
@@ -401,38 +354,6 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         }
     }
 
-    // Android 12 attaches the activity's VoiceInteractor on the first action query.
-    private fun watchPlaylist(activity: ActivityId, labels: List<Target>) {
-        val signal = CancellationSignal()
-        val expiry = Runnable { closeGuide() }
-        stopWatching = {
-            panel.layer.removeCallbacks(expiry)
-            signal.cancel()
-        }
-        panel.layer.postDelayed(expiry, 3000)
-        try {
-            requestDirectActions(activity, signal, context.mainExecutor) { actions ->
-                if (signal.isCanceled) return@requestDirectActions
-                panel.layer.removeCallbacks(expiry)
-                stopWatching = null
-                if (!current || source != activity) return@requestDirectActions closeGuide()
-                // Only an executable Weekend row promised an OPEN action at capture.
-                val expected = weekend(labels)
-                if (expected != null) {
-                    val matches = try {
-                        expected.matchingAction(actions) != null
-                    } catch (_: RuntimeException) {
-                        false
-                    }
-                    if (!matches) return@requestDirectActions closeGuide()
-                }
-                showTargets(labels)
-            }
-        } catch (_: RuntimeException) {
-            closeGuide()
-        }
-    }
-
     private fun showTargets(labels: List<Target>) {
         targets = labels
         if (panel.mode == Mode.ANSWER) {
@@ -474,9 +395,6 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             hint = null
             panel.primary.setText(R.string.preview)
             panel.status.text = review
-        } else if (text.isEmpty() && weekend() != null) {
-            show(Mode.SHORTCUT)
-            panel.status.setText(R.string.guide_playlist)
         } else panel.status.setText(when {
             text.isEmpty() -> R.string.guide_intro
             highlightDraft(draft) -> R.string.guide_match
@@ -499,14 +417,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     }
 
     override fun onDirectActionsInvalidated(activityId: ActivityId) {
-        if (!active || playlist.dispatched) return
-        if (Build.VERSION.SDK_INT < 32) {
-            // Android 12 lacks onInvisible. Even labels without actions belong to the source.
-            if (source == activityId) closeGuide()
-        } else if (targets.any { it.playlist?.activity == activityId }) {
-            if (panel.mode == Mode.ANSWER) showTargets(emptyList())
-            else showProgress(R.string.playlist_changed, PlaylistAction.Stage.FINISHED)
-        }
+        if (active && source == activityId) closeGuide()
     }
 
     private fun toggleLabels() {
@@ -574,7 +485,6 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         if (!current) return closeGuide()
         hint = null
         resetAction()
-        if (panel.input.text.isEmpty() && weekend() != null) show(Mode.SHORTCUT)
         panel.status.text = message
         panel.showReply()
     }
@@ -600,8 +510,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         val command = guideCommand(input)
         if (command == Command.Stop) return closeGuide()
         if (panel.mode == Mode.LABELS) return highlightLabel(input.trim())
-        if (panel.mode == Mode.DONE || panel.mode == Mode.CHECKING ||
-            panel.mode == Mode.PREVIEW || panel.mode == Mode.MARK) return
+        if (panel.mode == Mode.MARK) return
         resetAction()
         val previous = hint?.target
         hint = null
@@ -644,12 +553,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         if (!mark(target)) return
         if (command is Command.Guide) {
             hint = GuideHint(input, target)
-            if (target.playlist != null) {
-                panel.status.setText(R.string.guide_weekend)
-                show(Mode.HINT)
-            } else panel.status.setText(R.string.guide_found)
-        } else if (target.playlist != null) {
-            playlist.preview(input, target.playlist)
+            panel.status.setText(R.string.guide_found)
         } else panel.status.setText(R.string.guide_only)
     }
 
@@ -706,8 +610,6 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
     private fun resetAction() {
         voice.cancel()
         panel.voicePill.reset()
-        if (playlist.dispatched) targets = emptyList()
-        playlist.cancel()
         show(Mode.ASK)
     }
 

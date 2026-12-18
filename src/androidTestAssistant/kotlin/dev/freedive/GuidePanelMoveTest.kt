@@ -32,8 +32,8 @@ class GuidePanelMoveTest {
         val context = ContextThemeWrapper(app.createConfigurationContext(config), R.style.Freedive)
         return GuidePanel(context).apply {
             show(Mode.ASK, true)
-            status.setText(R.string.guide_playlist)
-            input.setText("Where is Wee")
+            status.setText(R.string.guide_intro)
+            input.setText("Where is Sea")
             input.setSelection(3, 5)
         }
     }
@@ -83,7 +83,7 @@ class GuidePanelMoveTest {
                 assertEquals(if (chinese) "将引导面板移到底部" else "Move guide to bottom", grip.contentDescription)
                 assertTrue(bounds(grip).top >= dp(24))
                 assertTrue(bounds(input).top < lower.top)
-                assertEquals("Where is Wee", input.text.toString())
+                assertEquals("Where is Sea", input.text.toString())
                 assertEquals(3, input.selectionStart)
                 assertEquals(5, input.selectionEnd)
                 show(Mode.ASK, true)
@@ -95,7 +95,7 @@ class GuidePanelMoveTest {
         }
     }
 
-    @Test fun cancelledHorizontalAndStaleGesturesCannotMoveOrApprove() {
+    @Test fun cancelledHorizontalAndStaleGesturesCannotMoveTheGuide() {
         instrumentation.runOnMainSync {
             with(panel(Locale.US)) {
                 layout()
@@ -117,21 +117,17 @@ class GuidePanelMoveTest {
                 touch(MotionEvent.ACTION_CANCEL)
                 assertEquals("Move guide to top", grip.contentDescription)
                 touch(MotionEvent.ACTION_DOWN)
-                for (state in listOf(Mode.HINT, Mode.PREVIEW, Mode.CHECKING, Mode.MARK, Mode.DONE)) {
-                    show(state, true)
-                    assertFalse(grip.visibility == View.VISIBLE)
-                    assertFalse(grip.performClick())
-                    assertEquals("Move guide to top", grip.contentDescription)
-                    if (state == Mode.MARK) {
-                        val controls = arrayListOf<View>()
-                        layer.findViewsWithText(controls, "Stop", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
-                        assertEquals(View.VISIBLE, controls.single().visibility)
-                    } else if (state != Mode.DONE) assertEquals(View.VISIBLE, stop.visibility)
-                }
+                show(Mode.MARK, true)
+                assertFalse(grip.visibility == View.VISIBLE)
+                assertFalse(grip.performClick())
+                assertEquals("Move guide to top", grip.contentDescription)
+                val controls = arrayListOf<View>()
+                layer.findViewsWithText(controls, "Stop", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+                assertEquals(View.VISIBLE, controls.single().visibility)
                 show(Mode.ASK, true)
                 touch(MotionEvent.ACTION_UP, y = -80)
                 assertEquals("Move guide to top", grip.contentDescription)
-                assertEquals(View.GONE, approve.visibility)
+                assertEquals(View.VISIBLE, stop.visibility)
             }
         }
     }

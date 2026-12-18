@@ -83,7 +83,7 @@ internal class ControlRunner(private val service: ControlService, private val pa
 
     fun run(text: String, quick: Boolean, model: ModelSession?, share: Boolean) {
         cancel()
-        val command = controlSteps(text, panel.inspection, context = origin.takeIf { model == null })
+        val command = controlSteps(text, panel.inspection)
         if (command?.singleOrNull() is Numbered && (model != null || origin == null || panel.inspection !== origin)) {
             return fail(R.string.screen_inspect_first)
         }
@@ -91,8 +91,6 @@ internal class ControlRunner(private val service: ControlService, private val pa
             service.showHandle()
             return
         }
-        if (model == null && command == null && origin?.packageName == PLAYLIST_PACKAGE &&
-            contextualDurationTitle(text) != null) return fail(R.string.screen_no_duration)
         val annotation = if (command == null) screenAnnotation(text) else null
         val steps = if (model == null && command == null && annotation == null) {
             builtInAnswer(service, text)?.let { return finish(it) }
@@ -103,7 +101,8 @@ internal class ControlRunner(private val service: ControlService, private val pa
         val launch = (command?.singleOrNull() as? Open).takeIf { model == null }
         val source = observationSource
         val originScreen = origin
-        if (if (selection != null || launch != null) source == null else originScreen == null) {
+        val goalOnly = model != null && !share
+        if (if (selection != null || launch != null || goalOnly) source == null else originScreen == null) {
             return fail(R.string.screen_unavailable)
         }
         panel.working(service.getString(R.string.screen_checking))
@@ -120,18 +119,37 @@ internal class ControlRunner(private val service: ControlService, private val pa
                 return
             }
             if (!panel.stopReady) return fail(R.string.screen_changed, true)
-            // A handoff depends on the focused app, never on its labels or widgets.
-            if (launch != null && source != null) {
-                fun handoff() {
+            // A handoff only needs the original app and window.
+            if (source != null && (launch != null || goalOnly)) {
+                fun focused() = tree.selectionSource() == source && !service.keyboardVisible()
+                fun handoff(step: Open) {
                     if (elapsedRealtime() - started >= Session.LIFETIME_MS) fail(R.string.preview_expired, true)
-                    else if (tree.selectionSource() != source || service.keyboardVisible()) fail(R.string.screen_changed, true)
-                    else navigate(launch)
+                    else if (model != null && ModelSession.current !== model) fail(R.string.model_cancelled, true)
+                    else if (!focused()) fail(R.string.screen_changed, true)
+                    else navigate(step)
                 }
-                if (quick && (launch.destination is Destination || panel.previewedSearch == launch.destination)) {
-                    handoff()
-                } else {
-                    panel.review(panel.describeLaunch(launch))
-                    approval = ::handoff
+                if (!focused()) return fail(R.string.screen_changed, true)
+                if (model != null) {
+                    askModel(model, text, emptyList()) { steps ->
+                        val proposal = steps.singleOrNull() as? Open ?: return@askModel fail(R.string.model_format)
+                        if (!focused()) return@askModel fail(R.string.screen_changed, true)
+                        val search = quick && proposal.destination is WebSearch
+                        val description = panel.describeLaunch(proposal)
+                        if (search) {
+                            panel.review(description, confirm = false)
+                            main.postDelayed({ handoff(proposal) }, SEARCH_PREVIEW_MS)
+                        } else {
+                            panel.review(service.getString(R.string.screen_suggested, description) + bill)
+                            approval = { handoff(proposal) }
+                        }
+                    }
+                } else if (launch != null) {
+                    if (quick && (launch.destination is Destination || panel.previewedSearch == launch.destination)) {
+                        handoff(launch)
+                    } else {
+                        panel.review(panel.describeLaunch(launch))
+                        approval = { handoff(launch) }
+                    }
                 }
                 return
             }
@@ -164,39 +182,44 @@ internal class ControlRunner(private val service: ControlService, private val pa
                 if (model == null) {
                     advance(before, ControlPlan(requireNotNull(steps), false, quick && command != null, started))
                 } else {
-                    if (ModelSession.current !== model) return@read fail(R.string.model_cancelled)
-                    val labels = if (share) before.shareableLabels() else emptyList()
-                    plannerInputError(text, labels)?.let {
-                        return@read fail(if (it == PlannerError.REFUSED) R.string.model_refused else R.string.model_invalid)
-                    }
-                    val request = PlannerClient(model.config)
-                    client = request
-                    panel.working(service.getString(R.string.model_pending, model.config.model))
-                    service.requests.execute {
-                        if (job != generation) return@execute
-                        if (ModelSession.current !== model) request.cancel()
-                        val reply = request.plan(text, labels)
-                        main.post {
-                            if (job == generation && client === request) {
-                                client = null
-                                bill = "\n" + model.usage(service, reply.usage)
-                                if (ModelSession.current !== model) return@post fail(R.string.model_cancelled)
-                                reply.problem()?.let { return@post fail(it) }
-                                if (reply.steps.size > 1 && reply.steps.any { it is Point || it is Open }) {
-                                    return@post fail(R.string.model_format)
-                                }
-                                read(tree::snapshot) { latest ->
-                                    if (ModelSession.current !== model) fail(R.string.model_cancelled)
-                                    else if (latest != before) fail(R.string.screen_changed, true)
-                                    else advance(before, ControlPlan(reply.steps, true, false, started))
-                                }
-                            }
+                    askModel(model, text, before.shareableLabels()) { proposals ->
+                        read(tree::snapshot) { latest ->
+                            if (ModelSession.current !== model) fail(R.string.model_cancelled)
+                            else if (latest != before) fail(R.string.screen_changed, true)
+                            else advance(before, ControlPlan(proposals, true, false, started))
                         }
                     }
                 }
             }
         }
         main.postDelayed(::afterInput, 220)
+    }
+
+    private fun askModel(model: ModelSession, text: String, labels: List<String>, ready: (List<ControlStep>) -> Unit) {
+        if (ModelSession.current !== model) return fail(R.string.model_cancelled)
+        plannerInputError(text, labels)?.let {
+            return fail(if (it == PlannerError.REFUSED) R.string.model_refused else R.string.model_invalid)
+        }
+        val job = generation
+        val request = PlannerClient(model.config)
+        client = request
+        panel.working(service.getString(R.string.model_pending, model.config.model))
+        service.requests.execute {
+            if (job != generation) return@execute
+            if (ModelSession.current !== model) request.cancel()
+            val reply = request.plan(text, labels)
+            main.post {
+                if (job != generation || client !== request) return@post
+                client = null
+                bill = "\n" + model.usage(service, reply.usage)
+                if (ModelSession.current !== model) return@post fail(R.string.model_cancelled)
+                reply.problem()?.let { return@post fail(it) }
+                if (reply.steps.size > 1 && reply.steps.any { it is Point || it is Open }) {
+                    return@post fail(R.string.model_format)
+                }
+                ready(reply.steps)
+            }
+        }
     }
 
     // A feed can refresh without changing window id. While the short-lived

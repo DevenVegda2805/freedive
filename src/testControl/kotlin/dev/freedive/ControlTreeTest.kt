@@ -136,7 +136,7 @@ class ControlTreeTest {
             "com.google.android.permissioncontroller", "com.android.packageinstaller", "com.vendor.keyguard")) {
             assertFalse(pkg, controlApp(pkg, "dev.freedive.control"))
         }
-        assertTrue(controlApp("dev.freedive.playlist", "dev.freedive.control"))
+        assertTrue(controlApp("example.notes", "dev.freedive.control"))
         assertTrue(controlApp("org.example.player", "dev.freedive.control"))
     }
 

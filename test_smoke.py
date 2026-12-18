@@ -267,7 +267,7 @@ class StartupTest(unittest.TestCase):
             self.assertEqual(self.actions, [])
 
     def test_waits_for_window_focus_and_exact_input_without_repeating_actions(self):
-        self.start(input_page(package="other.app"), input_page("Try “Open Reef”"),
+        self.start(input_page(package="other.app"), input_page("Type a command"),
                    input_page(), input_page(focused=True),
                    input_page("open", True), input_page("open Tide", True))
         self.assertEqual(self.actions, [
@@ -295,7 +295,7 @@ class StartupTest(unittest.TestCase):
 
     def test_replacement_waits_for_empty_focused_field_and_types_once(self):
         self.start(input_page("open Tide"), input_page("open Tide", True),
-                   input_page("open Ti", True), input_page("Try “Open Reef”", True),
+                   input_page("open Ti", True), input_page("Type a command", True),
                    input_page("Please", True), input_page("Please open Tide", True),
                    command="Please open Tide", first=False)
         self.assertEqual(self.actions, [

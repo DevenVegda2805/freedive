@@ -145,7 +145,7 @@ private val ambiguous = form(
 )
 
 internal fun controlSteps(
-    text: String, inspection: ControlScreen? = null, context: ControlScreen? = null
+    text: String, inspection: ControlScreen? = null
 ): List<ControlStep>? {
     if (text.length !in 1..MAX_GOAL || unsafe.containsMatchIn(text)) return null
     when (val command = parseCommand(text)) {
@@ -158,13 +158,13 @@ internal fun controlSteps(
         }
         else -> Unit
     }
-    return ControlRequest(inspection, context).parse(text.trim(' '))
+    return ControlRequest(inspection).parse(text.trim(' '))
 }
 
 private fun safeSearch(query: String) = controlLabel(query) == query && !containsTranslatedStop(query)
 
 private class ControlRequest(
-    private val inspection: ControlScreen?, private val context: ControlScreen?
+    private val inspection: ControlScreen?
 ) {
     private val values = mutableListOf<String>()
 
@@ -184,7 +184,6 @@ private class ControlRequest(
             val query = label(argument) ?: return null
             return listOf(Search(query), ReadRow(query)).takeIf { steps -> steps.validSequence(model = false) }
         }
-        if (parts.size == 1) contextualDuration(body)?.let { return listOf(it) }
         val steps = mutableListOf<ControlStep>()
         for (part in parts) {
             val command = part.trim(' ').replaceFirst(polite, "")
@@ -220,16 +219,6 @@ private class ControlRequest(
 
     private fun label(argument: String) = value(argument, MAX_LABEL)?.takeIf {
         it == it.trim() && !numbered.containsMatchIn(argument)
-    }
-
-    private fun contextualDuration(body: String): ReadRow? {
-        // Package is a layout hint, not authority: this is the same local read-only action.
-        val screen = context?.takeIf { it.packageName == PLAYLIST_PACKAGE } ?: return null
-        val argument = contextualDurationTitle(body) ?: return null
-        if (!slot.matches(argument) && durationQualifier.containsMatchIn(argument)) return null
-        val title = label(argument) ?: return null
-        if (!title.any(Char::isLetter) || !screen.hasPlaylistTrack(title)) return null
-        return ReadRow(title, durationOnly = true)
     }
 
     private fun select(argument: String, point: Boolean): ControlStep? {

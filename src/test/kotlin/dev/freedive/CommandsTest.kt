@@ -155,8 +155,8 @@ class CommandsTest {
             "Tide Park along with Reef Park", "Tide Park together with Reef Park", "Tide Park in addition to Reef Park",
             "Tide Park timer five minutes", "Tide Park timer for twenty-five minutes",
             "Tide Park timer for half an hour", "Tide Park timer 5min",
-            "潮汐公园同时启动应用歌单", "潮汐启动应用歌单", "潮汐公园同时预订酒店",
-            "Tide Park while launching app Playlists", "Tide Park launching Playlists",
+            "潮汐公园同时启动应用笔记本", "潮汐启动应用笔记本", "潮汐公园同时预订酒店",
+            "Tide Park while launching app Notebooks", "Tide Park launching Notebooks",
             "Tide Park WHILE opening camera", "Tide Park sending messages"
         )) {
             assertNull(place, parseCommand("Search maps for $place"))

@@ -173,7 +173,7 @@ class SelectionActivityTest {
             Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION, Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)) {
             assertNull(selectionAnswer(selection(meeting).addFlags(flag)))
         }
-        for (text in listOf("Time in Tokyo", "Battery level", "Launch app Playlists",
+        for (text in listOf("Time in Tokyo", "Battery level", "Launch app Notebooks",
             "09:00 CST to Tokyo", "$meeting then open camera", "北京时间09:00是伦敦和纽约几点")) {
             assertNull(text, selectionAnswer(selection(text)))
         }
@@ -231,7 +231,7 @@ class SelectionActivityTest {
         assertNull(selectionAnswer(styled(CharacterStyle.wrap(SuperscriptSpan()))))
         assertNull(selectionAnswer(styled(SubscriptSpan())))
         assertNull(selectionAnswer(styled(StrikethroughSpan())))
-        assertNull(selectionAnswer(styled(ImageSpan(context, R.drawable.dive))))
+        assertNull(selectionAnswer(styled(ImageSpan(context, R.drawable.pip_idle))))
     }
 
     @Test fun selectedSlashDivisionShowsTheEquation() {

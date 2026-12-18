@@ -57,7 +57,7 @@ class LocalizedRiskTest {
     }
 
     @Test fun ordinaryLabelsAndWordsWithSimilarSpellingsStayAvailable() {
-        for (label in listOf("Silver", "Buscar", "Playlist", "Silence", "Desenhar", "Buscar música", "Поиск")) {
+        for (label in listOf("Silver", "Buscar", "Notebook", "Silence", "Desenhar", "Buscar música", "Поиск")) {
             val ui = screen(label)
             assertEquals(listOf(label), ui.shareableLabels())
             assertEquals(label, Decision.REVIEW, ui.decision(ControlStep.Tap(label), true, false))

@@ -1,0 +1,53 @@
+package dev.freedive
+
+// History distinguishes an accepted gesture from a verified result.
+internal class AgentJournal {
+    private val events = mutableListOf<String>()
+    private val attempts = mutableSetOf<Pair<Int, AgentAction>>()
+    private var lastSelection: String? = null
+    private var waits = 0
+    private var failures = 0
+    var feedback: String? = null
+        private set
+    var turns = 0
+        private set
+
+    val history get() = events.takeLast(AGENT_HISTORY_LIMIT)
+
+    // An app can open on a requested tab without needing a tap.
+    fun rememberSelection(screen: AgentScreen, goal: String) {
+        val selected = screen.items.filter {
+            it.target.selected && !it.target.editor && it.target.label == it.label && goal.mentions(it.label)
+        }.singleOrNull()?.label
+        val state = selected?.let { "Observed ${screen.app} with $it selected" }
+        if (state != null && state != lastSelection) events.add(state)
+        lastSelection = state
+    }
+
+    fun nextTurn(): Boolean {
+        if (turns == AGENT_TURN_LIMIT) return false
+        turns++
+        return true
+    }
+
+    fun begin(screen: AgentScreen?, action: AgentAction): Boolean {
+        if (action == AgentAction.Wait) return ++waits <= 3
+        return attempts.add((screen?.fingerprint() ?: 0) to action)
+    }
+
+    fun observed(summary: String, result: String) {
+        events.add("$summary → $result")
+        feedback = null
+        failures = 0
+        waits = 0
+    }
+
+    fun accepted(summary: String) {
+        events.add("$summary → accepted, no visible label changed")
+    }
+
+    fun retry(issue: String): Boolean {
+        feedback = issue
+        return ++failures <= 2
+    }
+}

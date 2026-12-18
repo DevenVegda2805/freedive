@@ -113,7 +113,8 @@ class GuidePageLayoutTest {
                 show(0)
                 current.performClick()
                 assertEquals(listOf("Tile 11"), selected)
-                assertEquals(View.GONE, panel.approve.visibility)
+                assertEquals(Mode.LABELS, panel.mode)
+                assertEquals(View.VISIBLE, panel.stop.visibility)
             }
         } finally {
             instrumentation.runOnMainSync { host.finishAndRemoveTask() }

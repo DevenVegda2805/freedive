@@ -39,7 +39,10 @@ internal data class ControlTarget(
 internal data class ControlScreen(
     val packageName: String,
     val windowId: Int,
-    val targets: List<ControlTarget>
+    val targets: List<ControlTarget>,
+    val visionSafe: Boolean = false,
+    val editorSizes: List<Int> = emptyList(),
+    val needsUser: Boolean = false
 ) {
     val numberedTargets get() = targets.filter { it.visibleName }
 
@@ -84,6 +87,15 @@ internal data class ControlScreen(
         }?.takeIf { it.available }
         else -> null
     }
+}
+
+// A search box can shrink to make room for its clear button.
+internal fun ControlTarget.matchesAfterEntry(fresh: ControlTarget): Boolean {
+    if (node != fresh.node || !fresh.available || !fresh.editor || !editor) return false
+    if (left == fresh.left && top == fresh.top && right == fresh.right && bottom == fresh.bottom) return true
+    return editable && !fresh.editable && fresh.label == label && searchLabels.any(label::mentions) &&
+        fresh.top == top && fresh.bottom == bottom && fresh.left >= left && fresh.right <= right &&
+        (fresh.left == left || fresh.right == right) && fresh.right - fresh.left >= (right - left) / 2
 }
 
 private val protectedPackage = Regex(

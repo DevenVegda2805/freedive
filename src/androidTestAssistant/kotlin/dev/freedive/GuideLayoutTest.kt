@@ -12,7 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GuideLayoutTest {
-    @Test fun narrowPanelFitsWordsAndSeparatesApprovalFromOpenIt() {
+    @Test fun narrowPanelFitsCommandsAndKeepsStopReachable() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val app = instrumentation.targetContext
         instrumentation.runOnMainSync {
@@ -28,26 +28,25 @@ class GuideLayoutTest {
                 val density = context.resources.displayMetrics.density
                 fun exact(dp: Int) = View.MeasureSpec.makeMeasureSpec(
                     (dp * density).roundToInt(), View.MeasureSpec.EXACTLY)
-                var openLeft = 0
-                for (mode in listOf(Mode.SHORTCUT, Mode.HINT, Mode.PREVIEW, Mode.CHECKING, Mode.MARK)) {
+                for (mode in Mode.entries) {
                     panel.show(mode, true)
                     with(panel.layer) {
                         measure(exact(320), exact(600))
                         layout(0, 0, measuredWidth, measuredHeight)
                     }
-                    if (mode == Mode.HINT) openLeft = panel.primary.left
-                    if (mode == Mode.PREVIEW) assertTrue(panel.approve.right <= openLeft)
                     if (mode == Mode.MARK) {
-                        val marks = arrayListOf<View>()
-                        panel.layer.findViewsWithText(marks, "Edit", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
-                        val manta = marks.single()
-                        assertEquals((48 * density).roundToInt(), manta.width)
-                        assertEquals((48 * density).roundToInt(), manta.height)
+                        for (action in listOf(R.string.edit, R.string.stop)) {
+                            val marks = arrayListOf<View>()
+                            panel.layer.findViewsWithText(marks, context.getString(action), View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+                            val control = marks.single()
+                            assertEquals((48 * density).roundToInt(), control.width)
+                            assertEquals((48 * density).roundToInt(), control.height)
+                        }
                         assertEquals(View.GONE, panel.stop.visibility)
                         continue
                     }
                     assertEquals(View.VISIBLE, panel.stop.visibility)
-                    for (button in listOf(panel.speak, panel.primary, panel.edit, panel.approve, panel.stop)) {
+                    for (button in listOf(panel.speak, panel.primary, panel.stop)) {
                         if (button.visibility != View.VISIBLE) continue
                         val message = "$mode · ${button.text} at $scale · ${button.width}×${button.height}"
                         assertTrue(message, button.width >= 48 * density && button.height >= 48 * density)

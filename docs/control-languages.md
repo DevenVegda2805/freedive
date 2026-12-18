@@ -4,46 +4,46 @@ These fixed phrases work in Freedive Control. For English, Chinese, Spanish, Fre
 
 ## Try a search
 
-Open Playlists in English and bring up the Control panel. Enter this Portuguese request and review the field entry. The result for Sea Glass shows **4:08**.
+Open an app with a Search button, an empty Title field and a Find button. In Pip’s manual controls, try the Portuguese request below. Change the labels to match the app.
 
 ```text
-Toque em “Search” → Digite “Sea Glass” em “Song” → Toque em “Find”
+Toque em “Search” → Digite “Sea Glass” em “Title” → Toque em “Find”
 ```
 
 Use `→` or `->` between actions. The same [step limits and safety checks](control-commands.md#chain-actions) apply in every language. Use Point or Inspect on its own. Voice input depends on your installed speech pack and whether it supplies the required quotation marks.
 
 ## Tap, point and type
 
-Keep the quotes around every label and value. Replace `Search` or `Song` with the visible label in the app, in any script. Type works on one empty, editable field. The examples use the English Playlists home screen for Tap and Point, and its search form for Type.
+Keep the quotes around every label and value. Replace `Search` or `Title` with the visible label in the app, in any script. Type works on one empty, editable field. The examples assume an English search form.
 
 | Language | Tap | Point | Type |
 | --- | --- | --- | --- |
-| Arabic | `اضغط على “Search”` | `أشر إلى “Search”` | `اكتب “Sea Glass” في “Song”` |
-| Bengali | `“Search”-এ ট্যাপ করুন` | `“Search” দেখান` | `“Song”-এ “Sea Glass” লিখুন` |
-| Czech | `Klepni na “Search”` | `Ukaž na “Search”` | `Napiš “Sea Glass” do pole “Song”` |
-| Greek | `Πάτησε στο “Search”` | `Δείξε το “Search”` | `Γράψε “Sea Glass” στο πεδίο “Song”` |
-| Persian | `روی “Search” بزن` | `“Search” را نشان بده` | `“Sea Glass” را در “Song” بنویس` |
-| Finnish | `Napauta kohtaa “Search”` | `Näytä kohta “Search”` | `Kirjoita “Sea Glass” kenttään “Song”` |
-| Filipino | `Pindutin ang “Search”` | `Ituro ang “Search”` | `I-type ang “Sea Glass” sa “Song”` |
-| Hebrew | `לחץ על “Search”` | `הצבע על “Search”` | `הקלד “Sea Glass” בשדה “Song”` |
-| Hindi | `“Search” पर टैप करें` | `“Search” दिखाएँ` | `“Song” में “Sea Glass” लिखें` |
-| Indonesian | `Ketuk “Search”` | `Tunjukkan “Search”` | `Ketik “Sea Glass” di “Song”` |
-| Italian | `Tocca “Search”` | `Indica “Search”` | `Scrivi “Sea Glass” nel campo “Song”` |
-| Korean | `“Search” 항목을 탭해` | `“Search” 위치를 표시해` | `“Song”에 “Sea Glass” 입력해` |
-| Marathi | `“Search” वर टॅप करा` | `“Search” दाखवा` | `“Song” मध्ये “Sea Glass” लिहा` |
-| Malay | `Ketik pada “Search”` | `Tunjukkan “Search”` | `Taip “Sea Glass” dalam “Song”` |
-| Polish | `Dotknij “Search”` | `Wskaż “Search”` | `Wpisz “Sea Glass” w polu “Song”` |
-| Portuguese | `Toque em “Search”` | `Aponte para “Search”` | `Digite “Sea Glass” em “Song”` |
-| Romanian | `Atinge “Search”` | `Arată-mi “Search”` | `Scrie “Sea Glass” în câmpul “Song”` |
-| Russian | `Нажми на “Search”` | `Покажи “Search”` | `Введи “Sea Glass” в поле “Song”` |
-| Swedish | `Tryck på “Search”` | `Peka på “Search”` | `Skriv “Sea Glass” i fältet “Song”` |
-| Swahili | `Gusa “Search”` | `Onyesha “Search”` | `Andika “Sea Glass” kwenye “Song”` |
-| Tamil | `“Search” என்பதைத் தட்டவும்` | `“Search” என்பதைக் காட்டவும்` | `“Song” புலத்தில் “Sea Glass” எனத் தட்டச்சு செய்யவும்` |
-| Thai | `แตะ “Search”` | `ชี้ไปที่ “Search”` | `พิมพ์ “Sea Glass” ในช่อง “Song”` |
-| Turkish | `“Search” öğesine dokun` | `“Search” öğesini işaret et` | `“Song” alanına “Sea Glass” yaz` |
-| Ukrainian | `Натисни на “Search”` | `Покажи “Search”` | `Введи “Sea Glass” у поле “Song”` |
-| Urdu | `“Search” پر ٹیپ کریں` | `“Search” دکھائیں` | `“Song” میں “Sea Glass” لکھیں` |
-| Vietnamese | `Nhấn vào “Search”` | `Chỉ vào “Search”` | `Nhập “Sea Glass” vào ô “Song”` |
+| Arabic | `اضغط على “Search”` | `أشر إلى “Search”` | `اكتب “Sea Glass” في “Title”` |
+| Bengali | `“Search”-এ ট্যাপ করুন` | `“Search” দেখান` | `“Title”-এ “Sea Glass” লিখুন` |
+| Czech | `Klepni na “Search”` | `Ukaž na “Search”` | `Napiš “Sea Glass” do pole “Title”` |
+| Greek | `Πάτησε στο “Search”` | `Δείξε το “Search”` | `Γράψε “Sea Glass” στο πεδίο “Title”` |
+| Persian | `روی “Search” بزن` | `“Search” را نشان بده` | `“Sea Glass” را در “Title” بنویس` |
+| Finnish | `Napauta kohtaa “Search”` | `Näytä kohta “Search”` | `Kirjoita “Sea Glass” kenttään “Title”` |
+| Filipino | `Pindutin ang “Search”` | `Ituro ang “Search”` | `I-type ang “Sea Glass” sa “Title”` |
+| Hebrew | `לחץ על “Search”` | `הצבע על “Search”` | `הקלד “Sea Glass” בשדה “Title”` |
+| Hindi | `“Search” पर टैप करें` | `“Search” दिखाएँ` | `“Title” में “Sea Glass” लिखें` |
+| Indonesian | `Ketuk “Search”` | `Tunjukkan “Search”` | `Ketik “Sea Glass” di “Title”` |
+| Italian | `Tocca “Search”` | `Indica “Search”` | `Scrivi “Sea Glass” nel campo “Title”` |
+| Korean | `“Search” 항목을 탭해` | `“Search” 위치를 표시해` | `“Title”에 “Sea Glass” 입력해` |
+| Marathi | `“Search” वर टॅप करा` | `“Search” दाखवा` | `“Title” मध्ये “Sea Glass” लिहा` |
+| Malay | `Ketik pada “Search”` | `Tunjukkan “Search”` | `Taip “Sea Glass” dalam “Title”` |
+| Polish | `Dotknij “Search”` | `Wskaż “Search”` | `Wpisz “Sea Glass” w polu “Title”` |
+| Portuguese | `Toque em “Search”` | `Aponte para “Search”` | `Digite “Sea Glass” em “Title”` |
+| Romanian | `Atinge “Search”` | `Arată-mi “Search”` | `Scrie “Sea Glass” în câmpul “Title”` |
+| Russian | `Нажми на “Search”` | `Покажи “Search”` | `Введи “Sea Glass” в поле “Title”` |
+| Swedish | `Tryck på “Search”` | `Peka på “Search”` | `Skriv “Sea Glass” i fältet “Title”` |
+| Swahili | `Gusa “Search”` | `Onyesha “Search”` | `Andika “Sea Glass” kwenye “Title”` |
+| Tamil | `“Search” என்பதைத் தட்டவும்` | `“Search” என்பதைக் காட்டவும்` | `“Title” புலத்தில் “Sea Glass” எனத் தட்டச்சு செய்யவும்` |
+| Thai | `แตะ “Search”` | `ชี้ไปที่ “Search”` | `พิมพ์ “Sea Glass” ในช่อง “Title”` |
+| Turkish | `“Search” öğesine dokun` | `“Search” öğesini işaret et` | `“Title” alanına “Sea Glass” yaz` |
+| Ukrainian | `Натисни на “Search”` | `Покажи “Search”` | `Введи “Sea Glass” у поле “Title”` |
+| Urdu | `“Search” پر ٹیپ کریں` | `“Search” دکھائیں` | `“Title” میں “Sea Glass” لکھیں` |
+| Vietnamese | `Nhấn vào “Search”` | `Chỉ vào “Search”` | `Nhập “Sea Glass” vào ô “Title”` |
 
 ## Inspect and scroll
 

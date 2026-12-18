@@ -4,8 +4,8 @@
     <string name="screen_allow">Confirm step</string>
     <string name="screen_checking">Checking the active app…</string>
     <string name="screen_unavailable">No readable app here. Open another app and try again.</string>
-    <string name="screen_changed">The screen changed. Stopped before the next action. Reopen the manta to try again.</string>
-    <string name="screen_hint">Control phone</string>
+    <string name="screen_changed">The screen changed. Stopped before the next action. Tap Pip to try again.</string>
+    <string name="screen_hint">Ask Pip…</string>
     <string name="screen_launch_only">Try “Search for red pandas” or “Open Clock”. Screen labels are unavailable here.</string>
     <string name="screen_local_only">On-device answers only. Try “18 × 4” or “Battery level”.</string>
     <string name="screen_header">%1$s · Labels %2$d</string>

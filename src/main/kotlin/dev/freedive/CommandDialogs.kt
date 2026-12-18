@@ -77,7 +77,7 @@ internal class CommandDialogs(
         isClickable = false
         isFocusable = false
         isAllCaps = false
-        setTextColor(Color.rgb(119, 235, 208))
+        setTextColor(activity.getColor(R.color.pip_night_accent))
         setText(R.string.timer_done)
         setAccessibilityDelegate(object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
@@ -115,13 +115,13 @@ internal class CommandDialogs(
                 if (pane.minimumHeight != height) pane.minimumHeight = height
             }
         }
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(Color.rgb(255, 178, 179))
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(activity.getColor(R.color.pip_night_rose))
         dialog.window?.apply {
             val width = minOf(540, activity.resources.configuration.screenWidthDp - 32)
             setLayout(dp(width), WRAP_CONTENT)
             setBackgroundDrawable(GradientDrawable().apply {
-                setColor(Color.rgb(12, 34, 46))
-                setStroke(dp(1), Color.rgb(49, 81, 96))
+                setColor(activity.getColor(R.color.pip_night))
+                setStroke(dp(1), activity.getColor(R.color.pip_night_stroke))
                 cornerRadius = dp(22).toFloat()
             })
             decorView.clipToOutline = true
@@ -141,7 +141,7 @@ internal class CommandDialogs(
         minHeight = dp(52)
         isSaveEnabled = false
         setTextColor(Color.WHITE)
-        setHintTextColor(Color.rgb(171, 197, 209))
+        setHintTextColor(activity.getColor(R.color.pip_night_muted))
         imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or
             EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
     }
@@ -291,7 +291,7 @@ internal class CommandDialogs(
                     id = R.id.phrase_remove
                     setText(R.string.phrase_remove)
                     isAllCaps = false
-                    setTextColor(Color.rgb(255, 178, 179))
+                    setTextColor(activity.getColor(R.color.pip_night_rose))
                     contentDescription = activity.getString(R.string.phrase_forget, name)
                     setOnClickListener {
                         if (current === dialog && dialog.isShowing && row.parent === rows) {
@@ -347,7 +347,7 @@ internal class CommandDialogs(
         val message = TextView(activity).apply {
             id = R.id.argument_error
             setText(if (timer) R.string.duration_error else R.string.place_error)
-            setTextColor(Color.rgb(255, 178, 179))
+            setTextColor(activity.getColor(R.color.pip_night_rose))
             setPadding(dp(4), dp(4), dp(4), dp(8))
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             visibility = View.GONE
@@ -436,7 +436,7 @@ internal class CommandDialogs(
     }
 
     private fun moreLanguages(available: Boolean, changed: () -> Unit) {
-        val muted = Color.rgb(171, 197, 209)
+        val muted = activity.getColor(R.color.pip_night_muted)
         val query = field(R.string.voice_code_hint, R.id.speech_code).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             filters = arrayOf(InputFilter.LengthFilter(128))
@@ -493,7 +493,7 @@ internal class CommandDialogs(
             matches = languages.filter { it.matches(term) }
             choices.notifyDataSetChanged()
             list.setSelection(0)
-            hint.setTextColor(if (invalid) Color.rgb(255, 178, 179) else muted)
+            hint.setTextColor(if (invalid) activity.getColor(R.color.pip_night_rose) else muted)
             hint.setText(when {
                 invalid -> R.string.voice_code_error
                 choices.isEmpty && languages.isNotEmpty() -> R.string.voice_no_match

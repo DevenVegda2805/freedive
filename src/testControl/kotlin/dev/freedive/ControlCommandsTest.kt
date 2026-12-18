@@ -89,7 +89,7 @@ class ControlCommandsTest {
         expect("Point to Search", Point("Search"))
         expect("指向搜索", Point("搜索"))
         expect("Search maps for Tide Park", Open(MapSearch("Tide Park")))
-        refuse("Open Reef", "Launch app Playlists", "Open it",
+        refuse("Open Reef", "Launch app Notebooks", "Open it",
             "Open Calendar on 2030-01-01", "Timer 10 seconds", "Find Song", "What's the time?")
     }
 

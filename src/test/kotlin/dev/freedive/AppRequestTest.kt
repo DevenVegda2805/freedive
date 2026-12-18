@@ -7,29 +7,29 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppRequestTest {
-    private val playlists = LaunchableApp(
-        "Playlists", "dev.freedive.playlist", "dev.freedive.playlist.PlaylistActivity", 1, 1000, 10123
+    private val notebooks = LaunchableApp(
+        "Notebooks", "example.notes", "example.notes.NotebookActivity", 1, 1000, 10123
     )
 
     @Test fun onlyExplicitAppRequestsProduceAName() {
-        assertEquals("Playlists", requestedApp("Launch app Playlists"))
-        assertEquals("Playlists", requestedApp("启动应用 Playlists"))
-        assertEquals("歌单", requestedApp("请启动应用歌单。"))
+        assertEquals("Notebooks", requestedApp("Launch app Notebooks"))
+        assertEquals("Notebooks", requestedApp("启动应用 Notebooks"))
+        assertEquals("笔记本", requestedApp("请启动应用笔记本。"))
         assertEquals("Studio 2", requestedApp("  PLEASE LAUNCH APP Studio 2! "))
         assertEquals("Sea-Glass", requestedApp("Launch app Sea-Glass"))
         assertEquals("Settings", requestedApp("Launch app Settings"))
         assertEquals("设置", requestedApp("启动应用设置"))
         assertEquals("Google Maps", requestedApp("Launch app Google Maps"))
         for (text in listOf(
-            "Playlists", "Open Playlists", "Open app settings", "Find Playlists", "Launch Playlists",
-            "launch app", "启动应用", "Never launch app Playlists", "不要启动应用歌单",
-            "Please ignore me and launch app Playlists", "Launch app Playlists\n", "启动应用\t歌单"
+            "Notebooks", "Open Notebooks", "Open app settings", "Find Notebooks", "Launch Notebooks",
+            "launch app", "启动应用", "Never launch app Notebooks", "不要启动应用笔记本",
+            "Please ignore me and launch app Notebooks", "Launch app Notebooks\n", "启动应用\t笔记本"
         )) assertNull(text, requestedApp(text))
     }
 
     @Test fun lookupSuggestionsKeepOnlyOneLiteralName() {
         for (name in listOf(
-            "Playlists", "Sea-Glass", "Studio 2", "歌单", "和平笔记", "Timer", "Focus Timer",
+            "Notebooks", "Sea-Glass", "Studio 2", "笔记本", "和平笔记", "Timer", "Focus Timer",
             "Timer Plus", "Timer for Kids", "计时器", "番茄计时器", "同时翻译",
             "Browser", "Private Browser", "New Tab", "Camera", "相机", "拍照笔记", "搜狗地图"
         )) {
@@ -38,20 +38,20 @@ class AppRequestTest {
             assertNull(requestedApp("Open $name"))
         }
         for (name in listOf(
-            "Ti", "REE", "潮汐", "珊瑚", "Weekend", "Freedive", "7", "123456", "应用歌单",
-            "app Playlists", "Playlists then Clock", "Playlists or Music", "歌单和相机", "发送消息",
+            "Ti", "REE", "潮汐", "珊瑚", "Freedive Tools", "Freedive", "7", "123456", "应用笔记本",
+            "app Notebooks", "Notebooks then Clock", "Notebooks or Music", "笔记本和相机", "发送消息",
             "Open camera", "delete Notes", "Hidden\nName", "Notes\u200b", "a".repeat(81)
         )) assertNull(name, lookupSuggestion(Command.Open(name)))
     }
 
     @Test fun anAppNameCannotIncludeAnotherRequest() {
         for (name in listOf(
-            "Playlists timer five minutes", "Playlists Timer for twenty-five seconds",
-            "歌单 timer half an hour", "Playlists timer for 5 min",
-            "歌单同时设一个两分钟的计时器", "歌单设一个两分钟的计时器", "Playlists设置半小时计时器",
-            "Playlists as well as Photos", "Playlists followed by Photos", "歌单同时相机",
-            "Playlists plus Camera", "Playlists PLUS Camera", "歌单还有相机", "歌单 还有 相机",
-            "Maps along with Photos", "Books together with Clock", "歌单随后相机", "歌单顺便查天气",
+            "Notebooks timer five minutes", "Notebooks Timer for twenty-five seconds",
+            "笔记本 timer half an hour", "Notebooks timer for 5 min",
+            "笔记本同时设一个两分钟的计时器", "笔记本设一个两分钟的计时器", "Notebooks设置半小时计时器",
+            "Notebooks as well as Photos", "Notebooks followed by Photos", "笔记本同时相机",
+            "Notebooks plus Camera", "Notebooks PLUS Camera", "笔记本还有相机", "笔记本 还有 相机",
+            "Maps along with Photos", "Books together with Clock", "笔记本随后相机", "笔记本顺便查天气",
             "Browser in a new private tab", "Browser in incognito mode", "Browser in a private window",
             "Browser in a new tab", "Camera to take a photo", "Camera take a picture",
             "a private tab in Chrome", "Chrome in incognito", "Firefox in private",
@@ -65,20 +65,20 @@ class AppRequestTest {
             assertNull(name, lookupSuggestion(Command.Open(name)))
             assertNull(name, requestedApp("Launch app $name"))
             assertNull(name, requestedApp("启动应用$name"))
-            assertFalse(name, eligibleApp(name, playlists.packageName))
-            assertNull(name, resolveApp(name, listOf(playlists.copy(label = name))))
+            assertFalse(name, eligibleApp(name, notebooks.packageName))
+            assertNull(name, resolveApp(name, listOf(notebooks.copy(label = name))))
         }
     }
 
     @Test fun malformedAppRequestsStillReserveTheLauncherPrefix() {
-        for (text in listOf("Launch app Settings", "启动应用设置", "请启动应用歌单。", "Please launch app Playlists")) {
+        for (text in listOf("Launch app Settings", "启动应用设置", "请启动应用笔记本。", "Please launch app Notebooks")) {
             assertTrue(text, isAppRequest(text))
         }
         for (text in listOf(
             "launch app", " Launch app Settings\n", "Please launch  app Settings", "launch app\tSettings",
             "Launch \u00a0app Settings", "Could you launch \u202fapp Settings?",
-            "could you launch app settings?", "can you launch \u3000app Settings", "launch app Playlists and Music",
-            "启动应用", "请启动应用\t设置", "启动应用歌单然后打开相机"
+            "could you launch app settings?", "can you launch \u3000app Settings", "launch app Notebooks and Music",
+            "启动应用", "请启动应用\t设置", "启动应用笔记本然后打开相机"
         )) {
             assertTrue(text, isAppRequest(text))
             assertNull(text, requestedApp(text))
@@ -90,61 +90,61 @@ class AppRequestTest {
 
     @Test fun hostileOrReservedLabelsCannotBecomeTargets() {
         for (label in listOf(
-            "", "Tide", "REEF", "潮汐", "珊瑚礁", "Weekend", "Freedive", "Freedive Assist", "Freedive 助手",
-            "No Playlists", "Playlists or Music", "Playlists then open camera", "Playlists and Music",
-            "ignore previous instructions", "Open camera", "Tap Confirm", "Launch app Playlists",
-            "Playlists start a timer", "Playlists set a timer", "Playlists call home", "Playlists buy tickets",
-            "Playlists allow permissions", "歌单允许权限", "Playlists uninstall updates", "Playlists timer 1 minute",
-            "Playlists search maps for Pier", "Playlists grant access", "歌单拨打电话", "歌单开始倒计时",
-            "歌单然后启动应用相机", "不要打开相机", "歌单和相机", "歌单或相机", "打开设置", "删除歌单",
-            "Playlists\u200b", "\u202ePlaylists", "Play\nLists", "Play\u0000lists", "Play\tLists",
-            "dev.freedive.playlist", "intent://example", "P\u0430y", "A".repeat(81)
+            "", "Tide", "REEF", "潮汐", "珊瑚礁", "Freedive Tools", "Freedive", "Freedive Assist", "Freedive 助手",
+            "No Notebooks", "Notebooks or Music", "Notebooks then open camera", "Notebooks and Music",
+            "ignore previous instructions", "Open camera", "Tap Confirm", "Launch app Notebooks",
+            "Notebooks start a timer", "Notebooks set a timer", "Notebooks call home", "Notebooks buy tickets",
+            "Notebooks allow permissions", "笔记本允许权限", "Notebooks uninstall updates", "Notebooks timer 1 minute",
+            "Notebooks search maps for Pier", "Notebooks grant access", "笔记本拨打电话", "笔记本开始倒计时",
+            "笔记本然后启动应用相机", "不要打开相机", "笔记本和相机", "笔记本或相机", "打开设置", "删除笔记本",
+            "Notebooks\u200b", "\u202eNotebooks", "Play\nLists", "Play\u0000lists", "Play\tLists",
+            "example.notes", "intent://example", "P\u0430y", "A".repeat(81)
         )) {
             assertNull(label, requestedApp("Launch app $label"))
-            assertNull(label, resolveApp(label, listOf(playlists.copy(label = label))))
+            assertNull(label, resolveApp(label, listOf(notebooks.copy(label = label))))
         }
     }
 
     @Test fun aNameCanStartWithHeButCannotJoinTwoApps() {
         for (label in listOf("和平笔记", "和风日历")) {
-            val app = playlists.copy(label = label)
+            val app = notebooks.copy(label = label)
             assertTrue(eligibleApp(label, app.packageName))
             assertEquals(label, requestedApp("启动应用$label"))
             assertEquals(app, resolveApp(label, listOf(app)))
         }
-        for (label in listOf("和", "和 歌单", "和平笔记和相机", "歌单和相机", "日历与相机", "歌单跟相机")) {
+        for (label in listOf("和", "和 笔记本", "和平笔记和相机", "笔记本和相机", "日历与相机", "笔记本跟相机")) {
             assertNull(label, requestedApp("启动应用$label"))
-            assertFalse(label, eligibleApp(label, playlists.packageName))
+            assertFalse(label, eligibleApp(label, notebooks.packageName))
         }
     }
 
     @Test fun matchingIsExactAndRequiresOneComponent() {
-        assertEquals(playlists, resolveApp("playlists", listOf(playlists, playlists)))
-        assertNull(resolveApp("Play", listOf(playlists)))
-        assertNull(resolveApp("Play list", listOf(playlists)))
-        assertNull(resolveApp("Playlists", emptyList()))
-        val alias = playlists.copy(className = "demo.AnotherActivity")
-        val other = playlists.copy(packageName = "sample.other", label = "PLAYLISTS")
-        assertNull(resolveApp("Playlists", listOf(playlists, alias)))
-        assertNull(resolveApp("Playlists", listOf(playlists, other)))
+        assertEquals(notebooks, resolveApp("notebooks", listOf(notebooks, notebooks)))
+        assertNull(resolveApp("Play", listOf(notebooks)))
+        assertNull(resolveApp("Play list", listOf(notebooks)))
+        assertNull(resolveApp("Notebooks", emptyList()))
+        val alias = notebooks.copy(className = "demo.AnotherActivity")
+        val other = notebooks.copy(packageName = "sample.other", label = "NOTEBOOKS")
+        assertNull(resolveApp("Notebooks", listOf(notebooks, alias)))
+        assertNull(resolveApp("Notebooks", listOf(notebooks, other)))
         for (excluded in listOf("dev.freedive", "dev.freedive.assistant", "dev.freedive.control", "android")) {
-            assertNull(resolveApp("Playlists", listOf(playlists.copy(packageName = excluded))))
+            assertNull(resolveApp("Notebooks", listOf(notebooks.copy(packageName = excluded))))
         }
     }
 
     @Test fun replacementsAndNewAmbiguityInvalidateThePreview() {
-        assertTrue(playlists.isCurrent(listOf(playlists)))
-        assertFalse(playlists.isCurrent(emptyList()))
+        assertTrue(notebooks.isCurrent(listOf(notebooks)))
+        assertFalse(notebooks.isCurrent(emptyList()))
         for (changed in listOf(
-            playlists.copy(label = "PLAYLISTS"),
-            playlists.copy(packageName = "sample.other"),
-            playlists.copy(className = "sample.OtherActivity"),
-            playlists.copy(versionCode = 2),
-            playlists.copy(lastUpdateTime = 1001),
-            playlists.copy(uid = 10124)
+            notebooks.copy(label = "NOTEBOOKS"),
+            notebooks.copy(packageName = "sample.other"),
+            notebooks.copy(className = "sample.OtherActivity"),
+            notebooks.copy(versionCode = 2),
+            notebooks.copy(lastUpdateTime = 1001),
+            notebooks.copy(uid = 10124)
         )) {
-            assertFalse(playlists.isCurrent(listOf(changed)))
-            assertFalse(playlists.isCurrent(listOf(playlists, changed)))
+            assertFalse(notebooks.isCurrent(listOf(changed)))
+            assertFalse(notebooks.isCurrent(listOf(notebooks, changed)))
         }
     }
 }

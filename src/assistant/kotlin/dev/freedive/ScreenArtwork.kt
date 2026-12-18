@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.SpannableString
 import android.text.Spanned
@@ -20,15 +21,16 @@ internal class ScreenArtwork(context: Context) : FrameLayout(context) {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
     private val ink = GuideInk(context)
     private val excluded = Rect()
-    private val mint = Color.rgb(119, 235, 208)
+    private val iris = context.getColor(R.color.pip_night_accent)
     private val note = TextView(context).apply {
-        setTextColor(Color.WHITE)
+        setTextColor(Color.rgb(252, 250, 247))
+        typeface = Typeface.create(resources.getFont(R.font.pip_sans), 540, false)
         textSize = 15f
         setPadding(dp(12), dp(8), dp(12), dp(8))
         background = GradientDrawable().apply {
-            setColor(Color.rgb(6, 22, 32))
-            setStroke(dp(1), mint)
-            cornerRadius = dp(12).toFloat()
+            setColor(context.getColor(R.color.pip_night))
+            setStroke(dp(1), context.getColor(R.color.pip_night_stroke))
+            cornerRadius = dp(16).toFloat()
         }
     }
 
@@ -67,7 +69,7 @@ internal class ScreenArtwork(context: Context) : FrameLayout(context) {
             is GuideNote -> {
                 val brand = context.getString(R.string.guide_brand)
                 note.text = SpannableString(brand + " · " + request.text).apply {
-                    setSpan(ForegroundColorSpan(mint), 0, brand.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    setSpan(ForegroundColorSpan(iris), 0, brand.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
                 // Try the natural width first, then wrap into a narrower gap.
                 val free = listOf(260, 188, 132).firstNotNullOfOrNull { width ->

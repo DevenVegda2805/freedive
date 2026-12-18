@@ -26,11 +26,11 @@ import kotlin.math.roundToInt
 internal fun LinearLayout.pillSurface(compact: Boolean = false) {
     val density = resources.displayMetrics.density
     val side = if (compact) (10 * density).roundToInt() else 0
-    val inset = if (compact) side else (6 * density).roundToInt()
+    val inset = if (compact) (8 * density).roundToInt() else (2 * density).roundToInt()
     val glass = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-        intArrayOf(0xFB2D2D2F.toInt(), 0xF9232325.toInt(), 0xFC2C2C2E.toInt())).apply {
+        intArrayOf(0xFF302E47.toInt(), context.getColor(R.color.pip_night))).apply {
         cornerRadius = 48 * density
-        setStroke((0.6f * density).roundToInt().coerceAtLeast(1), 0x38FFFFFF)
+        setStroke((0.8f * density).roundToInt().coerceAtLeast(1), context.getColor(R.color.pip_night_stroke))
     }
     background = InsetDrawable(glass, side, inset, side, inset)
     setPadding(0, 0, 0, 0)
@@ -43,9 +43,9 @@ internal fun TextView.pillText() {
     val density = resources.displayMetrics.density
     isSingleLine = true
     textSize = 14f
-    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    setTextColor(0xFFF3F3F4.toInt())
-    setHintTextColor(0xFFC1C1C4.toInt())
+    typeface = Typeface.create(resources.getFont(R.font.pip_sans), 570, false)
+    setTextColor(0xFFFCFAF7.toInt())
+    setHintTextColor(context.getColor(R.color.pip_night_muted))
     gravity = Gravity.CENTER_VERTICAL or Gravity.START
     background = null
     minHeight = (48 * density).roundToInt()
@@ -95,16 +95,9 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
         addView(meter, dp(20), dp(24))
         addView(stop, dp(48), dp(48))
     }
-    private val logo = ImageButton(context).apply {
+    private val logo = PipButton(context).apply {
         id = R.id.pill_logo
-        background = GradientDrawable().apply {
-            gradientType = GradientDrawable.RADIAL_GRADIENT
-            gradientRadius = dp(23).toFloat()
-            colors = intArrayOf(0x7539C9FF, Color.TRANSPARENT)
-        }
-        scaleType = ImageView.ScaleType.FIT_CENTER
-        setPadding(0, dp(2), 0, 0)
-        setImageResource(R.drawable.manta)
+        mood = PipMood.LISTENING
         contentDescription = context.getString(R.string.pill_type)
         filterTouchesWhenObscured = true
         setOnClickListener { type() }
@@ -115,7 +108,7 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
         setImageResource(R.drawable.pill_options)
         background = InsetDrawable(GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            setColor(0xD528282A.toInt())
+            setColor(context.getColor(R.color.pip_night_surface))
         }, dp(12))
         setPadding(0, 0, 0, 0)
         filterTouchesWhenObscured = true
@@ -161,12 +154,9 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
     }
 
     override fun level(rmsDb: Float) {
-        val strength = ((rmsDb + 2f) / 12f).coerceIn(0f, 1f)
+        val strength = if (rmsDb.isFinite()) ((rmsDb + 2f) / 12f).coerceIn(0f, 1f) else 0f
         meter.strength = strength
-        if (ValueAnimator.areAnimatorsEnabled()) {
-            logo.scaleX = 1f + 0.045f * strength
-            logo.scaleY = logo.scaleX
-        }
+        logo.level = strength
     }
 
     fun partial(text: String) {
@@ -200,7 +190,7 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
         if (compact) {
             stop.setPadding(dp(16), dp(16), dp(16), dp(16))
         } else {
-            stop.setPaddingRelative(dp(18), dp(12), dp(6), dp(12))
+            stop.setPadding(dp(12), dp(12), dp(12), dp(12))
         }
         val width = if (compact) message.paint.measureText(message.text.toString()).roundToInt() + dp(71)
             else MATCH_PARENT
@@ -217,8 +207,7 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
         removeCallbacks(fold)
         mascot.animate().cancel()
         mascot.alpha = 1f
-        logo.scaleX = 1f
-        logo.scaleY = 1f
+        logo.level = 0f
         meter.strength = 0f
         message.text = ""
         visibility = GONE

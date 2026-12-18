@@ -36,10 +36,11 @@ internal class HomeScreen(
     private val columnWidth = if (wide) (config.screenWidthDp - 68) / 2 else config.screenWidthDp - 40
     private val stackControls = minOf(500, columnWidth) < 220 * config.fontScale
     private val artworkHeight = dp(if (compact && !wide) 68 else 82)
-    private val ink = context.getColor(R.color.ocean)
-    private val panel = Color.rgb(20, 47, 60)
-    private val mint = Color.rgb(119, 235, 208)
-    private val muted = Color.rgb(171, 197, 209)
+    private val ink = context.getColor(R.color.pip_night)
+    private val panel = context.getColor(R.color.pip_night_surface)
+    private val mint = context.getColor(R.color.pip_night_accent)
+    private val muted = context.getColor(R.color.pip_night_muted)
+    private val strong = Typeface.create(context.resources.getFont(R.font.pip_sans), Typeface.BOLD)
     private val selected = intArrayOf(android.R.attr.state_selected)
     private val normal = intArrayOf()
     private fun dp(n: Int) = (n * context.resources.displayMetrics.density).roundToInt()
@@ -56,13 +57,14 @@ internal class HomeScreen(
     }
 
     private fun heading(id: Int, size: Int = 21) = label(id, size).apply {
-        setTypeface(null, Typeface.BOLD)
+        typeface = strong
         if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
     }
 
     private fun button(id: Int, color: Int = panel, textColor: Int = Color.WHITE) = Button(context).apply {
         setText(id)
         textSize = 15f
+        typeface = strong
         isAllCaps = false
         minHeight = dp(50)
         stateListAnimator = null
@@ -71,9 +73,9 @@ internal class HomeScreen(
         val states = arrayOf(intArrayOf(-android.R.attr.state_enabled),
             intArrayOf(android.R.attr.state_activated), normal)
         background = tile(color).apply {
-            setColor(ColorStateList(states, intArrayOf(Color.rgb(23, 46, 56), mint, color)))
+            setColor(ColorStateList(states, intArrayOf(Color.rgb(49, 48, 68), mint, color)))
         }
-        setTextColor(ColorStateList(states, intArrayOf(Color.rgb(132, 159, 171), ink, textColor)))
+        setTextColor(ColorStateList(states, intArrayOf(Color.rgb(161, 159, 178), ink, textColor)))
         foreground = StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed), tile(0x33FFFFFF))
             addState(intArrayOf(android.R.attr.state_focused), tile(Color.TRANSPARENT).apply {
@@ -128,7 +130,7 @@ internal class HomeScreen(
             text = item.label
             gravity = Gravity.CENTER
             textSize = 18f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            typeface = strong
             setPadding(0, dp(10), 0, dp(10))
             setTextColor(ColorStateList(arrayOf(selected, normal), intArrayOf(ink, Color.WHITE)))
         }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
@@ -140,7 +142,7 @@ internal class HomeScreen(
         orientation = LinearLayout.VERTICAL
         isFocusableInTouchMode = true
         background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(Color.rgb(12, 38, 59), ink, ink))
+            intArrayOf(Color.rgb(48, 45, 75), ink, ink))
     }
     val root = ScrollView(context)
     val input = EditText(context).apply {
@@ -149,7 +151,7 @@ internal class HomeScreen(
         setTextColor(Color.WHITE)
         setHintTextColor(muted)
         textSize = 18f
-        background = tile(panel).apply { setStroke(dp(1), Color.rgb(55, 92, 106)) }
+        background = tile(panel).apply { setStroke(dp(1), context.getColor(R.color.pip_night_stroke)) }
         setPadding(dp(16), dp(17), dp(16), dp(17))
         setSingleLine()
         imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or
@@ -184,7 +186,7 @@ internal class HomeScreen(
     } else null
     val confirm = button(R.string.confirm)
         .apply { id = R.id.confirm }
-    private fun stopButton() = button(R.string.stop, Color.rgb(66, 38, 48), Color.rgb(255, 178, 179))
+    private fun stopButton() = button(R.string.stop, Color.rgb(76, 46, 61), context.getColor(R.color.pip_night_rose))
     val stop = stopButton().apply { id = R.id.stop }
     private val pinnedStop = stopButton().apply {
         id = R.id.pinned_stop
@@ -214,7 +216,7 @@ internal class HomeScreen(
     }
     val timerStatus = label(R.string.timer, 20, mint).apply {
         id = R.id.timer_status
-        setTypeface(null, Typeface.BOLD)
+        typeface = strong
     }
     val timerControl = button(R.string.pause).apply { id = R.id.timer_control }
     val timerRow = LinearLayout(context).apply {
@@ -227,7 +229,7 @@ internal class HomeScreen(
     }
     private val cards = items.associateWith(::card)
     private var nextExample = R.string.circle_tide
-    private val example = button(nextExample, Color.rgb(16, 60, 66), mint).apply {
+    private val example = button(nextExample, panel, mint).apply {
         id = R.id.circle_tide
         textSize = 14f
         setOnClickListener { submit(context.getString(nextExample)) }
@@ -276,19 +278,15 @@ internal class HomeScreen(
         with(commands) {
             with(row(0, stacked = false)) {
                 addView(ImageView(context).apply {
-                    setImageResource(R.drawable.manta)
+                    setImageResource(R.drawable.pip_idle)
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }, dp(if (compact) 60 else 72), dp(48))
                 cell(heading(R.string.title, if (config.fontScale > 1.3f) 25 else 30))
                 if (columnWidth >= 340 * config.fontScale) {
-                    val edition = when {
-                        control != null -> R.string.badge_control
-                        assistant -> R.string.badge_assist
-                        else -> R.string.badge_typed
-                    }
+                    val edition = if (assistant && control == null) R.string.badge_assist else R.string.badge_tools
                     cell(label(edition, 11, mint).apply {
                         letterSpacing = 0.08f
-                        background = tile(Color.rgb(16, 60, 66))
+                        background = tile(panel)
                         setPadding(dp(11), dp(6), dp(11), dp(6))
                     }, 0f)
                 }

@@ -381,7 +381,7 @@ class CommandToolsTest {
                 "在地图上搜索颐和园还有雍和宫",
                 "在地图上搜索颐和园另外设一个两分钟的计时器",
                 "在地图上搜索潮汐公园之后发消息",
-                "在地图上搜索潮汐公园同时启动应用歌单",
+                "在地图上搜索潮汐公园同时启动应用笔记本",
                 "Search maps for Tide Park as well as Reef Park",
                 "Search maps for Tide Park forget it thank you",
                 "Search for Tide Park scratch that thank you on maps",
@@ -389,7 +389,7 @@ class CommandToolsTest {
                 "在地图上搜索潮汐公园 请停",
                 "在地图上搜索潮汐公园停",
                 "Search for Tide Park timer five minutes on maps",
-                "Search maps for Tide Park while launching app Playlists",
+                "Search maps for Tide Park while launching app Notebooks",
                 "Search maps for Tide Park instead of Reef Park"
             )) {
                 command.setText("在地图上搜索和平公园")

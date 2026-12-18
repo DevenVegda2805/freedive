@@ -1,0 +1,26 @@
+# Pip
+
+<img src="../../website/assets/hero-right.webp" alt="Pip in the hills" width="100%">
+
+[Pip’s Blender scene](pip.py) builds the body, feet, eyes, mouth, individual hair strands and landscape from scratch. The same poses appear on the Android handle and the [website](../../website/). Motion shots animate the rig, lights or camera in 3D.
+
+| Idle | Listening | Thinking | Working |
+| --- | --- | --- | --- |
+| ![Smile](renders/idle.png) | ![Listening](renders/listening.png) | ![Thinking](renders/thinking.png) | ![Working](renders/working.png) |
+| Paused | Error | Done | Blink |
+| ![Paused](renders/paused.png) | ![Error](renders/error.png) | ![Done](renders/done.png) | ![Blink](renders/blink.png) |
+
+## Render
+
+Run from the repository root with Blender 5.2. Save the editable scene and a first preview outside the checkout.
+
+```sh
+blender -b --factory-startup -t 4 --python-exit-code 1 -P art/pip/pip.py -- \
+  --out ~/Pip --pose idle --size 768 --samples 24 --save
+```
+
+Use `--shot hero` for the valley, `--shot product --screen capture.png` to light a phone with an actual screenshot, or `--motion` to render frames. Use `--stride 6 --density .5 --samples 6` for motion tests. The [script header](pip.py) lists the settings for the full renders.
+
+## Tools
+
+The shot and grooming workflow uses [Blender Skills](https://github.com/arjun988/blender-skills/tree/7b6c2b1). For in-process scene checks, pass `--mcp /path/to/addon.py` from a trusted checkout of [Blender MCP](https://github.com/ahujasid/mcp-for-blender/tree/4cae3ff). The script keeps the add-on's network listener off. Neither project is bundled with Freedive.

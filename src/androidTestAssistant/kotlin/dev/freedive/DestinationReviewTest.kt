@@ -34,7 +34,7 @@ class DestinationReviewTest {
             .putExtra("confirm", true)
         assertBlank(launch)
         assertBlank(Intent(context, MainActivity::class.java).putExtra("seconds", 120))
-        assertBlank(Intent(context, MainActivity::class.java).putExtra("appName", "Playlists"))
+        assertBlank(Intent(context, MainActivity::class.java).putExtra("appName", "Notebooks"))
         assertBlank(Intent(context, MainActivity::class.java).putExtra("place", "Tide Park"))
         assertBlank(Intent(context, MainActivity::class.java).putExtra("date", "2027-05-18"))
     }
@@ -59,7 +59,7 @@ class DestinationReviewTest {
         assertBlank(review().putExtra("place", "Tide Park").putExtra("date", "2027-05-18"))
         assertBlank(review().putExtra("place", "Tide Park").putExtra("seconds", 120))
         assertBlank(review().putExtra("date", "2027-05-18").putExtra("destination", Destination.CAMERA.name))
-        assertBlank(review().putExtra("place", "Tide Park").putExtra("appName", "Playlists"))
+        assertBlank(review().putExtra("place", "Tide Park").putExtra("appName", "Notebooks"))
         assertBlank(review().putExtra("date", "2027-05-18").putExtra("confirm", true))
         assertBlank(review().putExtra("place", "Tide Park then open Camera"))
         assertBlank(review().putExtra("place", "Tide Park?"))
@@ -69,7 +69,7 @@ class DestinationReviewTest {
 
     @Test fun appReviewCarriesOnlyTheRequestedName() {
         for ((text, name) in listOf(
-            "Launch app Playlists" to "Playlists", "启动应用 歌单" to "歌单",
+            "Launch app Notebooks" to "Notebooks", "启动应用 笔记本" to "笔记本",
             "Please launch app Settings!" to "Settings"
         )) {
             val request = checkNotNull(DestinationReview.appIntent(context, text))
@@ -81,14 +81,14 @@ class DestinationReviewTest {
             assertEquals(setOf("appName"), request.extras?.keySet())
             assertEquals(name, request.getStringExtra("appName"))
         }
-        val request = checkNotNull(DestinationReview.appIntent(context, "Launch app Playlists"))
+        val request = checkNotNull(DestinationReview.appIntent(context, "Launch app Notebooks"))
         assertBlank(request.addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
     }
 
     @Test fun appReviewRejectsLabelsAndMalformedOrChainedRequests() {
         for (text in listOf(
-            "Playlists", "Open Playlists", "启动应用", "Could you launch app Settings?",
-            "Launch app Playlists\n", "Launch app Playlists then open camera", "启动应用歌单然后打开相机"
+            "Notebooks", "Open Notebooks", "启动应用", "Could you launch app Settings?",
+            "Launch app Notebooks\n", "Launch app Notebooks then open camera", "启动应用笔记本然后打开相机"
         )) assertNull(text, DestinationReview.appIntent(context, text))
     }
 

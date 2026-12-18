@@ -33,12 +33,13 @@ class ControlService : AccessibilityService() {
     internal val reads = Executors.newSingleThreadExecutor()
     internal val requests = Executors.newSingleThreadExecutor()
     internal val tree by lazy { ControlTree(this) }
-    private var handle: MantaButton? = null
+    private var handle: PipButton? = null
     private var panel: ControlPanel? = null
+    private var agent: AgentRun? = null
     private var horizontal = 0.985f
     private var vertical = 0.66f
     private var lastTip: PointF? = null
-    private val pointer by lazy { MantaCursor(this) }
+    private val pointer by lazy { PipCursor(this) }
     internal var area = Rect()
         private set
 
@@ -95,7 +96,7 @@ class ControlService : AccessibilityService() {
         }
         if (handle != null) return true
         area = safeArea()
-        val button = MantaButton(this).apply {
+        val button = PipButton(this).apply {
             id = R.id.control_handle
             contentDescription = getString(R.string.control_open_panel)
             move = { dx, dy ->
@@ -115,14 +116,48 @@ class ControlService : AccessibilityService() {
         }
     }
 
-    internal fun open(voice: LocalVoice = LocalVoice(this)) {
-        if (handle == null || panel != null) return
+    internal fun startGoal(text: String): Boolean {
+        if (!showHandle()) return false
+        val model = ModelSession.current
+        if (model != null) return beginAgent(text, model, null)
+        return startPanel(text)
+    }
+
+    internal fun startListening() = showHandle() && startPanel(null)
+
+    private fun startPanel(text: String?): Boolean {
+        val button = handle ?: return false
+        // The launcher moves behind the target app after dispatch.
+        return button.postDelayed({
+            if (handle === button && panel == null && agent == null && button.isShown) {
+                open(initialGoal = text, listen = text == null)
+            }
+        }, 380L)
+    }
+
+    internal fun beginAgent(text: String, model: ModelSession, originWindow: Int?): Boolean {
+        if (connected !== this || handle == null || model !== ModelSession.current) return false
+        collapse()
+        return try {
+            handle?.visibility = View.GONE
+            val run = AgentRun(this, manager, model, text.trim(), originWindow)
+            agent = run
+            run.start()
+            true
+        } catch (_: RuntimeException) {
+            collapse()
+            false
+        }
+    }
+
+    internal fun open(voice: LocalVoice = LocalVoice(this), initialGoal: String? = null, listen: Boolean = false) {
+        if (handle == null || panel != null || agent != null) return
         if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) return hide()
         try {
             handle?.visibility = View.GONE
             val current = ControlPanel(this, manager, voice)
             panel = current
-            current.show()
+            current.show(initialGoal, listen)
         } catch (_: RuntimeException) {
             hide()
         }
@@ -169,7 +204,7 @@ class ControlService : AccessibilityService() {
                 return collapse()
             }
         }
-        pointer.fly(from, tip, swipe) {
+        pointer.fly(from, tip, swipe, indicate = step is ControlStep.Point) {
             lastTip = PointF(tip.x + (swipe?.x ?: 0f), tip.y + (swipe?.y ?: 0f))
             arrived()
         }
@@ -181,6 +216,9 @@ class ControlService : AccessibilityService() {
     }
 
     private fun collapse() {
+        val run = agent
+        agent = null
+        run?.close()
         val active = panel
         panel = null
         active?.close()
@@ -196,6 +234,7 @@ class ControlService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         panel?.checkWindow()
+        agent?.checkWindow()
     }
 
     override fun onInterrupt() = hide()

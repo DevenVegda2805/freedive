@@ -195,7 +195,7 @@ def command_field(node):
 def input_text(node):
     # UI Automator can expose the empty field's hint as its text.
     text = node.attrib["text"]
-    return "" if text == "Try “Open Reef”" else text
+    return "" if text == "Type a command" else text
 
 
 def input_page(expected, stage, *, focused=True, previous=""):

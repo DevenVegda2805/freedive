@@ -19,7 +19,7 @@ class PersonalPhrasesTest {
     @Test fun builtInsHiddenCharactersAndBrokenNamesCannotBeSaved() {
         for (value in listOf("", "    ", "?", "1234", "a\nb", "x\u200by", "\u202eclick",
             "x".repeat(97), "Stop", "请停", "キャンセル", "Open camera", "打开计算器",
-            "Abre la cámara", "Kamerayı aç", "Launch app Playlists", "Type @example.org", "Timer 5 minutes")) {
+            "Abre la cámara", "Kamerayı aç", "Launch app Notebooks", "Type @example.org", "Timer 5 minutes")) {
             assertNull(value, phraseName(value))
         }
     }

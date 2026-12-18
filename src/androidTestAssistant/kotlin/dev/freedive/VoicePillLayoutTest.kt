@@ -75,7 +75,7 @@ class VoicePillLayoutTest {
                     assertTrue(pill.width < dp(320))
                     assertTrue(stop.width >= dp(48) && stop.height >= dp(48))
                     assertTrue(label.height >= dp(48))
-                    pill.partial("Tap Search and then type a very long synthetic name into Song")
+                    pill.partial("Look for a very long synthetic place name in the search field")
                     measure()
                     assertTrue(meter.displayed())
                     assertEquals(expanded, pill.width)

@@ -1,6 +1,10 @@
 package dev.freedive
 
 import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.RippleDrawable
 import android.text.InputType
 import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -17,8 +21,12 @@ internal class CommandPill(context: Context) : LinearLayout(context) {
         id = identifier
         contentDescription = context.getString(title)
         setImageResource(image)
-        background = null
-        setPaddingRelative(target / 4, 0, 0, 0)
+        val mask = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(0xFFFFFFFF.toInt())
+        }
+        background = RippleDrawable(ColorStateList.valueOf(0x44C6B9FF), null, InsetDrawable(mask, target / 12))
+        setPadding(0, 0, 0, 0)
         filterTouchesWhenObscured = true
     }
 
@@ -32,8 +40,8 @@ internal class CommandPill(context: Context) : LinearLayout(context) {
         filterTouchesWhenObscured = true
         pillText()
     }
-    val submit = icon(R.string.find, R.id.screen_submit, R.drawable.manta_run)
-    val speak = icon(R.string.speak, R.id.screen_voice, R.drawable.manta_mic)
+    val submit = icon(R.string.find, R.id.screen_submit, R.drawable.pill_submit)
+    val speak = icon(R.string.speak, R.id.screen_voice, R.drawable.pill_microphone)
     val more = icon(R.string.pill_options, R.id.screen_options, R.drawable.pill_options)
     var options: () -> Unit = {}
 
@@ -66,5 +74,13 @@ internal class CommandPill(context: Context) : LinearLayout(context) {
         val empty = input.text.isNullOrBlank()
         speak.visibility = if (showActions && empty) VISIBLE else GONE
         submit.visibility = if (showActions && !empty) VISIBLE else GONE
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val inset = if (more.visibility == VISIBLE) 0 else target / 3
+        if (input.paddingStart != inset) {
+            input.setPaddingRelative(inset, input.paddingTop, input.paddingEnd, input.paddingBottom)
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 }

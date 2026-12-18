@@ -21,7 +21,18 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
+import androidx.core.content.edit
+import androidx.core.view.isInvisible
+import androidx.core.view.isVisible
 import dev.freedive.ControlStep.*
+
+internal const val SEARCH_PREVIEW_MS = 900L
+
+internal var Context.quickNavigation: Boolean
+    get() = getSharedPreferences("control_options", Context.MODE_PRIVATE).getBoolean("quick_navigation", true)
+    set(value) = getSharedPreferences("control_options", Context.MODE_PRIVATE).edit {
+        putBoolean("quick_navigation", value)
+    }
 
 internal class ControlPanel(
     private val service: ControlService,
@@ -60,7 +71,7 @@ internal class ControlPanel(
         clipChildren = false
         importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
     }
-    private val stop = MantaButton(service).apply {
+    private val stop = PipButton(service).apply {
         id = R.id.screen_cancel
         stopping = true
         contentDescription = service.getString(R.string.stop)
@@ -79,12 +90,13 @@ internal class ControlPanel(
     private val guidance = ui.column()
     private val inspect = ui.button(R.string.screen_labels, R.id.screen_inspect)
     private val ask = ui.button(R.string.model_ask, R.id.screen_model)
+    private var canAsk = false
     private val review = ui.button(R.string.screen_allow, R.id.screen_approve, ui.mint)
     private val quick = ui.check(R.string.screen_quick, R.id.screen_quick).apply {
-        val settings = service.getSharedPreferences("control_options", Context.MODE_PRIVATE)
-        isChecked = settings.getBoolean("quick_navigation", true)
-        setOnClickListener { settings.edit().putBoolean("quick_navigation", isChecked).apply() }
+        isChecked = service.quickNavigation
+        setOnClickListener { service.quickNavigation = isChecked }
     }
+    private val useAgent = ui.check(R.string.agent_use_model, R.id.agent_enabled).apply { isChecked = model != null }
     private val share = ui.check(R.string.screen_include, R.id.screen_share)
     private val app = ui.label(R.string.screen_title, 14, ui.mint).apply { id = R.id.screen_info }
     private val status = ui.label(R.string.screen_checking, 15, Color.WHITE).apply {
@@ -119,6 +131,7 @@ internal class ControlPanel(
     var inspection: ControlScreen? = null
         private set
     private var ready = false
+    private var whenReady: (() -> Unit)? = null
     var previewedSearch: PhoneTask? = null
         private set
     var clicking = false
@@ -136,29 +149,31 @@ internal class ControlPanel(
 
     // Keep the prompt at the finger's last position, clear of the keyboard.
     private fun place() {
-        val speaking = voicePill.visibility == View.VISIBLE
-        val details = !speaking && (status.visibility == View.VISIBLE || options.visibility == View.VISIBLE)
-        val showStop = !speaking && entry.visibility != View.VISIBLE
+        val speaking = voicePill.isVisible
+        val showAsk = canAsk && !speaking && entry.isVisible && options.isVisible && !useAgent.isChecked
+        ask.isVisible = showAsk
+        val details = !speaking && (showAsk || status.isVisible || options.isVisible)
+        val showStop = !speaking && !entry.isVisible
         val wasRunning = running
         running = showStop && !details
         root.id = if (running) View.NO_ID else R.id.screen_panel
-        stop.visibility = if (showStop) View.VISIBLE else View.GONE
-        body.visibility = if (details) View.VISIBLE else View.GONE
-        entry.more.visibility = if (model != null || options.visibility == View.VISIBLE) View.VISIBLE else View.GONE
+        stop.isVisible = showStop
+        body.isVisible = details
+        entry.more.isVisible = model != null || options.isVisible
         // Clear the old frame before moving it. A transparent window would pass Stop taps through.
         val shrinking = running && !wasRunning && root.isHardwareAccelerated && root.width > service.size
         root.minimumHeight = if (shrinking) root.height else 0
         if (shrinking) {
             stop.visibility = View.INVISIBLE
             root.viewTreeObserver.registerFrameCommitCallback {
-                if (active && stop.visibility == View.INVISIBLE) place()
+                if (active && stop.isInvisible) place()
             }
             return
         }
         val width = when {
             running -> service.size
             speaking -> voicePill.preferredWidth
-            showStop || model != null || options.visibility == View.VISIBLE -> ui.dp(284)
+            showStop || model != null || options.isVisible -> ui.dp(284)
             else -> ui.dp(240)
         }
         val inset = minOf(ui.dp(8), service.area.width() / 4)
@@ -187,7 +202,15 @@ internal class ControlPanel(
         if (active) manager.updateViewLayout(root, position)
     }
 
-    fun show() {
+    fun show(initialGoal: String? = null, listenNow: Boolean = false) {
+        if (initialGoal != null || listenNow) whenReady = {
+            if (listenNow) listen() else {
+                writing = true
+                input.setText(initialGoal)
+                writing = false
+                run(false)
+            }
+        }
         with(ui) {
             val hide = button(R.string.screen_hide, R.id.screen_hide).apply {
                 setOnClickListener { service.hide() }
@@ -209,6 +232,20 @@ internal class ControlPanel(
             options.line(guidance, 0)
             guidance.line(label(R.string.screen_help, 14), 0)
             if (model != null) {
+                useAgent.text = service.getString(R.string.agent_use_named, model.config.model)
+                options.line(useAgent, 0)
+                fun reflectMode() {
+                    input.hint = if (useAgent.isChecked) service.getString(
+                        if (service.agentScreenAccess) R.string.agent_goal else R.string.agent_goal_only
+                    ) else service.getString(R.string.screen_hint)
+                    guidance.isVisible = !useAgent.isChecked
+                    if (useAgent.isChecked) share.isChecked = false
+                }
+                useAgent.setOnCheckedChangeListener { _, _ ->
+                    reflectMode()
+                    place()
+                }
+                reflectMode()
                 val description = model.description(service)
                 guidance.line(label(size = 14).apply {
                     text = service.getString(R.string.screen_model_intro, description, model.quote(service))
@@ -216,7 +253,12 @@ internal class ControlPanel(
                 guidance.line(share, 2)
             }
             options.line(labels, 2)
-            if (model != null) options.line(ask, 6)
+            if (model != null) {
+                ask.text = service.getString(R.string.model_ask_named, model.config.model)
+                ask.maxLines = 2
+                ask.ellipsize = android.text.TextUtils.TruncateAt.END
+                content.line(ask, 0)
+            }
         }
         options.visibility = View.GONE
         status.visibility = View.GONE
@@ -237,7 +279,7 @@ internal class ControlPanel(
         inspect.setOnClickListener {
             voice.cancel()
             keyboard(false)
-            if (labels.visibility == View.VISIBLE) {
+            if (labels.isVisible) {
                 share.isChecked = false
                 showList(false)
             } else runner.inspect()
@@ -264,9 +306,10 @@ internal class ControlPanel(
                 service.clearCursor()
                 share.isChecked = false
                 previewedSearch = null
-                val target = (parseCommand(input.text.toString()) as? Command.Launch)?.destination
+                val target = if (useAgent.isChecked) null
+                    else (parseCommand(input.text.toString()) as? Command.Launch)?.destination
                 val preview = target?.searchPreview()
-                if (preview != null || status.visibility == View.VISIBLE) done(preview.orEmpty(), false)
+                if (preview != null || status.isVisible) done(preview.orEmpty(), false)
                 if (preview != null) {
                     // Only a displayed preview can turn Run into approval.
                     status.postOnAnimation {
@@ -395,8 +438,8 @@ internal class ControlPanel(
         if (!ready) return
         keyboard(false)
         if (voice.isListening) stopVoice()
-        val open = options.visibility != View.VISIBLE
-        options.visibility = if (open) View.VISIBLE else View.GONE
+        val open = !options.isVisible
+        options.isVisible = open
         if (!open) share.isChecked = false
         place()
     }
@@ -411,7 +454,7 @@ internal class ControlPanel(
         if (!ready) return
         previewedSearch = null
         if (service.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            return done(service.getString(mantaMicrophoneOffMessage(voice)), false)
+            return done(service.getString(pipMicrophoneOffMessage(voice)), false)
         }
         keyboard(false)
         service.clearCursor()
@@ -440,6 +483,14 @@ internal class ControlPanel(
             done(service.getString(R.string.screen_no_match), !ready)
             return
         }
+        val text = input.text.toString()
+        if (!withModel && model != null && useAgent.isChecked && parseCommand(text) != Command.Stop) {
+            val window = runner.windowId
+            if (window == null || ModelSession.current !== model || !service.beginAgent(text, model, window)) {
+                if (active) done(service.getString(R.string.model_cancelled), true)
+            }
+            return
+        }
         val include = share.isChecked
         share.isChecked = false
         runner.run(input.text.toString(), quick.isChecked, if (withModel) model else null, include)
@@ -447,6 +498,7 @@ internal class ControlPanel(
 
     fun showScreen(screen: ControlScreen?, canLaunch: Boolean) {
         ready = true
+        canAsk = model != null && (screen != null || canLaunch)
         input.isEnabled = true
         entry.speak.isEnabled = true
         if (screen != null) {
@@ -456,9 +508,11 @@ internal class ControlPanel(
             inspect.visibility = View.GONE
             if (!canLaunch) quick.visibility = View.GONE
             guidance.visibility = View.GONE
-            ask.visibility = View.GONE
         }
         done("", false)
+        val action = whenReady
+        whenReady = null
+        action?.invoke()
     }
 
     fun changed(screen: ControlScreen, clearNumber: Boolean = false) {
@@ -475,7 +529,7 @@ internal class ControlPanel(
 
     private fun showList(show: Boolean) {
         if (!show) inspection = null
-        labels.visibility = if (show) View.VISIBLE else View.GONE
+        labels.isVisible = show
         inspect.setText(if (show) R.string.screen_hide_labels else R.string.screen_labels)
     }
 
@@ -517,10 +571,10 @@ internal class ControlPanel(
         body.scrollTo(0, 0)
     }
 
-    fun review(message: String) {
+    fun review(message: String, confirm: Boolean = true) {
         working(message)
         status.visibility = View.VISIBLE
-        review.visibility = View.VISIBLE
+        if (confirm) review.visibility = View.VISIBLE
         place()
     }
 
@@ -534,9 +588,9 @@ internal class ControlPanel(
             app.setText(R.string.screen_title)
         }
         status.text = message
-        status.visibility = if (message.isEmpty()) View.GONE else View.VISIBLE
+        status.isVisible = message.isNotEmpty()
         review.visibility = View.GONE
-        entry.visibility = if (ready) View.VISIBLE else View.GONE
+        entry.isVisible = ready
         place()
         body.scrollTo(0, 0)
         if (clear) main.postDelayed(collapse, 4500)
@@ -597,5 +651,5 @@ internal class ControlPanel(
     }
 }
 
-internal fun mantaMicrophoneOffMessage(voice: LocalVoice) =
+internal fun pipMicrophoneOffMessage(voice: LocalVoice) =
     if (voice.isAvailable()) R.string.voice_disabled else R.string.voice_error_engine

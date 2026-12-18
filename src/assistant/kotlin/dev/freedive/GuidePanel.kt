@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.PointF
 import android.graphics.Insets
 import android.graphics.Rect
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
@@ -32,11 +33,12 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 internal class GuidePanel(private val context: Context) {
-    enum class Mode { ASK, ANSWER, SUGGESTION, MARK, SHORTCUT, LABELS, HINT, CHECKING, PREVIEW, DONE }
+    enum class Mode { ASK, ANSWER, SUGGESTION, MARK, LABELS }
 
-    private val mint = Color.rgb(119, 235, 208)
-    private val ink = Color.rgb(6, 22, 32)
-    private val slate = Color.rgb(20, 47, 60)
+    private val iris = context.getColor(R.color.pip_night_accent)
+    private val ink = context.getColor(R.color.pip_night)
+    private val slate = context.getColor(R.color.pip_night_surface)
+    private val font = context.resources.getFont(R.font.pip_sans)
     val compact = context.resources.configuration.run { screenWidthDp < 300 * fontScale }
     private var placement = Gravity.BOTTOM
     private var preferred = Gravity.BOTTOM
@@ -50,6 +52,7 @@ internal class GuidePanel(private val context: Context) {
     private fun button(textId: Int, color: Int = slate, textColor: Int = Color.WHITE) =
         Button(context).apply {
             setText(textId)
+            typeface = Typeface.create(font, 580, false)
             textSize = 15f
             isAllCaps = false
             minHeight = dp(48)
@@ -71,14 +74,14 @@ internal class GuidePanel(private val context: Context) {
     private var pendingInk: (() -> Unit)? = null
     private val box = View(context).apply {
         val border = tile(Color.TRANSPARENT, 10).apply { setStroke(dp(5), ink) }
-        val ring = tile(Color.TRANSPARENT, 8).apply { setStroke(dp(2), mint) }
+        val ring = tile(Color.TRANSPARENT, 8).apply { setStroke(dp(2), iris) }
         background = LayerDrawable(arrayOf(border, ring)).apply {
             setLayerInset(1, dp(1), dp(1), dp(1), dp(1))
         }
         contentDescription = context.getString(R.string.guide_highlight)
         visibility = View.GONE
     }
-    private val card = tile(ink, 20).apply { setStroke(dp(1), Color.rgb(50, 81, 96)) }
+    private val card = tile(ink, 20).apply { setStroke(dp(1), context.getColor(R.color.pip_night_stroke)) }
     private val bar = LinearLayout(context).apply {
         setPadding(dp(12), dp(2), dp(12), dp(10))
         background = card
@@ -87,6 +90,7 @@ internal class GuidePanel(private val context: Context) {
         isClickable = true
     }
     val status = TextView(context).apply {
+        typeface = Typeface.create(font, 510, false)
         setTextColor(Color.WHITE)
         textSize = 15f
         setPadding(dp(4), dp(8), dp(4), dp(8))
@@ -140,21 +144,17 @@ internal class GuidePanel(private val context: Context) {
     }
     val entry = CommandPill(context)
     val input = entry.input
-    val labels = button(R.string.guide_labels, slate, mint)
+    val labels = button(R.string.guide_labels, slate, iris)
     val speak = button(R.string.speak)
-    val approve = button(R.string.confirm, mint, ink)
-    val primary = button(R.string.find, mint, ink)
-    val edit = button(R.string.edit)
-    val stop = button(R.string.stop, Color.rgb(66, 38, 48), Color.rgb(255, 178, 179))
-    val done = button(R.string.done, mint, ink)
-    private val cursor = MantaCursor(context).apply { visibility = View.GONE }
+    val primary = button(R.string.find, iris, ink)
+    val stop = button(R.string.stop, Color.rgb(66, 38, 48), context.getColor(R.color.pip_night_rose))
+    private val cursor = PipCursor(context).apply { visibility = View.GONE }
     private var previousTip: PointF? = null
-    private val manta = MantaButton(context).apply {
+    val edit = PipButton(context).apply {
         contentDescription = context.getString(R.string.edit)
-        setOnClickListener { edit.performClick() }
     }
     private val markControls = LinearLayout(context).apply {
-        addView(manta, dp(48), dp(48))
+        addView(edit, dp(48), dp(48))
         addView(ImageButton(context).apply {
             contentDescription = context.getString(R.string.stop)
             background = InsetDrawable(tile(ink, 16), dp(10))
@@ -171,7 +171,7 @@ internal class GuidePanel(private val context: Context) {
         addView(status, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         addView(grip, dp(48), dp(48))
     }
-    private val reply = tile(0xF5262628.toInt(), 18).apply { setStroke(1, 0x42FFFFFF) }
+    private val reply = tile(ink, 18).apply { setStroke(1, 0x42FFFFFF) }
     private val controls = LinearLayout(context)
     private val query = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
@@ -215,8 +215,7 @@ internal class GuidePanel(private val context: Context) {
             minimumHeight = dp(54)
             addView(pages, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(6) })
         }
-        // Open it and Confirm occupy different positions, even during a rapid double tap.
-        for (control in listOf(speak, approve, primary, edit, stop, done)) {
+        for (control in listOf(speak, primary, stop)) {
             val weight = when (control) {
                 primary -> 1.3f
                 speak -> 1.15f
@@ -235,15 +234,15 @@ internal class GuidePanel(private val context: Context) {
         bar.addView(controls)
         layer.addView(annotation, MATCH_PARENT, MATCH_PARENT)
         layer.addView(box)
+        layer.addView(cursor, MATCH_PARENT, MATCH_PARENT)
         layer.addView(bar)
         layer.addView(voicePill)
         voicePill.resized = {
             bar.visible(false)
             position(placement)
         }
-        layer.addView(cursor, MATCH_PARENT, MATCH_PARENT)
         layer.addView(markControls, WRAP_CONTENT, WRAP_CONTENT)
-        manta.move = { dx, dy ->
+        edit.move = { dx, dy ->
             val safe = visibleArea()
             markControls.x = (markControls.x + dx).coerceIn(safe.left.toFloat(),
                 maxOf(safe.left, safe.right - markControls.width).toFloat())
@@ -293,40 +292,23 @@ internal class GuidePanel(private val context: Context) {
 
     fun show(next: Mode, hasLabels: Boolean) {
         mode = next
-        if (next != Mode.ASK && next != Mode.SHORTCUT && next != Mode.ANSWER) entryOnly = false
+        if (next != Mode.ASK && next != Mode.ANSWER) entryOnly = false
         entry.refresh(entryOnly)
         if (entryOnly) header.visible(next == Mode.ANSWER)
         val marked = next == Mode.MARK
         val browsing = next == Mode.LABELS
-        val preview = next == Mode.PREVIEW
-        val finished = next == Mode.DONE
-        val working = next == Mode.CHECKING
-        if (finished) preferred = Gravity.BOTTOM
-        if (next == Mode.ASK || next == Mode.SHORTCUT || browsing || finished) clearHighlight()
-        else updateGrip()
+        if (next == Mode.ASK || browsing || marked) clearHighlight() else updateGrip()
         bar.visible(!marked && voicePill.visibility != View.VISIBLE)
         markControls.visible(marked)
         status.visible(!marked)
         if (!browsing) clearChoices()
-        labels.visible(!entryOnly && hasLabels && !working && !preview && !finished && !marked)
+        labels.visible(!entryOnly && hasLabels && !marked)
         labels.setText(if (browsing) R.string.guide_back else R.string.guide_labels)
-        query.visible(!finished && !marked)
-        speak.visible(!preview && !finished && !browsing && !marked)
-        speak.isEnabled = !working
-        approve.visible(preview)
-        edit.visible(preview)
-        primary.visible(!preview && !finished && !marked)
-        primary.isEnabled = !working
-        primary.maxLines = if (next == Mode.SHORTCUT) 2 else 1
-        primary.setText(when (next) {
-            Mode.SUGGESTION -> R.string.preview
-            Mode.SHORTCUT -> R.string.find_weekend
-            Mode.HINT -> R.string.open_it
-            Mode.CHECKING -> R.string.checking
-            else -> R.string.find
-        })
-        stop.visible(!finished && !marked)
-        done.visible(finished)
+        query.visible(!marked)
+        speak.visible(!browsing && !marked)
+        primary.visible(!marked)
+        primary.setText(if (next == Mode.SUGGESTION) R.string.preview else R.string.find)
+        stop.visible(!marked)
     }
 
     private fun View.visible(show: Boolean) {
@@ -334,10 +316,7 @@ internal class GuidePanel(private val context: Context) {
     }
 
     private fun updateGrip() {
-        val movable = when (mode) {
-            Mode.ASK, Mode.ANSWER, Mode.SUGGESTION, Mode.SHORTCUT, Mode.LABELS -> box.visibility != View.VISIBLE
-            else -> false
-        }
+        val movable = mode != Mode.MARK && box.visibility != View.VISIBLE
         if (!movable) grip.isPressed = false
         grip.isEnabled = movable
         grip.visible(movable && !entryOnly)
@@ -406,7 +385,7 @@ internal class GuidePanel(private val context: Context) {
         } else status.setText(hint)
         strip.visible(page.choices.isNotEmpty())
         for (choice in page.choices) {
-            val chip = button(R.string.find, slate, mint).apply {
+            val chip = button(R.string.find, slate, iris).apply {
                 maxWidth = dp(220)
                 setSingleLine()
                 ellipsize = TextUtils.TruncateAt.END
@@ -448,7 +427,7 @@ internal class GuidePanel(private val context: Context) {
 
     fun showAnswer(answer: String) {
         position(preferred)
-        status.text = answerText(answer, mint)
+        status.text = answerText(answer, iris)
     }
 
     fun clearHighlight() {
@@ -490,10 +469,6 @@ internal class GuidePanel(private val context: Context) {
                 show(Mode.ASK, true)
                 status.setText(if (target != null && !safe.contains(target)) R.string.guide_clipped
                     else R.string.guide_no_space)
-            } else if (target != null) {
-                val start = previousTip ?: PointF(markControls.x + dp(24), markControls.y + dp(24))
-                val end = PointF(target.exactCenterX(), target.exactCenterY())
-                cursor.fly(start, end) { previousTip = end }
             }
         }
     }
@@ -513,6 +488,11 @@ internal class GuidePanel(private val context: Context) {
         box.alpha = if (draft) 0.8f else 1f
         box.visibility = View.VISIBLE
         updateGrip()
+        if (!draft && layer.isAttachedToWindow) {
+            val start = previousTip ?: PointF(bar.x + bar.width / 2f, bar.y + bar.height / 2f)
+            val end = PointF(bounds.exactCenterX(), bounds.exactCenterY())
+            cursor.fly(start, end) { previousTip = end }
+        }
         return true
     }
 }

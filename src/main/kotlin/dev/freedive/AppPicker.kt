@@ -32,7 +32,7 @@ internal fun appPicker(
     selected: (LaunchableApp) -> Unit
 ): AlertDialog {
     fun dp(n: Int) = (n * activity.resources.displayMetrics.density).roundToInt()
-    val muted = Color.rgb(171, 197, 209)
+    val muted = activity.getColor(R.color.pip_night_muted)
     val query = EditText(activity).apply {
         id = R.id.app_query
         setHint(R.string.app_search)

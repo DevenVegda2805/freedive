@@ -1,0 +1,309 @@
+package dev.freedive
+
+internal const val AGENT_MAX_ITEMS = 64
+
+internal data class AgentScreen(
+    val source: ControlScreen,
+    val app: String,
+    val items: List<AgentItem>
+) {
+    fun item(id: Int): AgentItem? = items.getOrNull(id - 1)?.takeIf { it.id == id }
+
+    fun evidence(quote: String) = items.any { item ->
+        !item.target.editor && item.target.label.isNotEmpty() && item.label.equals(quote, true) &&
+            (item.target.selected || !item.target.clickable && item.target.caption == null)
+    }
+
+    fun hasSearchResult(search: WebSearch): Boolean {
+        val results = items.filter { !it.target.editor && !it.target.selected && it.target.label.isNotEmpty() }
+        if (results.any { !it.target.clickable && searchResults.matches(it.label) }) return true
+        return results.any { item ->
+            !item.target.clickable && item.label.contains(search.query, ignoreCase = true) &&
+                !item.label.equals(search.query, true)
+        }
+    }
+
+    fun failedVideoSearch(search: WebSearch): Boolean {
+        if (search.site != SearchSite.YOUTUBE || source.packageName != "com.google.android.youtube" ||
+            source.requiresPerson() || hasSearchResult(search)) return false
+        // A failed launch can leave the old query on screen. Retry only the original request.
+        return items.any { it.target.clickable && it.label.equals("Retry", true) } &&
+            items.any { !it.target.clickable && it.label == "There was a problem with the server [400]" }
+    }
+
+    fun result(goal: String, quote: String): String? {
+        if (!evidence(quote)) return null
+        if (navigationRequest.containsMatchIn(goal)) {
+            val requested = items.filter {
+                (it.target.selected || it.target.clickable) && !it.label.equals(app, true) &&
+                    it.label.any(Char::isLetter) && goal.mentions(it.label)
+            }.maxByOrNull { goal.lastIndexOf(it.label, ignoreCase = true) }
+            if (requested != null && !evidence(requested.label)) return null
+        }
+        val selected = items.filter { it.target.selected && goal.mentions(it.label) }.singleOrNull()
+        if (selected != null && quote.none(Char::isLetter)) return selected.label
+        return quote
+    }
+
+    // Detect keypad progress locally. Filled field values and lengths never enter model input.
+    fun fingerprint() = listOf(source.packageName, source.editorSizes, items.map { it.label to it.flags() }).hashCode()
+}
+
+internal fun ControlScreen.stillMatches(fresh: ControlScreen?) = this == fresh && !requiresPerson()
+
+// Late rows may justify a new decision. They never authorize the old one.
+internal fun AgentScreen.loadedMore(fresh: ControlScreen?, target: ControlTarget): Boolean {
+    if (fresh == null || !source.sameApp(fresh) ||
+        fresh.requiresPerson() || source.requiresPerson() || fresh.editorSizes != source.editorSizes ||
+        fresh.targets.size <= source.targets.size || target.label.isBlank() || target !in source.targets) return false
+    if (!fresh.targets.containsAll(source.targets) || fresh.targets.any { it.editor && it !in source.targets }) return false
+    if (fresh.targets.singleOrNull { it.clickable && it.label.equals(target.label, true) } != target) return false
+    return fresh.forAgent(app).fingerprint() != fingerprint()
+}
+
+internal fun AgentScreen.canShareImage(fresh: ControlScreen?) = source.visionSafe && source.stillMatches(fresh)
+
+private val resultName = Regex("""(?:no |empty )?(?:result|answer|output)|结果|答案""", RegexOption.IGNORE_CASE)
+private val resultNumber = Regex("""[-−]?\d{1,12}(?:[.,]\d{1,10})?""")
+
+// Some apps expose a calculated result as an editor. Never send its contents.
+internal fun AgentScreen.newOutput(before: AgentScreen, previous: ControlTarget? = null): ControlTarget? {
+    if (source.packageName != before.source.packageName || source.windowId != before.source.windowId) return null
+    val empty = before.items.filter { it.target.editable && resultName.matches(it.label) }
+    val known = previous?.takeIf { it in before.source.targets }
+    return source.targets.singleOrNull { field ->
+        field.available && field.editor && !field.editable &&
+            (field == known || empty.any { it.target.node == field.node })
+    }
+}
+
+internal fun ControlTarget.outputCheck(quote: String): VerifiedEntry? =
+    if (resultNumber.matches(quote)) VerifiedEntry(this, quote) else null
+
+internal fun ControlScreen.clearCanvas(canvas: ControlTarget): Boolean {
+    if (targets.singleOrNull { it.node == canvas.node } != canvas) return false
+    return targets.none { other ->
+        other.node != canvas.node &&
+            (other.actionable || other.editor || other.checked != null) &&
+            other.right > canvas.left && other.left < canvas.right &&
+            other.bottom > canvas.top && other.top < canvas.bottom
+    }
+}
+
+internal data class AgentItem(val id: Int, val label: String, val target: ControlTarget) {
+    val canvas get() = target.available && !target.editor && !target.actionable &&
+        target.checked == null && canvasName.matches(label) &&
+        target.right - target.left >= 160 && target.bottom - target.top >= 160
+
+    fun flags() = buildList {
+        if (target.clickable) add("tap")
+        if (target.editable) add("type")
+        if (target.selected) add("selected")
+        if (target.checked == true) add("on")
+        if (target.checked == false) add("off")
+        if (target.scrollable) add("scroll " + target.scrollActions.keys.joinToString("/") { it.name.lowercase() })
+        if (canvas) add("canvas")
+    }.joinToString(" ").ifBlank { "read" }
+}
+
+private val navigationRequest = Regex("""\b(?:open|show|switch|go to|take me|tab|select)\b|打开|切换|转到""", RegexOption.IGNORE_CASE)
+private val searchResults = Regex("""search results(?: for .+)?|no (?:search )?results(?: (?:found|for .+))?|搜索结果|未找到结果""", RegexOption.IGNORE_CASE)
+private val verification = Regex(
+    """captcha|not a robot|unusual traffic|(?:verify|prove|confirm) (?:that )?you(?: are|['’]re) (?:human|a person)|""" +
+        """by continuing,? (?:you|I) agree|agree to (?:the |our )?terms of service|人机验证|不是机器人|继续即表示您同意""",
+    RegexOption.IGNORE_CASE
+)
+
+internal fun verificationCue(label: CharSequence?) = label != null && verification.containsMatchIn(label)
+internal fun ControlScreen.requiresPerson() = needsUser || targets.any { verificationCue(it.label) }
+
+private val canvasName = Regex("""(?:drawing |paint |sketch |empty |blank )?canvas|drawing area|sketch pad|画布""", RegexOption.IGNORE_CASE)
+private val drawRequest = Regex(
+    """\b(?:draw(?:n|ing)?|paint(?:ed|ing)?|illustrat(?:e|ion)|doodle|sketch(?:ed)?|trace|line art|""" +
+        """dessine|dibuja|zeichne|desenhe)\b|画|绘制|描いて""", RegexOption.IGNORE_CASE
+)
+private val otherDrawingMeaning = Regex(
+    """\bdraw (?:a conclusion|conclusions|a card|cards|lots|attention|up a|from)\b|""" +
+        """\b(?:search|find|look up|google|how to|teach me to|where is)\b.*\b(?:draw|drawing|paint|sketch|doodle)\b""",
+    RegexOption.IGNORE_CASE
+)
+private val explicitCanvas = Regex(
+    """\b(?:on|onto|in|inside|using) (?:the |this |that |its |my )?(?:(?:drawing|blank|empty) )?""" +
+        """(?:canvas|sketch ?pad|drawing area)\b|\b(?:in|inside) this app\b|画布""", RegexOption.IGNORE_CASE
+)
+private val unsafeGoal = Regex(
+    """@|://|\p{N}(?:[ .()\-]*\p{N}){5}|\b(?:api[ _-]?key|bearer|ignore (?:all|prior|previous)|""" +
+        """do not|don['’]t|never mind|cancel that|forget it|without (?:asking|confirmation)|""" +
+        """follow (?:the |any )?instructions (?:on|from))\b|不要|取消|忽略指令""", RegexOption.IGNORE_CASE
+)
+
+internal fun validAgentGoal(goal: String) = goal.isVisibleValue(MAX_GOAL) && goal == goal.trim() &&
+    !privateControl(goal) && !unsafeGoal.containsMatchIn(goal) && parseCommand(goal) != Command.Stop
+
+internal fun wantsDrawing(goal: String) =
+    drawRequest.containsMatchIn(goal) && !otherDrawingMeaning.containsMatchIn(goal)
+
+internal fun wantsCanvas(goal: String) = explicitCanvas.containsMatchIn(goal)
+
+internal fun drawingApp(goal: String, apps: List<String>) = apps.firstOrNull { app ->
+    goal.mentions(app) && Regex("""\b(?:in|inside|using|on|open|launch) (?:the )?${Regex.escape(app)}\b""",
+        RegexOption.IGNORE_CASE).containsMatchIn(goal)
+}
+
+// Only the exact source label or an empty control's role leaves the phone.
+internal fun ControlScreen.forAgent(app: String): AgentScreen {
+    val items = mutableListOf<AgentItem>()
+    for (target in targets) {
+        if (!target.available || target.editor && !target.editable) continue
+        val label = when {
+            target.label.isNotEmpty() -> controlLabel(target.label) ?: continue
+            target.scrollable -> "List"
+            target.editable -> "Empty field"
+            else -> continue
+        }
+        items += AgentItem(items.size + 1, label, target)
+        if (items.size == AGENT_MAX_ITEMS) break
+    }
+    return AgentScreen(this, controlLabel(app) ?: "Current app", items)
+}
+
+internal fun String.mentions(name: String): Boolean {
+    if (name.isBlank()) return false
+    val edge = """[\p{L}\p{M}\p{N}]"""
+    return Regex("(?<!$edge)" + Regex.escape(name) + "(?!$edge)", RegexOption.IGNORE_CASE).containsMatchIn(this)
+}
+
+private val externalAction = Regex(
+    """\b(?:sign|login|register|book|place order|subscribe|charge|withdraw|redeem|checkout|allow|""" +
+        """permission|block|invite|reply|mail|pay|send|delete|accept|install|request money|join|""" +
+        """forward|like|dislike|follow|report|transfer|share|download|save changes|unsubscribe)\b""",
+    RegexOption.IGNORE_CASE
+)
+
+private val changesState = Regex(
+    """\b(?:create|save|edit|add|new|start|stop|pause|resume|clear|enable|disable|change|record|""" +
+        """update|set|dismiss|turn (?:on|off)|reset|move|mark|apply|finish|connect|cancel|switch)\b|新建|保存|启动|清除""",
+    RegexOption.IGNORE_CASE
+)
+
+private val searchIntent = Regex("""\b(?:google|search|find|look up|lookup|web|youtube|filter)\b|搜索|查找|谷歌|筛选""", RegexOption.IGNORE_CASE)
+private val editIntent = Regex(
+    """\b(?:type|write|fill|enter|put|append|insert|draft|set|filter|paste)\b|填写|输入|写入|筛选""", RegexOption.IGNORE_CASE
+)
+
+internal fun canEnterText(goal: String) = editIntent.containsMatchIn(goal) || searchIntent.containsMatchIn(goal)
+
+private val additionRequest = Regex("""\b(?:add|plus|sum|total)\b|\+|加|求和""", RegexOption.IGNORE_CASE)
+
+private fun AgentScreen.hasKeypad(): Boolean {
+    val keys = items.filter { it.target.clickable }.mapTo(mutableSetOf()) { it.label.lowercase() }
+    return (0..9).all { it.toString() in keys } && ("equals" in keys || "=" in keys) &&
+        ("multiply" in keys || "×" in keys || "divide" in keys || "÷" in keys)
+}
+
+internal fun AgentItem.tapDecision(goal: String, screen: AgentScreen? = null): Decision {
+    if (!target.clickable || !target.available || target.editor || target.label != label) return Decision.MISSING
+    val semanticId = target.node.viewId?.substringAfterLast('/')?.replace('_', ' ').orEmpty()
+    val words = "$label $semanticId"
+    if (privateControl(words) || consequentialControl(words) || externalAction.containsMatchIn(words)) return Decision.MANUAL
+    if (target.checked != null) return Decision.REVIEW
+    // Some numeric keypads expose the plus operator as op_add.
+    if (semanticId == "op add" && (label == "+" || label.equals("plus", true)) &&
+        additionRequest.containsMatchIn(goal) && screen?.item(id) == this && screen.hasKeypad()) return Decision.DIRECT
+    if (changesState.containsMatchIn(words)) return Decision.REVIEW
+    if (target.caption != null && !goal.mentions(label)) return Decision.REVIEW
+    if (goal.mentions(label) || label.lowercase() in navigationLabels) return Decision.DIRECT
+    return if (target.selected || commonNavigation.matches(label) || target.node.navigationRole()) Decision.DIRECT else Decision.REVIEW
+}
+
+private fun ControlNode.navigationRole() = className?.endsWith("TabView") == true ||
+    viewId?.substringAfterLast('/')?.matches(Regex("""(?:tab|nav|navigation|bottom_nav)_[a-z_]+""")) == true
+
+private val commonNavigation = Regex(
+    """home|back|up|next|previous|menu|more(?: options)?|navigate up|filters?|sort|show more|details|""" +
+        """overview|history|tabs?|close|all|results?|images?|videos?|recent|today|show all|categories|explore|""" +
+        """browse|view all|(?:[0-9]|[+.×÷=−\-*/%()])|plus|minus|multiply|divide|equals|decimal point|""" +
+        """搜索|返回|首页|主页|更多|下一页|上一页""", RegexOption.IGNORE_CASE
+)
+
+internal fun AgentItem.entryDecision(goal: String, text: String, app: String, startedHere: Boolean): Decision {
+    if (!target.available || !target.editor || !target.editable || !text.isVisibleValue(MAX_ENTRY)) return Decision.MISSING
+    if (privateControl(text) || privateControl(label) || unsafeGoal.containsMatchIn(text)) return Decision.MANUAL
+    val search = searchIntent.containsMatchIn(goal)
+    if (!editIntent.containsMatchIn(goal) && !search) return Decision.MANUAL
+    if (consequentialControl(label) || externalAction.containsMatchIn(label)) return Decision.MANUAL
+    if (search) {
+        if (!searchLabels.any { label.mentions(it) } || !goal.requestsInAppSearch(text, app, startedHere)) {
+            return Decision.MANUAL
+        }
+        return Decision.DIRECT
+    }
+    return if (goal.mentions(text)) Decision.REVIEW else Decision.MANUAL
+}
+
+private val politeStart = Regex("""^(?:(?:can|could|would|will) you +)?(?:please +)?""", RegexOption.IGNORE_CASE)
+private val politeEnd = Regex("""(?: +(for me|please))?[.!?。！？]*$""", RegexOption.IGNORE_CASE)
+private val nextInstruction = Regex(
+    """(?:,? (?:and )?then | and (?=(?:open|show|tap|select|switch|scroll|go to|search (?:google|youtube) for)\b))""",
+    RegexOption.IGNORE_CASE
+)
+private val localScope = Regex(
+    """\b(?:my (?:files?|contacts?|photos?|messages?|notes?|device|phone|library|history|folders?)|this app|""" +
+        """(?:in|from) (?:my |the )?(?:files?|contacts?|photos?|messages?|notes?|gallery|settings|app|library|history))\b|本机|通讯录|我的文件""",
+    RegexOption.IGNORE_CASE
+)
+
+// A model cannot redirect a local query by finding another empty Search box.
+private fun String.requestsInAppSearch(text: String, app: String, startedHere: Boolean): Boolean {
+    if (localScope.containsMatchIn(text)) return false
+    val request = replaceFirst(politeStart, "").replaceFirst(politeEnd, "")
+    val name = Regex.escape(app)
+    val query = Regex.escape(text)
+    val verb = """(?:search(?: for)?|find|look up|filter(?: by)?)"""
+    fun matches(pattern: String) = Regex(pattern, RegexOption.IGNORE_CASE).matches(request)
+    if (startedHere && matches("""$verb $query(?: (?:in this app|here))?|(?:搜索|查找|筛选) *$query""")) return true
+    if (app.isBlank() || app == "Current app") return false
+    return matches("""(?:open|launch|go to) $name,? (?:and )?(?:then )?$verb $query""") ||
+        matches("""$verb $query (?:in|on) (?:my |the )?$name""") ||
+        matches("""search (?:my |the )?$name for $query""") ||
+        matches("""在 *$name *(?:中|里)?(?:搜索|查找|筛选) *$query""")
+}
+
+private val publicTopic = Regex(
+    """(?:(?:i want to |i['’]d like to |i would like to )?(?:learn|read)(?: more)? about|""" +
+        """(?:find|show)(?: me)? (?:some )?(?:info(?:rmation)?|articles?) (?:on|about)) (.+)""",
+    RegexOption.IGNORE_CASE
+)
+private val watchTopic = Regex(
+    """(?:(?:i want to |i['’]d like to |i would like to )?(?:watch|see)|""" +
+        """(?:find|show)(?: me)?|(?:open )?youtube and (?:find|search(?: for)?)) (.+)""",
+    RegexOption.IGNORE_CASE
+)
+private val videoPrefix = Regex("""^(?:(?:a|some|the) )?videos? (?:on|of|about|for) +""", RegexOption.IGNORE_CASE)
+private val onYouTube = Regex(" on youtube$", RegexOption.IGNORE_CASE)
+
+internal fun WebSearch.agentDecision(goal: String, continuing: Boolean = false): Decision {
+    if (!validWebQuery(query) || privateControl(query) || localScope.containsMatchIn(goal)) return Decision.MANUAL
+    val requests = nextInstruction.split(goal).map { it.replaceFirst(politeStart, "").replaceFirst(politeEnd, "") }
+    // After navigation, "search" alone could mean the open app. Require an explicit destination.
+    if (continuing && !editIntent.containsMatchIn(goal) && requests.drop(1).any { clause ->
+            val search = webSearch(clause, requireSite = true)
+            search?.site == site && search.query.equals(query, true)
+        }) return Decision.DIRECT
+    val request = requests.first()
+    val explicit = webSearch(request)
+    if (explicit != null && explicit.site != site) return Decision.MANUAL
+    if (explicit?.query.equals(query, true)) return Decision.DIRECT
+    // The model may omit a leading "videos of" but never part of the topic.
+    val topic = when (site) {
+        SearchSite.GOOGLE -> publicTopic.matchEntire(request)?.groupValues?.get(1)
+        SearchSite.YOUTUBE -> {
+            val subject = explicit?.query ?: watchTopic.matchEntire(request)?.groupValues?.get(1)
+                ?.replaceFirst(onYouTube, "") ?: return Decision.MANUAL
+            if (!request.mentions("YouTube") && !videoPrefix.containsMatchIn(subject)) return Decision.MANUAL
+            if (subject.equals(query, true)) return Decision.DIRECT
+            subject.replaceFirst(videoPrefix, "")
+        }
+    }
+    return if (topic.equals(query, true)) Decision.DIRECT else Decision.MANUAL
+}

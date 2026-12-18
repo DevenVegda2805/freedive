@@ -31,7 +31,7 @@ class GuidePagesTest {
         checkNotNull(device.wait(Until.findObject(selector), 5000)) { "Missing $selector" }
 
     @Before fun launch() {
-        assumeTrue(InstrumentationRegistry.getArguments().getString("playlist") == "true")
+        assumeTrue(InstrumentationRegistry.getArguments().getString("guide") == "true")
         check(device.executeShellCommand("getprop ro.boot.qemu").trim() == "1")
         check(device.executeShellCommand("settings get secure voice_interaction_service").trim()
             .startsWith("$assistant/"))

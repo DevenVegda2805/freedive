@@ -7,6 +7,6 @@ Start with a regression test for one of the [example commands](../docs/ANDROID.m
 3. Run `git diff --check`. Open changed Markdown links in preview. For Android changes, follow the build instructions in the implementation PR or README and report the checks actually run.
 4. Explain the outcome, failure behavior and test environment in the PR. Distinguish simulated results from device observations. Link the issue and disclose any untested steps.
 
-For a [model provider](../docs/custom-models.md), test model selection, credential isolation, cancellation and malformed replies. Use a synthetic server for automated tests. Verify that provider changes never send a request to the previous server and a proposal still needs approval.
+For a [model provider](../docs/custom-models.md), test model selection, credential isolation, cancellation and malformed replies. Use a synthetic server for automated tests. Verify that switching providers resets screen consent, prevents further requests to the previous server and preserves the [action limits](../docs/control-commands.md#pause-review-and-stop).
 
 Contributions are under the [MIT license](../LICENSE). Keep third-party notices intact and identify the origin and license of new dependencies. See [project memory](../AGENTS.md) for the shared execution contract.

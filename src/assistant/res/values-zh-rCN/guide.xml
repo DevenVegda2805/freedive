@@ -2,8 +2,6 @@
     <string name="guide_short_filter">筛选</string>
     <string name="guide_short_prompt">提问</string>
     <string name="guide_search_hint">搜索在哪里？</string>
-    <string name="guide_weekend_hint">Weekend 在哪里？</string>
-    <string name="find_weekend">查找 Weekend</string>
     <string name="guide_match">已匹配。点按“查找”核对。</string>
     <string name="guide_review">在 Freedive 中预览“%1$s”。</string>
     <string name="guide_suggestion">你是想“%1$s”吗？</string>

@@ -4,10 +4,12 @@ import android.app.SearchManager
 import android.content.ActivityNotFoundException
 import android.content.ContentUris
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.AlarmClock
 import android.provider.CalendarContract
 import android.provider.Settings
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -17,6 +19,22 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 class HandoffIntentTest {
+    @Test fun clockNeedsNoAlarmPermissionAndStaysInTheSameApp() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val packages = context.packageManager
+        val handler = Intent(AlarmClock.ACTION_SHOW_ALARMS)
+            .resolveActivityInfo(packages, PackageManager.MATCH_DEFAULT_ONLY)
+        val permission = handler?.permission
+        val intent = Destination.ALARMS.intent(context)
+        if (permission != null && context.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+            assertEquals(Intent.ACTION_MAIN, intent.action)
+            assertEquals(handler.packageName, intent.component?.packageName)
+        } else {
+            assertEquals(AlarmClock.ACTION_SHOW_ALARMS, intent.action)
+        }
+        assertNull(intent.extras)
+    }
+
     @Test fun searchesSendOnlyTheQueryToTheRequestedApp() {
         for ((site, action, pkg) in listOf(
             Triple(SearchSite.GOOGLE, Intent.ACTION_WEB_SEARCH, "com.google.android.googlequicksearchbox"),
@@ -42,6 +60,23 @@ class HandoffIntentTest {
             assertNull(uri.fragment)
             assertNull(intent.extras)
             assertEquals(0, intent.flags)
+        }
+    }
+
+    @Test fun theBrowserReceivesTheSameSearchWithExactlyOneParameter() {
+        for ((site, host, key) in listOf(
+            Triple(SearchSite.GOOGLE, "www.google.com", "q"),
+            Triple(SearchSite.YOUTUBE, "www.youtube.com", "search_query")
+        )) {
+            val topic = "sea birds & coral #礁"
+            val intent = WebSearch(site, topic).browserIntent()
+            val uri = requireNotNull(intent.data)
+            assertEquals("https", uri.scheme)
+            assertEquals(host, uri.host)
+            assertEquals(setOf(key), uri.queryParameterNames)
+            assertEquals(topic, uri.getQueryParameter(key))
+            assertNull(uri.fragment)
+            assertNull(intent.extras)
         }
     }
 

@@ -32,6 +32,24 @@ internal class ControlTree(private val service: AccessibilityService) {
         screen.takeIf { entry == null || scan.matches(entry.target, entry.text) }
     }
 
+    fun agentSnapshot(source: SelectionSource, running: () -> Boolean): ControlScreen? =
+        inspect(expectedSource = source, agent = true, running = running) { screen, _ -> screen }
+
+    fun agentPerform(
+        source: SelectionSource, target: ControlTarget, step: ControlStep, observed: ControlScreen, running: () -> Boolean
+    ): Boolean = inspect(expectedSource = source, agent = true, running = running) { current, scan ->
+        if (!observed.stillMatches(current)) return@inspect false
+        if (current.targets.singleOrNull { it.node == target.node } != target) return@inspect false
+        if (step is ControlStep.Tap && !target.clickable || step is ControlStep.Type && !target.editable ||
+            step is ControlStep.Scroll && step.direction !in target.scrollActions) return@inspect false
+        scan.perform(target, step, running) { running() && selectionSource() == source && running() }
+    } == true
+
+    fun agentMatches(source: SelectionSource, entry: VerifiedEntry, running: () -> Boolean): Boolean =
+        inspect(expectedSource = source, agent = true, running = running) { screen, scan ->
+            !screen.requiresPerson() && scan.matches(entry.target, entry.text)
+        } == true
+
     fun selectedState(source: SelectionSource, label: String, running: () -> Boolean): Boolean? {
         if (!selectableLabel(label) || !running()) return null
         fun observe(): SelectionAnswer? {
@@ -125,7 +143,7 @@ internal class ControlTree(private val service: AccessibilityService) {
 
     private fun <T> inspect(
         expectedSource: SelectionSource? = null, selection: SelectionProbe? = null,
-        running: () -> Boolean = { true }, read: (ControlScreen, Scan) -> T
+        agent: Boolean = false, running: () -> Boolean = { true }, read: (ControlScreen, Scan) -> T
     ): T? {
         if (!running()) return null
         val nodes = mutableListOf<Node>()
@@ -139,7 +157,7 @@ internal class ControlTree(private val service: AccessibilityService) {
                 if (!controlApp(pkg, service.packageName) ||
                     expectedSource != null && pkg != expectedSource.packageName) return@active null
                 val bounds = Rect().also(window::getBoundsInScreen)
-                Scan(pkg, window.id, nodes, fresh, selection, running).apply { visit(root, "0", bounds, true) }
+                Scan(pkg, window.id, nodes, fresh, selection, running, agent).apply { visit(root, "0", bounds, true) }
             } ?: return null
             val screen = scan.screen()
             if (Build.VERSION.SDK_INT >= 33) service.clearCache()
@@ -178,13 +196,17 @@ private class Scan(
     private val nodes: MutableList<Node>,
     private val fresh: Boolean,
     private val selection: SelectionProbe? = null,
-    private val running: () -> Boolean = { true }
+    private val running: () -> Boolean = { true },
+    private val agent: Boolean = false
 ) {
+    private var visionSafe = agent
+    private var needsUser = false
+    private val editorSizes = mutableListOf<Int>()
     private val deadline = SystemClock.elapsedRealtime() + 2_000
     private val targets = mutableListOf<ControlTarget>()
     private val byId = mutableMapOf<ControlNode, Node>()
 
-    fun screen() = ControlScreen(pkg, windowId, targets.toList())
+    fun screen() = ControlScreen(pkg, windowId, targets.toList(), visionSafe, editorSizes.toList(), needsUser)
 
     fun visit(node: Node, path: String, clip: Rect, enabled: Boolean, collection: SelectionCollection? = null) {
         // A truncated tree could hide another match.
@@ -273,7 +295,24 @@ private class Scan(
         val actions = node.actionList.map { it.id }
         val editor = node.isEditor(actions)
         val empty = editor && emptyEditor(node.text, node.hintText, node.isShowingHintText)
-        val label = node.controlName(editor, empty, associatedLabel(node))
+        val associated = associatedLabel(node)
+        // A filtered or ambiguous label can still be a verification prompt.
+        if (agent && (!editor && verificationCue(node.text) || verificationCue(node.contentDescription) ||
+                verificationCue(node.hintText) || verificationCue(associated))) {
+            needsUser = true
+        }
+        val label = if (!agent || editor) {
+            node.controlName(editor, empty, associated)
+        } else {
+            val names = listOfNotNull(node.text, node.contentDescription, node.hintText, associated)
+                .filter { it.isNotBlank() }
+            val safe = names.map(::controlLabel)
+            // Keep ambiguous controls out of the action list, without losing the whole screen.
+            if (safe.any { it == null }) visionSafe = false
+            safe.firstOrNull()?.takeIf { first -> safe.all { first.equals(it, true) } }
+        }
+        if (needsUser || editor && (!empty || label == null)) visionSafe = false
+        if (agent && editor) editorSizes += if (empty) 0 else node.text?.length ?: 0
         return ControlTarget(
             label.orEmpty(), id, bounds.left, bounds.top, bounds.right, bounds.bottom,
             available = available,
@@ -313,15 +352,18 @@ private class Scan(
             describe(node, target.node, bounds, true)
         } else {
             // A newly added sibling can make the previous caption ambiguous.
-            val subtree = Scan(pkg, windowId, nodes, fresh = false)
+            val subtree = Scan(pkg, windowId, nodes, fresh = false, agent = agent, running = running)
             subtree.visit(node, target.node.path, bounds, true)
             subtree.targets.firstOrNull()
         }
         return node.takeIf { current == target && SystemClock.elapsedRealtime() < deadline && running() }
     }
 
-    fun perform(target: ControlTarget, step: ControlStep, running: () -> Boolean): Boolean {
+    fun perform(
+        target: ControlTarget, step: ControlStep, running: () -> Boolean, focused: () -> Boolean = running
+    ): Boolean {
         val node = ready(target, running) ?: return false
+        if (needsUser || !focused()) return false
         return when (step) {
             is ControlStep.Tap -> node.performAction(if (step.hold) Node.ACTION_LONG_CLICK else Node.ACTION_CLICK)
             is ControlStep.TapAt -> node.performAction(Node.ACTION_CLICK)
@@ -339,10 +381,10 @@ private class Scan(
 
     fun matches(target: ControlTarget, expected: String): Boolean {
         val current = targets.singleOrNull { it.node == target.node } ?: return false
-        if (!current.editor || !current.available) return false
+        if (!target.matchesAfterEntry(current)) return false
         val node = refreshed(target.node)
         val bounds = Rect().also(node::getBoundsInScreen)
-        if (bounds != Rect(target.left, target.top, target.right, target.bottom)) return false
+        if (bounds != Rect(current.left, current.top, current.right, current.bottom)) return false
         if (node.hintText?.isNotBlank() == true && controlLabel(node.hintText) != target.label) return false
         return node.isEditable && !node.isShowingHintText && node.text?.toString() == expected
     }

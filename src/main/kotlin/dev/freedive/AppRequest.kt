@@ -21,7 +21,7 @@ private val appRequest = Regex(
     RegexOption.IGNORE_CASE
 )
 private val reserved = setOf(
-    "tide", "reef", "潮汐", "珊瑚礁", "weekend", "freedive", "freedive assist", "freedive assistant",
+    "tide", "reef", "潮汐", "珊瑚礁", "freedive tools", "freedive", "freedive assist", "freedive assistant",
     "freedive 助手", "freedive control", "freedive 控制"
 )
 private const val APP_WORD = "[A-Za-z0-9\\u3400-\\u9fff]+"

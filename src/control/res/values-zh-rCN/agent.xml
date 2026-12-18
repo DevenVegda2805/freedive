@@ -1,0 +1,58 @@
+<resources>
+    <string name="agent_system_handoff">请在 %1$s 中继续。Pip 无法读取安卓系统设置。</string>
+    <string name="agent_use_model">使用我的模型</string>
+    <string name="agent_use_named">使用 %1$s</string>
+    <string name="agent_goal">问问 Pip…</string>
+    <string name="agent_goal_only">问问 Pip…</string>
+    <string name="agent_heading">第 %1$d 步 · %2$s</string>
+    <string name="agent_starting">准备中…</string>
+    <string name="agent_limit">本次操作已达上限。请尝试更简单的目标。</string>
+    <string name="agent_focus">应用或目标已改变。准备好后请重新开始。</string>
+    <string name="agent_private">Pip 无法安全读取此屏幕。</string>
+    <string name="agent_seeing">正在查看屏幕…</string>
+    <string name="agent_thinking">正在选择下一步…</string>
+    <string name="agent_no_screen">仅使用你的请求…</string>
+    <string name="agent_format">模型未返回可执行的步骤。</string>
+    <string name="agent_paused">已暂停</string>
+    <string name="agent_stuck">没有进展，请尝试其他方式。</string>
+    <string name="agent_retry">正在尝试其他方式…</string>
+    <string name="agent_manual">请在应用中亲自完成此步骤。</string>
+    <string name="agent_needs_screen">此操作需要屏幕访问权限，请前往设置开启。</string>
+    <string name="agent_wait">等待应用响应…</string>
+    <string name="agent_unverified">Pip 无法验证结果，请查看应用。</string>
+    <string name="agent_evidence">屏幕显示 · %1$s</string>
+    <string name="agent_review">请查看此步骤</string>
+    <string name="agent_allow">允许一次</string>
+    <string name="agent_missing">未能找到唯一匹配的应用。</string>
+    <string name="agent_search">在 %1$s 搜索“%2$s”</string>
+    <string name="agent_browser_retry">%1$s 无法加载。正在浏览器中重试“%2$s”。</string>
+    <string name="agent_browser_missing">YouTube 无法加载。请检查应用或在浏览器中搜索。</string>
+    <string name="agent_open">打开 %1$s</string>
+    <string name="agent_handoff">已转到其他应用，请在其中确认结果。</string>
+    <string name="agent_opened">已打开 %1$s。屏幕访问已关闭，请自行查看结果。</string>
+    <string name="agent_back">返回</string>
+    <string name="agent_tap">点按“%1$s”</string>
+    <string name="agent_type">在 %2$s 中输入“%1$s”</string>
+    <string name="agent_scroll">滚动 · %1$s</string>
+    <string name="agent_point">%1$s 在这里</string>
+    <string name="agent_canvas_missing">此处没有足够的绘画空间，请使用更大的画布。</string>
+    <plurals name="agent_canvas">
+        <item quantity="other">用当前画笔在 %2$s 上绘制 %1$d 笔</item>
+    </plurals>
+    <plurals name="agent_sketch">
+        <item quantity="other">正在绘制 %1$d 笔</item>
+    </plurals>
+    <plurals name="agent_drew">
+        <item quantity="other">已绘制 %1$d 笔。点按 Pip 关闭。</item>
+    </plurals>
+    <string name="agent_ink_sent">笔画已发送，请查看应用内的画布。</string>
+    <string name="agent_done">已完成</string>
+    <string name="agent_handed_off">请查看结果</string>
+    <string name="agent_stopped">Pip 已停止</string>
+    <string name="agent_challenge">应用需要你同意条款或完成验证。请在应用中继续。</string>
+    <string name="agent_save">保存</string>
+    <string name="agent_saving">正在保存图画…</string>
+    <string name="agent_saved">已保存到「图片 / Freedive」</string>
+    <string name="agent_save_error">保存失败，请检查存储空间。</string>
+    <string name="agent_too_long">无法完整显示这一步，请缩短请求。</string>
+</resources>

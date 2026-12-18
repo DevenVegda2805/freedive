@@ -32,7 +32,7 @@ class ControlRowTest {
         assertNull(controlSteps("Search here for Sea Glass then how long is Sea Glass?"))
         assertNull(controlSteps("How long is “Password”?"))
         assertNull(controlSteps("How long is “418392”?"))
-        assertEquals("4:08", screen(number, song, duration).copy(packageName = PLAYLIST_PACKAGE).rowAnswer(question))
+        assertNull(screen(number, song, duration).rowAnswer(question))
         assertEquals("1:23:45", screen(song, duration.copy(label = "Duration: 1:23:45")).rowAnswer(question))
         assertEquals("02 · Sea Glass · 4:08", screen(number, song, duration).rowAnswer(question.copy(durationOnly = false)))
         for (page in listOf(
@@ -41,7 +41,7 @@ class ControlRowTest {
             screen(song, duration.copy(top = 90, bottom = 120)),
             screen(song, duration.copy(clickable = true)), screen(song, duration.copy(available = false)),
             screen(number, song, duration, cell("0.2.1", "SEA GLASS", 0, 110, 80, 100))
-        )) assertNull(page.copy(packageName = PLAYLIST_PACKAGE).rowAnswer(question))
+        )) assertNull(page.rowAnswer(question))
     }
 
     @Test fun aClockShapeIsNotByItselfEvidenceOfDuration() {
@@ -68,8 +68,6 @@ class ControlRowTest {
         }
         val bareAlbumShape = screen(number, anchor, duration)
         assertNull(bareAlbumShape.rowAnswer(question))
-        assertNull(bareAlbumShape.copy(packageName = "example.playlist").rowAnswer(question))
-        assertEquals("4:08", bareAlbumShape.copy(packageName = PLAYLIST_PACKAGE).rowAnswer(question))
         assertEquals("02 · Studio Handoff · 4:08", bareAlbumShape.rowAnswer(question.copy(durationOnly = false)))
         assertEquals("4:08", row("Duration: 4:08", "Preview: 0:47").rowAnswer(question))
         assertEquals("4:08", row("Duración", "4:08").rowAnswer(question))

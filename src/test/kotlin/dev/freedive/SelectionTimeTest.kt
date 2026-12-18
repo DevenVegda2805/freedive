@@ -33,7 +33,7 @@ class SelectionTimeTest {
 
     @Test fun conversionRequiresOneCompleteMeetingTime() {
         for (text in listOf(
-            "Time in Tokyo", "东京现在几点？", "UTC time", "Battery level", "Launch app Playlists",
+            "Time in Tokyo", "东京现在几点？", "UTC time", "Battery level", "Launch app Notebooks",
             "2025-02-29 09:00 London to Tokyo", "09:00 CST to Tokyo", "9am London to Tokyo then open maps",
             "北京时间09:00是伦敦和纽约几点", "9 am in Vancouver to Tokyo\n"
         )) assertNull(text, meeting(text))

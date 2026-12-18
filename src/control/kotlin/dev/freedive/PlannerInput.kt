@@ -166,7 +166,13 @@ internal fun ParsedRequest.canShare(labels: List<String>): Boolean {
     val instruction = if (withLabels) normalizedGoal(controlLiteral.replace(text, " ")) else normalized
     if (instruction.none(Char::isLetter) || mixedWord.containsMatchIn(instruction)) return false
     // A complete destination command can contain a preposition like Portuguese “no”.
-    if (command is Command.Launch) return command.destination is Destination
+    if (command is Command.Launch) {
+        if (command.destination is WebSearch) {
+            return !withLabels && !externalAction.containsMatchIn(instruction) &&
+                !veto.containsMatchIn(instruction) && controlSteps(text)?.singleOrNull() == Open(command.destination)
+        }
+        return command.destination is Destination
+    }
     if (chineseStop.containsMatchIn(instruction) || veto.containsMatchIn(instruction) ||
         externalAction.containsMatchIn(instruction)) return false
     if (command is Command.Timer || command == Command.FollowUp || isMapRequest(text) || isAppRequest(text)) return false
@@ -210,9 +216,21 @@ private fun ControlStep.matches(step: ControlStep): Boolean = when {
     else -> this == step
 }
 
+private fun validSearchProposal(goal: String, search: WebSearch): Boolean {
+    val query = search.query
+    if (!validWebQuery(query) || controlLabel(query) != query || consequentialControl(query)) return false
+    val request = ParsedRequest(goal)
+    if (!request.canShare(emptyList())) return false
+    if (request.command != null) return request.command == Command.Launch(search)
+    if (controlSteps(goal) != null || suggestCommand(goal) { false } != null) return false
+    return Regex("""(?<![\p{L}\p{N}])${Regex.escape(query)}(?![\p{L}\p{N}])""").containsMatchIn(goal)
+}
+
 internal fun PlannerResult.checkedFor(goal: String, labels: List<String>): PlannerResult {
     if (error != null || steps.isEmpty()) return this
     val invalid = PlannerResult(error = PlannerError.INVALID_REPLY, usage = usage)
+    val search = (steps.singleOrNull() as? Open)?.destination as? WebSearch
+    if (search != null) return if (labels.isEmpty() && validSearchProposal(goal, search)) this else invalid
     if (steps.any { it.localOnly() }) return invalid
     if (labels.isEmpty() && steps.singleOrNull() !is Open) return invalid
     val parsed = ParsedRequest(goal)

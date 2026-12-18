@@ -1,6 +1,8 @@
 package dev.freedive
 
 import android.app.Activity
+import android.app.Instrumentation
+import android.app.SearchManager
 import android.content.Intent
 import android.os.SystemClock
 import android.view.View
@@ -14,12 +16,15 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 
 class ModelReviewTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -48,9 +53,9 @@ class ModelReviewTest {
         }
     }
 
-    private fun request(): Socket {
+    private fun request(goal: String = "Open calendar"): Socket {
         instrumentation.runOnMainSync {
-            prompt.setText("Open calendar")
+            prompt.setText(goal)
             assertTrue(ask.performClick())
             assertFalse(ask.isEnabled)
             assertFalse(review.isShown)
@@ -64,14 +69,16 @@ class ModelReviewTest {
         val body = JSONObject(ByteArray(length) { reader.read().toByte() }.decodeToString())
         assertEquals(ModelSession.current?.config?.model, body.getString("model"))
         val sent = JSONObject(body.getJSONArray("messages").getJSONObject(1).getString("content"))
-        assertEquals("Open calendar", sent.getString("goal"))
+        assertEquals(goal, sent.getString("goal"))
         assertEquals(0, sent.getJSONArray("labels").length())
         return socket
     }
 
-    private fun reply(id: String) {
-        request().use { socket ->
-            val body = """{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"[{\"open\":\"$id\"}]"}}],"usage":{"prompt_tokens":1000,"completion_tokens":250}}"""
+    private fun reply(id: String) = respond("Open calendar", """[{"open":"$id"}]""")
+
+    private fun respond(goal: String, content: String) {
+        request(goal).use { socket ->
+            val body = """{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":${JSONObject.quote(content)}}}],"usage":{"prompt_tokens":1000,"completion_tokens":250}}"""
             socket.getOutputStream().write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n$body".toByteArray())
         }
         val deadline = SystemClock.uptimeMillis() + 5_000
@@ -82,6 +89,39 @@ class ModelReviewTest {
             SystemClock.sleep(25)
         }
         error("No response from the model screen")
+    }
+
+    @Test fun onlyQuickSearchesLaunchWithoutConfirmationAndStopCancelsThePreview() {
+        val launches = LinkedBlockingQueue<Intent>()
+        val monitor = object : Instrumentation.ActivityMonitor() {
+            override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult {
+                launches.add(intent)
+                return Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null)
+            }
+        }
+        val previousQuick = context.quickNavigation
+        fun search() = respond("Where can I learn about puffins?", """[{"search":"GOOGLE","query":"puffins"}]""")
+        instrumentation.addMonitor(monitor)
+        try {
+            context.quickNavigation = true
+            search()
+            instrumentation.runOnMainSync {
+                assertFalse(review.isShown)
+                assertTrue(status.contains("puffins"))
+                host.findViewById<View>(R.id.model_stop).performClick()
+            }
+            assertNull(launches.poll(SEARCH_PREVIEW_MS + 250, TimeUnit.MILLISECONDS))
+            search()
+            val intent = requireNotNull(launches.poll(4, TimeUnit.SECONDS))
+            assertEquals("puffins", intent.getStringExtra(SearchManager.QUERY) ?: intent.data?.getQueryParameter("q"))
+            context.quickNavigation = false
+            search()
+            instrumentation.runOnMainSync { assertTrue(review.isShown) }
+            assertNull(launches.poll(SEARCH_PREVIEW_MS + 250, TimeUnit.MILLISECONDS))
+        } finally {
+            instrumentation.removeMonitor(monitor)
+            context.quickNavigation = previousQuick
+        }
     }
 
     @Test fun listSelectAndAskUseTheSameServerWithoutSharingAGoalDuringSetup() {

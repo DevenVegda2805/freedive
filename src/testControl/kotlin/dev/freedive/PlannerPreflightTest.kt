@@ -31,9 +31,9 @@ class PlannerPreflightTest {
     @Test fun destinationsOnlyCannotBeUsedAsAScreenControlFallback() {
         for (goal in listOf(
             "Please open Photo Editor", "Open it", "Find Tide", "Where is the download button?",
-            "Search maps for Tide Park", "Timer 20 minutes", "Launch app Playlists", "Turn off Bluetooth",
+            "Search maps for Tide Park", "Timer 20 minutes", "Launch app Notebooks", "Turn off Bluetooth",
             "Go to Files then open alarms", "Take me to the app", "Please bring up a menu",
-            "请打开蓝牙", "进入音乐再打开地图", "调出选项", "启动应用歌单", "打开相册然后分享",
+            "请打开蓝牙", "进入音乐再打开地图", "调出选项", "启动应用笔记本", "打开相册然后分享",
             "Tap Search", "Type \"Sunrise\" into \"Title\"", "Scroll down", "Go back", "取消"
         )) assertFalse(goal, validPlannerInput(goal, emptyList()))
     }
@@ -70,7 +70,7 @@ class PlannerPreflightTest {
 
     @Test fun unsupportedScreenRequestsCannotStartAProviderCall() {
         for (goal in listOf(
-            "Touch Filter", "Scroll to the top", "Type my playlist title by hand",
+            "Touch Filter", "Scroll to the top", "Type my notebook title by hand",
             "Tap \"Search\" and scroll down", "Search here for Moon Jelly then read the row for Weekend"
         )) assertEquals(goal, PlannerError.REFUSED, plannerInputError(goal, labels))
         assertTrue(validPlannerInput("Highlight Search", labels))

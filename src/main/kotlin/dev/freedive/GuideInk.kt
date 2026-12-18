@@ -22,7 +22,7 @@ internal class GuideInk(context: Context) : View(context) {
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
         strokeWidth = 5.4f * dp
-        color = Color.argb(204, 6, 22, 32)
+        color = Color.argb(212, 34, 33, 54)
     }
     private val ink = Paint(halo).apply {
         color = Color.WHITE
@@ -30,6 +30,9 @@ internal class GuideInk(context: Context) : View(context) {
     }
     private val mark = Path()
     private val trace = Path()
+    private val drop = PipDrop(dp)
+    private val tip = FloatArray(2)
+    private var penDown = false
     private var reveal: ValueAnimator? = null
 
     init {
@@ -59,16 +62,18 @@ internal class GuideInk(context: Context) : View(context) {
         mark.computeBounds(bounds, true)
         if (!room.contains(bounds)) return false
         ink.shader = LinearGradient(bounds.left, bounds.top, bounds.right, bounds.bottom,
-            Color.rgb(119, 255, 222), Color.rgb(168, 178, 255), Shader.TileMode.CLAMP)
+            Color.rgb(255, 179, 175), Color.rgb(198, 185, 255), Shader.TileMode.CLAMP)
         visibility = VISIBLE
         if (ValueAnimator.areAnimatorsEnabled()) {
             val measure = PathMeasure(mark, false)
             reveal = ValueAnimator.ofFloat(0f, measure.length).apply {
-                duration = 450
+                duration = (260f + 0.85f * measure.length / dp).toLong().coerceAtMost(900L)
                 interpolator = DecelerateInterpolator()
                 addUpdateListener {
                     trace.rewind()
-                    measure.getSegment(0f, it.animatedValue as Float, trace, true)
+                    val distance = it.animatedValue as Float
+                    measure.getSegment(0f, distance, trace, true)
+                    penDown = distance < measure.length && measure.getPosTan(distance, tip, null)
                     invalidate()
                 }
                 start()
@@ -177,11 +182,13 @@ internal class GuideInk(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         canvas.drawPath(trace, halo)
         canvas.drawPath(trace, ink)
+        if (penDown) drop.draw(canvas, tip[0], tip[1], 0.78f)
     }
 
     fun clear() {
         reveal?.cancel()
         reveal = null
+        penDown = false
         trace.rewind()
         mark.rewind()
         ink.shader = null

@@ -1,30 +1,21 @@
 <resources>
-    <string name="control_name">Freedive Control</string>
-    <string name="control_heading">Screen controls</string>
-    <string name="control_subheading">Tap the manta over an app to give a command. You can still use Freedive without enabling this feature.</string>
-    <string name="control_disclosure">Android Accessibility lets Freedive tap, scroll, drag and fill empty fields. Opening the manta reads visible text and controls in the current app, which can include private information. Freedive keeps this in memory while the panel is open and rechecks it during commands. It takes no screenshots.</string>
-    <string name="control_privacy">Ask model shares your goal and only the labels you select with your chosen model. You can stop at any step.</string>
-    <string name="control_open_settings">Continue to Accessibility settings</string>
+    <string name="control_name">Freedive</string>
+    <string name="control_heading">Use Pip over apps</string>
+    <string name="control_disclosure">Android Accessibility lets Pip read visible text and controls, tap, scroll, drag and type in your apps. Screens can contain private information.</string>
+    <string name="control_privacy">Agent mode shares screen text with your model during a task. Screenshots are optional. Both settings are off by default. You can stop at any time.</string>
+    <string name="control_open_settings">Open Accessibility</string>
     <string name="control_settings_error">Open Accessibility in Android Settings and select Freedive Control.</string>
-    <string name="control_enabled">Accessibility is connected</string>
-    <string name="control_not_enabled">Accessibility is off</string>
-    <string name="control_show">Show the manta</string>
-    <string name="control_hide">Hide the manta</string>
-    <string name="control_how">Drag the manta anywhere. Tap it to type, or tap the mic to speak. Hold the mic for more options. Tap the square to stop listening or the red badge to stop an action.</string>
-    <string name="control_open_panel">Open screen controls</string>
-    <string name="control_unavailable">Screen controls are unavailable. Check Android Accessibility settings.</string>
-    <string name="control_try">Try it from Home</string>
-    <string name="control_example">Search for red pandas</string>
-    <string name="control_try_hint">Tap the manta, type a request and check the search destination before pressing Run. Try “Find ocean waves on YouTube” too.</string>
-    <string name="control_custom">Your model</string>
+    <string name="control_enabled">Connected</string>
+    <string name="control_not_enabled">Set up screen controls</string>
+    <string name="control_show">Show Pip</string>
+    <string name="control_hide">Hide Pip</string>
+    <string name="control_open_panel">Open Pip</string>
+    <string name="control_unavailable">Pip couldn’t open. Check Accessibility in Android Settings.</string>
     <string name="control_model_setup">Choose a model</string>
-    <string name="control_model_edit">Change or forget model</string>
-    <string name="control_model_off">Choose a provider or use a model on this phone.</string>
     <string name="control_model_ready">%1$s · %2$s</string>
-    <string name="control_back">Back to Freedive</string>
-    <string name="control_access_description">Use the manta to inspect accessible labels, tap a named control, scroll or fill an empty field in the visible app. The optional model receives only requests and labels you explicitly share. Disable here to disconnect.</string>
+    <string name="control_access_description">Pip can read text, tap, scroll, drag and type in your apps. Your model receives your request and, if you enable agent mode, visible text at each step. Sharing screenshots is a separate choice in Freedive. Turn this service off to disconnect Pip.</string>
     <string name="control_service_label">Freedive Control</string>
-    <string name="control_service_summary">Respond to your commands in the current app</string>
+    <string name="control_service_summary">Let Pip use your apps when you ask</string>
     <item type="id" name="control_access" />
     <item type="id" name="control_handle" />
     <item type="id" name="control_toggle" />

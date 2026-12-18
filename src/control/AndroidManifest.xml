@@ -5,16 +5,28 @@
         <intent><action android:name="android.speech.RecognitionService" /></intent>
     </queries>
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <application
         android:label="@string/control_name"
         android:networkSecurityConfig="@xml/control_network"
         tools:replace="android:label">
-        <activity android:name=".MainActivity">
-            <meta-data android:name="android.app.shortcuts" android:resource="@xml/control_shortcuts"
-                tools:replace="android:resource" />
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter tools:node="removeAll" />
+            <meta-data android:name="android.app.shortcuts" tools:node="remove" />
         </activity>
-        <activity android:name=".ControlActivity" android:exported="false" />
-        <activity android:name=".ModelSettings" android:exported="false" />
+        <activity android:name=".ControlActivity" android:exported="true"
+            android:theme="@style/PipTheme" android:windowSoftInputMode="adjustResize">
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/control_shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".PipSettings" android:exported="false" android:theme="@style/PipTheme" />
+        <activity android:name=".ModelSettings" android:exported="false"
+            android:theme="@style/PipTheme" android:windowSoftInputMode="adjustResize" />
+        <service android:name=".SignInService" android:exported="false"
+            android:foregroundServiceType="shortService" android:stopWithTask="true" />
         <service android:name=".ControlService" android:exported="true"
             android:label="@string/control_service_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">

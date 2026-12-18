@@ -2,6 +2,7 @@ package dev.freedive
 
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.Proxy
 import java.net.SocketTimeoutException
@@ -15,13 +16,25 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.Job
 
 internal const val PLANNER_MAX_TOKENS = 512
+internal const val AGENT_MAX_TOKENS = 1024
+internal const val DRAW_MAX_TOKENS = 4096
+internal const val PHONE_DRAW_MAX_TOKENS = 1536
+internal fun outputBudget(turn: AgentTurn?, phone: Boolean = false): Int = when {
+    turn == null -> PLANNER_MAX_TOKENS
+    !wantsDrawing(turn.goal) -> AGENT_MAX_TOKENS
+    phone -> PHONE_DRAW_MAX_TOKENS
+    else -> DRAW_MAX_TOKENS
+}
+
 internal const val PLANNER_MAX_LABELS = 40
 private const val MAX_CATALOG_BYTES = 4 * 1024 * 1024
 private const val MAX_REPLY_BYTES = 64 * 1024
 private const val TIMEOUT_MS = 30_000
+private const val DRAW_TIMEOUT_MS = 120_000
 
 internal enum class ModelProvider(val title: Int, val url: String = "") {
     PHONE(R.string.provider_phone),
+    CHATGPT(R.string.provider_chatgpt, "https://api.openai.com/v1"),
     OPENAI(R.string.provider_openai, "https://api.openai.com/v1"),
     ANTHROPIC(R.string.provider_anthropic, "https://api.anthropic.com/v1"),
     GEMINI(R.string.provider_gemini, "https://generativelanguage.googleapis.com/v1beta/openai"),
@@ -32,7 +45,7 @@ internal enum class ModelProvider(val title: Int, val url: String = "") {
     CUSTOM(R.string.provider_custom)
 }
 
-internal val ModelProvider.requiresKey get() = url.startsWith("https://")
+internal val ModelProvider.requiresKey get() = this != ModelProvider.CHATGPT && url.startsWith("https://")
 
 // Keep the bearer token out of generated string representations.
 internal class PlannerConfig(
@@ -40,16 +53,20 @@ internal class PlannerConfig(
     val model: String,
     val token: String = "",
     val noThinking: Boolean = false,
-    val provider: ModelProvider = ModelProvider.CUSTOM
+    val provider: ModelProvider = ModelProvider.CUSTOM,
+    val account: ProviderAccount? = null
 ) {
     val phone get() = provider == ModelProvider.PHONE
     private val base = validatedBase()
     val modelsEndpoint = base?.let { URL("$it/models") }
-    val endpoint = base?.takeIf { model.validModelId() }?.let { URL("$it/chat/completions") }
-    val isValid get() = if (phone) baseUrl.isEmpty() && token.isEmpty() && model == PHONE_MODEL else endpoint != null
+    val endpoint = base?.takeIf { model.validModelId() }?.let {
+        URL(if (provider == ModelProvider.CHATGPT) "$it/responses" else "$it/chat/completions")
+    }
+    val isValid get() = if (phone) baseUrl.isEmpty() && token.isEmpty() && account == null && model == PHONE_MODEL else endpoint != null
 
     private fun validatedBase(): String? {
-        if (phone || provider.requiresKey && token.isBlank()) return null
+        if (phone || account != null && (account.provider != provider || token.isNotEmpty())) return null
+        if (account == null && (provider == ModelProvider.CHATGPT || provider.requiresKey && token.isBlank())) return null
         if (provider != ModelProvider.CUSTOM && baseUrl != provider.url) return null
         if (token.length > 4096 || !token.all { it in '!'..'~' }) return null
         if (baseUrl.length !in 1..512) return null
@@ -76,16 +93,81 @@ internal class PlannerConfig(
 
 internal fun String.validModelId() = isVisibleValue(200) && trim() == this
 
-internal enum class PlannerError { INVALID_INPUT, REFUSED, CANCELLED, TIMEOUT, NETWORK, HTTP, INVALID_REPLY, PHONE_UNAVAILABLE }
+internal enum class PlannerError {
+    INVALID_INPUT, REFUSED, CANCELLED, TIMEOUT, NETWORK, HTTP, INVALID_REPLY, PHONE_UNAVAILABLE,
+    SIGN_IN, KEY, LIMIT, TEMPORARY, RESTRICTED, PROVIDER_REFUSED, INPUT_LIMIT, OUTPUT_LIMIT
+}
+internal class ProviderFailure(val reason: PlannerError) : IllegalStateException()
+internal data class ModelCatalog(val models: List<ListedModel> = emptyList(), val error: PlannerError? = null)
 internal data class PlannerUsage(val promptTokens: Int, val completionTokens: Int)
+
+internal fun providerError(
+    status: Int, code: String?, account: Boolean, budgetReason: String? = null
+): PlannerError {
+    if (status == 402) return when (budgetReason) {
+        "in_flight_budget_exhausted" -> PlannerError.TEMPORARY
+        "weight_exceeds_budget" -> PlannerError.INPUT_LIMIT
+        else -> PlannerError.LIMIT
+    }
+    return when (code) {
+        "subscription_sharing_usage_limit_exceeded", "rate_limit_exceeded", "insufficient_quota" -> PlannerError.LIMIT
+        "subscription_sharing_usage_unavailable", "subscription_sharing_user_unavailable",
+        "server_error", "overloaded_error" -> PlannerError.TEMPORARY
+        "subscription_sharing_invalid_user", "invalid_grant", "invalid_refresh_token",
+        "refresh_token_expired", "refresh_token_invalidated", "refresh_token_reused" -> PlannerError.SIGN_IN
+        "subscription_sharing_user_not_eligible", "subscription_sharing_route_not_supported",
+        "subscription_sharing_unsupported_capability", "chatpass_v2_scope_not_authorized",
+        "chatpass_v2_invalid_authorization_context" -> PlannerError.RESTRICTED
+        "context_length_exceeded", "input_too_long", "prompt_too_long" -> PlannerError.INPUT_LIMIT
+        "max_output_tokens", "length" -> PlannerError.OUTPUT_LIMIT
+        "content_filter", "content_policy_violation" -> PlannerError.PROVIDER_REFUSED
+        else -> when (status) {
+            401 -> if (account) PlannerError.SIGN_IN else PlannerError.KEY
+            403 -> PlannerError.RESTRICTED
+            408, 504 -> PlannerError.TIMEOUT
+            413 -> PlannerError.INPUT_LIMIT
+            429 -> PlannerError.LIMIT
+            500, 502, 503, 529 -> PlannerError.TEMPORARY
+            else -> PlannerError.HTTP
+        }
+    }
+}
+
+// Errors are diagnostic data. Only stable codes may influence the recovery message.
+internal fun HttpURLConnection.providerError(account: Boolean): PlannerError {
+    val status = responseCode
+    val json = try {
+        errorStream?.use { stream ->
+            stream.boundedBytes(16 * 1024)?.let { checkedObject(it.decodeToString(throwOnInvalidSequence = true)) }
+        }
+    } catch (_: Exception) {
+        null
+    }
+    val error = json?.optJSONObject("error")
+    val code = error?.optString("code") ?: json?.opt("error") as? String
+    return providerError(status, code, account, error?.optJSONObject("metadata")?.optString("reason"))
+}
+
+internal fun InputStream.boundedBytes(limit: Int, cancelled: () -> Boolean = { false }): ByteArray? {
+    val buffer = ByteArrayOutputStream()
+    val chunk = ByteArray(8192)
+    while (!cancelled()) {
+        val count = read(chunk)
+        if (count == -1) return buffer.toByteArray()
+        if (buffer.size() + count > limit) return null
+        buffer.write(chunk, 0, count)
+    }
+    return null
+}
 
 internal class PlannerResult(
     val steps: List<ControlStep> = emptyList(),
     val usage: PlannerUsage? = null,
-    val error: PlannerError? = null
+    val error: PlannerError? = null,
+    val action: AgentAction? = null
 )
 
-private fun String.isVisibleValue(limit: Int): Boolean {
+internal fun String.isVisibleValue(limit: Int): Boolean {
     if (length !in 1..limit || isBlank()) return false
     return codePoints().noneMatch { cp ->
         Character.isISOControl(cp) || Character.getType(cp) == Character.FORMAT.toInt() ||
@@ -119,6 +201,12 @@ internal fun plannerStep(
         }
     }
     if (fields.size == 2) {
+        fields["search"]?.let { site ->
+            val target = SearchSite.entries.find { it.name == site } ?: return null
+            val query = fields["query"] ?: return null
+            if (labels.isNotEmpty()) return null
+            return ControlStep.Open(WebSearch(target, query))
+        }
         val field = label("type") ?: return null
         val text = fields["text"]?.takeIf { it.isVisibleValue(MAX_ENTRY) } ?: return null
         if (!containsPlannerLiteral(goal, text)) return null
@@ -150,60 +238,86 @@ internal class PlannerClient(private val config: PlannerConfig) {
         }
     }
 
+    private fun claim(): PlannerError? {
+        stopped.get()?.let { return it }
+        return if (started.compareAndSet(false, true) && config.isValid) null else PlannerError.INVALID_INPUT
+    }
+
     fun plan(goal: String, labels: List<String> = emptyList()): PlannerResult {
-        stopped.get()?.let { return PlannerResult(error = it) }
-        if (!started.compareAndSet(false, true) || !config.isValid || labels.size > PLANNER_MAX_LABELS) {
-            return PlannerResult(error = PlannerError.INVALID_INPUT)
-        }
+        claim()?.let { return PlannerResult(error = it) }
+        if (labels.size > PLANNER_MAX_LABELS) return PlannerResult(error = PlannerError.INVALID_INPUT)
         val shared = labels.toList()
         plannerInputError(goal, shared)?.let { return PlannerResult(error = it) }
-        val timeout = deadline()
+        return complete(goal, shared, null)
+    }
+
+    fun next(turn: AgentTurn): PlannerResult {
+        claim()?.let { return PlannerResult(error = it) }
+        if (!validAgentGoal(turn.goal) || turn.image != null && (!config.supportsVision || turn.screen == null)) {
+            return PlannerResult(error = PlannerError.REFUSED)
+        }
+        return complete(turn.goal, emptyList(), turn)
+    }
+
+    private fun complete(goal: String, shared: List<String>, turn: AgentTurn?): PlannerResult {
+        val budget = if (turn != null && wantsDrawing(goal)) DRAW_TIMEOUT_MS else TIMEOUT_MS
+        return execute(budget, { PlannerResult(error = it) }) {
+            if (phoneJob != null) phonePlan(phoneJob, goal, shared, turn)
+            else request(requireNotNull(config.endpoint), goal, shared, turn, budget)
+        }
+    }
+
+    private fun <T> execute(budget: Int, failed: (PlannerError) -> T, work: () -> T): T {
+        stopped.get()?.let { return failed(it) }
+        val timeout = deadline(budget)
         val result = try {
-            if (phoneJob != null) phonePlan(phoneJob, goal, shared)
-            else request(requireNotNull(config.endpoint), goal, shared)
+            work()
+        } catch (_: PlanPermissionMissing) {
+            failed(PlannerError.SIGN_IN)
+        } catch (failure: ProviderFailure) {
+            failed(failure.reason)
         } catch (_: SocketTimeoutException) {
-            PlannerResult(error = PlannerError.TIMEOUT)
+            failed(PlannerError.TIMEOUT)
         } catch (_: IOException) {
-            PlannerResult(error = PlannerError.NETWORK)
+            failed(PlannerError.NETWORK)
+        } catch (_: org.json.JSONException) {
+            failed(PlannerError.INVALID_REPLY)
         } catch (_: RuntimeException) {
-            PlannerResult(error = PlannerError.NETWORK)
+            failed(PlannerError.INVALID_REPLY)
         } finally {
             timeout.cancel(false)
             active.getAndSet(null)?.disconnect()
         }
-        return stopped.get()?.let { PlannerResult(error = it) } ?: result
+        return stopped.get()?.let(failed) ?: result
     }
 
-    private fun deadline() = deadlines.schedule({
+    private fun deadline(ms: Int) = deadlines.schedule({
         if (stopped.compareAndSet(null, PlannerError.TIMEOUT)) {
             phoneJob?.cancel()
             active.get()?.disconnect()
         }
-    }, TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
+    }, ms.toLong(), TimeUnit.MILLISECONDS)
 
-    fun listModels(): List<String> {
-        val endpoint = config.modelsEndpoint ?: return emptyList()
-        if (!started.compareAndSet(false, true) || stopped.get() != null) return emptyList()
-        val timeout = deadline()
-        return try {
+    fun listModels(): ModelCatalog {
+        val endpoint = config.modelsEndpoint ?: return ModelCatalog(error = PlannerError.INVALID_INPUT)
+        if (!started.compareAndSet(false, true)) return ModelCatalog(error = PlannerError.INVALID_INPUT)
+        return execute(TIMEOUT_MS, { ModelCatalog(error = it) }) {
             val connection = open(endpoint)
             if (config.provider == ModelProvider.ANTHROPIC) {
                 connection.setRequestProperty("anthropic-version", "2023-06-01")
             }
-            if (stopped.get() != null || connection.responseCode != 200) return emptyList()
-            val reply = read(connection, MAX_CATALOG_BYTES) ?: return emptyList()
-            if (stopped.get() != null) emptyList() else parseModelIds(reply, config.provider)
-        } catch (_: IOException) {
-            emptyList()
-        } catch (_: RuntimeException) {
-            emptyList()
-        } finally {
-            timeout.cancel(false)
-            active.getAndSet(null)?.disconnect()
+            stopped.get()?.let { return@execute ModelCatalog(error = it) }
+            if (connection.responseCode != 200) throw ProviderFailure(connection.providerError(config.account != null))
+            val reply = read(connection, MAX_CATALOG_BYTES)
+                ?: return@execute ModelCatalog(error = PlannerError.INVALID_REPLY)
+            val models = if (config.provider == ModelProvider.CHATGPT) chatGptCatalog(reply)
+                else parseModelIds(reply, config.provider).map { ListedModel(it, it) }
+            ModelCatalog(models)
         }
     }
 
     private fun open(endpoint: URL): HttpURLConnection {
+        val credential = config.account?.bearer() ?: config.token
         val connection = if (endpoint.protocol == "http") endpoint.openConnection(Proxy.NO_PROXY)
             else endpoint.openConnection()
         return (connection as HttpURLConnection).apply {
@@ -212,32 +326,27 @@ internal class PlannerClient(private val config: PlannerConfig) {
             useCaches = false
             connectTimeout = 8_000
             readTimeout = TIMEOUT_MS
-            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Accept", if (config.provider == ModelProvider.CHATGPT && endpoint === config.endpoint)
+                "text/event-stream" else "application/json")
             setRequestProperty("Accept-Encoding", "identity")
-            if (config.token.isNotEmpty()) setRequestProperty("Authorization", "Bearer ${config.token}")
+            if (credential.isNotEmpty()) setRequestProperty("Authorization", "Bearer $credential")
         }
     }
 
     private fun read(connection: HttpURLConnection, limit: Int): ByteArray? {
         if (connection.contentLengthLong > limit) return null
-        return connection.inputStream.use { stream ->
-            val buffer = ByteArrayOutputStream()
-            val chunk = ByteArray(8192)
-            while (stopped.get() == null) {
-                val count = stream.read(chunk)
-                if (count == -1) return@use buffer.toByteArray()
-                if (buffer.size() + count > limit) return@use null
-                buffer.write(chunk, 0, count)
-            }
-            null
-        }
+        return connection.inputStream.use { it.boundedBytes(limit) { stopped.get() != null } }
     }
 
-    private fun request(endpoint: URL, goal: String, labels: List<String>): PlannerResult {
-        val body = plannerBody(config.model, goal, labels, config.noThinking, config.provider)
-        if (body.size > 24 * 1024) return PlannerResult(error = PlannerError.INVALID_INPUT)
+    private fun request(
+        endpoint: URL, goal: String, labels: List<String>, turn: AgentTurn?, budget: Int
+    ): PlannerResult {
+        val body = plannerBody(config.model, goal, labels, config.noThinking, config.provider, turn)
+        val limit = if (turn?.image != null) 768 else if (turn != null) 64 else 24
+        if (body.size > limit * 1024) return PlannerResult(error = PlannerError.INPUT_LIMIT)
         val connection = open(endpoint)
         with(connection) {
+            readTimeout = budget
             requestMethod = "POST"
             doOutput = true
             setFixedLengthStreamingMode(body.size)
@@ -247,10 +356,15 @@ internal class PlannerClient(private val config: PlannerConfig) {
                 stopped.get()?.let { reason -> return PlannerResult(error = reason) }
                 it.write(body)
             }
-            if (responseCode != 200) return PlannerResult(error = PlannerError.HTTP)
+            if (responseCode != 200) throw ProviderFailure(providerError(config.account != null))
         }
-        val reply = read(connection, MAX_REPLY_BYTES) ?: return PlannerResult(error = PlannerError.INVALID_REPLY)
-        return parsePlannerReply(reply, reply.size, goal, labels).checkedFor(goal, labels)
+        val result = if (config.provider == ModelProvider.CHATGPT) {
+            connection.inputStream.use { chatGptReply(it, goal, labels, turn != null) }
+        } else {
+            val reply = read(connection, MAX_REPLY_BYTES) ?: return PlannerResult(error = PlannerError.INVALID_REPLY)
+            parsePlannerReply(reply, reply.size, goal, labels, turn != null, config.account != null)
+        }
+        return if (turn == null) result.checkedFor(goal, labels) else result
     }
 
     private companion object {

@@ -3,7 +3,6 @@ package dev.freedive
 import android.Manifest
 import android.app.UiAutomation
 import android.content.pm.PackageManager
-import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Configurator
@@ -17,7 +16,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 
-// Only the recognizer is synthetic. The overlay, keyboard and Playlists are real.
+// Only the recognizer is synthetic. Observe the real launcher and Clock.
 class ControlVoiceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
@@ -33,9 +32,14 @@ class ControlVoiceTest {
                 events = listener
                 latest = listener
             }
-            override fun cancel() = events.result("Tap Search")
+            override fun cancel() = events.result("Open Clock")
             override fun destroy() = Unit
         }
+    }
+
+    private val clock by lazy {
+        AppDirectory(context).entries().first { it.packageName == "com.android.deskclock" ||
+            it.packageName == "com.google.android.deskclock" }.packageName
     }
 
     private fun view(id: String) = By.res(context.packageName, id)
@@ -52,30 +56,8 @@ class ControlVoiceTest {
         check(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
         // On Android 12, UI Automator and the service share a node cache in this process.
         device.setCompressedLayoutHierarchy(true)
-        // A previous Playlists window can briefly have the same title and labels.
-        device.executeShellCommand("am start -W -S -n dev.freedive.playlist/.PlaylistActivity")
-        check(device.wait(Until.hasObject(By.pkg("dev.freedive.playlist").text("Search")), 10000))
-        // Instrumentation restarts the target process. Rebind just the emulator's existing test service.
-        val key = "secure enabled_accessibility_services"
-        val component = "dev.freedive.control/dev.freedive.ControlService"
-        check(device.executeShellCommand("settings get $key").trim() == component)
-        main { ControlService.connected?.let { service = it } }
-        if (!::service.isInitialized) {
-            try {
-                device.executeShellCommand("settings delete $key")
-                val removed = SystemClock.uptimeMillis() + 3000L
-                while (device.executeShellCommand("dumpsys accessibility").contains(component)
-                    && SystemClock.uptimeMillis() < removed) SystemClock.sleep(100)
-            } finally {
-                device.executeShellCommand("settings put $key $component")
-            }
-        }
-        val deadline = SystemClock.uptimeMillis() + 8000L
-        while (!::service.isInitialized && SystemClock.uptimeMillis() < deadline) {
-            main { ControlService.connected?.let { service = it } }
-            if (!::service.isInitialized) SystemClock.sleep(100)
-        }
-        check(::service.isInitialized) { "Control is disconnected" }
+        device.pressHome()
+        service = device.awaitControl()
         device.waitForIdle()
         main {
             check(service.showHandle())
@@ -107,13 +89,13 @@ class ControlVoiceTest {
         visible("pill_stop").click()
         visible("screen_text")
         main {
-            latest.partial("Tap")
-            latest.result("Tap Search")
+            latest.partial("Open")
+            latest.result("Open Clock")
             latest.timeout()
         }
         assertFalse(voice.isListening)
         assertFalse(device.hasObject(view("pill_logo")))
-        assertFalse(device.hasObject(By.res("dev.freedive.playlist", "song")))
+        assertFalse(device.hasObject(By.pkg(clock)))
         assertFalse(device.hasObject(view("screen_submit")))
     }
 
@@ -125,17 +107,17 @@ class ControlVoiceTest {
         visible("pill_message")
         main {
             first.ready()
-            first.result("Tap Search")
+            first.result("Open Clock")
         }
         assertEquals("Starting voice…", visible("pill_message").text)
         main { latest.ready() }
         visible("pill_message").click()
         val input = visible("screen_text")
-        input.text = "Point to Search"
-        main { latest.result("Tap Search") }
-        assertEquals("Point to Search", input.text)
+        input.text = "Point to Clock"
+        main { latest.result("Open Clock") }
+        assertEquals("Point to Clock", input.text)
         assertFalse(voice.isListening)
-        assertFalse(device.hasObject(By.res("dev.freedive.playlist", "song")))
+        assertFalse(device.hasObject(By.pkg(clock)))
     }
 
     @Test fun changingAppsCancelsSpeechBeforeTheResult() {
@@ -143,11 +125,11 @@ class ControlVoiceTest {
         visible("pill_message")
         main { latest.ready() }
         visible("pill_logo")
-        device.pressHome()
+        device.executeShellCommand("am start -W -a android.settings.SETTINGS")
         visible("control_handle")
         main {
-            latest.partial("Tap")
-            latest.result("Tap Search")
+            latest.partial("Open")
+            latest.result("Open Clock")
         }
         assertFalse(voice.isListening)
         assertFalse(device.hasObject(view("screen_panel")))
@@ -160,43 +142,42 @@ class ControlVoiceTest {
         main { latest.ready() }
         visible("pill_options").click()
         visible("screen_quick")
-        main { latest.result("Tap Search") }
+        main { latest.result("Open Clock") }
         assertFalse(voice.isListening)
         assertFalse(device.hasObject(view("screen_submit")))
-        assertFalse(device.hasObject(By.res("dev.freedive.playlist", "song")))
+        assertFalse(device.hasObject(By.pkg(clock)))
     }
 
     @Test fun timeoutReturnsToTypingWithoutRunningTheDraft() {
         visible("screen_voice").click()
         visible("pill_message")
         main {
-            latest.partial("Tap Search")
+            latest.partial("Open Clock")
             latest.timeout()
-            latest.result("Tap Search")
+            latest.result("Open Clock")
         }
         assertTrue(visible("screen_progress").text.startsWith("Voice input timed out"))
         visible("screen_text")
         assertFalse(voice.isListening)
         assertFalse(device.hasObject(view("screen_submit")))
-        assertFalse(device.hasObject(By.res("dev.freedive.playlist", "song")))
+        assertFalse(device.hasObject(By.pkg(clock)))
     }
 
-    @Test fun onlyTheFinalTranscriptCanOpenSearch() {
+    @Test fun onlyTheFinalTranscriptCanOpenClock() {
         visible("screen_voice").click()
         visible("pill_message")
         main {
             latest.ready()
             latest.level(6f)
-            latest.partial("Tap Search")
+            latest.partial("Open Clock")
         }
-        assertEquals("Tap Search", visible("pill_message").text)
+        assertEquals("Open Clock", visible("pill_message").text)
         visible("pill_logo")
-        assertFalse(device.hasObject(By.res("dev.freedive.playlist", "song")))
+        assertFalse(device.hasObject(By.pkg(clock)))
         main { latest.processing() }
         assertEquals("Finishing…", visible("pill_message").text)
-        main { latest.result("Tap Search") }
-        val song = By.res("dev.freedive.playlist", "song")
-        assertTrue(device.wait(Until.hasObject(song), 8000))
+        main { latest.result("Open Clock") }
+        assertTrue(device.wait(Until.hasObject(By.pkg(clock)), 8000))
         visible("control_handle")
         assertFalse(voice.isListening)
         assertFalse(device.hasObject(view("screen_panel")))

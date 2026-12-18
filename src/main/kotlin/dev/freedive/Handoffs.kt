@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.AlarmClock
@@ -16,6 +17,25 @@ import java.time.ZoneId
 
 private fun app(category: String) = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, category)
 
+private fun clockIntent(context: Context?): Intent {
+    val alarms = Intent(AlarmClock.ACTION_SHOW_ALARMS)
+    val packages = context?.packageManager ?: return alarms
+    val handler = alarms.resolveActivityInfo(packages, PackageManager.MATCH_DEFAULT_ONLY) ?: return alarms
+    val permission = handler.permission ?: return alarms
+    if (context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) return alarms
+    // Some clocks require SET_ALARM even to show the list. Open the same app normally.
+    return packages.getLaunchIntentForPackage(handler.packageName)
+        ?.takeIf { it.component?.packageName == handler.packageName }
+        ?: throw ActivityNotFoundException()
+}
+
+internal fun WebSearch.browserIntent(): Intent {
+    val google = site == SearchSite.GOOGLE
+    val base = if (google) "https://www.google.com/search" else "https://www.youtube.com/results"
+    val url = Uri.parse(base).buildUpon().appendQueryParameter(if (google) "q" else "search_query", query)
+    return Intent(Intent.ACTION_VIEW, url.build()).addCategory(Intent.CATEGORY_BROWSABLE)
+}
+
 fun PhoneTask.intent(context: Context? = null): Intent = when (this) {
     is WebSearch -> {
         val google = site == SearchSite.GOOGLE
@@ -23,11 +43,7 @@ fun PhoneTask.intent(context: Context? = null): Intent = when (this) {
             .setPackage(if (google) "com.google.android.googlequicksearchbox" else "com.google.android.youtube")
             .putExtra(SearchManager.QUERY, query)
         if (context == null || native.resolveActivity(context.packageManager) != null) native
-        else {
-            val base = if (google) "https://www.google.com/search" else "https://www.youtube.com/results"
-            val url = Uri.parse(base).buildUpon().appendQueryParameter(if (google) "q" else "search_query", query)
-            Intent(Intent.ACTION_VIEW, url.build())
-        }
+        else browserIntent()
     }
     is MapSearch -> Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(place)}"))
     is CalendarDay -> {
@@ -46,7 +62,7 @@ fun PhoneTask.intent(context: Context? = null): Intent = when (this) {
         Destination.BATTERY -> Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)
         Destination.SETTINGS -> Intent(Settings.ACTION_SETTINGS)
         Destination.CAMERA -> Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
-        Destination.ALARMS -> Intent(AlarmClock.ACTION_SHOW_ALARMS)
+        Destination.ALARMS -> clockIntent(context)
         Destination.CALCULATOR -> app(Intent.CATEGORY_APP_CALCULATOR)
         Destination.MAPS -> app(Intent.CATEGORY_APP_MAPS)
         Destination.BROWSER -> app(Intent.CATEGORY_APP_BROWSER)

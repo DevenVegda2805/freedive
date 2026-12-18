@@ -28,10 +28,13 @@ private val otherScope = Regex(
     RegexOption.IGNORE_CASE
 )
 
-internal fun webSearch(phrase: String): WebSearch? {
+internal fun validWebQuery(query: String) = requestedLabel(query) != null &&
+    query.any(Char::isLetter) && !otherScope.containsMatchIn(query)
+
+internal fun webSearch(phrase: String, requireSite: Boolean = false): WebSearch? {
     fun request(site: String, text: String): WebSearch? {
         val query = text.trim().removeSurrounding("\"").removeSurrounding("“", "”")
-        if (requestedLabel(query) == null || !query.any(Char::isLetter) || otherScope.containsMatchIn(query)) return null
+        if (!validWebQuery(query)) return null
         val target = if (site.equals("youtube", true)) SearchSite.YOUTUBE else SearchSite.GOOGLE
         return WebSearch(target, query)
     }
@@ -39,7 +42,11 @@ internal fun webSearch(phrase: String): WebSearch? {
         return request(site.ifEmpty { opened }, query)
     }
     siteSuffix.matchEntire(phrase)?.destructured?.let { (query, site) -> return request(site, query) }
-    chineseSearch.matchEntire(phrase)?.destructured?.let { (site, query) -> return request(site, query) }
+    chineseSearch.matchEntire(phrase)?.destructured?.let { (site, query) ->
+        if (requireSite && site.isEmpty()) return null
+        return request(site, query)
+    }
+    if (requireSite && !phrase.startsWith("google ", ignoreCase = true)) return null
     val query = googleSearch.matchEntire(phrase)?.groupValues?.get(1) ?: return null
     return request("Google", query)
 }

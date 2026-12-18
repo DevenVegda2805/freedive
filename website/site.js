@@ -1,0 +1,249 @@
+const $ = selector => document.querySelector(selector)
+const all = selector => [...document.querySelectorAll(selector)]
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+const compact = matchMedia($('.landscape source').media)
+const film = $('#film')
+const math = $('#math')
+const cabin = $('#cabin')
+const players = [film, math, cabin]
+const watching = () => players.some(dialog => dialog.open)
+const demo = $('#demo')
+const hear = $('#hear')
+const replay = $('#replay-scene')
+const greet = $('.greet')
+const live = element => element.getAttribute('aria-pressed') === 'true'
+
+function choose(button) {
+  for (const option of button.parentElement.querySelectorAll('button')) {
+    option.setAttribute('aria-pressed', String(option === button))
+  }
+}
+
+function icon(button, name, label) {
+  button.querySelector('use').setAttribute('href', '#' + name)
+  button.setAttribute('aria-label', label)
+}
+
+function watch(element, threshold, update) {
+  const observer = new IntersectionObserver(entries => {
+    const entry = entries.at(-1)
+    update(entry.isIntersecting && entry.intersectionRatio >= threshold)
+  }, {threshold: [0, threshold]})
+  observer.observe(element)
+}
+
+function portrait(src) {
+  const image = new Image()
+  image.alt = ''
+  image.src = 'assets/' + src + '.webp'
+  return image
+}
+
+// Keep the still in place until both the clean plate and Pip are ready.
+const valley = $('.landscape picture')
+let generation = 0
+let onStage = true
+let greetingTimeout
+let animation
+let farewell
+
+function stopGreeting() {
+  clearTimeout(greetingTimeout)
+  greet.classList.remove('hello')
+  farewell?.remove()
+  farewell = undefined
+}
+
+function hello() {
+  stopGreeting()
+  greet.classList.add('hello')
+  if (animation) {
+    farewell = portrait('done')
+    farewell.className = 'joy'
+    greet.append(farewell)
+  }
+  greetingTimeout = setTimeout(stopGreeting, 1750)
+}
+
+async function setStage() {
+  const id = ++generation
+  stopGreeting()
+  $('.landscape > .plate')?.remove()
+  animation?.pause?.()
+  animation?.remove()
+  animation = undefined
+  greet.classList.remove('animated')
+  valley.hidden = false
+  if (reduced.matches || navigator.connection?.saveData) return
+  const plate = portrait(compact.matches ? 'hero-portrait-plate' : 'hero-right-plate')
+  plate.className = 'plate'
+  const video = document.createElement('video')
+  const useMovie = video.canPlayType('video/webm; codecs="vp9"') && !/^((?!chrome|android).)*safari/i.test(navigator.userAgent)
+  const actor = useMovie ? video : portrait('pip-loop')
+  actor.setAttribute('aria-hidden', 'true')
+  if (useMovie) {
+    video.loop = video.muted = video.playsInline = true
+    video.src = 'assets/pip-loop.webm'
+  }
+  try {
+    await Promise.all([plate.decode(), useMovie ? video.play() : actor.decode()])
+  } catch {
+    video.pause()
+    return
+  }
+  if (id !== generation) {
+    video.pause()
+    return
+  }
+  animation = actor
+  valley.after(plate)
+  greet.classList.add('animated')
+  greet.prepend(actor)
+  valley.hidden = true
+  updateMotion()
+}
+
+function updateMotion() {
+  if (!(animation instanceof HTMLVideoElement)) return
+  if (onStage && !document.hidden && !watching()) animation.play().catch(() => {})
+  else animation.pause()
+}
+
+greet.addEventListener('click', hello)
+compact.addEventListener('change', setStage)
+reduced.addEventListener('change', setStage)
+watch($('.hero'), .05, shown => {
+  onStage = shown
+  updateMotion()
+})
+document.addEventListener('visibilitychange', updateMotion)
+setStage()
+
+function openVideo(dialog, start = 0) {
+  demo.pause()
+  const video = dialog.querySelector('video')
+  dialog.showModal()
+  updateMotion()
+  video.currentTime = start
+  video.play().catch(() => {})
+}
+
+$('.film-open').addEventListener('click', () => openVideo(film))
+$('.cabin-open').addEventListener('click', () => openVideo(cabin))
+for (const button of all('[data-start]')) {
+  button.addEventListener('click', () => openVideo(math, Number(button.dataset.start)))
+}
+for (const dialog of players) {
+  dialog.querySelector('.dismiss').addEventListener('click', () => dialog.close())
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog) dialog.close()
+  })
+  dialog.addEventListener('close', () => {
+    dialog.querySelector('video').pause()
+    updateMotion()
+  })
+}
+
+const scenes = all('[data-scene]')
+let autoPlayDemo = !reduced.matches && !navigator.connection?.saveData
+
+function updateDemo() {
+  if (demo.ended) icon(replay, 'replay', 'Replay recording')
+  else if (demo.paused) icon(replay, 'play', 'Play recording')
+  else icon(replay, 'pause', 'Pause recording')
+  if (demo.muted) icon(hear, 'muted', 'Replay with sound')
+  else icon(hear, 'sound', 'Mute recording')
+}
+
+function playScene(button) {
+  choose(button)
+  const name = button.dataset.scene
+  demo.setAttribute('aria-label', button.textContent.trim() + ' on a Pixel 9')
+  demo.src = 'assets/' + name + '.mp4'
+  hear.hidden = name !== 'voice'
+  if (hear.hidden) demo.muted = true
+  demo.play().catch(updateDemo)
+}
+
+for (const event of ['play', 'pause', 'ended', 'volumechange']) demo.addEventListener(event, updateDemo)
+for (const button of scenes) {
+  button.addEventListener('click', () => {
+    autoPlayDemo = false
+    playScene(button)
+    const stage = $('.stage')
+    if (stage.getBoundingClientRect().top > innerHeight * .6) stage.scrollIntoView({block: 'center'})
+  })
+}
+function toggleScene() {
+  autoPlayDemo = false
+  if (!demo.src) playScene(scenes.find(live))
+  else if (demo.paused) demo.play().catch(updateDemo)
+  else demo.pause()
+}
+demo.addEventListener('click', toggleScene)
+replay.addEventListener('click', toggleScene)
+hear.addEventListener('click', () => {
+  autoPlayDemo = false
+  demo.muted = !demo.muted
+  if (!demo.muted) playScene(scenes[0])
+  updateDemo()
+})
+watch($('.stage'), .22, visible => {
+  if (!visible) demo.pause()
+  else if (autoPlayDemo && !watching() && !reduced.matches) {
+    autoPlayDemo = false
+    playScene(scenes[0])
+  }
+})
+
+const pad = $('.pad')
+const pointer = $('#pointer')
+const mark = $('.pulse-mark')
+const signs = {done: 'M4 12l5 5L20 6', error: 'M12 4v9m0 5v.5', paused: 'M8 6v12m8-12v12'}
+const svgNS = 'http://www.w3.org/2000/svg'
+const stamp = document.createElementNS(svgNS, 'svg')
+const symbol = document.createElementNS(svgNS, 'path')
+stamp.setAttribute('viewBox', '0 0 24 24')
+stamp.setAttribute('aria-hidden', 'true')
+stamp.append(symbol)
+mark.append(stamp)
+
+function home() {
+  pointer.style.removeProperty('left')
+  pointer.style.removeProperty('top')
+}
+
+for (const button of all('[data-mood]')) {
+  const mood = button.dataset.mood
+  const photo = portrait(mood)
+  photo.loading = 'lazy'
+  button.prepend(photo)
+  button.addEventListener('click', () => {
+    choose(button)
+    home()
+    pad.dataset.mode = mood
+    $('.mode-preview img').src = photo.src
+    $('.mode-preview span').textContent = button.querySelector('span').textContent
+    symbol.setAttribute('d', signs[mood] || '')
+  })
+}
+pad.addEventListener('pointermove', event => {
+  if (reduced.matches || pad.dataset.mode !== 'idle') return
+  const rect = pad.getBoundingClientRect()
+  const limit = n => Math.min(.82, Math.max(.18, n)) * 100 + '%'
+  pointer.style.left = limit((event.clientX - rect.left) / rect.width + .1)
+  pointer.style.top = limit((event.clientY - rect.top) / rect.height + .08)
+})
+pad.addEventListener('pointerleave', home)
+
+const shot = $('#settings-shot')
+for (const button of all('[data-screen]')) {
+  button.addEventListener('click', () => {
+    if (live(button)) return
+    choose(button)
+    shot.src = 'assets/' + button.dataset.screen + '.webp'
+    shot.alt = button.dataset.screen === 'models' ? 'Freedive’s Android model picker' : 'Agent mode and screen sharing settings'
+    if (!reduced.matches) shot.animate([{opacity: .25}, {opacity: 1}], {duration: 320})
+    if (shot.getBoundingClientRect().top > innerHeight * .65) shot.scrollIntoView({block: 'center'})
+  })
+}

@@ -20,12 +20,12 @@
                 android:contentDescription="@null"
                 android:src="@drawable/quick_tile"
                 android:padding="3dp"
-                android:tint="@color/ocean"
+                android:tint="@color/pip_night"
                 tools:ignore="UseAppTint" />
             <TextView
                 style="@style/CommandWidgetLabel"
                 android:text="@string/widget_compose"
-                android:textColor="@color/ocean" />
+                android:textColor="@color/pip_night" />
         </LinearLayout>
         <LinearLayout
             android:id="@+id/widget_timer"

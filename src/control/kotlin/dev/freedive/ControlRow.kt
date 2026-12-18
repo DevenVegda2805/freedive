@@ -2,17 +2,7 @@ package dev.freedive
 
 private val ControlTarget.parentPath get() = node.path.substringBeforeLast('.', "")
 private val durationCell = Regex("""[0-9]{1,2}:[0-5][0-9](?::[0-5][0-9])?""")
-
-private val trackNumber = Regex("""[0-9]{2}""")
-
-private fun List<String>.playlistDuration(title: String): String? {
-    // The Playlists fixture exposes a track index, title, and duration as separate cells.
-    if (size != 3 || !trackNumber.matches(this[0]) || !this[1].equals(title, ignoreCase = true)) return null
-    return this[2].takeIf(durationCell::matches)
-}
-
-internal fun ControlScreen.hasPlaylistTrack(title: String) =
-    packageName == PLAYLIST_PACKAGE && readRow(title)?.playlistDuration(title) != null
+private val rowNumber = Regex("""[0-9]{2}""")
 
 private val durationRoles = setOf("duration", "track duration", "runtime", "duración", "durée", "dauer", "时长", "時長", "演奏時間")
 private fun String.isDurationRole() = trim().lowercase() in durationRoles
@@ -26,12 +16,11 @@ private fun String.labelledDuration(): String? {
 internal fun ControlScreen.rowAnswer(step: ControlStep.ReadRow): String? {
     val row = readRow(step.label) ?: return null
     if (!step.durationOnly) return row.joinToString(" · ")
-    if (packageName == PLAYLIST_PACKAGE) row.playlistDuration(step.label)?.let { return it }
 
     // A clock-shaped value might be a preview, offset or schedule. Require the role in this row.
     // Keep the original row order: never pair a role and value across the requested title.
     val titleIndex = row.indexOfFirst { it.equals(step.label, ignoreCase = true) }
-    if (titleIndex != 0 && (titleIndex != 1 || !trackNumber.matches(row.first()))) return null
+    if (titleIndex != 0 && (titleIndex != 1 || !rowNumber.matches(row.first()))) return null
     val fields = row.drop(titleIndex + 1)
     val firstField = fields.firstOrNull() ?: return null
     if (fields.count { it.isDurationRole() || it.labelledDuration() != null } != 1) return null

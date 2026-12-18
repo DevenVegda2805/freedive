@@ -11,7 +11,7 @@ class ControlVoicePermissionTest {
             checks++
             hasEngine()
         }) { error("Choosing a warning must never open a microphone") }
-        assertEquals(expected, mantaMicrophoneOffMessage(voice))
+        assertEquals(expected, pipMicrophoneOffMessage(voice))
         assertEquals(1, checks)
         assertFalse(voice.isListening)
     }

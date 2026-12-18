@@ -64,7 +64,7 @@ class SelectionActivity : Activity() {
     private fun dp(value: Int) = (resources.displayMetrics.density * value).roundToInt()
 
     private fun showAnswer(answer: String?) {
-        val mint = Color.rgb(119, 235, 208)
+        val mint = getColor(R.color.pip_night_accent)
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(16), dp(22), dp(20))
@@ -76,8 +76,8 @@ class SelectionActivity : Activity() {
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(TextView(this).apply {
             setText(R.string.selection_action)
-            val icon = getDrawable(R.drawable.dive)?.apply { setBounds(0, 0, dp(40), dp(40)) }
-            setCompoundDrawablesRelative(icon, null, null, null)
+            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.pip_badge, 0, 0, 0)
+            compoundDrawablePadding = dp(6)
             gravity = Gravity.CENTER_VERTICAL
             textSize = 17f
             setTextColor(mint)
@@ -101,7 +101,7 @@ class SelectionActivity : Activity() {
         content.addView(TextView(this).apply {
             setText(if (answer == null) R.string.selection_examples else R.string.selection_note)
             textSize = 16f
-            setTextColor(Color.rgb(171, 197, 209))
+            setTextColor(getColor(R.color.pip_night_muted))
             setPadding(0, 0, 0, dp(22))
         })
         body.addView(ScrollView(this).apply { addView(content) },
@@ -115,13 +115,13 @@ class SelectionActivity : Activity() {
                 setColor(mint)
                 cornerRadius = dp(15).toFloat()
             }, null)
-            setTextColor(getColor(R.color.ocean))
+            setTextColor(getColor(R.color.pip_night))
             setOnClickListener { finish() }
         }, MATCH_PARENT, WRAP_CONTENT)
         setContentView(body)
         window.setBackgroundDrawable(GradientDrawable().apply {
-            setColor(getColor(R.color.ocean))
-            setStroke(dp(1), Color.rgb(55, 92, 106))
+            setColor(getColor(R.color.pip_night))
+            setStroke(dp(1), getColor(R.color.pip_night_stroke))
             cornerRadius = dp(22).toFloat()
         })
         window.decorView.clipToOutline = true

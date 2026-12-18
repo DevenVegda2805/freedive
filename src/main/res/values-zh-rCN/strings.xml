@@ -1,10 +1,9 @@
 <resources>
-    <string name="app_name">Freedive</string>
+    <string name="app_name">Freedive 工具</string>
     <string name="title">Freedive</string>
-    <string name="badge_control">控制版</string>
+    <string name="badge_tools">工具</string>
     <string name="badge_assist">助手版</string>
-    <string name="badge_typed">文字版</string>
-    <string name="input_hint">试试“打开 Reef”</string>
+    <string name="input_hint">输入指令</string>
     <string name="initial_hint">试试“十八乘以四”或“5英里转公里”。</string>
     <string name="preview">预览</string>
     <string name="confirm">确认</string>
@@ -53,5 +52,5 @@
     <string name="run_request">执行</string>
     <string name="quick_actions">直接打开应用、页面或开始新计时</string>
     <string name="quick_help">可直接打开应用、设置或开始新计时。共享内容及替换计时仍需先确认。</string>
-    <string name="control_setup">屏幕控制和模型</string>
+    <string name="control_setup">打开 Pip</string>
 </resources>

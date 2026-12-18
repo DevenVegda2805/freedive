@@ -4,6 +4,7 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.Executors
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -85,14 +86,56 @@ class PlannerTransportTest {
     }
 
     @Test fun redirectsAndServerErrorsNeverReturnProposals() {
-        for (status in listOf("307 Temporary Redirect", "403 Forbidden")) {
+        for ((status, reason) in listOf(
+            "307 Temporary Redirect" to PlannerError.HTTP,
+            "401 Unauthorized" to PlannerError.KEY,
+            "403 Forbidden" to PlannerError.RESTRICTED,
+            "429 Too Many Requests" to PlannerError.LIMIT,
+            "503 Service Unavailable" to PlannerError.TEMPORARY
+        )) {
             val result = exchange { socket, _ ->
                 val target = "http://127.0.0.1:${socket.localPort}/v1/redirected"
                 val headers = "HTTP/1.1 $status\r\nLocation: $target\r\nConnection: close\r\n\r\n"
                 socket.getOutputStream().write((headers + body).toByteArray())
             }
-            assertEquals(PlannerError.HTTP, result.error)
+            assertEquals(reason, result.error)
             assertTrue(result.steps.isEmpty())
+        }
+    }
+
+    @Test fun creditLimitsAreDistinctFromTemporaryOrOversizedRequests() {
+        for ((reason, expected) in listOf(
+            "key_limit" to PlannerError.LIMIT,
+            "in_flight_budget_exhausted" to PlannerError.TEMPORARY,
+            "weight_exceeds_budget" to PlannerError.INPUT_LIMIT
+        )) {
+            val result = exchange { socket, _ ->
+                val headers = "HTTP/1.1 402 Payment Required\r\nConnection: close\r\n\r\n"
+                val error = """{"error":{"code":402,"metadata":{"reason":"$reason"}}}"""
+                socket.getOutputStream().write((headers + error).toByteArray())
+            }
+            assertEquals(expected, result.error)
+            assertTrue(result.steps.isEmpty())
+        }
+    }
+
+    @Test fun rateLimitedCatalogReportsAProblemInsteadOfAnEmptySuccess() {
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 5000
+            val client = PlannerClient(PlannerConfig("http://127.0.0.1:${server.localPort}/v1", ""))
+            val task = FutureTask { client.listModels() }
+            Thread(task).start()
+            server.accept().use { socket ->
+                socket.soTimeout = 5000
+                val input = socket.getInputStream().bufferedReader()
+                assertEquals("GET /v1/models HTTP/1.1", input.readLine())
+                val headers = generateSequence { input.readLine() }.takeWhile { it.isNotEmpty() }.toList()
+                assertFalse(headers.any { it.startsWith("Authorization:", ignoreCase = true) })
+                socket.getOutputStream().write("HTTP/1.1 429 Limited\r\nConnection: close\r\n\r\n{}".toByteArray())
+            }
+            val catalog = task.get(5, TimeUnit.SECONDS)
+            assertTrue(catalog.models.isEmpty())
+            assertEquals(PlannerError.LIMIT, catalog.error)
         }
     }
 

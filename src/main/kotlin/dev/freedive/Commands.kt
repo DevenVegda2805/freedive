@@ -86,6 +86,8 @@ private val settingsPages = setOf(
     Destination.APPS, Destination.NETWORK, Destination.STORAGE, Destination.LANGUAGE, Destination.DATE_TIME,
     Destination.ACCESSIBILITY
 )
+internal val Destination.isSettingsPage get() = this == Destination.SETTINGS || this in settingsPages
+
 private val article = Regex("""^(?:the|my) """)
 private val settingsSection = Regex("""(.+) (?:section|page) in (?:android |system |phone )?settings""")
 private val chineseSection = Regex("""(?:系统|手机)?设置(?:里|中)的?(.+)""")
