@@ -29,6 +29,8 @@ blender -b --factory-startup -t 4 --python-exit-code 1 -P art/pip/pip.py -- \
 
 Use `--shot hero` for the valley, `--shot product --screen capture.png` to light a phone with an actual screenshot, or `--motion` to render frames. Use `--stride 6 --density .5 --samples 6` for motion tests. The [script header](pip.py) lists the settings for the full renders.
 
+For the [film](https://larrywg.github.io/freedive/#film) in portrait, add `--vertical` to either the hero or product animation. The camera reframes the 3D scene for a 9:16 display. At `--size 1920` each frame is 1080 × 1920. The two sequences go into `hero-loop-tall-frames` and `reveal-tall-frames`.
+
 ## Tools
 
 The shot and grooming workflow uses [Blender Skills](https://github.com/arjun988/blender-skills/tree/7b6c2b1). For in-process scene checks, pass `--mcp /path/to/addon.py` from a trusted checkout of [Blender MCP](https://github.com/ahujasid/mcp-for-blender/tree/4cae3ff). The script keeps the add-on's network listener off. Neither project is bundled with Freedive.

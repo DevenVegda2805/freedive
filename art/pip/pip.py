@@ -13,6 +13,7 @@ Append the flags below for each shot or use --help to see every pose and camera.
     Phone    --shot product --screen capture.png --size 2560 --samples 112
     Motion   --shot hero --motion --size 1920 --samples 48
     Reveal   --shot product --screen capture.png --motion --size 1920 --samples 48
+    Vertical --shot hero --motion --vertical --size 1920 --samples 64
     Alpha    --motion --size 864 --samples 60
     Preview  --shot hero --motion --stride 6 --size 512 --samples 6 --density .5
 
@@ -62,6 +63,7 @@ def arguments():
     parser.add_argument('--screen', type=Path, help='Android screenshot for a product shot')
     parser.add_argument('--plate', action='store_true', help='Keep the landscape and Pip’s contact shadow')
     parser.add_argument('--motion', action='store_true', help='Render a looping hop or a phone reveal')
+    parser.add_argument('--vertical', action='store_true', help='Frame a hero or product animation for a phone')
     parser.add_argument('--stride', type=int, default=1, help='Frame step for motion previews')
     parser.add_argument('--size', type=int, default=1024, help='Long edge in pixels, default 1024')
     parser.add_argument('--samples', type=int, default=164, help='Cycles samples per pixel, default 164')
@@ -79,6 +81,8 @@ def arguments():
         parser.error('Pass the local path to Blender MCP addon.py.')
     if options.motion and (options.shot not in {'hero', 'cutout', 'product'} or options.pose != 'idle'):
         parser.error('Motion needs the idle pose and a hero, cutout or product camera.')
+    if options.vertical and not (options.motion and options.shot in {'hero', 'product'}):
+        parser.error('Use --vertical with --motion and --shot hero or product.')
     if min(options.size, options.samples, options.density, options.stride) <= 0:
         parser.error('Size, samples, density and stride must be positive.')
     return options
@@ -878,6 +882,14 @@ def render(name):
     if args.motion:
         animate()
         name = {'hero': 'hero-loop', 'product': 'reveal', 'cutout': 'pip-loop'}[args.shot]
+        if args.vertical:
+            # Keep the jump and phone in frame with room for titles.
+            scene.render.resolution_x = round(args.size * 9 / 16)
+            scene.render.resolution_y = args.size
+            lens, shift = (105, .071) if args.shot == 'hero' else (83, .018)
+            scene.camera.data.lens = lens
+            scene.camera.data.shift_y = shift
+            name += '-tall'
         relative = name + '-frames/pip-'
     else:
         relative = name + '.png'
