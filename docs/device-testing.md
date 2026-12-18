@@ -35,7 +35,7 @@ The 0.4.0 Pixel recordings predate the final menu fix. The same goal passed on t
 
 ## Signed APKs
 
-On an Android 15 emulator, all three signed APKs upgraded from 0.3.0 through 0.4.0 to 0.4.1. Android retained the first install times and each app reached its launcher activity. All 780 release unit tests passed. We also ran 71 Android tests for streaming, sign-in flows with simulated providers, cancellation and ink. Live account sign-in, Gemini Nano inference, microphone pickup and YouTube playback remain unverified end to end.
+On an Android 15 emulator, all three signed APKs upgraded from 0.3.0 through 0.4.0 and 0.4.1 to 0.4.2. Android retained the first install times and each app reached its launcher activity. All 781 release unit tests passed. We also ran 74 focused Android tests for streaming, sign-in flows with simulated providers, cancellation and ink. Live account sign-in, Gemini Nano inference, microphone pickup and YouTube playback remain unverified end to end.
 
 ### Tabs inside a named app
 
@@ -44,6 +44,14 @@ With 0.4.0 and Qwen3.5-4B, *“Show me the Alarm tab in Clock”* could result i
 In 0.4.1, the model first sees the exact app named in a tab request. It can open that app or decline. After launch, it receives the new screen. Six requests in Clock and four in Trails passed on the emulator, including a tab that was already selected. UI Automator checked the foreground package and selected tab. We repeated both original failures from Home on the signed APK with the regular model picker and no instrumentation APK. Clock showed Alarm, and Trails logged one tap on Favorites.
 
 These are additional checks, separate from the [48 timing trials](performance.md).
+
+### Requests and interruptions in 0.4.2
+
+From Home, *“Can you switch to the Timer tab in Clock”* used to be treated as a question. In the signed 0.4.2 app we picked GPT-6.2-Sol through a custom server connected to a signed-in Codex session. GPT chose to open Clock and select Timer. UI Automator confirmed the selected tab. This exercise used the emulator and did not test the phone’s ChatGPT sign-in flow.
+
+Model choice and server load matter. Two signed attempts with Qwen3.5-2B on the CPU opened Clock but left it on the Clock tab. A CPU run with Qwen3.5-4B timed out under heavy load. We excluded these checks from the separate GPU timing comparison.
+
+Ordinary questions skip the app lookup. We also removed the drawing surface mid-stream and during playback in Android tests. Pip ended both runs and ignored the late results.
 
 ### Does the drawing stream?
 
