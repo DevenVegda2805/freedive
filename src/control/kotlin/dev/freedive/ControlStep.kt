@@ -20,7 +20,7 @@ internal sealed interface ControlStep {
     data class ReadRow(val label: String, val durationOnly: Boolean = false) : ControlStep
     data class Search(val text: String) : ControlStep
     data class WaitFor(val label: String) : ControlStep
-    data class Open(val destination: Destination) : ControlStep
+    data class Open(val destination: PhoneTask) : ControlStep
     data object Back : ControlStep
     data object Home : ControlStep
     data object Recents : ControlStep

@@ -13,9 +13,9 @@
     <string name="control_how">拖动蝠鲼可调整位置。轻点即可输入，轻点麦克风可说出指令，长按麦克风可查看更多选项。轻点方块可停止聆听，轻点红色按钮可停止操作。</string>
     <string name="control_open_panel">打开屏幕控制</string>
     <string name="control_unavailable">屏幕控制不可用。请检查 Android 无障碍设置。</string>
-    <string name="control_try">在歌单中试用</string>
-    <string name="control_example">点击“搜索”然后在“歌曲”输入“Sea Glass”然后点击“查找”</string>
-    <string name="control_try_hint">在歌单主屏幕试试这条指令。也可以要求查看屏幕或向下滚动。</string>
+    <string name="control_try">在主屏幕上试试</string>
+    <string name="control_example">搜索小熊猫</string>
+    <string name="control_try_hint">点按小蝠鲼，输入请求，核对搜索目标后点按执行。还可以试试“在 YouTube 上搜索海浪”。</string>
     <string name="control_custom">你的模型</string>
     <string name="control_model_setup">选择模型</string>
     <string name="control_model_edit">更换或清除模型</string>

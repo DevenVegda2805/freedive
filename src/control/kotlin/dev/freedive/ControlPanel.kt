@@ -119,6 +119,8 @@ internal class ControlPanel(
     var inspection: ControlScreen? = null
         private set
     private var ready = false
+    var previewedSearch: PhoneTask? = null
+        private set
     var clicking = false
 
     private var running = false
@@ -261,7 +263,16 @@ internal class ControlPanel(
                 runner.cancel()
                 service.clearCursor()
                 share.isChecked = false
-                if (status.visibility == View.VISIBLE) done("", false)
+                previewedSearch = null
+                val target = (parseCommand(input.text.toString()) as? Command.Launch)?.destination
+                val preview = target?.searchPreview()
+                if (preview != null || status.visibility == View.VISIBLE) done(preview.orEmpty(), false)
+                if (preview != null) {
+                    // Only a displayed preview can turn Run into approval.
+                    status.postOnAnimation {
+                        if (status.isShown && status.text == preview && input.isShown) previewedSearch = target
+                    }
+                }
             }
         }
         root.setOnApplyWindowInsetsListener { _, insets ->
@@ -398,6 +409,7 @@ internal class ControlPanel(
 
     private fun listen() {
         if (!ready) return
+        previewedSearch = null
         if (service.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             return done(service.getString(mantaMicrophoneOffMessage(voice)), false)
         }
@@ -433,16 +445,16 @@ internal class ControlPanel(
         runner.run(input.text.toString(), quick.isChecked, if (withModel) model else null, include)
     }
 
-    fun showScreen(screen: ControlScreen?) {
+    fun showScreen(screen: ControlScreen?, canLaunch: Boolean) {
         ready = true
         input.isEnabled = true
         entry.speak.isEnabled = true
         if (screen != null) {
             changed(screen)
         } else {
-            app.setText(R.string.screen_local_only)
+            app.setText(if (canLaunch) R.string.screen_launch_only else R.string.screen_local_only)
             inspect.visibility = View.GONE
-            quick.visibility = View.GONE
+            if (!canLaunch) quick.visibility = View.GONE
             guidance.visibility = View.GONE
             ask.visibility = View.GONE
         }
@@ -539,6 +551,15 @@ internal class ControlPanel(
         }
     }
 
+    private fun PhoneTask.searchPreview(): String? = when (this) {
+        is WebSearch -> service.getString(R.string.web_search, site.label, query)
+        is MapSearch -> service.getString(R.string.web_search, Destination.MAPS.displayName(service), place)
+        else -> null
+    }
+
+    fun describeLaunch(step: Open) = step.destination.searchPreview()
+        ?: service.getString(R.string.step_open, step.destination.displayName(service))
+
     fun describe(step: ControlStep, screen: ControlScreen): String = with(service) {
         when (step) {
             is Tap -> getString(if (step.hold) R.string.step_hold else R.string.step_tap, step.label)
@@ -560,7 +581,7 @@ internal class ControlPanel(
             is ScrollUntil -> getString(R.string.step_seek, describe(Scroll(step.direction), screen), step.label)
             is Search -> getString(R.string.step_search_app, step.text)
             is WaitFor -> getString(R.string.step_wait, step.label)
-            is Open -> getString(R.string.step_open, step.destination.displayName(service))
+            is Open -> describeLaunch(step)
             is Scroll -> getString(when (step.direction) {
                 ScrollDirection.UP -> R.string.step_up
                 ScrollDirection.DOWN -> R.string.step_down

@@ -10,16 +10,16 @@
 </p>
 
 <p align="center">
-  <a href="docs/media/manta-listen.gif"><img src="docs/media/manta-listen.gif" width="32%" alt="The manta listens, folds back to the text field, then listens again when the mic is tapped"></a>
-  <a href="docs/media/manta-tap.gif"><img src="docs/media/manta-tap.gif" width="32%" alt="The cursor travels to Search in Playlists and opens the Song field"></a>
-  <a href="docs/media/manta-confirm.gif"><img src="docs/media/manta-confirm.gif" width="32%" alt="After confirmation, Freedive enters Sea Glass and finds the track with a duration of 4:08"></a>
+  <a href="docs/media/search-from-home.mp4?raw=true"><strong>From Home to Google results · Pixel 10 Pro · 13 seconds</strong></a>
 </p>
 
-<p align="center"><strong>Speak · Follow the cursor · Confirm the entry</strong></p>
+<p align="center">
+  <a href="docs/media/search-from-home.mp4?raw=true"><img src="docs/media/search-from-home.gif" width="300" alt="From Home, type “search for axolotl” into Freedive. Google opens with photos and a description."></a>
+</p>
 
-**[59-second highlights](docs/media/pixel-highlights.mp4?raw=true) · [Full walkthrough (5:03)](docs/media/pixel-tour.mp4?raw=true)**
+Type `search for axolotl` in the [source build](docs/control-commands.md#search-from-home) and tap the arrow once. Freedive opens Google and submits the search.
 
-Watch the source build on a [physical Pixel 10 Pro](docs/ANDROID.md#pixel-10-pro) running Android 16. Qwen2.5 ran on a Mac. The voice scenes use simulated transcripts.
+**[Watch Google, Clock and YouTube from Home (38 seconds)](docs/media/pixel-from-home.mp4?raw=true)** · One continuous take on a physical Pixel. Each request starts on the launcher.
 
 <p align="center">
   <a href="https://github.com/LarryWg/freedive/releases/download/v0.2.1/Freedive-demo.mp4"><strong>Watch the v0.2.1 demo (20s)</strong></a> ·
@@ -69,8 +69,10 @@ For a server, tap **List available models** and pick a chat model, or type its I
 ### Try a task in Control
 
 1. Open **Screen controls and models** (**Screen controls and custom model** in v0.2.1). Read what Android Accessibility allows. To try it, enable Freedive Control in Accessibility settings, return and choose **Show the manta**.
-2. Open Playlists and tap the manta. Type `Search this app for “Sea Glass”` and tap the arrow. Check the proposed entry in the Song field. Approve it once, or tap **Stop** to cancel.
-3. After Find runs, ask `Read the row for “Sea Glass”`. Look for the title and duration `4:08`.
+2. In a [source build](docs/ANDROID.md#build-from-source), go Home and tap the manta. Type `search for axolotl`. Check the Google preview and press the arrow once. Freedive opens Google and submits the query.
+3. Try `find manta rays on YouTube`, `search for Kyoto on Maps` or `open clock` from the same place. [How search works](docs/control-commands.md#search-from-home)
+
+On v0.2.1, open Playlists and ask `Search this app for “Sea Glass”`. Check the proposed entry in the Song field. Approve it once, or tap **Stop** to cancel.
 
 **[Source build only](docs/ANDROID.md#build-from-source) (not in v0.2.1).** On the Playlists home screen, enter `Look up “Sea Glass” in this app` and approve the Song entry. Freedive waits for the match and shows `02 · Sea Glass · 4:08`. If the song is already visible, `How long is Sea Glass?` reads its duration without tapping anything. Back on the Playlists home screen, try `Which button lets me look up a song?` with a [model of your choice](docs/custom-models.md#describe-a-control-when-you-dont-know-its-name): review the labels before sharing them, then review any suggestion to highlight a control without tapping it.
 
@@ -93,6 +95,18 @@ Voice and screen guidance are optional. For screen guidance, tap **Choose digita
 For a verified action across two apps, install the optional [Playlists demo](https://github.com/LarryWg/freedive/releases/download/v0.2.1/Playlists.apk). Tap **Ask assistant**, enter `Where is Weekend?` and tap **Find**. Choose **Open it** and **Confirm**. Freedive checks that the right playlist opened.
 
 ## Android demos
+
+<p align="center">
+  <a href="docs/media/manta-listen.gif"><img src="docs/media/manta-listen.gif" width="32%" alt="The manta listens, folds back to the text field, then listens again when the mic is tapped"></a>
+  <a href="docs/media/manta-tap.gif"><img src="docs/media/manta-tap.gif" width="32%" alt="The cursor travels to Search in Playlists and opens the Song field"></a>
+  <a href="docs/media/manta-confirm.gif"><img src="docs/media/manta-confirm.gif" width="32%" alt="After confirmation, Freedive enters Sea Glass and finds the track with a duration of 4:08"></a>
+</p>
+
+<p align="center"><strong>Speak · Follow the cursor · Confirm the entry</strong></p>
+
+**[59-second highlights](docs/media/pixel-highlights.mp4?raw=true) · [Full walkthrough (5:03)](docs/media/pixel-tour.mp4?raw=true)**
+
+Watch the source build on a [physical Pixel 10 Pro](docs/ANDROID.md#pixel-10-pro) running Android 16. Qwen2.5 ran on a Mac. The voice scenes use simulated transcripts.
 
 Drag the manta where you want it. Tap it to type with the mic off. Tap the microphone to speak. The white Stop button cancels voice input.
 

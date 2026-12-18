@@ -13,9 +13,9 @@
     <string name="control_how">Drag the manta anywhere. Tap it to type, or tap the mic to speak. Hold the mic for more options. Tap the square to stop listening or the red badge to stop an action.</string>
     <string name="control_open_panel">Open screen controls</string>
     <string name="control_unavailable">Screen controls are unavailable. Check Android Accessibility settings.</string>
-    <string name="control_try">Try it in Playlists</string>
-    <string name="control_example">Tap Search then type “Sea Glass” into “Song” then tap Find</string>
-    <string name="control_try_hint">Try this command on the Playlists home screen. You can also ask to inspect the screen or scroll down.</string>
+    <string name="control_try">Try it from Home</string>
+    <string name="control_example">Search for red pandas</string>
+    <string name="control_try_hint">Tap the manta, type a request and check the search destination before pressing Run. Try “Find ocean waves on YouTube” too.</string>
     <string name="control_custom">Your model</string>
     <string name="control_model_setup">Choose a model</string>
     <string name="control_model_edit">Change or forget model</string>

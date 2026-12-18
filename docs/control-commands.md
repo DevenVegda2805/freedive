@@ -38,6 +38,14 @@ In the [Android 12 typing demo](media/manta-scroll.mp4?raw=true), the user drags
 
 [Watch the Home screen](media/manta-voice.mp4?raw=true) or [follow the pointer to Search](media/floating-manta.mp4?raw=true). These Android 15 emulator recordings use simulated speech callbacks. The [voice tests](../src/androidTestControl/kotlin/dev/freedive/ControlVoiceTest.kt) also check cancellation, late results and changing apps. A phone with a local speech pack is needed to check actual audio capture.
 
+## Search from Home
+
+In a [source build](ANDROID.md#build-from-source), tap the manta on your home screen and type `search for axolotl`. Check the destination and query in the preview. With **Quick navigation** on, press the arrow once. Freedive opens Google and submits the search. You can also use `find manta rays on YouTube`, `search for Kyoto on Maps` or `open clock`. [Watch three requests on a Pixel](media/pixel-from-home.mp4?raw=true).
+
+The search goes to the named app. Google and YouTube use their websites if the app cannot handle the search. The other app may ask you to finish setup or sign in. Freedive does not send this request to a model or pick a result. Voice searches and searches with Quick navigation off pause for confirmation.
+
+To stay in the app you’re using, say `search this app for Sea Glass`. A plain `search for Sea Glass` or `look up Sea Glass` goes to Google.
+
 ## What runs immediately
 
 **Quick navigation** starts on in the manta. Direct local requests can open supported Android destinations, move to Home or Recents, scroll, use simple navigation buttons such as Search, and fill an eligible empty Search field. To review those actions, hold the microphone or submit arrow and turn off **Quick navigation**. Control remembers this choice on the device, including after Stop, Hide or a restart. The main app saves its direct requests switch separately.

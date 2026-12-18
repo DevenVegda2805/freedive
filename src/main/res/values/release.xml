@@ -23,6 +23,7 @@
     <string name="timer_left">%1$s remaining</string>
     <string name="pause">Pause</string>
     <string name="resume">Resume</string>
+    <string name="web_search">Search %1$s for “%2$s”</string>
     <string name="place">Place name</string>
     <string name="place_error">Enter one place.</string>
     <string name="map_question">Search for “%1$s”? The map app will receive this text and may go online.</string>

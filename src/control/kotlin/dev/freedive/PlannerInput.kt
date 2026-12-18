@@ -152,7 +152,8 @@ internal fun describedControl(goal: String): DescribedControl? {
     }
 }
 
-private fun ControlStep.localOnly() = this is WaitFor || this is ReadRow || this is ReadSelection || this is Search ||
+private fun ControlStep.localOnly() = this is Open && destination !is Destination ||
+    this is WaitFor || this is ReadRow || this is ReadSelection || this is Search ||
     this is ScrollUntil || this is Numbered || this is Drag || this is Type && label == null
 
 internal fun ParsedRequest.canShare(labels: List<String>): Boolean {

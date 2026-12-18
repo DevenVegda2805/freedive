@@ -7,6 +7,21 @@ import org.junit.Test
 import java.time.LocalDate
 
 class CommandsTest {
+    @Test fun webSearchKeepsTheUsersQueryAndRequiresReviewInTheApp() {
+        val text = "Search the web for easy bread recipes."
+        val target = WebSearch(SearchSite.GOOGLE, "easy bread recipes")
+        val command = Command.Launch(target)
+        assertEquals(command, parseCommand(text))
+        assertEquals(command, parseCommand(target.command))
+        val session = Session { 0 }
+        val screen = Screen(1, emptyList())
+        val search = requireNotNull(session.preview(text, screen))
+        assertEquals(Action.Handoff(target), search)
+        assertEquals(false, search.canRunDirectly(command, false))
+        assertNull(session.confirm("Search the web for cake", screen))
+        assertNull(session.confirm(text, screen))
+    }
+
     @Test fun launchRequiresAnExplicitCommandAndKnownDestination() {
         for (destination in Destination.entries) {
             val expected = Command.Launch(destination)

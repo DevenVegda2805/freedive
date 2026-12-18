@@ -150,11 +150,18 @@ internal fun controlSteps(
     if (text.length !in 1..MAX_GOAL || unsafe.containsMatchIn(text)) return null
     when (val command = parseCommand(text)) {
         Command.Stop -> return listOf(Stop)
-        is Command.Launch -> return (command.destination as? Destination)?.let { listOf(Open(it)) }
+        is Command.Launch -> return when (val target = command.destination) {
+            is Destination -> listOf(Open(target))
+            is WebSearch -> listOf(Open(target)).takeIf { safeSearch(target.query) }
+            is MapSearch -> listOf(Open(target)).takeIf { safeSearch(target.place) }
+            is CalendarDay -> null
+        }
         else -> Unit
     }
     return ControlRequest(inspection, context).parse(text.trim(' '))
 }
+
+private fun safeSearch(query: String) = controlLabel(query) == query && !containsTranslatedStop(query)
 
 private class ControlRequest(
     private val inspection: ControlScreen?, private val context: ControlScreen?

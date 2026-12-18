@@ -36,7 +36,8 @@ internal fun ControlScreen.decision(step: ControlStep, model: Boolean, quick: Bo
         is ControlStep.ReadRow -> return if (model) Decision.MANUAL else Decision.DIRECT
         is ControlStep.Search, is ControlStep.ScrollUntil -> return Decision.MISSING
         is ControlStep.WaitFor -> return if (model) Decision.MANUAL else Decision.DIRECT
-        ControlStep.Home, ControlStep.Recents, is ControlStep.Open -> return allow
+        is ControlStep.Open -> return if (model && step.destination !is Destination) Decision.MANUAL else allow
+        ControlStep.Home, ControlStep.Recents -> return allow
         ControlStep.Back -> return Decision.REVIEW
         else -> Unit
     }

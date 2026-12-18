@@ -10,16 +10,16 @@
 </p>
 
 <p align="center">
-  <a href="docs/media/manta-listen.gif"><img src="docs/media/manta-listen.gif" width="32%" alt="点按麦克风，小蝠鲼在聆听时出现。停止后可继续打字。"></a>
-  <a href="docs/media/manta-tap.gif"><img src="docs/media/manta-tap.gif" width="32%" alt="光标移到歌单的搜索按钮，点开歌曲输入框。"></a>
-  <a href="docs/media/manta-confirm.gif"><img src="docs/media/manta-confirm.gif" width="32%" alt="确认填入 Sea Glass 后，助手点按查找，显示时长 4 分 08 秒的歌曲。"></a>
+  <a href="docs/media/search-from-home.mp4?raw=true"><strong>从主屏幕到 Google 搜索结果 · Pixel 10 Pro 真机 · 13 秒</strong></a>
 </p>
 
-<p align="center"><strong>开口说话 · 看光标点击 · 确认输入</strong></p>
+<p align="center">
+  <a href="docs/media/search-from-home.mp4?raw=true"><img src="docs/media/search-from-home.gif" width="300" alt="从主屏幕输入“search for axolotl”，Freedive 打开 Google，显示美西螈的图片和介绍。"></a>
+</p>
 
-**[59 秒精华](docs/media/pixel-highlights.mp4?raw=true) · [完整演示（5 分 03 秒）](docs/media/pixel-tour.mp4?raw=true)**
+在[源码构建版](docs/control-commands.md#search-from-home)中输入 `搜索美西螈`，点一下箭头。Freedive 会打开 Google 并提交搜索。
 
-演示使用源码构建的版本，录制于运行 Android 16 的 [Pixel 10 Pro 真机](docs/ANDROID.md#pixel-10-pro)。Qwen2.5 在 Mac 上运行，语音识别结果由程序模拟。
+**[观看在主屏幕上使用 Google、时钟和 YouTube 的演示（38 秒）](docs/media/pixel-from-home.mp4?raw=true)** · Pixel 真机连续录制，每次都从主屏幕开始。
 
 <p align="center">
   <a href="https://github.com/LarryWg/freedive/releases/download/v0.2.1/Freedive-demo.mp4"><strong>观看 v0.2.1 演示（20 秒）</strong></a> ·
@@ -69,8 +69,10 @@ v0.2.1 预发布版只在模拟器上测试过。实际麦克风输入尚未验�
 ### 用控制版试试跨应用操作
 
 1. 打开**屏幕控制和模型**（v0.2.1 中为**屏幕控制和自定义模型**），阅读无障碍服务说明。如需试用，请在系统的无障碍设置中启用「Freedive 控制」，返回后点按**显示蝠鲼**。
-2. 打开「歌单」，点按悬浮蝠鲼。输入 `在此应用中搜索“Sea Glass”`，再点按箭头。核对即将填入歌曲栏的内容。确认一次即可继续，也可以点按**停止**取消。
-3. 查找完成后，输入 `读取“Sea Glass”所在行`，核对歌名和时长 `4:08`。
+2. 在[从源码构建的版本](docs/ANDROID.md#build-from-source)中，回到手机主屏幕，点按悬浮蝠鲼，输入 `搜索美西螈`。核对预览，点一次箭头，Freedive 就会打开 Google 并提交搜索。
+3. 也可以试试 `在 YouTube 上搜索蝠鲼`、`在地图上搜索京都` 或 `打开时钟`。[搜索说明](docs/control-commands.md#search-from-home)
+
+在 v0.2.1 中，打开「歌单」，输入 `在此应用中搜索“Sea Glass”`。核对即将填入歌曲栏的内容。确认一次即可继续，也可以点按**停止**取消。
 
 **仅限[从源码构建](docs/ANDROID.md#build-from-source)的版本（v0.2.1 安装包不包含此功能）。** 在「歌单」首页输入 `在此应用搜索“Sea Glass”然后读取所在行`，核对并确认歌曲栏的输入。Freedive 会等待匹配结果，并显示 `02 · Sea Glass · 4:08`。回到首页，也可用[自定义模型](docs/custom-models.md#describe-a-control-when-you-dont-know-its-name)试问 `哪个按钮能查找歌曲？`：分享前核对标签，收到建议后再确认，Freedive 只会高亮控件，不会点按。
 
@@ -95,6 +97,18 @@ v0.2.1 预发布版只在模拟器上测试过。实际麦克风输入尚未验�
 要验证跨应用操作，请另外安装[歌单应用 Playlists](https://github.com/LarryWg/freedive/releases/download/v0.2.1/Playlists.apk)。打开 **歌单**，点按 **唤起助理**，输入 `Weekend 在哪里？`，点按 **查找**。找到 Weekend 后，依次点按 **打开它** 和 **确认**。Freedive 会核对打开的歌单是否为 Weekend。
 
 ## Android 演示
+
+<p align="center">
+  <a href="docs/media/manta-listen.gif"><img src="docs/media/manta-listen.gif" width="32%" alt="点按麦克风，小蝠鲼在聆听时出现。停止后可继续打字。"></a>
+  <a href="docs/media/manta-tap.gif"><img src="docs/media/manta-tap.gif" width="32%" alt="光标移到歌单的搜索按钮，点开歌曲输入框。"></a>
+  <a href="docs/media/manta-confirm.gif"><img src="docs/media/manta-confirm.gif" width="32%" alt="确认填入 Sea Glass 后，助手点按查找，显示时长 4 分 08 秒的歌曲。"></a>
+</p>
+
+<p align="center"><strong>开口说话 · 看光标点击 · 确认输入</strong></p>
+
+**[59 秒精华](docs/media/pixel-highlights.mp4?raw=true) · [完整演示（5 分 03 秒）](docs/media/pixel-tour.mp4?raw=true)**
+
+演示使用源码构建的版本，录制于运行 Android 16 的 [Pixel 10 Pro 真机](docs/ANDROID.md#pixel-10-pro)。Qwen2.5 在 Mac 上运行，语音识别结果由程序模拟。
 
 拖动小蝠鲼，把它停在顺手的位置。点一下就能打字，麦克风默认关闭。点按麦克风后，小蝠鲼会在聆听时出现。点按白色停止按钮可取消聆听。
 

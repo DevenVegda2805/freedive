@@ -89,12 +89,38 @@ class ControlSearchTest {
             assertFalse(text, validPlannerInput(text, emptyList()))
         }
         for (text in listOf(
-            "Read its row", "Look up Sea Glass", "Look up Sea Glass for me in this app",
+            "Read its row", "Look up Sea Glass for me in this app",
             "Look up “418392” here", "Look up “Password” in this app", "Look up " + "x".repeat(97) + " here",
             "Search here for Sea Glass then read the row for Weekend",
             "Search here for Sea Glass then read its row then tap Find",
             "Tap Search then search here for Sea Glass then read its row",
             "Tap Find then read its row", "Search here for Sea Glass then read its row twice"
+        )) assertNull(text, controlSteps(text))
+    }
+
+    @Test fun aWebSearchIsOneUserRequestAndCannotComeFromTheModel() {
+        val web = Open(WebSearch(SearchSite.GOOGLE, "Sea Glass"))
+        val video = Open(WebSearch(SearchSite.YOUTUBE, "Sea Glass"))
+        for ((request, step) in listOf(
+            "Search Sea Glass" to web, "Google Sea Glass" to web, "Look up Sea Glass" to web,
+            "Could you search for Sea Glass?" to web, "Search the web for Sea Glass" to web,
+            "搜索Sea Glass" to web, "在 YouTube 上搜索 Sea Glass" to video,
+            "Find Sea Glass on YouTube" to video, "open youtube and search for Sea Glass" to video,
+            "search YouTube for Sea Glass" to video
+        )) {
+            assertEquals(request, listOf(step), controlSteps(request))
+            assertFalse(request, validPlannerInput(request, listOf("Search")))
+            assertEquals(PlannerError.INVALID_REPLY, PlannerResult(listOf(step)).checkedFor("Open camera", emptyList()).error)
+        }
+    }
+
+    @Test fun aSearchCannotBeInferredFromAFieldOrASecondInstruction() {
+        for (text in listOf(
+            "Search", "Search for", "Don't google cats", "Search my messages for boats",
+            "Search here", "search this app", "Search for boats then tap Buy", "Search for boats and send it",
+            "Search my email", "Google my password", "Search for 489276", "Google boats cancel",
+            "Google boats stop", "Search for boats\u202E", "Look up tide pools here and send them",
+            "搜索小猫然后点击购买", "Search for cats on Spotify", "Open Google and search for dogs then scroll"
         )) assertNull(text, controlSteps(text))
     }
 

@@ -1,7 +1,9 @@
 package dev.freedive
 
+import android.app.SearchManager
 import android.content.ActivityNotFoundException
 import android.content.ContentUris
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -14,7 +16,19 @@ import java.time.ZoneId
 
 private fun app(category: String) = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, category)
 
-fun PhoneTask.intent(): Intent = when (this) {
+fun PhoneTask.intent(context: Context? = null): Intent = when (this) {
+    is WebSearch -> {
+        val google = site == SearchSite.GOOGLE
+        val native = Intent(if (google) Intent.ACTION_WEB_SEARCH else Intent.ACTION_SEARCH)
+            .setPackage(if (google) "com.google.android.googlequicksearchbox" else "com.google.android.youtube")
+            .putExtra(SearchManager.QUERY, query)
+        if (context == null || native.resolveActivity(context.packageManager) != null) native
+        else {
+            val base = if (google) "https://www.google.com/search" else "https://www.youtube.com/results"
+            val url = Uri.parse(base).buildUpon().appendQueryParameter(if (google) "q" else "search_query", query)
+            Intent(Intent.ACTION_VIEW, url.build())
+        }
+    }
     is MapSearch -> Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(place)}"))
     is CalendarDay -> {
         // Local noon avoids midnight daylight saving transitions.

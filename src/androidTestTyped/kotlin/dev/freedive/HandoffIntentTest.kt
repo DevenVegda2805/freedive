@@ -1,5 +1,6 @@
 package dev.freedive
 
+import android.app.SearchManager
 import android.content.ActivityNotFoundException
 import android.content.ContentUris
 import android.content.Intent
@@ -16,6 +17,20 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 class HandoffIntentTest {
+    @Test fun searchesSendOnlyTheQueryToTheRequestedApp() {
+        for ((site, action, pkg) in listOf(
+            Triple(SearchSite.GOOGLE, Intent.ACTION_WEB_SEARCH, "com.google.android.googlequicksearchbox"),
+            Triple(SearchSite.YOUTUBE, Intent.ACTION_SEARCH, "com.google.android.youtube")
+        )) {
+            val intent = WebSearch(site, "Moon jellyfish").intent()
+            assertEquals(action, intent.action)
+            assertEquals(pkg, intent.`package`)
+            assertEquals(setOf(SearchManager.QUERY), intent.extras?.keySet())
+            assertEquals("Moon jellyfish", intent.getStringExtra(SearchManager.QUERY))
+            assertNull(intent.data)
+        }
+    }
+
     @Test fun mapSearchEncodesOnlyTheApprovedPlace() {
         for (place in listOf("Tide Park", "潮汐公园 2", "北京颐和园东门", "内蒙古呼和浩特")) {
             val intent = MapSearch(place).intent()

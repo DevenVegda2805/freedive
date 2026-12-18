@@ -46,6 +46,7 @@ internal fun Destination.example(context: Context) =
     if (context.chinese) "打开$chineseName" else "Open $title"
 
 internal fun PhoneTask.displayName(context: Context) = when (this) {
+    is WebSearch -> site.label
     is Destination -> if (context.chinese) chineseName else title
     is MapSearch -> context.getString(R.string.map)
     is CalendarDay -> context.getString(R.string.day)

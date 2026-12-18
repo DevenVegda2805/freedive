@@ -10,6 +10,7 @@ class DestinationReview : MainActivity() {
         fun intent(context: Context, destination: PhoneTask) =
             Intent(context, DestinationReview::class.java).apply {
                 when (destination) {
+                    is WebSearch -> putExtra("search", destination.command)
                     is Destination -> putExtra("destination", destination.name)
                     is MapSearch -> putExtra("place", destination.place)
                     is CalendarDay -> putExtra("date", destination.date.toString())
@@ -41,6 +42,7 @@ class DestinationReview : MainActivity() {
         }
         val value = request.getStringExtra(key) ?: return finish()
         when (key) {
+            "search" -> previewSearch(value)
             "appName" -> previewInstalledApp(value)
             "place" -> previewPlace(value)
             "date" -> previewCalendarDay(value)

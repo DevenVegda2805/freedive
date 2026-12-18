@@ -177,7 +177,7 @@ private val extraInstruction = Regex(
 )
 
 // Keep the requested label literal across apps.
-private fun requestedLabel(target: String): String? =
+internal fun requestedLabel(target: String): String? =
     target.takeIf { labelShape.matches(it) && !chineseStop.containsMatchIn(it) && !extraInstruction.containsMatchIn(it.lowercase()) }
 
 private val mapForms = listOf(
@@ -301,6 +301,7 @@ fun parseCommand(text: String): Command? {
     mapPlace(phrase)?.let { place ->
         return if (validPlace(place)) Command.Launch(MapSearch(place)) else null
     }
+    webSearch(phrase)?.let { return Command.Launch(it) }
 
     if (phrase.startsWith("启动")) {
         if (isAppRequest(text)) return null

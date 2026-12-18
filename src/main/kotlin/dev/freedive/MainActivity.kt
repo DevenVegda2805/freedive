@@ -31,6 +31,11 @@ open class MainActivity : Activity() {
     protected fun previewDestination(destination: Destination) = submit(destination.example(this))
     protected fun previewTimer(timer: Command.Timer) = submit(timer.example(chinese))
 
+    protected fun previewSearch(command: String) {
+        val search = (parseCommand(command) as? Command.Launch)?.destination as? WebSearch
+        if (search?.command == command) submit(command) else finish()
+    }
+
     protected fun previewPlace(place: String) {
         val command = if (chinese) "在地图上搜索$place" else "Search maps for $place"
         val target = (parseCommand(command) as? Command.Launch)?.destination
@@ -352,6 +357,7 @@ open class MainActivity : Activity() {
             is LaunchApp -> getString(R.string.app_question, action.target.label, action.target.packageName)
             is Action.Point -> getString(R.string.found, action.item.label)
             is Action.Handoff -> when (val target = action.destination) {
+                is WebSearch -> getString(R.string.web_search, target.site.label, target.query)
                 is MapSearch -> getString(R.string.map_question, target.place)
                 is CalendarDay -> getString(R.string.calendar_question, target.date)
                 is Destination -> getString(R.string.handoff_question, target.displayName(this))
@@ -487,7 +493,7 @@ open class MainActivity : Activity() {
                 home.status.setText(R.string.timer_started)
                 renderTime()
             }
-            is Action.Handoff -> handoff(action.destination.displayName(this)) { action.destination.intent() }
+            is Action.Handoff -> handoff(action.destination.displayName(this)) { action.destination.intent(this) }
             is Action.Open -> {
                 val item = screen.unique(action.item.label) ?: return stop(R.string.item_unavailable)
                 showDetail(item)

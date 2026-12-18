@@ -1,4 +1,5 @@
 <resources>
+    <string name="web_search">在%1$s上搜索“%2$s”</string>
     <string name="catalog">浏览指令</string>
     <string name="catalog_title">指令</string>
     <string name="catalog_hint">搜索指令</string>

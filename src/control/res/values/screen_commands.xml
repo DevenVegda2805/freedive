@@ -6,10 +6,11 @@
     <string name="screen_unavailable">No readable app here. Open another app and try again.</string>
     <string name="screen_changed">The screen changed. Stopped before the next action. Reopen the manta to try again.</string>
     <string name="screen_hint">Control phone</string>
+    <string name="screen_launch_only">Try “Search for red pandas” or “Open Clock”. Screen labels are unavailable here.</string>
     <string name="screen_local_only">On-device answers only. Try “18 × 4” or “Battery level”.</string>
     <string name="screen_header">%1$s · Labels %2$d</string>
     <string name="screen_help">Say or type a command. Search, scrolling and navigation can run immediately. Other changes pause for review.</string>
-    <string name="screen_no_match">No exact command. Try “Inspect screen”, “Tap Search” or “Scroll down”.</string>
+    <string name="screen_no_match">Try “Search for red pandas”, “Open Clock” or “Scroll down”.</string>
     <string name="screen_missing">No unique available target. Check the label, visibility and whether the field is empty.</string>
     <string name="screen_manual">Complete this sensitive step yourself. The plan stopped.</string>
     <string name="screen_not_accepted">Android declined this step or the target changed. Stopped.</string>

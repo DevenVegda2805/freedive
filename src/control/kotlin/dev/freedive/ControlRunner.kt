@@ -70,7 +70,7 @@ internal class ControlRunner(private val service: ControlService, private val pa
             windowId = source.first
             origin = source.second
             observationSource = source.third
-            panel.showScreen(origin)
+            panel.showScreen(origin, observationSource != null)
             panel.checkWindow()
         }
     }
@@ -100,9 +100,10 @@ internal class ControlRunner(private val service: ControlService, private val pa
             listOf(Open(target))
         } else command
         val selection = (steps?.singleOrNull() as? ReadSelection).takeIf { model == null }
+        val launch = (command?.singleOrNull() as? Open).takeIf { model == null }
         val source = observationSource
         val originScreen = origin
-        if (if (selection == null) originScreen == null else source == null) {
+        if (if (selection != null || launch != null) source == null else originScreen == null) {
             return fail(R.string.screen_unavailable)
         }
         panel.working(service.getString(R.string.screen_checking))
@@ -119,6 +120,21 @@ internal class ControlRunner(private val service: ControlService, private val pa
                 return
             }
             if (!panel.stopReady) return fail(R.string.screen_changed, true)
+            // A handoff depends on the focused app, never on its labels or widgets.
+            if (launch != null && source != null) {
+                fun handoff() {
+                    if (elapsedRealtime() - started >= Session.LIFETIME_MS) fail(R.string.preview_expired, true)
+                    else if (tree.selectionSource() != source || service.keyboardVisible()) fail(R.string.screen_changed, true)
+                    else navigate(launch)
+                }
+                if (quick && (launch.destination is Destination || panel.previewedSearch == launch.destination)) {
+                    handoff()
+                } else {
+                    panel.review(panel.describeLaunch(launch))
+                    approval = ::handoff
+                }
+                return
+            }
             if (selection != null && source != null) {
                 if (service.keyboardVisible()) return fail(R.string.screen_changed, true)
                 read({ tree.selectedState(source, selection.label) { job == generation } }) { selected ->
@@ -382,7 +398,7 @@ internal class ControlRunner(private val service: ControlService, private val pa
                 Recents -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)
                 Home -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
                 is Open -> {
-                    service.startActivity(step.destination.intent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    service.startActivity(step.destination.intent(service).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     true
                 }
                 else -> false

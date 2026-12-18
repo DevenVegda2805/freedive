@@ -13,6 +13,12 @@ The apps have separate package IDs. Only Control requests Internet access. Andro
 
 ## Pixel 10 Pro
 
+Watch [a Google search from Home (13 seconds)](media/search-from-home.mp4?raw=true) or [three requests in one take (38 seconds)](media/pixel-from-home.mp4?raw=true). Firebase Test Lab recorded both on a physical Pixel 10 Pro running Android 16. The test typed each request into the manta on the launcher and pressed Run. Freedive used Android intents to search Google for axolotl, open Clock and search YouTube for manta rays. The test returned Home between requests. It never opened a destination app or tapped a result.
+
+Both clips play at normal speed. The recording build allowed screen capture of the overlay. The longer run started with YouTube notifications declined. These [direct requests](control-commands.md#search-from-home) use no model.
+
+### Model and screen control walkthrough
+
 We tested Control on a physical Pixel 10 Pro running Android 16 through Firebase Android Device Streaming. Checks covered model selection, request approval, stopping actions and switching apps. Gemini Nano was unavailable on this device. The live model requests used Qwen2.5 1.5B Instruct running on a Mac through llama.cpp and ADB port forwarding.
 
 Watch the [59-second highlights](media/pixel-highlights.mp4?raw=true) or the [full walkthrough (5:03)](media/pixel-tour.mp4?raw=true). A separate recording build allowed screen capture. The videos use scripted taps, sample data, example token prices and simulated speech transcripts. We trimmed pauses and adjusted playback speed. Real microphone input remains unverified.

@@ -463,6 +463,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             }
             draft is Command.Timer -> ui.getString(R.string.guide_review_timer, durationLabel(draft.seconds))
             draft is Command.Launch -> when (val target = draft.destination) {
+                is WebSearch -> ui.getString(R.string.web_search, target.site.label, target.query)
                 is Destination -> ui.getString(R.string.guide_review, target.displayName(ui))
                 is MapSearch -> ui.getString(R.string.guide_review_place, target.place)
                 is CalendarDay -> ui.getString(R.string.guide_review_date, target.date)

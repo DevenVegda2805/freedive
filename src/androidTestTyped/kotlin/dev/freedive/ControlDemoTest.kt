@@ -144,6 +144,21 @@ class ControlDemoTest {
         assertTrue(device.wait(Until.gone(view("screen_options")), 3000))
     }
 
+    @Test fun searchPreviewFollowsEditsAndStopKeepsTheCurrentApp() {
+        turnOffQuickNavigation()
+        val field = visible(view("screen_text"))
+        field.text = "Search for coral"
+        visible(view("screen_progress").text("Search Google for “coral”"))
+        field.text = "Find manta rays on YouTube"
+        visible(view("screen_progress").text("Search YouTube for “manta rays”"))
+        tap("screen_submit")
+        visible(view("screen_approve"))
+        assertEquals("Search YouTube for “manta rays”", status())
+        tap("screen_cancel")
+        visible(view("control_handle"))
+        visible(By.res(playlist, "search"))
+    }
+
     private fun openFields(extra: String = "searchEditors", marker: String = "Golden Hour") {
         dismissEntry()
         device.executeShellCommand("am start -S -W -n dev.freedive.test/dev.freedive.GuideLabelsActivity " +
@@ -231,7 +246,7 @@ class ControlDemoTest {
     @Test fun aChineseWithdrawalCancelsBeforeTyping() {
         openFields()
         enter("在搜索输入海浪 请停")
-        visible(view("screen_progress").textStartsWith("No exact command"))
+        visible(view("screen_progress").textStartsWith("Try “Search for"))
         assertFalse(device.hasObject(By.pkg("dev.freedive.test").textContains("海浪")))
         enter("在搜索输入“海浪 请停”")
         visible(By.pkg("dev.freedive.test").text("海浪 请停"))
@@ -241,7 +256,7 @@ class ControlDemoTest {
     @Test fun aTranslatedStopIsOnlyTypedWhenQuoted() {
         openFields()
         enter("Escribe hola cancelar en Buscar")
-        visible(view("screen_progress").textStartsWith("No exact command"))
+        visible(view("screen_progress").textStartsWith("Try “Search for"))
         assertFalse(device.hasObject(By.pkg("dev.freedive.test").textContains("hola")))
         enter("Escribe “hola cancelar” en Buscar")
         visible(By.pkg("dev.freedive.test").text("hola cancelar"))
@@ -668,7 +683,7 @@ class ControlDemoTest {
 
     @Test fun rejectsMissingTargetAndAnInvalidSecondCommand() {
         enter("Tap Search then send a message")
-        visible(view("screen_progress").textStartsWith("No exact command"))
+        visible(view("screen_progress").textStartsWith("Try “Search for"))
         visible(By.pkg(playlist).text("Search"))
         assertFalse(device.hasObject(song()))
         enter("Tap Narwhal")
