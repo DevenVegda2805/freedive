@@ -172,6 +172,51 @@ class AgentSessionTest {
         assertWatching(false)
     }
 
+    private val draftGoal = "Draft an email to Jo asking to move rehearsal to Friday at six"
+    private val subject = "Rehearsal on Friday"
+    private val body = "Hi Jo,\n\nCould we move rehearsal to Friday at six?"
+    private val draft = JSONObject().put("subject", subject).put("body", body).toString()
+
+    @Test fun aDraftUsesOnlyTheGoalAndStaysOnHomeUntilDismissed() {
+        val home = device.currentPackageName
+        main {
+            context.agentScreenAccess = true
+            context.agentVision = true
+        }
+        request(draftGoal).use {
+            assertEquals(setOf("goal"), lastRequest.keys().asSequence().toSet())
+            assertWatching(false)
+            it.reply(draft)
+        }
+        assertEquals(subject, visible("pip_draft_subject").text)
+        assertEquals(body, visible("pip_answer_text").text)
+        assertTrue(visible("pip_draft_copy").isEnabled)
+        visible("pip_draft_open")
+        assertEquals(home, device.currentPackageName)
+        visible("pip_answer_close").click()
+        visible("control_handle")
+        assertFalse(device.hasObject(view("pip_draft_subject")))
+        assertEquals(home, device.currentPackageName)
+    }
+
+    @Test fun draftsAndScreenActionsCannotReplaceEachOther() {
+        val home = device.currentPackageName
+        main { context.agentScreenAccess = true }
+        val refused = view("screen_progress").text(context.getString(R.string.agent_manual))
+        for ((goal, action) in listOf(
+            draftGoal to """{"open":"Clock"}""",
+            draftGoal to """{"tap":1}""",
+            "Scroll down" to draft
+        )) {
+            request(goal).use { it.reply(action) }
+            assertTrue(goal, device.wait(Until.hasObject(refused), 6_000))
+            assertFalse(device.hasObject(view("pip_draft_subject")))
+            assertEquals(home, device.currentPackageName)
+            ready(R.string.close).click()
+            visible("control_handle")
+        }
+    }
+
     @Test fun explainingAnInstalledAppDoesNotLaunchIt() {
         val goal = "What does Clock do?"
         val before = device.currentPackageName

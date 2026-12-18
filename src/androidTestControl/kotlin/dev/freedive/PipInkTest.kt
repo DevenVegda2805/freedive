@@ -288,6 +288,21 @@ class PipInkTest {
         }
     }
 
+    @Test fun pointingFromAboveKeepsTheLabelBelowTheTipVisible() {
+        val resources = instrumentation.targetContext.resources
+        val pointer = PipDrop(resources)
+        val image = Bitmap.createBitmap(176, 176, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(image)
+        val scale = 2f / resources.displayMetrics.density
+        pointer.draw(canvas, 80f, 80f, scale, preferAbove = true)
+        assertEquals(255, Color.alpha(image.getPixel(104, 56)))
+        assertEquals(Color.TRANSPARENT, image.getPixel(104, 104))
+        image.eraseColor(Color.TRANSPARENT)
+        pointer.draw(canvas, 80f, 8f, scale, preferAbove = true)
+        assertEquals(255, Color.alpha(image.getPixel(104, 32)))
+        image.recycle()
+    }
+
     @Test fun cursorTipStaysOnTargetAtEveryCorner() {
         val resources = instrumentation.targetContext.resources
         val pointer = PipDrop(resources)

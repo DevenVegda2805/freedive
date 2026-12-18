@@ -7,6 +7,7 @@
 | Ask | Watch for |
 | --- | --- |
 | “Why do leaves change color?” | A short answer appears over the current app. |
+| “Draft a short email asking Jo to move rehearsal to Friday.” | A card shows a subject and an unsent message. |
 | “Search for axolotl.” | A brief preview of the query, then a Google search. |
 | “Show me the timer in Clock, then search Google for leaf sheep.” | Pip visits Timer before switching apps. Name the site when a search follows another step. |
 | “Open Clock, then show me the stopwatch.” | Pip opens Clock, reads the available controls and finds the stopwatch. |
@@ -19,7 +20,7 @@ These requests show the kind of goal you can give a model. Results depend on the
 
 ## What Pip can see
 
-**Goal only** is the default after choosing a model. Pip can answer general questions, open a named app, submit a public search or draw on its own page. Check the destination yourself after a handoff.
+**Goal only** is the default after choosing a model. Pip can answer general questions, draft an email, open a named app, submit a public search or draw on its own page. Check the destination yourself after a handoff.
 
 **Agent mode** shares the goal, the foreground app’s name, visible labels and controls, relevant app names and recent progress with [your selected model](custom-models.md). At each step the model can propose one action. Pip checks it against what Android currently exposes. Controls, images and model replies can contain misleading instructions. Only the request you supplied sets the goal.
 
@@ -30,6 +31,12 @@ These requests show the kind of goal you can give a model. Results depend on the
 Ask a general question, or enable **Agent mode** and ask `What does this screen mean?` Pip shows up to 480 characters of plain text. With screen access, it looks for space near the relevant label and tries to keep that label, controls and the keyboard visible.
 
 Drag the header to move the card or tap it to switch between the top and bottom. Scroll inside the card to read more. Use the close button to dismiss it. A tap outside also reaches the app beneath it. Treat the reply as the model’s explanation and check important details yourself.
+
+## Draft an email
+
+Tell Pip what you want to say, who it’s for and how it should sound. Try *“Write a warm thank you email to the volunteers who cleaned the beach on Saturday.”* Leave out email addresses and sensitive details. For a draft, your model receives only your request, even if you’ve turned on screen sharing.
+
+Read the draft on the card. You can drag it, scroll through it or close it. **Copy draft** puts the subject and message on the Android clipboard. **Open in mail** offers the draft to a mail app with the recipient left blank. Some apps may ignore the supplied text or need you to sign in. Check the details, add the recipient and send it yourself.
 
 ## Pause, review and stop
 

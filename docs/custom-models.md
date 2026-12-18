@@ -52,6 +52,7 @@ Other connections and unrecognized model IDs use provider defaults. Models can i
 
 ## What your model receives
 
+- For [email drafts](control-commands.md#draft-an-email), Pip sends just your request with drafting instructions. The model cannot choose a recipient or send the email. Copying or opening the draft in a mail app takes a separate tap.
 - With **Agent mode** off, Pip can answer a general question, draw, search publicly or open a destination using your goal alone. The receiving app still gets its own search or launch request.
 - With **Agent mode** on, each turn can include visible labels and their action types, the current app name, apps mentioned in the goal and recent results. Filled editor values are omitted from the text list. Visible text elsewhere can still contain private information.
 - For an explicit launch or a tab in a named app, such as *“Show me the Saved tab in Sketch Pad”*, Pip can request the launch without sending rows, images or history from the previous app. The model still chooses whether to open the named app. Pip checks the new screen before taking another step.

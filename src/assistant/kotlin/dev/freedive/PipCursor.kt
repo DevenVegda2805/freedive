@@ -26,6 +26,7 @@ internal class PipCursor(context: Context) : View(context) {
     private var tilt = 0f
     private var pulse = 0f
     private var pointingSince: Long? = null
+    private var pointAbove = false
     private val dismiss = Runnable { clear() }
 
     init {
@@ -38,9 +39,11 @@ internal class PipCursor(context: Context) : View(context) {
         to: PointF,
         swipe: PointF? = null,
         indicate: Boolean = false,
+        above: Boolean = false,
         arrived: () -> Unit
     ) {
         clear()
+        pointAbove = above
         val dx = to.x - from.x
         val dy = to.y - from.y
         val distance = hypot(dx, dy)
@@ -52,7 +55,7 @@ internal class PipCursor(context: Context) : View(context) {
         var fitted = false
         // Dispatch at contact. The tap ripple can finish while the app responds.
         val durationMs = (90 + distance / dp * 0.12f).toLong().coerceAtMost(160)
-        val linger = if (swipe == null) 290L else 420L
+        val linger = if (swipe == null) 460L else 420L
         fun position(time: Float, point: PointF) {
             val t = easing.getInterpolation((time / durationMs).coerceIn(0f, 1f))
             val arc = 2f * t * (1 - t)
@@ -130,7 +133,7 @@ internal class PipCursor(context: Context) : View(context) {
                 postInvalidateOnAnimation()
                 (SystemClock.uptimeMillis() - start) % 1_250L / 1_250f
             } else 0.34f
-            drop.draw(canvas, tip.x, tip.y, pulse = ring)
+            drop.draw(canvas, tip.x, tip.y, scale = 1.24f, pulse = ring, preferAbove = pointAbove)
             return
         }
         tail.forEachIndexed { i, p ->

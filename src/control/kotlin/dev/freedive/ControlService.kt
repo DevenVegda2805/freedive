@@ -178,6 +178,12 @@ class ControlService : AccessibilityService() {
         val bounds = area
         val from = lastTip ?: PointF(anchorX + size / 2f, anchorY + size / 2f)
         val tip = PointF((target.left + target.right) / 2f, (target.top + target.bottom) / 2f)
+        val above = target.top - bounds.top >= ui.dp(40)
+        // Point just inside the edge so the cursor leaves the control's label readable.
+        if (step is ControlStep.Point) {
+            val inset = minOf(ui.dp(14).toFloat(), (target.bottom - target.top) / 4f)
+            tip.y = if (above) target.top + inset else target.bottom - inset
+        }
         if (step is ControlStep.TapAt) tip.set(step.x.toFloat(), step.y.toFloat())
         tip.offset(-bounds.left.toFloat(), -bounds.top.toFloat())
         val swipe = if (drop != null) {
@@ -204,7 +210,7 @@ class ControlService : AccessibilityService() {
                 return collapse()
             }
         }
-        pointer.fly(from, tip, swipe, indicate = step is ControlStep.Point) {
+        pointer.fly(from, tip, swipe, indicate = step is ControlStep.Point, above = above) {
             lastTip = PointF(tip.x + (swipe?.x ?: 0f), tip.y + (swipe?.y ?: 0f))
             arrived()
         }

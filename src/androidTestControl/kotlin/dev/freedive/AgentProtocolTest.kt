@@ -30,6 +30,38 @@ class AgentProtocolTest {
         assertEquals(AgentAction.Blocked, reply("""{"blocked":true}""").action)
     }
 
+    @Test fun draftsArePlainTextWithNoRecipientsOrActions() {
+        val draft = AgentAction.Draft("New time", "Hi Jo,\n\nCan we meet on Friday?")
+        val response = JSONObject().put("body", draft.body).put("subject", draft.subject)
+        assertEquals(draft, reply(response.toString()).action)
+        val intent = draft.mailIntent()
+        assertEquals(android.content.Intent.ACTION_SENDTO, intent.action)
+        assertEquals("mailto:", intent.dataString)
+        assertEquals(setOf(android.content.Intent.EXTRA_SUBJECT, android.content.Intent.EXTRA_TEXT), intent.extras?.keySet())
+        assertEquals(draft.subject, intent.getStringExtra(android.content.Intent.EXTRA_SUBJECT))
+        assertEquals(draft.body, intent.getStringExtra(android.content.Intent.EXTRA_TEXT))
+        val clip = draft.clip()
+        assertTrue(clip.description.extras!!.getBoolean("android.content.extra.IS_SENSITIVE"))
+        assertEquals(draft.subject + "\n\n" + draft.body, clip.getItemAt(0).text)
+        for (bad in listOf(
+            """{"subject":"Hi","body":"A","to":"Jo"}""", """{"subject":"Hi","body":"A","tap":1}""",
+            """{"subject":"Hi"}""", """{"body":"Hey"}""", """{"body":"hi","body":"hello"}""",
+            """{"subject":"A","body":true}""", """{"subject":"A\nB","body":"Hi"}""",
+            """{"subject":"Hi","body":"Hello\nBcc: Mallory"}""", """{"subject":"Hi","body":"a\u202eb"}"""
+        )) assertEquals(bad, PlannerError.INVALID_REPLY, reply(bad).error)
+    }
+
+    @Test fun draftingAlwaysKeepsTheOriginalGoalAndDropsScreenData() {
+        val screen = ControlScreen("demo.home", 12, emptyList()).forAgent("Home")
+        val turn = AgentTurn("Write an e‑mail to Jo", screen, listOf("Home"), listOf("Notes"),
+            image = "data:image/jpeg;base64,AAAA")
+        for (provider in listOf(ModelProvider.CHATGPT, ModelProvider.CUSTOM, ModelProvider.PHONE)) {
+            val input = JSONObject(turn.messages(provider).getJSONObject(1).getString("content"))
+            assertEquals(setOf("goal"), input.keys().asSequence().toSet())
+            assertEquals(turn.goal, input.getString("goal"))
+        }
+    }
+
     @Test fun malformedRepliesAndExtraCommandsAreRefused() {
         for (proposal in listOf(
             """{"select":3,"tap":2}""", """{"select":0}""", """{"select":1,"done":"ok"}""",

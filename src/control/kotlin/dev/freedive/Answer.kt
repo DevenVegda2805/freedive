@@ -28,7 +28,7 @@ internal fun canAnswer(goal: String, progressed: Boolean = false): Boolean {
     return asksQuestion.containsMatchIn(goal) || goal.endsWith('?') || goal.endsWith('？')
 }
 
-private val privateAnswer = Regex("""@|://|\bwww\.|\p{N}(?:[ .()\-]*\p{N}){5}""", RegexOption.IGNORE_CASE)
+internal val privateAnswer = Regex("""@|://|\bwww\.|\p{N}(?:[ .()\-]*\p{N}){5}""", RegexOption.IGNORE_CASE)
 
 internal fun validAnswerText(text: String): Boolean {
     if (text.length !in 1..ANSWER_LIMIT || text != text.trim() || text.count { it == '\n' } > 3) return false

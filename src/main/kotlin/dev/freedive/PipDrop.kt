@@ -20,7 +20,10 @@ internal class PipDrop(resources: Resources) {
     }
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
-    fun draw(canvas: Canvas, x: Float, y: Float, scale: Float = 1f, tilt: Float = 0f, pulse: Float = 0f) {
+    fun draw(
+        canvas: Canvas, x: Float, y: Float, scale: Float = 1f, tilt: Float = 0f, pulse: Float = 0f,
+        preferAbove: Boolean = false
+    ) {
         val saved = canvas.save()
         canvas.translate(x, y)
         canvas.scale(dp, dp)
@@ -39,7 +42,7 @@ internal class PipDrop(resources: Resources) {
         // Keep the face upright and the tip on the target at the edges.
         val span = 32f * dp * scale
         val left = x + span > canvas.width && x > canvas.width / 2f
-        val above = y + span > canvas.height && y > canvas.height / 2f
+        val above = preferAbove && y >= span || y + span > canvas.height && y > canvas.height / 2f
         canvas.rotate(tilt)
         canvas.scale(if (left) -scale else scale, scale)
         // The rim starts 8% into both axes of the Blender render.

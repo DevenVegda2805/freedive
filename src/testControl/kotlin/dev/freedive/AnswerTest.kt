@@ -30,6 +30,64 @@ class AnswerTest {
         )) assertFalse(goal, canAnswer(goal))
     }
 
+    @Test fun anEmailDraftRequiresAnExplicitWritingRequest() {
+        for (goal in listOf(
+            "Draft an email to Jo asking to move rehearsal to Friday at six",
+            "Can you please write me a short thank you email to the volunteers?",
+            "Write a quick email asking Jo to send the photos by Friday at six",
+            "Compose a friendly e-mail to the team about tomorrow", "帮我写一封邮件感谢志愿者"
+        )) {
+            assertTrue(goal, wantsEmailDraft(goal))
+            assertTrue(goal, validAgentGoal(goal))
+        }
+        for (goal in listOf(
+            "Open my email", "Write my email address", "Draft an email to sam@example.test",
+            "Draft a password email", "Draft an email and send it to Jo", "Write an email with my passcode",
+            "Draft an email to Jo. Send it now", "Draft and send an email to Jo",
+            "Draft an email with the link https://example.test", "起草一封邮件并发送"
+        )) assertFalse(goal, validAgentGoal(goal))
+        for (goal in listOf("Write a poem", "What is a draft?", "Draft a drawing", "Read an email")) {
+            assertFalse(goal, wantsEmailDraft(goal))
+        }
+    }
+
+    @Test fun spokenAndPastedDraftRequestsStayInGoalOnlyMode() {
+        for (goal in listOf(
+            "帮我写封邮件感谢志愿者", "给小乔写一封邮件约周五排练", "请帮我写一封感谢邮件",
+            "Write a warm, short email to Jo", "Draft an e‑mail to the team"
+        )) {
+            assertTrue(goal, validAgentGoal(goal))
+            assertTrue(goal, wantsEmailDraft(goal))
+        }
+    }
+
+    @Test fun unclearWritingRequestsDoNotFallBackToScreenSharing() {
+        assertFalse(validAgentGoal("打开文档，再帮我写一封邮件"))
+        assertTrue(validAgentGoal("什么是垃圾邮件"))
+    }
+
+    @Test fun aDraftCannotContainAnAddressOrDisguisedHeader() {
+        assertFalse(validAgentGoal("Draft an email to jo＠example.test"))
+        assertFalse(validAgentGoal("帮我写封邮件，发送给小乔"))
+        assertFalse(validAgentGoal("写一封邮件，注明我的电子邮件地址"))
+        assertFalse(validAgentGoal("Write my email-address"))
+        assertFalse(validAgentGoal("帮我写封邮件给jo＠example.test"))
+        assertFalse(validDraftPart("Hi jo＠example.test", subject = false))
+        assertFalse(validDraftPart("Hello\nBcc\u00a0: Jo", subject = false))
+    }
+
+    @Test fun emailPartsRejectHiddenContentAndPrivateData() {
+        for (text in listOf(
+            "\nhey", " \n", "hi ", "hi\u200eJo", "hi\rJo", "jo@example.test", "https://example.test",
+            "password", "123456", "one\n Cc: more", "a".repeat(DRAFT_BODY_LIMIT + 1)
+        )) assertFalse(text.take(20), validDraftPart(text, subject = false))
+        assertFalse(validDraftPart("a".repeat(DRAFT_SUBJECT_LIMIT + 1), subject = true))
+        assertFalse(validDraftPart("A\nB", subject = true))
+        assertTrue(validDraftPart("Friday rehearsal", subject = true))
+        assertTrue(validDraftPart("Thanks for your email.", subject = false))
+        assertTrue(validDraftPart("Hi Jo,\n\nCould we move rehearsal to Friday?", subject = false))
+    }
+
     @Test fun answersRejectHiddenTextLinksAndPrivateValues() {
         for (text in listOf(
             "", " ", "\ttext", "word ", "extra\n\n\n\nspace", "read\u202eme", "card\u0000",

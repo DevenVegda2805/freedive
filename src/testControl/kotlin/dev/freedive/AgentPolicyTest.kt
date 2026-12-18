@@ -437,6 +437,25 @@ class AgentPolicyTest {
         assertFalse(loading.loadedMore(screen(heading, weather, button.copy(left = 16)).source, button))
     }
 
+    @Test fun aReadOnlyPointerFollowsTheSameTabBeforeFlightOnly() {
+        val heading = target("Weather")
+        val tab = target("Forecast", 2).copy(clickable = true)
+        val page = screen(heading, tab)
+        val row = requireNotNull(page.item(2))
+        val resized = tab.copy(left = 12, top = 28)
+        val after = screen(heading.copy(top = 1), resized)
+        assertEquals(after, page.beforePoint(after.source, row))
+        assertFalse(page.stableTarget(after.source, tab))
+        assertTrue(after.stableTarget(after.source, resized))
+        for (invalid in listOf(
+            null, after.source.copy(needsUser = true), after.source.copy(editorSizes = listOf(2)),
+            after.source.copy(windowId = 99), after.source.copy(packageName = "another"),
+            screen(heading, resized.copy(node = heading.node)).source,
+            screen(heading, resized.copy(selected = true)).source, screen(heading, resized, resized).source,
+            screen(heading.copy(label = "Today's news"), resized).source
+        )) assertNull(page.beforePoint(invalid, row))
+    }
+
     @Test fun launchAnimationMayResizeTheSameRowsButCannotChangeATarget() {
         val page = target("Weather")
         val tab = target("Forecast", 2).copy(clickable = true)
@@ -499,6 +518,92 @@ class AgentPolicyTest {
         assertFalse(ui.failedVideoSearch(video))
         assertFalse(youtube.copy(source = youtube.source.copy(needsUser = true)).failedVideoSearch(video))
         assertFalse(youtube.copy(items = youtube.items.dropLast(1)).failedVideoSearch(video))
+    }
+
+    @Test fun aMandatoryVideoAppUpgradeCanOnlyRetryTheOriginalSite() {
+        val topic = WebSearch(SearchSite.YOUTUBE, "sand cats")
+        val title = target("Update your app")
+        val button = tap("UPDATE", "$YOUTUBE_PACKAGE:id/install_button").target
+        fun wall(vararg targets: ControlTarget) = ControlScreen(YOUTUBE_PACKAGE, 4, targets.toList()).forAgent("Videos")
+        val page = wall(title, button)
+        assertTrue(page.failedVideoSearch(topic))
+        assertFalse(page.failedVideoSearch(topic.copy(site = SearchSite.GOOGLE)))
+        assertFalse(screen(title, button).failedVideoSearch(topic))
+        assertFalse(wall(title, tap("UPDATE").target).failedVideoSearch(topic))
+        assertFalse(wall(title, button.copy(available = false)).failedVideoSearch(topic))
+        assertFalse(wall(title, button, tap("Not now").target).failedVideoSearch(topic))
+        assertFalse(wall(title, button, target("Search results for sand cats")).failedVideoSearch(topic))
+        assertFalse(page.copy(source = page.source.copy(needsUser = true)).failedVideoSearch(topic))
+    }
+
+    @Test fun onlyACompleteSingleSearchCanFinishOnAnExactStaticHeading() {
+        val goal = "Search for sand cats"
+        val topic = WebSearch(SearchSite.GOOGLE, "sand cats")
+        val title = target("Search results")
+        val label = target("Sand cats", 2)
+        val combined = target("Search results for sand cats")
+        val page = screen(title, label)
+        assertEquals(label.label, page.searchHeading(goal, topic))
+        assertEquals(combined.label, screen(combined).searchHeading(goal, topic))
+        assertNull(screen(label).searchHeading(goal, topic))
+        assertNull(screen(title, label.copy(clickable = true)).searchHeading(goal, topic))
+        assertNull(screen(title, label.copy(editor = true)).searchHeading(goal, topic))
+        assertNull(screen(target("Search results for sand cats in zoos"), label).searchHeading(goal, topic))
+        assertNull(screen(target("An article about sand cats")).searchHeading(goal, topic))
+        assertNull(page.searchHeading("Search for sand cats then open the first result", topic))
+        assertNull(page.searchHeading("Find sand cats on YouTube", topic))
+        assertNull(page.copy(source = page.source.copy(needsUser = true)).searchHeading(goal, topic))
+        for (query in listOf("results", "search results", "search")) {
+            val generic = WebSearch(SearchSite.GOOGLE, query)
+            assertFalse(screen(title).hasSearchResult(generic))
+            assertNull(screen(title).searchHeading("Search for $query", generic))
+        }
+    }
+
+    @Test fun aClippedWebPageNeedsTheSameVideoQueryAndLoadedResultsInsideIt() {
+        val topic = WebSearch(SearchSite.YOUTUBE, "sand cats")
+        val goal = "Find sand cats on YouTube"
+        val page = target("Sand cats - YouTube").copy(
+            node = ControlNode("0.1", 1, "android.webkit.WebView", null, null), available = false
+        )
+        val query = target("sand cats").copy(
+            node = ControlNode("0.1.2", 2, "android.widget.Button", null, null), clickable = true, bottom = 70,
+            available = false
+        )
+        val video = target("How desert cats hunt").copy(
+            node = ControlNode("0.1.3", 3, "android.view.View", null, null), clickable = true, top = 80
+        )
+        val caption = video.copy(node = video.node.copy(path = "0.1.3.0", className = "android.widget.TextView"),
+            clickable = false)
+        fun loaded(vararg rows: ControlTarget) = ControlScreen("browser", 8, rows.toList()).forAgent("Browser")
+        val result = loaded(page, query, video, caption)
+        assertEquals(page.label, result.searchHeading(goal, topic))
+        assertEquals(listOf(video, caption), result.items.map { it.target })
+        assertTrue(result.hasSearchResult(topic))
+        val longTitle = caption.copy(label = "", node = caption.node.copy(className = "android.view.View"))
+        val menu = query.copy(label = "Action menu", node = query.node.copy(path = "0.1.4"))
+        assertEquals(page.label, loaded(page, query, video.copy(label = ""), longTitle, menu).searchHeading(goal, topic))
+        assertFalse(loaded(page, query, video, longTitle, menu.copy(node = menu.node.copy(path = "0.2.4")))
+            .hasSearchResult(topic))
+        for (suffix in listOf(" then play the first video", " and play the first video")) {
+            assertEquals(listOf(topic), requiredSearches(goal + suffix))
+            assertNull(result.searchHeading(goal + suffix, topic))
+        }
+        for (invalid in listOf(
+            loaded(page.copy(available = true), query),
+            loaded(page, query, video),
+            loaded(page, query, video, caption.copy(available = false)),
+            loaded(page, query, video, caption.copy(node = caption.node.copy(path = "0.1.30.0"))),
+            loaded(page, query.copy(editor = true), video, caption),
+            loaded(page, query.copy(label = "sand cats in zoos"), video, caption),
+            loaded(page.copy(label = "sand cats in zoos - YouTube"), query, video, caption),
+            loaded(page.copy(node = page.node.copy(path = "0.10")), query, video, caption),
+            loaded(page, page, query, video, caption),
+            loaded(page, query, video, caption, target("Verify you are human"))
+        )) {
+            assertFalse(invalid.hasSearchResult(topic))
+            assertNull(invalid.searchHeading(goal, topic))
+        }
     }
 
     @Test fun aTabSelectedOnArrivalRemainsInHistoryAfterNavigatingAway() {

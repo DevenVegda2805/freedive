@@ -15,6 +15,7 @@ internal sealed interface AgentAction {
     data class Scroll(val direction: ScrollDirection, val id: Int?) : AgentAction
     data class Draw(val drawing: InkDrawing, val canvas: Int?) : AgentAction
     data class Answer(val text: String, val anchor: Int? = null) : AgentAction
+    data class Draft(val subject: String, val body: String) : AgentAction
     data class Done(val evidence: String) : AgentAction
     data object Back : AgentAction
     data object Wait : AgentAction
@@ -74,6 +75,7 @@ internal fun AgentTurn.requestedLaunch() =
     if (progressed || screen == null) null else firstLaunch(goal, screen.app, applications)
 
 internal fun AgentTurn.messages(provider: ModelProvider): JSONArray {
+    if (wantsEmailDraft(goal)) return messages(DRAFT_RULES, JSONObject().put("goal", goal).toString())
     val launch = requestedLaunch()
     val phone = provider == ModelProvider.PHONE
     val rules = buildString {
@@ -129,9 +131,12 @@ internal fun AgentTurn.messages(provider: ModelProvider): JSONArray {
             .put(JSONObject().put("type", "text").put("text", body))
             .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", image)))
     }
-    return JSONArray().put(JSONObject().put("role", "system").put("content", rules))
-        .put(JSONObject().put("role", "user").put("content", content))
+    return messages(rules, content)
 }
+
+private fun messages(rules: String, content: Any) = JSONArray()
+    .put(JSONObject().put("role", "system").put("content", rules))
+    .put(JSONObject().put("role", "user").put("content", content))
 
 private fun JsonReader.positiveId(): Int {
     require(peek() == JsonToken.NUMBER)
@@ -159,6 +164,10 @@ internal fun parseAgentAction(content: String): AgentAction {
             when (key) {
                 "id", "canvas", "anchor" -> index = reader.positiveId()
                 "text", "query" -> extra = reader.agentText(MAX_ENTRY)
+                "body" -> {
+                    require(reader.peek() == JsonToken.STRING)
+                    extra = reader.nextString().also { require(validDraftPart(it, subject = false)) }
+                }
                 else -> {
                     require(primary == null)
                     primary = key
@@ -168,6 +177,10 @@ internal fun parseAgentAction(content: String): AgentAction {
                         "answer" -> {
                             require(reader.peek() == JsonToken.STRING)
                             value = reader.nextString().also { require(validAnswerText(it)) }
+                        }
+                        "subject" -> {
+                            require(reader.peek() == JsonToken.STRING)
+                            value = reader.nextString().also { require(validDraftPart(it, subject = true)) }
                         }
                         "open", "search", "scroll", "done" -> value = reader.agentText(MAX_LABEL)
                         "back", "wait", "blocked" -> require(reader.peek() == JsonToken.BOOLEAN && reader.nextBoolean())
@@ -186,6 +199,7 @@ internal fun parseAgentAction(content: String): AgentAction {
             "scroll" -> require(other.isEmpty() || other == setOf("id"))
             "draw" -> require(other.isEmpty() || other == setOf("canvas"))
             "answer" -> require(other.isEmpty() || other == setOf("anchor"))
+            "subject" -> require(other == setOf("body"))
             else -> require(other.isEmpty())
         }
         when (action) {
@@ -197,6 +211,7 @@ internal fun parseAgentAction(content: String): AgentAction {
             "scroll" -> AgentAction.Scroll(ScrollDirection.valueOf(requireNotNull(value).uppercase()), index)
             "draw" -> AgentAction.Draw(requireNotNull(drawing), index)
             "answer" -> AgentAction.Answer(requireNotNull(value), index)
+            "subject" -> AgentAction.Draft(requireNotNull(value), requireNotNull(extra))
             "done" -> AgentAction.Done(requireNotNull(value))
             "back" -> AgentAction.Back
             "wait" -> AgentAction.Wait

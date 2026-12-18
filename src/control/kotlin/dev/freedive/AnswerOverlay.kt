@@ -1,6 +1,7 @@
 package dev.freedive
 
 import android.animation.ValueAnimator
+import android.content.ClipboardManager
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.graphics.text.LineBreaker
@@ -21,6 +22,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Toast
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -31,9 +33,16 @@ internal class AnswerOverlay(
     private var card: Card? = null
 
     fun show(answer: AgentAction.Answer, screen: AgentScreen?): Boolean {
-        if (card != null || !isValidAnswer(answer, screen)) return false
+        if (!isValidAnswer(answer, screen)) return false
+        return display(answer.text, AnswerPlacement(screen, answer.anchor))
+    }
+
+    fun show(draft: AgentAction.Draft) = display(draft.body, AnswerPlacement(null, null), draft)
+
+    private fun display(text: String, placement: AnswerPlacement, draft: AgentAction.Draft? = null): Boolean {
+        if (card != null) return false
         return try {
-            val view = Card(answer.text, AnswerPlacement(screen, answer.anchor))
+            val view = Card(text, placement, draft)
             if (!view.measure()) return false
             card = view
             view.attach()
@@ -50,15 +59,18 @@ internal class AnswerOverlay(
         active.detach()
     }
 
-    private inner class Card(reply: String, private val placement: AnswerPlacement) {
+    private inner class Card(
+        reply: String, private val placement: AnswerPlacement, private val draft: AgentAction.Draft?
+    ) {
         private val ui = ControlViews(service)
+        private val titleId = if (draft == null) R.string.pip_answer_title else R.string.pip_draft_title
         private val params = service.layout().apply {
             flags = flags or LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
             softInputMode = LayoutParams.SOFT_INPUT_ADJUST_NOTHING
-            title = service.getString(R.string.pip_answer_title)
+            title = service.getString(titleId)
         }
         private val timeout = service.getSystemService(AccessibilityManager::class.java)
-            .getRecommendedTimeoutMillis(45_000, AccessibilityManager.FLAG_CONTENT_TEXT or
+            .getRecommendedTimeoutMillis(if (draft == null) 45_000 else 120_000, AccessibilityManager.FLAG_CONTENT_TEXT or
                 AccessibilityManager.FLAG_CONTENT_CONTROLS).toLong()
         private val dismiss = Runnable {
             if (card === this) {
@@ -70,9 +82,10 @@ internal class AnswerOverlay(
         private var moved = false
         private val body = ui.label(size = 19, color = ui.ink).apply {
             id = R.id.pip_answer_text
-            if ('\n' !in reply && paint.measureText(reply) <= ui.dp(270)) typeface = ui.strong
+            if (draft != null) textSize = 16f
+            else if ('\n' !in reply && paint.measureText(reply) <= ui.dp(270)) typeface = ui.strong
             else textSize = 17f
-            breakStrategy = LineBreaker.BREAK_STRATEGY_BALANCED
+            breakStrategy = if (draft == null) LineBreaker.BREAK_STRATEGY_BALANCED else LineBreaker.BREAK_STRATEGY_HIGH_QUALITY
             setLineSpacing(ui.dp(3).toFloat(), 1f)
             setPadding(ui.dp(10), 0, ui.dp(10), 0)
             setText(reply)
@@ -92,7 +105,7 @@ internal class AnswerOverlay(
             }
         }.apply {
             id = R.id.pip_answer
-            accessibilityPaneTitle = service.getString(R.string.pip_answer_title)
+            accessibilityPaneTitle = service.getString(titleId)
             importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
             isSaveFromParentEnabled = false
@@ -116,7 +129,7 @@ internal class AnswerOverlay(
                     }
                     isVerticalFadingEdgeEnabled = true
                     setFadingEdgeLength(ui.dp(8))
-                    addView(body, MATCH_PARENT, WRAP_CONTENT)
+                    addView(if (draft == null) body else draftContent(draft), MATCH_PARENT, WRAP_CONTENT)
                 }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
                     marginStart = ui.dp(8)
                     marginEnd = ui.dp(8)
@@ -125,14 +138,52 @@ internal class AnswerOverlay(
             addView(paper, MATCH_PARENT, WRAP_CONTENT)
         }
 
+        private fun draftContent(note: AgentAction.Draft) = with(ui) {
+            column().apply {
+                line(label(size = 19, color = ink).apply {
+                    id = R.id.pip_draft_subject
+                    typeface = strong
+                    text = note.subject
+                    setPadding(dp(10), 0, dp(10), 0)
+                    isAccessibilityHeading = true
+                }, 0)
+                line(body)
+                val copy = button(R.string.pip_draft_copy, R.id.pip_draft_copy, 0xFFEDE8FB.toInt()).apply {
+                    setTextColor(service.getColor(R.color.pip_iris))
+                    setOnClickListener {
+                        if (card !== this@Card) return@setOnClickListener
+                        try {
+                            service.getSystemService(ClipboardManager::class.java).setPrimaryClip(note.clip())
+                            setText(R.string.pip_draft_copied)
+                        } catch (_: RuntimeException) {
+                            Toast.makeText(service, R.string.pip_draft_copy_failed, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+                val open = button(R.string.pip_draft_open, R.id.pip_draft_open, service.getColor(R.color.pip_iris)).apply {
+                    setTextColor(service.getColor(R.color.pip_paper))
+                    setOnClickListener {
+                        if (card !== this@Card) return@setOnClickListener
+                        try {
+                            service.startActivity(note.mailIntent())
+                            dismiss.run()
+                        } catch (_: RuntimeException) {
+                            Toast.makeText(service, R.string.pip_draft_open_failed, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+                row(copy, open, gap = 16, stack = compact)
+            }
+        }
+
         private fun header() = LinearLayout(service).apply {
             val handle = FrameLayout(service).apply {
                 id = R.id.pip_answer_drag
-                contentDescription = service.getString(R.string.pip_answer_move)
+                contentDescription = service.getString(if (draft == null) R.string.pip_answer_move else R.string.pip_draft_move)
                 filterTouchesWhenObscured = true
                 setOnClickListener { switchSide() }
                 setOnTouchListener(Drag())
-                val name = ui.title(R.string.pip_answer_name, 15).apply {
+                val name = ui.title(if (draft == null) R.string.pip_answer_name else R.string.pip_draft_title, 15).apply {
                     setTextColor(service.getColor(R.color.pip_iris))
                     maxLines = 1
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -157,7 +208,8 @@ internal class AnswerOverlay(
                 })
             }
             addView(handle, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
-            addView(ui.iconButton(R.drawable.answer_close, R.string.pip_answer_close, 0, ui.ink).apply {
+            val closeLabel = if (draft == null) R.string.pip_answer_close else R.string.pip_draft_close
+            addView(ui.iconButton(R.drawable.answer_close, closeLabel, 0, ui.ink).apply {
                 id = R.id.pip_answer_close
                 setOnClickListener { dismiss.run() }
             }, ui.dp(50), MATCH_PARENT)
@@ -194,7 +246,9 @@ internal class AnswerOverlay(
             val gap = ui.dp(4)
             val available = placement.maxWidth(area, minWidth, minimum, gap)
             val width = MeasureSpec.makeMeasureSpec(minOf(available, ui.dp(350)), MeasureSpec.AT_MOST)
-            val limit = maxOf(minimum, minOf(ui.dp(282), area.height / 2))
+            val preferred = if (draft == null) minOf(ui.dp(282), area.height / 2)
+                else minOf(ui.dp(540), area.height * 4 / 5)
+            val limit = maxOf(minimum, preferred)
             root.measure(width, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST))
             val target = placement.maxHeight(area, root.measuredWidth, minimum, gap)
             if (target < root.measuredHeight) root.measure(width, MeasureSpec.makeMeasureSpec(target, MeasureSpec.AT_MOST))

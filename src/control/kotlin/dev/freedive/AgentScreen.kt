@@ -1,6 +1,7 @@
 package dev.freedive
 
 internal const val AGENT_MAX_ITEMS = 64
+internal const val YOUTUBE_PACKAGE = "com.google.android.youtube"
 
 internal data class AgentScreen(
     val source: ControlScreen,
@@ -16,23 +17,70 @@ internal data class AgentScreen(
         return matches.none { it.target.clickable } && matches.any { it.target.caption == null }
     }
 
+    // A web document can extend past the viewport. Only its fully visible rows can prove it loaded.
+    private fun videoHeading(search: WebSearch): String? {
+        val page = source.targets.singleOrNull { it.node.className == WEB_DOCUMENT } ?: return null
+        if (page.editor || !page.label.equals("${search.query} - YouTube", true)) return null
+        val inside = source.targets.filter { it.node.path.startsWith(page.node.path + ".") && !it.editor }
+        val query = inside.singleOrNull {
+            it.node.className == "android.widget.Button" && it.clickable && it.label.equals(search.query, true)
+        } ?: return null
+        val loaded = inside.any { row ->
+            if (!row.available || !row.clickable || row.top < query.bottom ||
+                row.node.className != "android.view.View") return@any false
+            val details = inside.filter {
+                it.available && !it.actionable && it.node.path.startsWith(row.node.path + ".")
+            }
+            // Full-length videos can have a filtered title beside a separate menu button.
+            details.any { it.node.className == "android.widget.TextView" } ||
+                details.any { it.node.className == "android.view.View" } && inside.any {
+                    it.node.className == "android.widget.Button" && it.label == "Action menu" && it.clickable &&
+                        it.node.path.substringBeforeLast('.') == row.node.path.substringBeforeLast('.')
+                }
+        }
+        return page.label.takeIf { loaded }
+    }
+
     fun hasSearchResult(search: WebSearch): Boolean {
+        if (source.requiresPerson()) return false
+        if (search.site == SearchSite.YOUTUBE && source.targets.any { it.node.className == WEB_DOCUMENT }) {
+            return videoHeading(search) != null
+        }
         val labels = items.filter { !it.target.editor && !it.target.selected &&
             !it.target.clickable && it.target.label.isNotEmpty() }.map { it.label }
         val topics = labels.mapNotNull { resultHeading.matchEntire(it)?.groupValues?.get(1) }
         if (topics.isNotEmpty()) return topics.all {
             it.trim(' ', '"', '“', '”', '‘', '’').equals(search.query, true)
         }
-        if (labels.any(searchResults::matches) && labels.any { it.equals(search.query, true) }) return true
-        return labels.any { !it.equals(search.query, true) && it.mentions(search.query) }
+        val content = labels.filterNot(searchResults::matches)
+        if (content.size < labels.size && content.any { it.equals(search.query, true) }) return true
+        return content.any { !it.equals(search.query, true) && it.mentions(search.query) }
     }
 
     fun failedVideoSearch(search: WebSearch): Boolean {
-        if (search.site != SearchSite.YOUTUBE || source.packageName != "com.google.android.youtube" ||
+        if (search.site != SearchSite.YOUTUBE || source.packageName != YOUTUBE_PACKAGE ||
             source.requiresPerson() || hasSearchResult(search)) return false
         // A failed launch can leave the old query on screen. Retry only the original request.
-        return items.any { it.target.clickable && it.label.equals("Retry", true) } &&
-            items.any { !it.target.clickable && it.label == "There was a problem with the server [400]" }
+        if (items.any { it.target.clickable && it.label.equals("Retry", true) } &&
+            items.any { !it.target.clickable && it.label == "There was a problem with the server [400]" }) return true
+        val update = source.targets.singleOrNull { it.actionable || it.editor || it.checked != null } ?: return false
+        return update.available && update.clickable && update.label.equals("Update", true) &&
+            update.node.viewId?.substringAfterLast('/') == "install_button" &&
+            items.any { !it.target.actionable && it.label.equals("Update your app", true) }
+    }
+
+    fun searchHeading(goal: String, search: WebSearch): String? {
+        val request = goal.requestClauses().singleOrNull()?.let { webSearch(it) } ?: return null
+        if (!search.satisfies(request) || !hasSearchResult(search)) return null
+        if (search.site == SearchSite.YOUTUBE) videoHeading(search)?.let { return it }
+        val labels = items.filter {
+            it.target.available && !it.target.actionable && !it.target.editor && !it.target.selected &&
+                it.target.caption == null
+        }.map { it.label }
+        val heading = labels.singleOrNull(resultHeading::matches)
+            ?: if (labels.any(searchResults::matches)) labels.singleOrNull { it.equals(search.query, true) }
+            else null
+        return heading?.let { result(goal, it) }
     }
 
     // A launcher label alone cannot prove that an app opened or a search ran.
@@ -111,14 +159,24 @@ internal fun AgentScreen.afterLayout(fresh: ControlScreen?, row: AgentItem): Age
     return fresh.forAgent(app)
 }
 
-// Pointing is read-only. Confirm the same unique row at the same coordinates.
-internal fun AgentScreen.stableTarget(fresh: ControlScreen?, target: ControlTarget): Boolean {
-    if (fresh == null || !source.canRefresh(fresh) || target.editor || target.label.isBlank()) return false
-    fun unique(page: ControlScreen) = page.targets.singleOrNull {
-        it.available && it.clickable == target.clickable && it.label.equals(target.label, true)
-    } == target
-    return unique(source) && unique(fresh)
+private fun ControlScreen.uniquePeer(target: ControlTarget) = targets.singleOrNull {
+    it.available && it.clickable == target.clickable && it.label.equals(target.label, true)
 }
+
+// A point can track a moving row before flight. It must still be there on arrival.
+internal fun AgentScreen.beforePoint(fresh: ControlScreen?, row: AgentItem): AgentScreen? {
+    val target = row.target
+    if (fresh == null || !source.canRefresh(fresh) || target.editor || target.label.isBlank() ||
+        item(row.id) != row || source.uniquePeer(target) != target) return null
+    val now = fresh.uniquePeer(target) ?: return null
+    if (now == target) return this
+    if (target.copy(left = now.left, top = now.top, right = now.right, bottom = now.bottom) != now) return null
+    return fresh.forAgent(app).takeIf { it.item(row.id)?.target == now && sameRows(it) }
+}
+
+internal fun AgentScreen.stableTarget(fresh: ControlScreen?, target: ControlTarget) =
+    fresh != null && source.canRefresh(fresh) && !target.editor && target.label.isNotBlank() &&
+        source.uniquePeer(target) == target && fresh.uniquePeer(target) == target
 
 // Adding a row can rebuild every node. A matching menu permits a new turn, never a tap.
 private fun ControlScreen.sameMenu(fresh: ControlScreen, target: ControlTarget): Boolean {
@@ -197,6 +255,7 @@ internal data class AgentItem(val id: Int, val label: String, val target: Contro
 }
 
 private val navigationRequest = Regex("""\b(?:open|launch|show|switch|go to|take me|tab|select)\b|打开|切换|转到""", RegexOption.IGNORE_CASE)
+private const val WEB_DOCUMENT = "android.webkit.WebView"
 private val resultHeading = Regex("""(?:search results|no (?:search )?results(?: found)?) for (.+)""", RegexOption.IGNORE_CASE)
 private val searchResults = Regex("""search results|no (?:search )?results(?: found)?|搜索结果|未找到结果""", RegexOption.IGNORE_CASE)
 private val verification = Regex(
@@ -229,7 +288,7 @@ private val unsafeGoal = Regex(
 )
 
 internal fun validAgentGoal(goal: String) = goal.isVisibleValue(MAX_GOAL) && goal == goal.trim() &&
-    !privateControl(goal) && !unsafeGoal.containsMatchIn(goal) && parseCommand(goal) != Command.Stop
+    safeAgentText(goal) && !unsafeGoal.containsMatchIn(goal) && parseCommand(goal) != Command.Stop
 
 internal fun wantsDrawing(goal: String) =
     drawRequest.containsMatchIn(goal) && !otherDrawingMeaning.containsMatchIn(goal)
@@ -335,7 +394,7 @@ internal fun AgentItem.entryDecision(goal: String, text: String, app: String, st
 private val politeStart = Regex("""^(?:(?:can|could|would|will) you +)?(?:please +)?""", RegexOption.IGNORE_CASE)
 private val politeEnd = Regex("""(?: +(for me|please))?[.!?。！？]*$""", RegexOption.IGNORE_CASE)
 private val nextInstruction = Regex(
-    """(?:,? (?:and )?then |,? and (?=(?:open|show|tap|select|switch|scroll|go to|explain|summari[sz]e|describe|tell me|search (?:google|youtube) for)\b))""",
+    """(?:,? (?:and )?then |,? and (?=(?:open|show|tap|play|select|switch|scroll|go to|explain|summari[sz]e|describe|tell me|search (?:google|youtube) for)\b))""",
     RegexOption.IGNORE_CASE
 )
 private val localScope = Regex(
