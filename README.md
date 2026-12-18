@@ -10,14 +10,14 @@
 <p align="center">
   <a href="https://larrywg.github.io/freedive/#film"><strong>Watch the film · 1:22</strong></a> ·
   <a href="https://larrywg.github.io/freedive/">Website</a> ·
-  <a href="https://github.com/LarryWg/freedive/releases/download/v0.4.0/Freedive-Control.apk">Download APK</a> ·
+  <a href="https://github.com/LarryWg/freedive/releases/download/v0.4.1/Freedive-Control.apk">Download APK</a> ·
   <a href="docs/custom-models.md">Choose a model</a> ·
   <a href="README.zh-CN.md">简体中文</a>
 </p>
 
 ## Quick start
 
-Install [**Freedive Control**](https://github.com/LarryWg/freedive/releases/tag/v0.4.0) on Android 12 or later. You can also [build it from source](docs/ANDROID.md).
+Install [**Freedive Control**](https://github.com/LarryWg/freedive/releases/tag/v0.4.1) on Android 12 or later. You can also [build it from source](docs/ANDROID.md).
 
 1. Open Freedive and tap **Choose a model**. Sign in, enter an API key, connect a server or use Gemini Nano on a supported phone.
 2. Tap **Set up Pip** and enable **Freedive Control** in Android Accessibility.

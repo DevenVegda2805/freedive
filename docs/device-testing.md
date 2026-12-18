@@ -35,7 +35,19 @@ The 0.4.0 Pixel recordings predate the final menu fix. The same goal passed on t
 
 ## Signed APKs
 
-All three signed 0.4.0 APKs installed over their 0.3.0 counterparts on an Android 15 emulator. The package manager retained the first install times and each app reached its launcher activity. The clean release build passed 779 unit tests across the three editions. Account sign-in with a real user, Gemini Nano inference and YouTube playback remain unverified end to end.
+On an Android 15 emulator, all three signed APKs upgraded from 0.3.0 through 0.4.0 to 0.4.1. Android retained the first install times and each app reached its launcher activity. All 780 release unit tests passed. We also ran 71 Android tests for streaming, sign-in flows with simulated providers, cancellation and ink. Live account sign-in, Gemini Nano inference, microphone pickup and YouTube playback remain unverified end to end.
+
+### Tabs inside a named app
+
+With 0.4.0 and Qwen3.5-4B, *“Show me the Alarm tab in Clock”* could result in a model trying to select a tab on Home. Android refused those attempts. The same thing happened with *“Show me the Favorites tab in Trails”* in an independent test app.
+
+In 0.4.1, the model first sees the exact app named in a tab request. It can open that app or decline. After launch, it receives the new screen. Six requests in Clock and four in Trails passed on the emulator, including a tab that was already selected. UI Automator checked the foreground package and selected tab. We repeated both original failures from Home on the signed APK with the regular model picker and no instrumentation APK. Clock showed Alarm, and Trails logged one tap on Favorites.
+
+These are additional checks, separate from the [48 timing trials](performance.md).
+
+### Does the drawing stream?
+
+A 0.4.1 recording build ran the full nine-scenario sequence on an Android 15 emulator. We logged the first draw call with a visible stroke and the moment the client returned a complete, validated drawing. The first line of the kitten appeared 12.16 seconds before the full reply, and the first line of the whale appeared 11.05 seconds before it. Both drawings saved as 2048 × 2048 PNGs. The amount of overlap varies with the drawing, connection and model.
 
 For the earlier Pixel 9 walkthrough, including [Calculator](https://larrywg.github.io/freedive/#math), the signed preview and its separate emulator checks, see the [0.3.0 test record](https://github.com/LarryWg/freedive/blob/v0.3.0/docs/device-testing.md).
 
