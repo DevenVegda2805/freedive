@@ -81,6 +81,7 @@ jobs:
             api: 31
           - suite: control-android-15
             api: 35
+            image: default
     steps:
       - uses: actions/checkout@v7
         with:
@@ -101,7 +102,7 @@ jobs:
       - name: Retry interrupted emulator and system image downloads
         timeout-minutes: 6
         env:
-          IMAGE: "system-images\x3Bandroid-${{ matrix.api }}\x3Bgoogle_apis\x3Bx86_64"
+          IMAGE: "system-images\x3Bandroid-${{ matrix.api }}\x3B${{ matrix.image || 'google_apis' }}\x3Bx86_64"
         run: |
           for delay in 0 5 15
           do
@@ -174,11 +175,10 @@ jobs:
         with:
           api-level: ${{ matrix.api }}
           arch: x86_64
-          target: google_apis
+          target: ${{ matrix.image || 'google_apis' }}
           profile: pixel_6
           cores: 4
           ram-size: 4096M
-          # Use GLES for the headless control suite. Vulkan resets the API 35 emulator mid-run.
           emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -skin 720x1600 -camera-back none -camera-front none
           disable-animations: true
           script: |
