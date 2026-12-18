@@ -13,7 +13,7 @@ Append the flags below for each shot or use --help to see every pose and camera.
     Phone    --shot product --screen capture.png --size 2560 --samples 112
     Motion   --shot hero --motion --size 1920 --samples 48
     Reveal   --shot product --screen capture.png --motion --size 1920 --samples 48
-    Vertical --shot hero --motion --vertical --size 1920 --samples 64
+    Vertical --shot hero --motion --vertical --size 1920 --samples 24
     Alpha    --motion --size 864 --samples 60
     Preview  --shot hero --motion --stride 6 --size 512 --samples 6 --density .5
 
@@ -761,7 +761,7 @@ def animate():
     scene.frame_start = 1
     scene.frame_end = 90 if args.shot == 'product' else 120
     scene.frame_step = args.stride
-    # Refresh the hair and felt together after each pose change.
+    # A stale Cycles cache can turn the fur or eye reflections black.
     scene.render.use_persistent_data = False
     scene.cycles.use_animated_seed = False
     lids = []

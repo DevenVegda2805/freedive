@@ -31,6 +31,8 @@ Use `--shot hero` for the valley, `--shot product --screen capture.png` to light
 
 For the [film](https://larrywg.github.io/freedive/#film) in portrait, add `--vertical` to either the hero or product animation. The camera reframes the 3D scene for a 9:16 display. At `--size 1920` each frame is 1080 × 1920. The two sequences go into `hero-loop-tall-frames` and `reveal-tall-frames`.
 
+Keep **Render Properties → Performance → Persistent Data** off when rendering the animation from a saved scene. In Blender 5.2 on Metal, reusing the render data across poses left black flecks in the fur and erased the eye reflections. Check frames 19 and 61 after a continuous render. A single still can look clean even when the animation flickers.
+
 ## Tools
 
 The shot and grooming workflow uses [Blender Skills](https://github.com/arjun988/blender-skills/tree/7b6c2b1). For in-process scene checks, pass `--mcp /path/to/addon.py` from a trusted checkout of [Blender MCP](https://github.com/ahujasid/mcp-for-blender/tree/4cae3ff). The script keeps the add-on's network listener off. Neither project is bundled with Freedive.
