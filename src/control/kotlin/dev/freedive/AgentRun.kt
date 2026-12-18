@@ -185,8 +185,9 @@ internal class AgentRun(
     fun screenChanged(windowId: Int, window: Boolean, edited: Boolean = false) {
         if (!active || !sharing || phase == Phase.PAUSED || source == null) return
         if (windowId != source?.windowId && !(window && phase == Phase.CHECKING)) return
-        // Our own entry also raises an edit event. Its value is verified in CHECKING.
-        if (edited && phase != Phase.CHECKING) return fail(R.string.agent_focus)
+        // A browser fills its address bar before the first results screen is accepted.
+        val loadingSearch = phase == Phase.OBSERVING && screen == null && currentSearch != null
+        if (edited && phase != Phase.CHECKING && !loadingSearch) return fail(R.string.agent_focus)
         feed?.changed(windowId)
         changeWait?.let {
             main.removeCallbacks(it)
@@ -768,20 +769,33 @@ internal class AgentRun(
                     } else fail(R.string.agent_focus)
                 }
                 if (verified == null) return@read changed(current, fresh, item.target)
-                val target = verified.item(item.id)?.target ?: return@read fail(R.string.agent_focus)
+                val verifiedItem = verified.item(item.id) ?: return@read fail(R.string.agent_focus)
+                val target = verifiedItem.target
                 if (verified !== current) strip.reveal(target)
+                if (step is ControlStep.Point) {
+                    fun point(view: AgentScreen, row: AgentItem, follow: Boolean) {
+                        service.fly(row.target, step) {
+                            if (!guard()) return@fly
+                            read({ tree.agentSnapshot(origin, ::valid) }) check@{ pointed ->
+                                if (!guard()) return@check
+                                if (view.source.stillMatches(pointed) || directPoint && view.stableTarget(pointed, row.target)) {
+                                    return@check finish(label, PipMood.DONE, keepCursor = true)
+                                }
+                                // A launch animation can finish in flight. Follow a bounds-only move once.
+                                val moved = if (follow) view.afterLayout(pointed, row) else null
+                                val next = moved?.item(row.id)
+                                if (moved == null || next == null || next.target == row.target) {
+                                    return@check changed(view, pointed, row.target)
+                                }
+                                strip.reveal(next.target)
+                                point(moved, next, false)
+                            }
+                        }
+                    }
+                    return@read point(verified, verifiedItem, directPoint)
+                }
                 service.fly(target, step) {
                     if (!guard()) return@fly
-                    if (step is ControlStep.Point) {
-                        read({ tree.agentSnapshot(origin, ::valid) }) check@{ pointed ->
-                            if (!guard()) return@check
-                            if (!verified.source.stillMatches(pointed) && !(directPoint && verified.stableTarget(pointed, target))) {
-                                return@check changed(verified, pointed, target)
-                            }
-                            finish(label, PipMood.DONE, keepCursor = true)
-                        }
-                        return@fly
-                    }
                     pendingClick = true
                     phase = Phase.CHECKING
                     feed?.follow(null)
