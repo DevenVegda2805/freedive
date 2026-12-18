@@ -147,20 +147,11 @@ for (const dialog of players) {
   })
 }
 
-// Shared film links open the player without starting sound.
-function showLinkedFilm() {
-  const dialog = players.find(player => location.hash === '#' + player.id)
-  if (!dialog || watching()) return
-  demo.pause()
-  dialog.showModal()
-  dialog.querySelector('video').preload = 'metadata'
-  updateMotion()
-}
-
-window.addEventListener('hashchange', showLinkedFilm)
-showLinkedFilm()
-
 const scenes = all('[data-scene]')
+const quote = $('.scene-quote')
+const picker = $('.scenes')
+const stage = $('.stage')
+quote.textContent = scenes.find(live).lastElementChild.textContent
 let autoPlayDemo = !reduced.matches && !navigator.connection?.saveData
 
 function updateDemo() {
@@ -173,6 +164,7 @@ function updateDemo() {
 
 function playScene(button, play = true) {
   choose(button)
+  quote.textContent = button.lastElementChild.textContent
   const name = button.dataset.scene
   const caption = [...button.children].map(span => span.textContent.trim()).join('. ')
   demo.setAttribute('aria-label', caption + ' on a Pixel 9')
@@ -183,17 +175,39 @@ function playScene(button, play = true) {
   else updateDemo()
 }
 
-function showLinkedScene() {
+function frameRecording(linked = false) {
+  const phone = stage.getBoundingClientRect()
+  const controls = picker.getBoundingClientRect()
+  const stacked = phone.top >= controls.bottom
+  if (!linked && phone.bottom <= innerHeight && phone.top >= 0 && (!stacked || controls.top >= 0)) return
+  const target = stacked ? picker : stage
+  target.scrollIntoView({block: stacked ? 'start' : 'center', behavior: linked ? 'instant' : 'auto'})
+}
+
+function showRecording() {
+  const dialog = players.find(player => location.hash === '#' + player.id)
+  for (const player of players) {
+    if (player.open && player !== dialog) player.close()
+  }
+  if (dialog) {
+    if (dialog.open) return
+    // Shared links wait for a tap before playing sound.
+    demo.pause()
+    dialog.showModal()
+    dialog.querySelector('video').preload = 'metadata'
+    updateMotion()
+    return
+  }
   const scene = scenes.find(button => location.hash === '#' + button.dataset.scene)
-  if (!scene || watching()) return
+  if (!scene) return
   autoPlayDemo = false
   demo.muted = true
   playScene(scene, !reduced.matches && !navigator.connection?.saveData)
-  $('.stage').scrollIntoView({block: 'center', behavior: 'instant'})
+  frameRecording(true)
 }
 
-window.addEventListener('hashchange', showLinkedScene)
-showLinkedScene()
+window.addEventListener('hashchange', showRecording)
+showRecording()
 
 for (const event of ['play', 'pause', 'ended', 'volumechange']) demo.addEventListener(event, updateDemo)
 for (const button of scenes) {
@@ -203,8 +217,7 @@ for (const button of scenes) {
     if (scenes.some(scene => location.hash === '#' + scene.dataset.scene)) {
       history.replaceState(null, '', '#' + button.dataset.scene)
     }
-    const stage = $('.stage')
-    if (stage.getBoundingClientRect().top > innerHeight * .6) stage.scrollIntoView({block: 'center'})
+    frameRecording()
   })
 }
 function toggleScene() {
@@ -221,7 +234,7 @@ hear.addEventListener('click', () => {
   if (!demo.muted) playScene(scenes[0])
   updateDemo()
 })
-watch($('.stage'), .22, visible => {
+watch(stage, .22, visible => {
   if (!visible) demo.pause()
   else if (autoPlayDemo && !watching() && !reduced.matches) {
     autoPlayDemo = false

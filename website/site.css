@@ -201,6 +201,7 @@ h2.ts-title {
 }
 .steps { padding-left: 1.6vw; }
 .steps h2 { max-width: 9ch; }
+.scene-quote { display: none }
 .scenes,.choices { display: grid; margin-top: clamp(2rem,3.5vw,4rem); }
 .scenes button,.choices button {
   display: flex;
@@ -622,12 +623,40 @@ html:has(dialog[open]) { overflow: hidden; }
   .draw-words h2,.setup h2 { max-width: 12ch; text-wrap: balance; }
   .ink-player { margin: 1.25rem 0 .7rem; gap: .95rem; }
   .scenes,.choices { margin-top: 1.2rem; }
-  .scenes button { padding-block: .82rem; }
-  .choices button { padding-block: 1rem; }
-  .scenes span:first-child { min-width: 4em; }
-  .steps .aside { margin-top: 1rem; max-width: 100%; }
+  .choices button { padding-block: 1rem }
+  .showcase { row-gap: 0 }
+  .steps { display: contents }
+  .steps .aside { grid-row: 5; margin-top: 1rem; max-width: 100% }
+  .scenes {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 .28rem;
+    scroll-margin-block-start: 1rem
+  }
+  .scenes button {
+    flex: 1 0 auto;
+    justify-content: center;
+    padding-block: .82rem;
+    border-bottom: 2px solid #24203f18
+  }
+  .scenes button[aria-pressed=true] { border-color: currentColor }
+  .scenes span:first-child { font-size: clamp(.95rem,4vw,1.1rem); min-width: 0 }
+  .scenes span + span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden }
+  .scene-quote {
+    display: grid;
+    place-items: center;
+    flex-basis: 100%;
+    min-height: 2.7em;
+    margin: .65rem 0 .95rem;
+    font-size: 1.12rem;
+    line-height: 1.35;
+    text-align: center;
+    text-wrap: balance
+  }
   .stage,.phones { padding-block: 2.1rem; }
   .phone { width: min(76%,16.4rem); }
+  .stage .phone { max-width: max(9.5rem,calc((100svh - 13rem) * .44)) }
   #hear,#replay-scene { bottom: 1rem; width: 2.9rem; height: 2.9rem; }
   #hear { left: .9rem; }
   #replay-scene { right: .9rem; }
@@ -654,7 +683,7 @@ html:has(dialog[open]) { overflow: hidden; }
   .proof h2 { margin-inline: auto; }
 }
 @media (max-width: 24em) {
-  .scenes, .choices { grid-template-columns: minmax(0,1fr); }
+  .choices { grid-template-columns: minmax(0,1fr) }
   .scenes button,.choices button { overflow-wrap: anywhere; }
   .intro { padding-inline: 5.4vw; }
   .moods button { min-width: 0; overflow-wrap: anywhere; }
