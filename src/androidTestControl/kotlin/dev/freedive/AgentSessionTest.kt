@@ -34,6 +34,7 @@ class AgentSessionTest {
     private lateinit var device: UiDevice
     private lateinit var service: ControlService
     private lateinit var server: ServerSocket
+    private lateinit var lastRequest: JSONObject
 
     private fun main(block: () -> Unit) = inst.runOnMainSync(block)
     private fun view(id: String) = By.res(context.packageName, id)
@@ -80,6 +81,7 @@ class AgentSessionTest {
         val length = headers.single { it.startsWith("Content-Length:", true) }.substringAfter(':').trim().toInt()
         val json = JSONObject(ByteArray(length) { input.read().toByte() }.decodeToString())
         val sent = JSONObject(json.getJSONArray("messages").getJSONObject(1).getString("content"))
+        lastRequest = sent
         assertEquals(goal, sent.getString("goal"))
         assertEquals(context.agentScreenAccess, sent.has("screen"))
         if (!context.agentScreenAccess) assertFalse(sent.has("namedApps"))
@@ -137,6 +139,36 @@ class AgentSessionTest {
         request(goal, start = false).use { it.reply("""{"answer":"To share directions."}""") }
         assertEquals("To share directions.", visible("pip_answer_text").text)
         assertWatching(false)
+    }
+
+    @Test fun explainingAnInstalledAppDoesNotLaunchIt() {
+        val goal = "What does Clock do?"
+        val before = device.currentPackageName
+        main { context.agentScreenAccess = true }
+        request(goal).use { it.reply("""{"open":"Clock"}""") }
+        request(goal, start = false).use {
+            assertEquals(before, device.currentPackageName)
+            it.reply("""{"answer":"It keeps time."}""")
+        }
+        assertEquals("It keeps time.", visible("pip_answer_text").text)
+    }
+
+    @Test fun openingAnAppAloneCannotCompleteALaterSearch() {
+        val goal = "Open Clock, then search Google for leaf sheep"
+        main { context.agentScreenAccess = true }
+        request(goal).use { it.reply("""{"open":"Clock"}""") }
+        request(goal, start = false).use {
+            val rows = lastRequest.getJSONArray("screen")
+            val item = (0 until rows.length()).map(rows::getJSONArray).first { row ->
+                "selected" in row.getString(2) || row.getString(2) == "read"
+            }
+            it.reply(JSONObject().put("done", item.getString(1)).toString())
+        }
+        request(goal, start = false).use {
+            assertTrue(lastRequest.optString("lastResult").contains("search"))
+            it.reply("""{"blocked":true}""")
+        }
+        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_unverified))), 6_000))
     }
 
     @Test fun stopDiscardsAnOutstandingReply() {

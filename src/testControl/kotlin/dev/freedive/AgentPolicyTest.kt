@@ -222,8 +222,8 @@ class AgentPolicyTest {
         assertFalse(screen(target("No results found for rain")).hasSearchResult(topic))
         assertFalse(screen(target("Search results for sunny days")).hasSearchResult(topic))
         assertTrue(screen(target("Search results for “Sunny”")).hasSearchResult(topic))
-        assertTrue(startsWithWebSearch("Please search for sunny and explain the results"))
-        assertFalse(startsWithWebSearch("Search my files for sunny"))
+        assertEquals(listOf(topic), requiredSearches("Please search for sunny and explain the results"))
+        assertTrue(requiredSearches("Search my files for sunny").isEmpty())
         assertTrue(screen(target("Verify you are human")).source.requiresPerson())
         assertTrue(screen(target("Unusual traffic")).source.requiresPerson())
         assertFalse(ui.source.requiresPerson())
@@ -314,6 +314,35 @@ class AgentPolicyTest {
         assertFalse(approved.canShareImage(approved.source))
         val challenge = screen(target("Prove you're human")).source
         assertFalse(challenge.stillMatches(challenge))
+    }
+
+    @Test fun completionRequiresEveryExplicitSearchAtTheNamedDestination() {
+        val first = WebSearch(SearchSite.GOOGLE, "leaf sheep")
+        val next = WebSearch(SearchSite.YOUTUBE, "videos of glass frogs")
+        val goal = "Open Clock, then search Google for leaf sheep, then search YouTube for videos of glass frogs"
+        assertEquals(listOf(first, next), requiredSearches(goal))
+        assertTrue(first.copy(query = "Leaf Sheep").satisfies(first))
+        assertFalse(first.copy(query = "leaf").satisfies(first))
+        assertFalse(first.copy(site = SearchSite.YOUTUBE).satisfies(first))
+        assertTrue(next.copy(query = "glass frogs").satisfies(next))
+        assertFalse(next.copy(query = "frogs").satisfies(next))
+        assertTrue(requiredSearches("Open Files then search for receipts").isEmpty())
+        assertTrue(requiredSearches("Search my photos then search Google for receipts").isEmpty())
+    }
+
+    @Test fun aCardCanFollowLayoutChangesButNeedsCurrentTextAndUneditedFields() {
+        val button = target("Forecast").copy(clickable = true)
+        val ui = screen(button)
+        val fresh = screen(button.copy(top = 25))
+        assertTrue(ui.source.canRefresh(fresh.source))
+        assertTrue(ui.sameRows(fresh))
+        assertFalse(ui.sameRows(screen(button.copy(label = "Wind"))))
+        assertFalse(ui.sameRows(screen(button.copy(clickable = false))))
+        assertFalse(ui.sameRows(screen(button, target("New row", 2))))
+        assertFalse(ui.source.canRefresh(fresh.source.copy(needsUser = true)))
+        assertFalse(ui.source.canRefresh(fresh.source.copy(windowId = 99)))
+        assertFalse(ui.source.canRefresh(fresh.source.copy(editorSizes = listOf(3))))
+        assertFalse(ui.source.canRefresh(screen(button.copy(editor = true)).source))
     }
 
     @Test fun lateRowsRequireANewDecisionAndCannotHideEditsOrAmbiguity() {

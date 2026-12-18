@@ -63,6 +63,16 @@ internal data class AgentScreen(
 
 internal fun ControlScreen.stillMatches(fresh: ControlScreen?) = this == fresh && !requiresPerson()
 
+internal fun ControlScreen.canRefresh(fresh: ControlScreen) =
+    sameApp(fresh) && !requiresPerson() && !fresh.requiresPerson() && editorSizes == fresh.editorSizes &&
+        targets.filter { it.editor } == fresh.targets.filter { it.editor }
+
+// A read-only card can follow new positions when every row the model saw is still the same.
+internal fun AgentScreen.sameRows(fresh: AgentScreen) =
+    items.size == fresh.items.size && items.zip(fresh.items).all { (old, new) ->
+        old.label == new.label && old.flags() == new.flags()
+    }
+
 // A launch animation can resize every row. Only bounds may differ before a direct tap.
 internal fun AgentScreen.afterLayout(fresh: ControlScreen?, row: AgentItem): AgentScreen? {
     if (fresh == null || source.requiresPerson() || fresh.requiresPerson() ||
@@ -314,8 +324,18 @@ private val onYouTube = Regex(" on youtube$", RegexOption.IGNORE_CASE)
 private fun String.requestClauses() =
     nextInstruction.split(this).map { it.replaceFirst(politeStart, "").replaceFirst(politeEnd, "") }
 
-internal fun startsWithWebSearch(goal: String) =
-    !localScope.containsMatchIn(goal) && webSearch(goal.requestClauses().first()) != null
+internal fun requiredSearches(goal: String): List<WebSearch> {
+    if (localScope.containsMatchIn(goal)) return emptyList()
+    return goal.requestClauses().mapIndexedNotNull { index, clause ->
+        webSearch(clause, requireSite = index > 0)
+    }
+}
+
+internal fun WebSearch.satisfies(request: WebSearch): Boolean {
+    if (site != request.site) return false
+    return query.equals(request.query, true) ||
+        site == SearchSite.YOUTUBE && query.equals(request.query.replaceFirst(videoPrefix, ""), true)
+}
 
 internal fun WebSearch.agentDecision(goal: String, continuing: Boolean = false): Decision {
     if (!validWebQuery(query) || privateControl(query) || localScope.containsMatchIn(goal)) return Decision.MANUAL

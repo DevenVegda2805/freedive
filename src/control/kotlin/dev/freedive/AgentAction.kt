@@ -58,9 +58,13 @@ private const val PHONE_DRAW_RULES = """Draw an original illustration with {"dra
 
 private const val DRAW_RULES = """For a request to draw, sketch, illustrate or doodle use {"draw":[[color,width,x,y,x,y,...],...]} with an original finished illustration. Optional "canvas":id ONLY if asked to draw inside an app with a canvas row. Each row is a continuous smooth pen stroke, not an object. Coordinates are integer 0 to 100, x right y down. Color 0 ink 1 coral 2 gold 3 green 4 sky 5 violet 6 pink 7 white. Width integer 1 to 8. Begin with a distinctive line of 3 to 6 points. Keep a margin. Compose a strong silhouette. Draw only visible edges, ending back contours where a foreground object starts. Leave faces clear of crossing lines. Use 8 to 28 distinct strokes with flowing curves, varied line weight, small details and a few color accents. Include 2 to 64 points per stroke, maximum 768 total. Repeat the first point to close a contour. Use the existing brush in app canvases, with strokes spanning at least 8 units and no tap-sized dots. No placeholders."""
 
-// Keep the model's choices small when a question needs no navigation.
-internal fun AgentTurn.readOnlyQuestion() =
-    applications.isEmpty() && canAnswer(goal) && !wantsDrawing(goal)
+private val asksLocation = Regex("""^where\b|在哪|哪里|哪儿""", RegexOption.IGNORE_CASE)
+
+// Mentioning an installed app in a question does not request opening it.
+internal fun AgentTurn.readOnlyQuestion(): Boolean {
+    if (!canAnswer(goal) || wantsDrawing(goal) || requestedSettingsPage(goal) != null) return false
+    return applications.isEmpty() || !asksLocation.containsMatchIn(goal)
+}
 
 internal fun AgentTurn.messages(provider: ModelProvider): JSONArray {
     val phone = provider == ModelProvider.PHONE

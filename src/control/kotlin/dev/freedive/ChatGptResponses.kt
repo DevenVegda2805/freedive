@@ -132,7 +132,7 @@ internal fun chatGptReply(
     delta: ((String) -> Unit)? = null
 ): PlannerResult = try {
     var completed: JSONObject? = null
-    var previewSize = 0
+    var streamed: StringBuilder? = null
     stream.events { data ->
         if (data == "[DONE]") {
             require(completed != null)
@@ -145,9 +145,10 @@ internal fun chatGptReply(
             "response.refusal.delta", "response.refusal.done" -> throw ProviderFailure(PlannerError.PROVIDER_REFUSED)
             "response.output_text.delta" -> if (agent) {
                 val part = event.get("delta") as String
-                previewSize += part.length
-                require(previewSize <= AGENT_REPLY_LIMIT)
-                delta?.invoke(part)
+                val text = streamed ?: StringBuilder().also { streamed = it }
+                require(text.length + part.length <= AGENT_REPLY_LIMIT)
+                text.append(part)
+                if (part.isNotEmpty()) delta?.invoke(part)
             }
             "response.completed" -> completed = event.getJSONObject("response")
         }
@@ -169,10 +170,12 @@ internal fun chatGptReply(
         require(type == "output_text")
         answer = parts.getJSONObject(0).get("text") as String
     }
+    val text = requireNotNull(answer)
+    streamed?.let { require(text.contentEquals(it)) }
     val usage = if (response.isNull("usage")) null
         else response.getJSONObject("usage").usageCounts("input_tokens", "output_tokens")
-    if (agent) PlannerResult(usage = usage, action = parseAgentAction(requireNotNull(answer)))
-    else PlannerResult(parseSteps(requireNotNull(answer), goal, labels), usage)
+    if (agent) PlannerResult(usage = usage, action = parseAgentAction(text))
+    else PlannerResult(parseSteps(text, goal, labels), usage)
 } catch (failure: ProviderFailure) {
     PlannerResult(error = failure.reason)
 } catch (_: Exception) {

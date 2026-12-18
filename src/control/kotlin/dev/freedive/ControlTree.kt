@@ -23,6 +23,12 @@ internal inline fun <T> AccessibilityService.withWindows(read: (List<Window>) ->
     }
 }
 
+internal sealed interface AgentDispatch {
+    data object Sent : AgentDispatch
+    data object Rejected : AgentDispatch
+    data class Changed(val screen: ControlScreen) : AgentDispatch
+}
+
 internal class ControlTree(private val service: AccessibilityService) {
     private val lock = service.getSystemService(KeyguardManager::class.java)
     private val power = service.getSystemService(PowerManager::class.java)
@@ -38,13 +44,14 @@ internal class ControlTree(private val service: AccessibilityService) {
 
     fun agentPerform(
         source: SelectionSource, target: ControlTarget, step: ControlStep, observed: ControlScreen, running: () -> Boolean
-    ): Boolean = inspect(expectedSource = source, agent = true, running = running) { current, scan ->
-        if (!observed.stillMatches(current)) return@inspect false
-        if (current.targets.singleOrNull { it.node == target.node } != target) return@inspect false
+    ): AgentDispatch = inspect(expectedSource = source, agent = true, running = running) { current, scan ->
+        if (!observed.stillMatches(current)) return@inspect AgentDispatch.Changed(current)
+        if (current.targets.singleOrNull { it.node == target.node } != target) return@inspect AgentDispatch.Rejected
         if (step is ControlStep.Tap && !target.clickable || step is ControlStep.Type && !target.editable ||
-            step is ControlStep.Scroll && step.direction !in target.scrollActions) return@inspect false
-        scan.perform(target, step, running) { running() && selectionSource() == source && running() }
-    } == true
+            step is ControlStep.Scroll && step.direction !in target.scrollActions) return@inspect AgentDispatch.Rejected
+        val sent = scan.perform(target, step, running) { running() && selectionSource() == source && running() }
+        if (sent) AgentDispatch.Sent else AgentDispatch.Rejected
+    } ?: AgentDispatch.Rejected
 
     fun agentMatches(source: SelectionSource, entry: VerifiedEntry, running: () -> Boolean): Boolean =
         inspect(expectedSource = source, agent = true, running = running) { screen, scan ->

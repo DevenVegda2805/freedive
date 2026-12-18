@@ -300,6 +300,8 @@ private fun JsonReader.onlyChoice(account: Boolean): String {
     var finish: String? = null
     fields {
         when (it) {
+            "index" -> require(count() == 0)
+            "delta" -> error("Expected a complete message")
             "message" -> content = message()
             "finish_reason" -> finish = stringValue()
             "error" -> checkProviderError(account)

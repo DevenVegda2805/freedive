@@ -210,13 +210,18 @@ class ProviderLoginTest {
     }
 
     @Test fun aLargeStreamCanFinishADrawingButAnOversizedEventStillFails() {
-        val delta = """data: {"type":"response.output_text.delta","delta":"1","padding":"${"x".repeat(220)}"}""" + "\r\n\r\n"
-        val output = """{"type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"{\"draw\":[[1,3,0,1,2,3],[2,3,0,1,4,6]]}"}]}"""
+        val padding = "x".repeat(220)
+        val drawing = """{"draw":[[1,3,0,1,2,3],[2,3,0,1,4,6]]}"""
+        fun delta(text: String) =
+            """data: {"type":"response.output_text.delta","delta":${JSONObject.quote(text)},"padding":"$padding"}""" + "\r\n\r\n"
+        val part = """{"type":"output_text","text":${JSONObject.quote(" ".repeat(4096) + drawing)}}"""
+        val output = """{"type":"message","role":"assistant","status":"completed","content":[$part]}"""
         val done = """data: {"type":"response.completed","response":{"status":"completed","output":[$output]}}"""
         fun parse(stream: String) = chatGptReply(stream.byteInputStream(), "Draw a flower", emptyList(), agent = true)
-        val response = parse(delta.repeat(4096) + done)
+        val stream = delta(" ").repeat(4096) + delta(drawing) + done
+        val response = parse(stream)
         assertEquals(2, (response.action as AgentAction.Draw).drawing.strokeCount)
-        val oversized = delta.replace("x".repeat(220), "x".repeat(262144))
-        assertEquals(PlannerError.INVALID_REPLY, parse(oversized + done).error)
+        val oversized = stream.replaceFirst(padding, "x".repeat(262144))
+        assertEquals(PlannerError.INVALID_REPLY, parse(oversized).error)
     }
 }

@@ -228,6 +228,24 @@ class AgentStreamTest {
         assertEquals(PlannerUsage(12, 7), reply.usage)
     }
 
+    @Test fun chatGptCompletionCannotReplaceAStreamedDrawingWithATap() {
+        val first = """{"draw":[[0,3,22,14,67,80]"""
+        val source = fragmented(preview(first) + preview("]}") + completed(tap) + event("[DONE]"))
+        val strokes = mutableListOf<InkStroke>()
+        val ink = InkStream { strokes.add(it) }
+        val reply = chatGptReply(source, "Draw a line", emptyList(), agent = true, delta = ink::feed)
+        assertEquals(1, strokes.size)
+        rejected(reply)
+    }
+
+    @Test fun chatGptChecksDeltasWithoutAPreviewListener() {
+        assertEquals(AgentAction.Tap(3), responses(completed(tap)).action)
+        val split = preview(tap.dropLast(2)) + preview(tap.takeLast(2))
+        assertEquals(AgentAction.Tap(3), responses(split + completed(tap)).action)
+        rejected(responses(preview("""{"tap":2}""") + completed(tap)))
+        rejected(responses(preview(tap.dropLast(1)) + completed(tap)))
+    }
+
     @Test fun chatGptDeltaAloneNeverAuthorizesAnAction() {
         val start = preview(tap)
         val valid = completed(tap)

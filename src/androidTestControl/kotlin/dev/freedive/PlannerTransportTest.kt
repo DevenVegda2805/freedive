@@ -20,6 +20,7 @@ class PlannerTransportTest {
         goal: String = "打开相机",
         labels: List<String> = emptyList(),
         expectedLabels: List<String> = labels,
+        agent: Boolean = false,
         reply: (Socket, PlannerClient) -> Unit
     ): PlannerResult {
         val worker = Executors.newSingleThreadExecutor()
@@ -27,7 +28,10 @@ class PlannerTransportTest {
             ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
                 server.soTimeout = 5000
                 val client = PlannerClient(PlannerConfig("http://127.0.0.1:${server.localPort}/v1", "tiny"))
-                val result = worker.submit<PlannerResult> { client.plan(goal, labels) }
+                val result = worker.submit<PlannerResult> {
+                    if (agent) client.next(AgentTurn(goal, null, emptyList(), emptyList()))
+                    else client.plan(goal, labels)
+                }
                 server.accept().use { socket ->
                     socket.soTimeout = 5000
                     val input = socket.getInputStream().bufferedReader(Charsets.ISO_8859_1)
@@ -40,8 +44,11 @@ class PlannerTransportTest {
                     assertEquals("tiny", json.getString("model"))
                     val inputData = JSONObject(json.getJSONArray("messages").getJSONObject(1).getString("content"))
                     assertEquals(goal, inputData.getString("goal"))
-                    val sent = inputData.getJSONArray("labels")
-                    assertEquals(expectedLabels, List(sent.length()) { sent.getString(it) })
+                    if (agent) assertTrue(json.getBoolean("stream"))
+                    else {
+                        val sent = inputData.getJSONArray("labels")
+                        assertEquals(expectedLabels, List(sent.length()) { sent.getString(it) })
+                    }
                     reply(socket, client)
                 }
                 return result.get(5, TimeUnit.SECONDS)
@@ -49,6 +56,31 @@ class PlannerTransportTest {
         } finally {
             worker.shutdownNow()
         }
+    }
+
+    private fun fallback(choice: JSONObject) = exchange("Open Clock", agent = true) { socket, _ ->
+        val message = JSONObject().put("role", "assistant").put("content", """{"open":"Clock"}""")
+        choice.put("message", message).put("finish_reason", "stop")
+        val reply = """{"choices":[$choice]}"""
+        val headers = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n"
+        socket.getOutputStream().write((headers + reply).toByteArray())
+    }
+
+    @Test fun agentJsonFallbackAcceptsOnlyAnOptionalZeroChoiceIndex() {
+        assertEquals(AgentAction.Open("Clock"), fallback(JSONObject()).action)
+        assertEquals(AgentAction.Open("Clock"), fallback(JSONObject().put("index", 0)).action)
+        for (index in listOf(1, -1, "0", 0.5, JSONObject.NULL)) {
+            val result = fallback(JSONObject().put("index", index))
+            assertEquals(index.toString(), PlannerError.INVALID_REPLY, result.error)
+            assertNull(result.action)
+        }
+    }
+
+    @Test fun agentJsonFallbackCannotMixAMessageAndADelta() {
+        val delta = JSONObject().put("refusal", "declined")
+        val result = fallback(JSONObject().put("index", 0).put("delta", delta))
+        assertEquals(PlannerError.INVALID_REPLY, result.error)
+        assertNull(result.action)
     }
 
     @Test fun loopbackReceivesOneRequestWithNoCredentials() {

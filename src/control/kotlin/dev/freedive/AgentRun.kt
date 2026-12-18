@@ -41,7 +41,7 @@ internal class AgentRun(
     private var source: SelectionSource? = null
     private var startingApp: String? = null
     private var currentSearch: WebSearch? = null
-    private var needsSearch = startsWithWebSearch(goal)
+    private val pendingSearches = requiredSearches(goal).toMutableList()
     private val drawing = wantsDrawing(goal)
     private var triedBrowser = false
     private var navigatedInApp = false
@@ -255,8 +255,9 @@ internal class AgentRun(
         if (!journal.nextTurn()) return fail(R.string.agent_limit)
         phase = Phase.PLANNING
         val search = currentSearch
-        if (needsSearch && search != null && search.agentDecision(goal) == Decision.DIRECT &&
-            screen?.hasSearchResult(search) == true) needsSearch = false
+        if (search != null && pendingSearches.isNotEmpty() && screen?.hasSearchResult(search) == true) {
+            pendingSearches.removeAll { search.satisfies(it) }
+        }
         screen?.let { journal.rememberSelection(it, goal) }
         val checkNumber = output?.let { screen?.source?.targets?.contains(it) } == true
         val turn = AgentTurn(goal, screen, journal.history, namedApps, journal.feedback, image,
@@ -291,7 +292,9 @@ internal class AgentRun(
                 if (!active || client !== request || token != generation) return@post
                 client = null
                 if (!guard()) return@post
-                if (painting && (result.action !is AgentAction.Draw || result.action.canvas != null)) ink.clear()
+                if (painting && result.action != null && (result.action !is AgentAction.Draw || result.action.canvas != null)) {
+                    return@post retry("The streamed drawing changed. Return only the drawing.", R.string.agent_format)
+                }
                 if (result.error == PlannerError.INVALID_REPLY) {
                     retry("Malformed action. Reply with exactly one supported JSON object.", R.string.agent_format)
                 } else if (result.action == null) {
@@ -342,7 +345,9 @@ internal class AgentRun(
     private fun consider(action: AgentAction) {
         if (action is AgentAction.Answer || action is AgentAction.Done || action is AgentAction.Point) {
             if (drawing) return retry("The drawing is missing. Provide the requested strokes.", R.string.agent_unverified)
-            if (needsSearch) return retry("The requested search is not verified yet.", R.string.agent_unverified)
+            if (pendingSearches.isNotEmpty()) {
+                return retry("The requested search is not verified yet. Check the remaining steps.", R.string.agent_unverified)
+            }
         }
         when (action) {
             AgentAction.Blocked -> fail(when {
@@ -394,19 +399,24 @@ internal class AgentRun(
         val observed = screen
         if (!isValidAnswer(action, observed)) return fail(R.string.agent_manual)
         val origin = source ?: return fail(R.string.agent_focus)
-        fun show() {
+        fun show(placement: AgentScreen?) {
             stop()
             service.clearCursor()
             ink.clear()
             strip.close()
-            if (!answer.show(action, observed)) service.showHandle()
+            if (!answer.show(action, placement)) service.showHandle()
         }
         if (observed == null) {
-            if (guard()) show()
+            if (guard()) show(null)
         } else read({ tree.agentSnapshot(origin, ::valid) }) { fresh ->
             if (!guard()) return@read
-            if (!observed.source.stillMatches(fresh)) return@read fail(R.string.agent_focus)
-            show()
+            if (fresh == null || !observed.source.canRefresh(fresh)) return@read fail(R.string.agent_focus)
+            val current = fresh.forAgent(observed.app)
+            if (vision && observed.source != fresh || !observed.sameRows(current)) {
+                return@read retry("The screen changed. Use the current rows to answer.", R.string.agent_focus)
+            }
+            if (!isValidAnswer(action, current)) return@read fail(R.string.agent_focus)
+            show(current)
         }
     }
 
@@ -623,12 +633,13 @@ internal class AgentRun(
                     directTap && !vision -> current.afterLayout(fresh, item)
                     else -> null
                 }
-                if (verified == null) {
-                    if (directTap && current.loadedMore(fresh, item.target)) {
+                fun changed(before: AgentScreen, after: ControlScreen?, target: ControlTarget) {
+                    if (directTap && before.loadedMore(after, target)) {
+                        service.clearCursor()
                         retry("More rows loaded. Nothing was tapped. Choose the next action on the updated screen.")
                     } else fail(R.string.agent_focus)
-                    return@read
                 }
+                if (verified == null) return@read changed(current, fresh, item.target)
                 val target = verified.item(item.id)?.target ?: return@read fail(R.string.agent_focus)
                 if (verified !== current) strip.reveal(target)
                 service.fly(target, step) {
@@ -642,9 +653,12 @@ internal class AgentRun(
                     }
                     pendingClick = true
                     phase = Phase.CHECKING
-                    read({ tree.agentPerform(origin, target, step, verified.source, ::valid) }) performed@{ accepted ->
-                        if (!accepted) {
+                    read({ tree.agentPerform(origin, target, step, verified.source, ::valid) }) performed@{ result ->
+                        if (result != AgentDispatch.Sent) {
                             pendingClick = false
+                            if (result is AgentDispatch.Changed && guard()) {
+                                return@performed changed(verified, result.screen, target)
+                            }
                             return@performed fail(R.string.agent_focus)
                         }
                         val entry = if (step is ControlStep.Type) VerifiedEntry(target, step.text) else null

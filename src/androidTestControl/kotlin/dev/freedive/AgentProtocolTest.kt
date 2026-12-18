@@ -94,6 +94,12 @@ class AgentProtocolTest {
             }
         }
         assertFalse(question.copy(goal = "Search for bees").readOnlyQuestion())
+        val named = question.copy(applications = listOf("Clock"))
+        assertTrue(named.copy(goal = "What does Clock do?").readOnlyQuestion())
+        assertTrue(named.copy(goal = "Explain the buttons in Clock").readOnlyQuestion())
+        assertFalse(named.copy(goal = "Where is the timer in Clock?").readOnlyQuestion())
+        assertFalse(question.copy(goal = "Where are my display settings?").readOnlyQuestion())
+        assertFalse(named.copy(goal = "Open Clock then explain the buttons").readOnlyQuestion())
     }
 
     @Test fun goalOnlyModeDoesNotContainScreenOrInventory() {
