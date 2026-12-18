@@ -217,6 +217,26 @@ class AgentSessionTest {
         }
     }
 
+    @Test fun aSiteSearchCannotBeReplacedWithALauncherTapOrAnotherSite() {
+        val home = device.currentPackageName
+        main { context.agentScreenAccess = true }
+        val refused = view("screen_progress").text(context.getString(R.string.agent_manual))
+        for (action in listOf(
+            """{"tap":1}""",
+            """{"search":"GOOGLE","query":"meteor showers"}""",
+            """{"search":"YOUTUBE","query":"comets"}"""
+        )) {
+            request("Find meteor showers on YouTube").use {
+                assertEquals(setOf("goal"), lastRequest.keys().asSequence().toSet())
+                it.reply(action)
+            }
+            assertTrue(action, device.wait(Until.hasObject(refused), 6_000))
+            assertEquals(home, device.currentPackageName)
+            ready(R.string.close).click()
+            visible("control_handle")
+        }
+    }
+
     @Test fun explainingAnInstalledAppDoesNotLaunchIt() {
         val goal = "What does Clock do?"
         val before = device.currentPackageName

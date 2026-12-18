@@ -360,6 +360,39 @@ class AgentPolicyTest {
         assertTrue(journal.history.isEmpty())
     }
 
+    @Test fun locateOneControlInsideOneNamedApp() {
+        val names = listOf("Weather", "Sketch Pad")
+        for (goal in listOf("Where’s the forecast in Weather?", "Where is the forecast in Weather",
+            "Point to the forecast in Weather", "Could you locate Forecast in Weather?")) {
+            assertFalse(readOnlyQuestion(goal, canLocateApp = true))
+            assertEquals("Weather", firstLaunch(goal, "Home", names))
+            assertNull(firstLaunch(goal, "Weather", names))
+            assertNull(firstLaunch(goal, "Home", names + "WEATHER"))
+        }
+        assertFalse(wantsDrawing("Point to the pen in Sketch Pad"))
+        assertFalse(wantsDrawing("Where’s the pen in Sketch Pad?"))
+        assertNull(locationApp("Where is battery saver in Settings?"))
+        assertNull(firstLaunch("Where is the forecast in Weather Pro?", "Home", names))
+        assertNull(firstLaunch("What does the forecast mean in Weather?", "Home", names))
+        assertNull(firstLaunch("Where is the forecast in Weather then open Sketch Pad", "Home", names))
+    }
+
+    @Test fun aFirstSiteSearchDoesNotNeedTheLauncherOrItsWidgets() {
+        val first = "Find meteor showers on YouTube"
+        val search = WebSearch(SearchSite.YOUTUBE, "meteor showers")
+        assertEquals(search, firstSiteSearch(first, only = true))
+        for (goal in listOf("Can you Google glass frogs?", "Google glass frogs?")) {
+            assertEquals(WebSearch(SearchSite.GOOGLE, "glass frogs"), firstSiteSearch(goal))
+            assertFalse(readOnlyQuestion(goal, canLocateApp = true))
+        }
+        assertEquals(search, firstSiteSearch("$first and play the first video"))
+        assertNull(firstSiteSearch("$first and play the first video", only = true))
+        assertNull(firstSiteSearch("Open Maps then search YouTube for meteor showers"))
+        assertNull(firstSiteSearch("Search for meteor showers"))
+        assertNull(firstSiteSearch("Find my photos on Google"))
+        assertNull(firstSiteSearch("Show the saved tab in Maps"))
+    }
+
     @Test fun aTabInsideANamedAppStartsWithThatApp() {
         val names = listOf("Sketch Pad", "Weather")
         val goal = "Show me the Saved tab in Sketch Pad"

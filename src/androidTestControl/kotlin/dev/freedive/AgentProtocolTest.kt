@@ -144,6 +144,35 @@ class AgentProtocolTest {
         assertNull(turn.copy(progressed = true).requestedLaunch())
     }
 
+    @Test fun siteSearchAndPointingOnlyOfferTheRequestedAction() {
+        val screen = ControlScreen("demo.home", 12, emptyList()).forAgent("Home")
+        val turn = AgentTurn("Find meteor showers on YouTube", screen, listOf("Old selection"),
+            listOf("YouTube"), image = "data:image/jpeg;base64,AAAA")
+        for (provider in listOf(ModelProvider.CHATGPT, ModelProvider.CUSTOM, ModelProvider.PHONE)) {
+            val request = turn.messages(provider)
+            val rules = request.getJSONObject(0).getString("content")
+            assertTrue(rules.contains("\"search\""))
+            assertFalse(rules.contains("\"tap\""))
+            val input = JSONObject(request.getJSONObject(1).getString("content"))
+            assertEquals(setOf("goal"), input.keys().asSequence().toSet())
+            assertEquals(turn.goal, input.getString("goal"))
+            val where = turn.copy(goal = "Could you locate the pen in Sketch Pad?", applications = listOf("Sketch Pad"))
+            assertEquals("Sketch Pad", where.requestedLaunch())
+            assertFalse(where.unresolvedLocation())
+            for (apps in listOf(emptyList(), listOf("Sketch Pad", "SKETCH PAD"))) {
+                val missing = where.copy(applications = apps)
+                assertTrue(missing.unresolvedLocation())
+                val body = JSONObject(missing.messages(provider).getJSONObject(1).getString("content"))
+                assertEquals(setOf("goal"), body.keys().asSequence().toSet())
+            }
+            val inside = where.copy(screen = screen.source.forAgent("Sketch Pad"), progressed = true)
+            val point = inside.messages(provider).getJSONObject(0).getString("content")
+            assertTrue(point.contains("\"point\""))
+            assertFalse(point.contains("\"tap\"") || point.contains("\"answer\"") || point.contains("\"draw\""))
+        }
+        assertNull(turn.copy(progressed = true).requestedSearch())
+    }
+
     @Test fun questionsOfferRepliesWithoutWebOrNavigationTools() {
         val question = AgentTurn("Why do bees dance?", null, emptyList(), emptyList())
         for (provider in listOf(ModelProvider.PHONE, ModelProvider.CUSTOM, ModelProvider.CHATGPT)) {

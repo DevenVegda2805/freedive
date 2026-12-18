@@ -74,7 +74,8 @@ internal class AgentRun(
         if (!validAgentGoal(goal)) return fail(R.string.model_refused)
         strip.update(PipMood.THINKING, model.config.model, text(R.string.agent_starting))
         main.postDelayed({ fail(R.string.agent_limit) }, MAX_RUN_MS)
-        directoryReady = draft || readOnlyQuestion(goal, canLocateApp = sharing)
+        directoryReady = draft || readOnlyQuestion(goal, canLocateApp = sharing) ||
+            firstSiteSearch(goal, only = true) != null
         if (!directoryReady) loadApps()
         later(if (originWindow == null) 150 else 0) { startWhenReady() }
     }
@@ -247,7 +248,7 @@ internal class AgentRun(
                 }
             }
             screen = fresh
-            val opening = !journal.progressed && firstLaunch(goal, fresh.app, namedApps) != null
+            val opening = !journal.progressed && (firstLaunch(goal, fresh.app, namedApps) != null || firstSiteSearch(goal) != null)
             if (vision && fresh.source.visionSafe && !opening) {
                 val token = generation
                 service.agentImage(current) { image ->
@@ -280,6 +281,7 @@ internal class AgentRun(
         val checkNumber = output?.let { screen?.source?.targets?.contains(it) } == true
         val turn = AgentTurn(goal, screen, journal.history, namedApps, journal.feedback, image,
             checkNumber, journal.progressed)
+        if (turn.unresolvedLocation() && !canAnswer(goal)) return fail(R.string.agent_manual)
         val status = when {
             draft -> R.string.pip_draft_working
             image != null -> R.string.agent_seeing
@@ -316,6 +318,7 @@ internal class AgentRun(
                     return@post retry("The streamed drawing changed. Return only the drawing.", R.string.agent_format)
                 }
                 val launch = turn.requestedLaunch()
+                val site = turn.requestedSearch()
                 if (draft || result.action is AgentAction.Draft) {
                     val note = result.action
                     if (draft && note is AgentAction.Draft) present { answer.show(note) }
@@ -324,6 +327,13 @@ internal class AgentRun(
                     retry("Malformed action. Reply with exactly one supported JSON object.", R.string.agent_format)
                 } else if (result.action == null) {
                     fail(result.problem() ?: R.string.agent_format)
+                } else if (site != null && result.action != AgentAction.Blocked &&
+                    (result.action !is AgentAction.Search || !result.action.request.satisfies(site))) {
+                    fail(R.string.agent_manual)
+                } else if (turn.pointOnly() && result.action !is AgentAction.Point && result.action != AgentAction.Blocked) {
+                    fail(R.string.agent_manual)
+                } else if (turn.unresolvedLocation() && result.action !is AgentAction.Answer && result.action != AgentAction.Blocked) {
+                    fail(R.string.agent_manual)
                 } else if (launch != null && result.action != AgentAction.Blocked &&
                     (result.action !is AgentAction.Open || !result.action.app.equals(launch, true))) {
                     retry("Only open the first named app or stop.", R.string.agent_unverified)

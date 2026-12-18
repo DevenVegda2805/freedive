@@ -291,7 +291,7 @@ internal fun validAgentGoal(goal: String) = goal.isVisibleValue(MAX_GOAL) && goa
     safeAgentText(goal) && !unsafeGoal.containsMatchIn(goal) && parseCommand(goal) != Command.Stop
 
 internal fun wantsDrawing(goal: String) =
-    drawRequest.containsMatchIn(goal) && !otherDrawingMeaning.containsMatchIn(goal)
+    drawRequest.containsMatchIn(goal) && !otherDrawingMeaning.containsMatchIn(goal) && locationApp(goal) == null
 
 internal fun wantsCanvas(goal: String) = explicitCanvas.containsMatchIn(goal)
 
@@ -440,6 +440,16 @@ private val launchPrefix = Regex("""^(?:(?:open|launch|go to|take me to|bring up
 internal const val NAVIGATION_VERB = "(?:open|show me|go to|take me to|switch to|select|tap)"
 private const val TAB_VERB = "(?:$NAVIGATION_VERB|show|view)"
 private val tabInApp = Regex("""$TAB_VERB [\p{L}\p{N}][\p{L}\p{N} ’'-]* tab in (.+)""", RegexOption.IGNORE_CASE)
+private val locateInApp = Regex(
+    """(?:where(?: is|['’]s)|point (?:to|out)|locate) [\p{L}\p{N}][\p{L}\p{N} ’'-]* in (.+)""",
+    RegexOption.IGNORE_CASE
+)
+
+internal fun locationApp(goal: String): String? {
+    val only = goal.requestClauses().singleOrNull() ?: return null
+    val name = locateInApp.matchEntire(only)?.groupValues?.get(1) ?: return null
+    return name.takeIf { requestedSettingsPage(goal) == null }
+}
 
 // Seeing a tab proves navigation only. The last request must end there.
 private fun String.endsAtTab(label: String, app: String): Boolean {
@@ -458,9 +468,16 @@ internal fun firstLaunch(goal: String, current: String, applications: List<Strin
     if (applications.isEmpty()) return null
     val first = goal.requestClauses().first()
     val direct = first.replaceFirst(launchPrefix, "").takeUnless { it == first }
-    val container = tabInApp.matchEntire(first)?.groupValues?.get(1)
+    val container = tabInApp.matchEntire(first)?.groupValues?.get(1) ?: locationApp(goal)
     return applications.singleOrNull { it.equals(direct, true) || it.equals(container, true) }
         ?.takeUnless { it.equals(current, true) }
+}
+
+internal fun firstSiteSearch(goal: String, only: Boolean = false): WebSearch? {
+    if (localScope.containsMatchIn(goal)) return null
+    val clauses = goal.requestClauses()
+    if (only && clauses.size != 1) return null
+    return webSearch(clauses.first(), requireSite = true)?.takeIf { it.agentDecision(goal) == Decision.DIRECT }
 }
 
 internal fun requiredSearches(goal: String): List<WebSearch> {

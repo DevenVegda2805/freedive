@@ -1,10 +1,9 @@
 package dev.freedive
 
 import android.content.ClipData
-import android.content.ClipDescription
 import android.content.Intent
-import android.net.Uri
 import android.os.PersistableBundle
+import androidx.core.net.toUri
 import java.text.Normalizer
 
 private val draftRequest = Regex(
@@ -58,11 +57,12 @@ internal const val DRAFT_RULES = """You are Pip. Write a short, polished unsent 
 
 internal fun AgentAction.Draft.clip(): ClipData = ClipData.newPlainText(null, "$subject\n\n$body").apply {
     description.extras = PersistableBundle().apply {
-        putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+        // Android 12 supports the key but does not expose the API 33 constant.
+        putBoolean("android.content.extra.IS_SENSITIVE", true)
     }
 }
 
-internal fun AgentAction.Draft.mailIntent() = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
+internal fun AgentAction.Draft.mailIntent() = Intent(Intent.ACTION_SENDTO, "mailto:".toUri())
     .putExtra(Intent.EXTRA_SUBJECT, subject)
     .putExtra(Intent.EXTRA_TEXT, body)
     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
