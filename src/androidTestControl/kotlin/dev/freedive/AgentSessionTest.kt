@@ -22,6 +22,7 @@ import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.SocketTimeoutException
 
 // A controlled local response lets the test stop the real overlay during a request.
 class AgentSessionTest {
@@ -78,8 +79,12 @@ class AgentSessionTest {
 
     private fun request(goal: String, start: Boolean = true): Socket {
         if (start) main { check(service.startGoal(goal)) }
-        val connection = server.accept().apply { soTimeout = 5_000 }
-        val input = connection.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+        return server.accept().apply { readGoal(goal) }
+    }
+
+    private fun Socket.readGoal(goal: String) {
+        soTimeout = 5_000
+        val input = getInputStream().bufferedReader(Charsets.ISO_8859_1)
         val headers = generateSequence { input.readLine() }.takeWhile { it.isNotEmpty() }.toList()
         val length = headers.single { it.startsWith("Content-Length:", true) }.substringAfter(':').trim().toInt()
         val json = JSONObject(ByteArray(length) { input.read().toByte() }.decodeToString())
@@ -88,12 +93,32 @@ class AgentSessionTest {
         assertEquals(goal, sent.getString("goal"))
         if (!context.agentScreenAccess) assertFalse(sent.has("screen"))
         if (!context.agentScreenAccess) assertFalse(sent.has("namedApps"))
-        return connection
     }
 
     private fun Socket.reply(action: String) {
         val json = """{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":${JSONObject.quote(action)}}}]}"""
         getOutputStream().write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n$json".toByteArray())
+    }
+
+    // Launcher suggestions may arrive while the model is replying.
+    private fun answerCard(goal: String, reply: String) {
+        val app = lastRequest.getString("app")
+        val until = SystemClock.uptimeMillis() + 6_000
+        server.soTimeout = 160
+        while (!device.hasObject(view("pip_answer_text")) && SystemClock.uptimeMillis() < until) {
+            val next = try {
+                server.accept()
+            } catch (_: SocketTimeoutException) {
+                continue
+            }
+            next.use {
+                it.readGoal(goal)
+                assertEquals(app, lastRequest.getString("app"))
+                assertTrue(lastRequest.getString("lastResult").startsWith("The screen changed"))
+                it.reply(reply)
+            }
+        }
+        assertEquals(JSONObject(reply).getString("answer"), visible("pip_answer_text").text)
     }
 
     private fun Socket.lateReply() {
@@ -126,11 +151,12 @@ class AgentSessionTest {
             assertWatching(false)
         }
         ready(R.string.resume).click()
+        val reply = """{"answer":"Air scatters blue light."}"""
         request(question, start = false).use {
             assertWatching(true)
-            it.reply("""{"answer":"Air scatters blue light."}""")
+            it.reply(reply)
         }
-        visible("pip_answer_text")
+        answerCard(question, reply)
         assertWatching(false)
         visible("pip_answer_close").click()
         visible("control_handle")
@@ -151,11 +177,12 @@ class AgentSessionTest {
         main { context.agentScreenAccess = true }
         request(goal).use { it.reply("""{"open":"Clock"}""") }
         val originalApp = lastRequest.getString("app")
+        val reply = """{"answer":"It keeps time."}"""
         request(goal, start = false).use {
             assertEquals(originalApp, lastRequest.getString("app"))
-            it.reply("""{"answer":"It keeps time."}""")
+            it.reply(reply)
         }
-        assertEquals("It keeps time.", visible("pip_answer_text").text)
+        answerCard(goal, reply)
         assertEquals(before, device.currentPackageName)
     }
 
