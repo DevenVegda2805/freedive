@@ -2,6 +2,7 @@ package dev.freedive
 
 import android.app.Activity
 import android.content.Intent
+import android.view.View
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.TextView
@@ -28,6 +29,17 @@ class ModelSettingsTest {
                 ModelSession.current = before
             }
         }
+    }
+
+    @Test fun switchingProvidersStartsBlankAndCannotReplaceTheSessionWithAnInvalidForm() = withSettings { host ->
+        val previous = ModelSession.current
+        host.findViewById<View>(R.id.model_provider).performClick()
+        host.findViewById<View>(R.id.model_custom).performClick()
+        for (field in listOf(R.id.model_id, R.id.model_token, R.id.model_url, R.id.model_input_rate, R.id.model_output_rate)) {
+            assertTrue(host.findViewById<EditText>(field).text.isEmpty())
+        }
+        host.findViewById<View>(R.id.model_apply).performClick()
+        assertTrue(ModelSession.current === previous)
     }
 
     @Test fun switchServersWithoutCarryingCredentialsOrRates() = withSettings { host ->

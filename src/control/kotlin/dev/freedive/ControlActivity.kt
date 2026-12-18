@@ -104,12 +104,11 @@ class ControlActivity : Activity() {
                 line(label(R.string.control_privacy, 15))
                 line(toggle)
                 line(settings)
-                line(label(R.string.control_how, 15))
-                line(title(R.string.control_custom), 24)
-                line(label(R.string.control_cost))
+                line(title(R.string.control_custom), 20)
                 line(summary)
                 line(setup)
                 line(test, 0)
+                line(label(R.string.control_how, 15), 20)
                 line(title(R.string.control_try), 20)
                 line(label(R.string.control_example, 17, mint))
                 line(label(R.string.control_try_hint, 15))
@@ -127,7 +126,7 @@ class ControlActivity : Activity() {
         test.visibility = if (session == null) View.GONE else View.VISIBLE
         setup.setText(if (session == null) R.string.control_model_setup else R.string.control_model_edit)
         summary.text = if (session == null) getString(R.string.control_model_off) else {
-            getString(R.string.control_model_ready, session.config.model, session.config.baseUrl) +
+            session.description(this) +
                 "\n" + session.quote(this)
         }
     }

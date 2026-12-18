@@ -95,7 +95,7 @@ internal class ControlRunner(private val service: ControlService, private val pa
             contextualDurationTitle(text) != null) return fail(R.string.screen_no_duration)
         val annotation = if (command == null) screenAnnotation(text) else null
         val steps = if (model == null && command == null && annotation == null) {
-            offlineAnswer(service, text)?.let { return finish(it) }
+            builtInAnswer(service, text)?.let { return finish(it) }
             val target = PersonalPhrases(service)[text] ?: return fail(R.string.screen_no_match)
             listOf(Open(target))
         } else command

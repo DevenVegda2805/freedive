@@ -17,10 +17,12 @@
 
 <p align="center"><strong>Speak · Follow the cursor · Confirm the entry</strong></p>
 
-**v0.2.1 prerelease · Emulator testing only.** The demos use Android 12 and 15 emulators with simulated speech results.
+**[59-second highlights](docs/media/pixel-highlights.mp4?raw=true) · [Full walkthrough (5:03)](docs/media/pixel-tour.mp4?raw=true)**
+
+Watch the source build on a [physical Pixel 10 Pro](docs/ANDROID.md#pixel-10-pro) running Android 16. Qwen2.5 ran on a Mac. The voice scenes use simulated transcripts.
 
 <p align="center">
-  <a href="https://github.com/LarryWg/freedive/releases/download/v0.2.1/Freedive-demo.mp4"><strong>Watch the 20-second demo</strong></a> ·
+  <a href="https://github.com/LarryWg/freedive/releases/download/v0.2.1/Freedive-demo.mp4"><strong>Watch the v0.2.1 demo (20s)</strong></a> ·
   <a href="https://github.com/LarryWg/freedive/releases/download/v0.2.1/Freedive-Control.apk"><strong>Download Control · Android 12+</strong></a> ·
   <a href="https://github.com/LarryWg/freedive/releases/tag/v0.2.1">Other APKs and checksums</a>
 </p>
@@ -34,9 +36,9 @@
   <a href="LICENSE"><img height="18" src="https://img.shields.io/badge/MIT-1972b3" alt="MIT license"></a>
 </p>
 
-Freedive is an open-source Android assistant. Its built-in commands work offline without an account or a model download.
+Freedive is an open-source Android assistant. In Control, choose a model you already use or ask Android to use Gemini Nano when it’s available.
 
-We haven’t tested physical phones, manufacturer-specific settings or real microphone input. [Download the stable release (v0.1.0)](https://github.com/LarryWg/freedive/releases/tag/v0.1.0) for the earlier feature set.
+We tested the v0.2.1 prerelease on emulators only. Real microphone input remains unverified. [Download the stable release (v0.1.0)](https://github.com/LarryWg/freedive/releases/tag/v0.1.0) for the earlier feature set.
 
 Choose an assistant from the [signed v0.2.1 downloads](https://github.com/LarryWg/freedive/releases/tag/v0.2.1). Add Playlists for a practice screen.
 
@@ -49,13 +51,28 @@ Choose an assistant from the [signed v0.2.1 downloads](https://github.com/LarryW
 
 Open the APK and tap **Install**. If prompted, temporarily allow your browser or file manager to install apps, then turn that access off. [Check a download](docs/ANDROID.md#build-or-install) · [SHA256SUMS](https://github.com/LarryWg/freedive/releases/download/v0.2.1/SHA256SUMS)
 
+### Choose a model in Control
+
+The picker is in the [source build](docs/ANDROID.md#build-from-source). The v0.2.1 APK has a manual server form.
+
+Open **Screen controls and models → Choose a model**. You can try it with Accessibility off.
+
+| What you have | What to choose |
+| --- | --- |
+| A supported phone with Gemini Nano ready | **Gemini Nano · Android** |
+| An API key | **OpenAI**, **Anthropic · Claude**, **Google Gemini**, **OpenRouter** or **DeepSeek** |
+| A server running on the phone | **Ollama**, **LM Studio** or **Custom** for another port |
+| A compatible server such as vLLM | **Custom · OpenAI-compatible** and its HTTPS base URL |
+
+For a server, tap **List available models** and pick a chat model, or type its ID. Tap **Use for this session**, enter `Open Wi-Fi settings` and tap **Ask model**. Review the suggestion before opening Settings. [Setup and privacy](docs/custom-models.md)
+
 ### Try a task in Control
 
-1. Open **Screen controls and custom model**. Read what Android Accessibility allows. To try it, enable Freedive Control in Accessibility settings, return and choose **Show the manta**.
+1. Open **Screen controls and models** (**Screen controls and custom model** in v0.2.1). Read what Android Accessibility allows. To try it, enable Freedive Control in Accessibility settings, return and choose **Show the manta**.
 2. Open Playlists and tap the manta. Type `Search this app for “Sea Glass”` and tap the arrow. Check the proposed entry in the Song field. Approve it once, or tap **Stop** to cancel.
 3. After Find runs, ask `Read the row for “Sea Glass”`. Look for the title and duration `4:08`.
 
-**[Source build only](docs/ANDROID.md#build-from-source) (not in v0.2.1).** On the Playlists home screen, enter `Look up “Sea Glass” in this app` and approve the Song entry. Freedive waits for the match and shows `02 · Sea Glass · 4:08` offline. If the song is already visible, `How long is Sea Glass?` reads its duration without tapping anything. Back on the Playlists home screen, try `Which button lets me look up a song?` with a [custom model](docs/custom-models.md#describe-a-control-when-you-dont-know-its-name): review the labels before sharing them, then review any suggestion to highlight a control without tapping it.
+**[Source build only](docs/ANDROID.md#build-from-source) (not in v0.2.1).** On the Playlists home screen, enter `Look up “Sea Glass” in this app` and approve the Song entry. Freedive waits for the match and shows `02 · Sea Glass · 4:08`. If the song is already visible, `How long is Sea Glass?` reads its duration without tapping anything. Back on the Playlists home screen, try `Which button lets me look up a song?` with a [model of your choice](docs/custom-models.md#describe-a-control-when-you-dont-know-its-name): review the labels before sharing them, then review any suggestion to highlight a control without tapping it.
 
 In a source build, try `Write “Try later” near Weekend` or `Draw a heart`. The [screen guide](docs/ANDROID.md#mark-the-screen) places ink away from known controls and clears it when you stop or the screen changes.
 
@@ -67,7 +84,7 @@ In a source build, try `Write “Try later” near Weekend` or `Draw a heart`. T
 2. Tap **Open it**, check the preview, then tap **Confirm**. You should see *High water at noon*.
 3. Try **Open Reef** and tap **Change list** before confirming. The old approval is cancelled. Ask for Tide again and Freedive refuses to guess between the two Tide cards. Tap **Change list** again to restore a single Tide.
 
-Explore the [command catalog and timer](docs/ANDROID.md#quick-tools), [launcher shortcuts](docs/ANDROID.md#launch-shortcuts), or [offline suggestions](docs/ANDROID.md#offline-suggestions).
+Explore the [command catalog and timer](docs/ANDROID.md#quick-tools), [launcher shortcuts](docs/ANDROID.md#launch-shortcuts), or [command suggestions](docs/ANDROID.md#command-suggestions).
 
 ### Freedive Assist · Android 12+
 
@@ -98,10 +115,10 @@ Select a caption for the full recording. You can also [watch a simulated voice r
 <details>
 <summary>More commands and setup tips</summary>
 
-- Enter `9 am in Vancouver to Tokyo` or `2027-01-02 9 am in Vancouver to Tokyo` and tap **Preview** to see [both local dates and times](docs/ANDROID.md#offline-answers).
+- Enter `9 am in Vancouver to Tokyo` or `2027-01-02 9 am in Vancouver to Tokyo` and tap **Preview** to see [both local dates and times](docs/ANDROID.md#built-in-answers).
 - Select `5 miles` or `9 am in Vancouver to Tokyo` in another app and choose [Freedive Math](docs/ANDROID.md#calculate-selected-text) or **Freedive Assist Math**. The answer appears without changing the original text.
 - Add the [home screen widget](docs/ANDROID.md#launch-shortcuts) or look up installed apps in [My apps](docs/ANDROID.md#open-an-installed-app). With Playlists installed, open Android Settings and invoke Assist. Enter `Launch app Playlists` using the exact app name on your phone. Tap the submit arrow and check the package before confirming.
-- Scroll to [Assistant setup](docs/ANDROID.md#optional-assistant) in Freedive Assist to check the gesture, offline speech engine and microphone permission. You can type without setting up voice.
+- Scroll to [Assistant setup](docs/ANDROID.md#optional-assistant) in Freedive Assist to check the gesture, speech engine and microphone permission. You can type without setting up voice.
 - Tap **Labels** to browse or filter text from the current screen. Use the arrows beside **Find** to see more matches. Tap a unique label to highlight it.
 
 </details>
@@ -118,7 +135,7 @@ Try `Tap Search` in Playlists. Tap the manta with the red badge before the curso
 
 - **Direct requests.** Control can immediately open apps and settings pages, start new timers and navigate familiar controls. Turn off direct requests in the app and **Quick navigation** in the manta to review those actions. Control remembers both switches on this device. Typed and Assist start with previews. Shared data, replacements and model suggestions need review. A changed target or a lost window stops a pending action.
 - **Screen access.** Only Control offers the optional Android Accessibility service. It reads available Android labels and control states while in use. Some screens are protected or have no usable labels. Freedive takes no screenshots. Assist can guide you from a snapshot Android shares when you invoke it.
-- **Cost and privacy.** Local commands have **$0 model fees**. Typed, Assist and Playlists have no Internet permission. In Control, **Ask model** sends the goal and any labels you explicitly include to your chosen server. It can charge per token. [Check prices and see the tested llama.cpp and SGLang configurations](docs/custom-models.md).
+- **Model requests.** Tap **Ask model** to share a goal and any labels you select. Hosted providers may store requests and charge for use. [Review data sharing and cost estimates](docs/custom-models.md).
 - **Languages.** The interface is in English or Simplified Chinese. Fixed [command forms](docs/languages.md) cover 32 languages. Save your own exact wording for a destination in [My phrases](docs/languages.md#teach-a-phrase). Voice input needs a compatible installed on-device speech pack. Broader phrasing depends on the model and may fail.
 
 ## Contribute

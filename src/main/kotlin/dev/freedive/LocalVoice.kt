@@ -16,7 +16,6 @@ internal fun speechIntent(languageTag: String?) = Intent(RecognizerIntent.ACTION
     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
     languageTag?.let { putExtra(RecognizerIntent.EXTRA_LANGUAGE, it) }
     putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
 }
 
 // Query installed packs without requesting audio, starting recognition or downloading anything.
@@ -56,23 +55,23 @@ internal fun checkSpeechPacks(context: Context, result: (List<String>?) -> Unit)
     return ::close
 }
 
-internal enum class OfflineSpeechSupport {
+internal enum class SpeechSupport {
     INSTALLED, PENDING, DOWNLOADABLE, UNAVAILABLE, UNSUPPORTED, UNKNOWN, LEGACY
 }
 
-internal fun offlineSpeechSupport(
+internal fun speechSupport(
     languageTag: String?,
     installed: List<String>,
     pending: List<String>,
     downloadable: List<String>
-): OfflineSpeechSupport {
-    val requested = SpeechLanguage.parse(languageTag.orEmpty()) ?: return OfflineSpeechSupport.UNKNOWN
+): SpeechSupport {
+    val requested = SpeechLanguage.parse(languageTag.orEmpty()) ?: return SpeechSupport.UNKNOWN
     fun List<String>.includes() = any { SpeechLanguage.parse(it) == requested }
     return when {
-        installed.includes() -> OfflineSpeechSupport.INSTALLED
-        pending.includes() -> OfflineSpeechSupport.PENDING
-        downloadable.includes() -> OfflineSpeechSupport.DOWNLOADABLE
-        else -> OfflineSpeechSupport.UNKNOWN
+        installed.includes() -> SpeechSupport.INSTALLED
+        pending.includes() -> SpeechSupport.PENDING
+        downloadable.includes() -> SpeechSupport.DOWNLOADABLE
+        else -> SpeechSupport.UNKNOWN
     }
 }
 
@@ -84,8 +83,8 @@ internal interface VoiceInput {
         fun timeout()
     }
 
-    fun checkLocale(languageTag: String?, result: (OfflineSpeechSupport) -> Unit) =
-        result(OfflineSpeechSupport.LEGACY)
+    fun checkLocale(languageTag: String?, result: (SpeechSupport) -> Unit) =
+        result(SpeechSupport.LEGACY)
 
     fun listen(listener: Listener, languageTag: String?)
     fun cancel()
@@ -153,7 +152,7 @@ class LocalVoice internal constructor(
         try {
             val tag = language.tag
             if (tag == null) {
-                request.localeChecked(null, OfflineSpeechSupport.LEGACY)
+                request.localeChecked(null, SpeechSupport.LEGACY)
             } else {
                 input.checkLocale(tag) { support -> request.localeChecked(tag, support) }
             }
@@ -188,17 +187,17 @@ class LocalVoice internal constructor(
         private var listening = false
         private var ended = false
 
-        fun localeChecked(tag: String?, support: OfflineSpeechSupport) {
+        fun localeChecked(tag: String?, support: SpeechSupport) {
             if (active !== this || localeResolved) return
             localeResolved = true
             when (support) {
-                OfflineSpeechSupport.PENDING -> return fail(R.string.voice_error_language_pending)
-                OfflineSpeechSupport.DOWNLOADABLE -> return fail(R.string.voice_error_language_download)
-                OfflineSpeechSupport.UNSUPPORTED -> return fail(R.string.voice_error_language_unsupported)
-                OfflineSpeechSupport.UNAVAILABLE -> return fail(R.string.voice_error_language_unavailable)
+                SpeechSupport.PENDING -> return fail(R.string.voice_error_language_pending)
+                SpeechSupport.DOWNLOADABLE -> return fail(R.string.voice_error_language_download)
+                SpeechSupport.UNSUPPORTED -> return fail(R.string.voice_error_language_unsupported)
+                SpeechSupport.UNAVAILABLE -> return fail(R.string.voice_error_language_unavailable)
                 // An incomplete report cannot distinguish a missing pack from an engine
-                // that cannot inspect its packs. The recognizer still never goes online.
-                OfflineSpeechSupport.INSTALLED, OfflineSpeechSupport.UNKNOWN, OfflineSpeechSupport.LEGACY -> Unit
+                // that cannot inspect its packs. Let the recognizer check the request.
+                SpeechSupport.INSTALLED, SpeechSupport.UNKNOWN, SpeechSupport.LEGACY -> Unit
             }
             try {
                 input.listen(this, tag)
@@ -266,17 +265,17 @@ private class AndroidVoiceInput(
     private val timer = Handler(Looper.getMainLooper())
     private var listenRequested = false
 
-    override fun checkLocale(languageTag: String?, result: (OfflineSpeechSupport) -> Unit) {
+    override fun checkLocale(languageTag: String?, result: (SpeechSupport) -> Unit) {
         if (Build.VERSION.SDK_INT < 33) {
-            result(OfflineSpeechSupport.LEGACY)
+            result(SpeechSupport.LEGACY)
             return
         }
         var finished = false
         val timeout = Runnable {
             finished = true
-            result(OfflineSpeechSupport.UNKNOWN)
+            result(SpeechSupport.UNKNOWN)
         }
-        fun finish(support: OfflineSpeechSupport) {
+        fun finish(support: SpeechSupport) {
             if (finished) return
             finished = true
             timer.removeCallbacks(timeout)
@@ -289,7 +288,7 @@ private class AndroidVoiceInput(
                 context.mainExecutor,
                 object : RecognitionSupportCallback {
                     override fun onSupportResult(support: RecognitionSupport) = finish(
-                        offlineSpeechSupport(
+                        speechSupport(
                             languageTag,
                             support.installedOnDeviceLanguages,
                             support.pendingOnDeviceLanguages,
@@ -298,16 +297,16 @@ private class AndroidVoiceInput(
                     )
 
                     override fun onError(error: Int) = finish(when (error) {
-                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> OfflineSpeechSupport.UNSUPPORTED
-                        SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> OfflineSpeechSupport.UNAVAILABLE
-                        else -> OfflineSpeechSupport.UNKNOWN
+                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> SpeechSupport.UNSUPPORTED
+                        SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> SpeechSupport.UNAVAILABLE
+                        else -> SpeechSupport.UNKNOWN
                     })
                 }
             )
         } catch (error: SecurityException) {
             throw error
         } catch (_: RuntimeException) {
-            finish(OfflineSpeechSupport.UNKNOWN)
+            finish(SpeechSupport.UNKNOWN)
         }
     }
 

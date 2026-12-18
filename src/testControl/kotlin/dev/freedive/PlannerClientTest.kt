@@ -11,6 +11,26 @@ class PlannerClientTest {
     private val goal = "Busca «Río» en la lista"
     private val labels = listOf("Buscar", "Lista")
 
+    @Test fun presetsBindKeysAndRequestsToTheSelectedProvider() {
+        for (provider in ModelProvider.entries.filter { it.requiresKey }) {
+            fun config(url: String, key: String) = PlannerConfig(url, "chosen", key, provider = provider)
+            val selected = config(provider.url, "synthetic-key")
+            assertEquals(provider.url + "/models", selected.modelsEndpoint.toString())
+            assertEquals(provider.url + "/chat/completions", selected.endpoint.toString())
+            assertNull(config("https://other.example/v1", "synthetic-key").modelsEndpoint)
+            assertFalse(config(provider.url, "").isValid)
+        }
+        for (provider in listOf(ModelProvider.OLLAMA, ModelProvider.LM_STUDIO)) {
+            assertTrue(PlannerConfig(provider.url, "mine", provider = provider).isValid)
+            assertFalse(PlannerConfig(provider.url, "mine", "secret", provider = provider).isValid)
+        }
+        val phone = PlannerConfig.phone()
+        assertTrue(phone.isValid)
+        assertNull(phone.endpoint)
+        assertNull(phone.modelsEndpoint)
+        assertFalse(PlannerConfig("", phone.model, "secret", provider = ModelProvider.PHONE).isValid)
+    }
+
     @Test fun onlyAnExplicitLoopbackCanUsePlainHttp() {
         assertTrue(local.isValid)
         assertEquals("http://127.0.0.1:8080/v1/chat/completions", local.endpoint.toString())

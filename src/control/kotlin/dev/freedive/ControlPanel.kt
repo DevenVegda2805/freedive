@@ -142,7 +142,7 @@ internal class ControlPanel(
         root.id = if (running) View.NO_ID else R.id.screen_panel
         stop.visibility = if (showStop) View.VISIBLE else View.GONE
         body.visibility = if (details) View.VISIBLE else View.GONE
-        entry.more.visibility = if (options.visibility == View.VISIBLE) View.VISIBLE else View.GONE
+        entry.more.visibility = if (model != null || options.visibility == View.VISIBLE) View.VISIBLE else View.GONE
         // Clear the old frame before moving it. A transparent window would pass Stop taps through.
         val shrinking = running && !wasRunning && root.isHardwareAccelerated && root.width > service.size
         root.minimumHeight = if (shrinking) root.height else 0
@@ -156,7 +156,7 @@ internal class ControlPanel(
         val width = when {
             running -> service.size
             speaking -> voicePill.preferredWidth
-            showStop || options.visibility == View.VISIBLE -> ui.dp(284)
+            showStop || model != null || options.visibility == View.VISIBLE -> ui.dp(284)
             else -> ui.dp(240)
         }
         val inset = minOf(ui.dp(8), service.area.width() / 4)
@@ -207,7 +207,7 @@ internal class ControlPanel(
             options.line(guidance, 0)
             guidance.line(label(R.string.screen_help, 14), 0)
             if (model != null) {
-                val description = service.getString(R.string.control_model_ready, model.config.model, model.config.baseUrl)
+                val description = model.description(service)
                 guidance.line(label(size = 14).apply {
                     text = service.getString(R.string.screen_model_intro, description, model.quote(service))
                 }, 4)

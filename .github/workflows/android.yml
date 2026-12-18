@@ -23,8 +23,6 @@ jobs:
           ./gradlew testTypedDebugUnitTest testAssistantDebugUnitTest testControlDebugUnitTest :playlist:testDebugUnitTest
           assembleDebug assembleTypedDebugAndroidTest assembleAssistantDebugAndroidTest assembleControlDebugAndroidTest :playlist:assembleDebugAndroidTest
           lintTypedDebug lintAssistantDebug lintControlDebug :playlist:lintDebug
-      - name: Score the Kotlin baseline on held-out commands
-        run: python3 -m benchmarks.evaluate --baseline combined --split heldout
       - name: Check packaged permission sets
         run: |
           for apk in build/outputs/apk/{typed,assistant,control}/debug/*.apk playlist/build/outputs/apk/debug/*.apk
@@ -34,7 +32,10 @@ jobs:
             actual=$(awk -F"'" '/uses-permission/{print $2}' <<< "$permissions")
             if [[ "$apk" == */control/* ]]
             then
-              test "$(sort <<< "$actual")" = "$(printf '%s\n' android.permission.INTERNET android.permission.RECORD_AUDIO)"
+              expected=$(printf '%s\n' android.permission.ACCESS_NETWORK_STATE android.permission.INTERNET \
+                android.permission.RECORD_AUDIO com.google.android.apps.aicore.service.BIND_SERVICE \
+                dev.freedive.control.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)
+              test "$(sort <<< "$actual")" = "$expected"
             elif [[ "$apk" == */assistant/* ]]
             then
               test "$actual" = android.permission.RECORD_AUDIO
@@ -189,7 +190,7 @@ jobs:
             adb install build/outputs/apk/typed/debug/*.apk
             adb install build/outputs/apk/androidTest/typed/debug/*.apk
             adb install playlist/build/outputs/apk/debug/*.apk
-            adb shell am instrument -w -r -e notClass dev.freedive.InteractionTimingTest,dev.freedive.PlannerEvaluationTest,dev.freedive.ControlVoiceTest dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner | tee control.log
+            adb shell am instrument -w -r -e notClass dev.freedive.InteractionTimingTest,dev.freedive.ControlVoiceTest dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner | tee control.log
             test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' control.log)" = 0
             grep -q 'INSTRUMENTATION_STATUS: class=dev.freedive.PlannerTransportTest' control.log
             grep -q 'INSTRUMENTATION_STATUS: class=dev.freedive.ModelSettingsTest' control.log

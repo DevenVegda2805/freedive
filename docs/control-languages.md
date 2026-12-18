@@ -1,6 +1,6 @@
-# Offline screen phrases in 26 more languages
+# Screen phrases in 26 more languages
 
-These fixed phrases work in Freedive Control. For English, Chinese, Spanish, French, German and Japanese, see [Screen commands](control-commands.md). See [Offline command languages](languages.md) for opening an Android destination or stopping a task.
+These fixed phrases work in Freedive Control. For English, Chinese, Spanish, French, German and Japanese, see [Screen commands](control-commands.md). See [Command languages](languages.md) for opening an Android destination or stopping a task.
 
 ## Try a search
 

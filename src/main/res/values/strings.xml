@@ -1,7 +1,9 @@
 <resources>
     <string name="app_name">Freedive</string>
     <string name="title">Freedive</string>
-    <string name="on_device">ON DEVICE</string>
+    <string name="badge_control">CONTROL</string>
+    <string name="badge_assist">ASSIST</string>
+    <string name="badge_typed">TYPED</string>
     <string name="input_hint">Try “Open Reef”</string>
     <string name="initial_hint">Try “18 × 4” or “5 miles to km”.</string>
     <string name="preview">Preview</string>
@@ -51,5 +53,5 @@
     <string name="run_request">Run</string>
     <string name="quick_actions">Run direct requests for apps, pages and new timers</string>
     <string name="quick_help">Run opens apps and settings or starts a new timer. Shared data and replacements still need review.</string>
-    <string name="control_setup">Screen controls and custom model</string>
+    <string name="control_setup">Screen controls and models</string>
 </resources>

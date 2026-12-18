@@ -53,13 +53,14 @@ class ControlModelDemoTest {
             visible(view("control_setup")).click()
             visible(view("control_toggle"))
             field("control_model").click()
+            visible(view("model_custom")).click()
             visible(view("model_url")).text = "http://127.0.0.1:$port/v1"
             field("model_id").text = model
             if (args.getString("noThinking") == "true") field("model_short").click()
             field("model_input_rate").text = "0.50"
             field("model_output_rate").text = "2"
-            assertTrue(field("model_quote").text.orEmpty().contains("USD 0.001"))
-            field("model_apply").click()
+            assertTrue(field("model_quote", Direction.UP).text.orEmpty().contains("USD 0.001"))
+            field("model_apply", Direction.UP).click()
             visible(view("control_model"))
             field("model_prompt").text = "Open calendar"
             field("model_ask").click()
@@ -85,7 +86,7 @@ class ControlModelDemoTest {
             visible(By.pkg(playlist).text("Search"))
             visible(view("control_handle")).click()
             visible(view("screen_text").enabled(true)).text = "Tap Search"
-            if (!device.hasObject(view("screen_quick"))) visible(view("screen_submit")).longClick()
+            if (!device.hasObject(view("screen_quick"))) visible(view("screen_options")).click()
             val sharing = field("screen_share")
             assertFalse(sharing.isChecked)
             sharing.click()

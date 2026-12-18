@@ -28,7 +28,7 @@ internal enum class DeviceQuestion { BATTERY, CHARGING, STORAGE, UPTIME, ANDROID
 
 internal fun mathAnswer(text: String): String? = convertUnits(text) ?: calculate(text)
 
-internal fun offlineAnswer(context: Context, text: String): String? =
+internal fun builtInAnswer(context: Context, text: String): String? =
     mathAnswer(text) ?: deviceAnswer(context, text)
 
 internal fun answerText(answer: String, color: Int) = SpannableString(answer).apply {

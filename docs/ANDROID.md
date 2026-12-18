@@ -1,15 +1,21 @@
 # Freedive on Android
 
-**The [v0.2.1 GitHub prerelease](https://github.com/LarryWg/freedive/releases/tag/v0.2.1) has emulator testing only.** We have not verified physical phones or real microphone input. The [stable release](https://github.com/LarryWg/freedive/releases/tag/v0.1.0) has no Control APK.
+**The [v0.2.1 GitHub prerelease](https://github.com/LarryWg/freedive/releases/tag/v0.2.1) has emulator testing only.** We also tested the [source build on a Pixel 10 Pro](#pixel-10-pro). The [stable release](https://github.com/LarryWg/freedive/releases/tag/v0.1.0) has no Control APK.
 
 | APK | Device | Capabilities |
 | --- | --- | --- |
 | `Freedive.apk` | Android 8+ | Type commands, get guidance and local answers, start timers or open Android destinations. No requested permissions. |
 | `Freedive-Assist.apk` | Android 12+ | Adds an optional microphone and digital assistant for one-screen guidance. |
-| `Freedive-Control.apk` | Android 12+ | Includes Assist. Adds [screen commands](control-commands.md) through an optional Accessibility service and [custom models](custom-models.md) through an optional network client. |
+| `Freedive-Control.apk` | Android 12+ | Includes Assist. Adds [screen commands](control-commands.md) through an optional Accessibility service and a [model picker](custom-models.md) in source builds. |
 | `Playlists.apk` | Android 12+ | Practice a search or a verified handoff with a local, invented song library. No requested permissions. |
 
 The apps have separate package IDs. Only Control requests Internet access. Android and other apps handle their own network use. The interface supports English and Simplified Chinese. See [language examples](languages.md) for fixed commands in 32 languages.
+
+## Pixel 10 Pro
+
+We tested Control on a physical Pixel 10 Pro running Android 16 through Firebase Android Device Streaming. Checks covered model selection, request approval, stopping actions and switching apps. Gemini Nano was unavailable on this device. The live model requests used Qwen2.5 1.5B Instruct running on a Mac through llama.cpp and ADB port forwarding.
+
+Watch the [59-second highlights](media/pixel-highlights.mp4?raw=true) or the [full walkthrough (5:03)](media/pixel-tour.mp4?raw=true). A separate recording build allowed screen capture. The videos use scripted taps, sample data, example token prices and simulated speech transcripts. We trimmed pauses and adjusted playback speed. Real microphone input remains unverified.
 
 ## Build or install
 
@@ -17,7 +23,9 @@ Download the APKs and `SHA256SUMS` from the [v0.2.1 release page](https://github
 
 Open the APK in Android's file manager and review the installation prompt. Temporarily allow the installer if necessary, then turn that permission off. A signed release can update the same signed app from v0.2.0 or v0.1.0. A debug build uses a different signing key. Uninstalling it erases that app's data.
 
-For Control, you can test built-in commands and configure a model without granting Accessibility access. [Read the disclosure and try the floating manta](control-commands.md) before using it with personal apps. Some phones restrict Accessibility for sideloaded applications. Read [Android's restricted settings guidance](https://support.google.com/android/answer/12623953?hl=en) before deciding whether to allow access.
+In a source build of Control, open **Screen controls and models → Choose a model**. Pick a provider and a chat model, or select Gemini Nano when it is ready on your phone. [Model setup](custom-models.md) works without Accessibility. Control includes Google ML Kit for Gemini Nano. Its manifest adds the Android AICore binding, network state access and an app-specific receiver permission. The other builds do not include ML Kit.
+
+For screen actions, [read the disclosure and try the floating manta](control-commands.md) before using it with personal apps. Some phones restrict Accessibility for sideloaded applications. Read [Android's restricted settings guidance](https://support.google.com/android/answer/12623953?hl=en) before deciding whether to allow access.
 
 <p align="center">
   <a href="media/manta-listen.gif"><img src="media/manta-listen.gif" width="32%" alt="Activate the microphone in the compact prompt"></a>
@@ -29,7 +37,7 @@ For Control, you can test built-in commands and configure a model without granti
 
 ### Build from source
 
-Use JDK 17 and Android SDK Platform 35 with Build Tools 35.0.0. The full test suite and destination evaluator require Python 3.10 or later. Set ANDROID_HOME or use an untracked local.properties file. The first build downloads dependencies and checks the Gradle 8.11.1 distribution against its pinned SHA-256. On Windows, use `gradlew.bat` in place of `./gradlew`.
+Use JDK 17 and Android SDK Platform 35 with Build Tools 35.0.0. The Python smoke tests require Python 3.10 or later. Set ANDROID_HOME or use an untracked local.properties file. The first build downloads dependencies and checks the Gradle 8.11.1 distribution against its pinned SHA-256. On Windows, use `gradlew.bat` in place of `./gradlew`.
 
 ```sh
 python3 -m unittest -q test_smoke
@@ -109,7 +117,7 @@ adb shell am instrument -w -e playlist true dev.freedive.playlist.test/androidx.
 Next run the Control tests. Use an isolated test emulator with no other Accessibility services enabled. The cross-app tests operate on synthetic screens. The last test needs the microphone permission to exercise the voice UI and substitutes synthetic recognition events. It does not test audio capture.
 
 ```sh
-adb shell am instrument -w -e notClass dev.freedive.InteractionTimingTest,dev.freedive.PlannerEvaluationTest,dev.freedive.ControlVoiceTest dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner
+adb shell am instrument -w -e notClass dev.freedive.InteractionTimingTest,dev.freedive.ControlVoiceTest dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 Launch **Freedive Control** and enable its service in Android Accessibility settings on the test emulator. Enable the software keyboard even when a hardware keyboard is present. Keep Playlists installed.
@@ -121,7 +129,7 @@ adb shell am instrument -w -e controlVoice true -e class dev.freedive.ControlVoi
 adb shell pm revoke dev.freedive.control android.permission.RECORD_AUDIO
 ```
 
-Check each test summary for failures. Disable the test service and restore the previous assistant when finished. The [CI workflow](../.github/workflows/android.yml) runs Control on API 31 and 35. The [optional planner tests](../benchmarks/CONTROL.md) need a separately started model server.
+Check each test summary for failures. Disable the test service and restore the previous assistant when finished. The [CI workflow](../.github/workflows/android.yml) runs Control on API 31 and 35. The [model review tests](../src/androidTestControl/kotlin/dev/freedive/ModelReviewTest.kt) use a synthetic server on the emulator.
 
 CI also runs the typed app on Android 8, its oldest supported version. This catches differences in keyboard focus, scrolling and error messages. To repeat that check on a disposable English API 26 emulator, install only the typed app and its tests.
 
@@ -131,14 +139,14 @@ adb install -r build/outputs/apk/androidTest/typed/debug/*.apk
 adb shell am instrument -w -r -e notClass dev.freedive.InteractionTimingTest,dev.freedive.SuggestionTimingTest dev.freedive.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-### Offline voice on a physical phone
+### Voice on a physical phone
 
 The emulator speech tests inject transcripts. To verify the microphone and the phone's recognition engine, use a spare or dedicated test phone with Freedive Assist or Control installed. Record the Freedive revision, phone model, Android version, speech provider and selected language. Start with a recent Pixel and a lower-cost phone from a different manufacturer if available.
 
-1. While online, install the test language pack through the phone's speech settings, if the provider offers it. Select the same language in Freedive. Android 12 can report that an on-device recognizer exists, but the provider can still lack the selected language. On Android 13 or later, providers that implement [recognition support](https://developer.android.com/reference/android/speech/RecognitionSupport) can report installed, pending and downloadable languages.
-2. Turn on airplane mode and disable Wi-Fi and Bluetooth if either stays on. Disconnect tethering or wired network access. With no connection, speak a harmless command such as **Set a timer for two minutes** or **设一个两分钟的计时器**. Check the recognized text and the exact timer duration. Record whether the command reaches the expected preview or running timer for the current app settings. Do not count recognition alone as execution.
+1. Install the test language pack through the phone's speech settings, if the provider offers it. Select the same language in Freedive. Android 12 can report that an on-device recognizer exists, but the provider can still lack the selected language. On Android 13 or later, providers that implement [recognition support](https://developer.android.com/reference/android/speech/RecognitionSupport) can report installed, pending and downloadable languages.
+2. Speak a harmless command such as **Set a timer for two minutes** or **设一个两分钟的计时器**. Check the recognized text and the exact timer duration. Record whether the command reaches the expected preview or running timer for the current app settings.
 3. Repeat with a supported language that is not installed, where available. The phone might not provide a result; verify that typing still works. A missing pack, an unsupported language and a provider that cannot report support are different outcomes. Verify Stop during startup and mid-utterance prevents a timer from starting.
-4. Restore connectivity and any test-only settings. Report device and language results separately; a pass does not establish offline support on other phones.
+4. Restore any test settings and report results for each phone and language.
 
 [Firebase Test Lab](https://firebase.google.com/docs/test-lab/android/firebase-console#instrumentation_test) can run instrumentation on physical devices after APK uploads. This is useful for device compatibility, but a synthetic transcript or injected recording is not a physical microphone test.
 
@@ -184,7 +192,7 @@ Timers accept a positive whole number of seconds, minutes or hours, up to 24 hou
 
 Calendar dates must exist. Map searches accept one plain place name. To test refusal, try `Search maps for Tide then open camera`.
 
-## Offline answers
+## Built-in answers
 
 Type `18 × 4` or `5 miles to km` in the main command field. The answer appears as you type. Editing an incomplete expression clears it. Confirm stays disabled and a previous approval cannot be reused. For phone status, date or time, press **Preview**.
 
@@ -218,7 +226,7 @@ Freedive skips selections and pasted commands that arrive with superscripts, sub
 
 Android shares the selected text with Freedive when you choose the action. The answer appears locally in a read-only dialog. **Close** leaves the source text unchanged. The dialog accepts short calculations and conversions only. It cannot execute a selected command or read phone status.
 
-## Offline suggestions
+## Command suggestions
 
 Try **Take me to the camera** or **带我去相机**. If there is one supported suggestion, tap it to see a new preview. For **Open the sound settings for me** or **打开手机相册**, an exact label in the current list takes priority. If no such label exists, Freedive can suggest the named Android destination before offering an app lookup. Only Confirm can hand off to Android. Editing, leaving the app or tapping Stop clears the suggestion. Try **Take me to camera and settings** to see a refusal.
 
@@ -236,8 +244,6 @@ You can name the page in a longer question. Try **Would you mind opening up the 
 
 也可以说出设置里的选项名，例如 `带我去设置里那个叫“网络和互联网”的页面`。如果前后提到两个不同的地方，例如“我想看看日历，帮我打开相册”，就不会出现建议。
 
-See the [synthetic evaluation](../benchmarks/README.md) for per-language results, misses and limitations.
-
 ## Optional assistant
 
 Scroll to **Assistant setup** in Freedive Assist to see which steps your phone supports. **Assigned** means Android has set Freedive as its default assistant. **Detected** means the phone advertises an on-device speech engine. You may still need to install a language pack. **Microphone permission** shows the current grant. Opening this card changes none of these settings. Return from Settings to refresh the checks.
@@ -252,7 +258,7 @@ If the phone has no on-device recognizer or needs microphone permission, tapping
 
 You can leave Android’s screen context off. Invoke Assist, type **18 times 4** or **5英里转公里** and tap the submit arrow. The answer appears above the app. Labels, marks, timers and app previews stay unavailable in this panel. Tap outside the prompt to return. The Freedive home screen still supports typed commands.
 
-On Android 13 or later, choose English or Simplified Chinese separately for Freedive, Freedive Assist, Freedive Control and Playlists in Android’s app language settings. The sample playlist keeps the name Weekend in both languages. On older versions use the device language. See [language examples](languages.md) for the supported offline commands.
+On Android 13 or later, choose English or Simplified Chinese separately for Freedive, Freedive Assist, Freedive Control and Playlists in Android’s app language settings. The sample playlist keeps the name Weekend in both languages. On older versions use the device language. See [language examples](languages.md) for the supported commands.
 
 1. Launch the assistant build. In the speech selector, choose a shortcut, search the language list or enter a language tag such as `es-MX`. This choice lasts for the current process. The list of locales does not guarantee an installed speech pack. It also reports whether Android provides an on-device engine. Language packs can still be missing. With an engine available, tap **Speak** to request microphone access. After allowing access, tap again and say “Open camera”. If Android stops offering the prompt, long-press the Freedive Assist icon and choose **App info › Permissions › Microphone** to review access. Typing still works with the microphone off. Only a final transcript can produce a preview. Stop cancels listening. Recognition times out after 12 seconds. If your device has no on-device speech engine or language pack, type instead.
 2. Tap **Choose digital assistant** to open Android settings. Note the current default before selecting Freedive Assist and accepting Android’s prompt. Use the system assistant gesture on a non-sensitive screen with a distinct label, for example Settings. Enable screen context in Android if required.

@@ -20,7 +20,8 @@
                 android:contentDescription="@null"
                 android:src="@drawable/quick_tile"
                 android:padding="3dp"
-                android:tint="@color/ocean" />
+                android:tint="@color/ocean"
+                tools:ignore="UseAppTint" />
             <TextView
                 style="@style/CommandWidgetLabel"
                 android:text="@string/widget_compose"

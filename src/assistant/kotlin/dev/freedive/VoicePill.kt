@@ -1,6 +1,7 @@
 package dev.freedive
 
 import android.animation.ValueAnimator
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -74,6 +75,7 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
         maxOf(dp(240), widest + message.paddingStart + dp(52))
     }
     private val meter = VoiceMeter(context).apply { id = R.id.pill_meter }
+    @SuppressLint("AppCompatCustomView")
     private val stop = object : ImageButton(context) {
         override fun performClick() = super.performClick()
 

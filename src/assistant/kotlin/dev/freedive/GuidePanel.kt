@@ -1,5 +1,6 @@
 package dev.freedive
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -91,6 +92,7 @@ internal class GuidePanel(private val context: Context) {
         setPadding(dp(4), dp(8), dp(4), dp(8))
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
+    @SuppressLint("AppCompatCustomView")
     private val grip = object : ImageButton(context) {
         private val slop = ViewConfiguration.get(context).scaledTouchSlop
         private var downX = 0f

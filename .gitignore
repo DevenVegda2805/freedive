@@ -11,9 +11,6 @@ local.properties
 *.aab
 .env
 .env.*
-*.onnx
-*.gguf
-*.litertlm
 __pycache__/
 /AGENT_HANDOFF.md
 *.hprof

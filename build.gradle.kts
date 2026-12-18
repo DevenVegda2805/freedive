@@ -33,15 +33,12 @@ android {
             res.srcDir("src/assistant/res")
         }
         getByName("testControl").java.srcDir("src/testAssistant/kotlin")
-        getByName("test").java.srcDir("src/planner/kotlin")
-        getByName("androidTest").java.srcDir("src/planner/kotlin")
         getByName("androidTestTyped").assets.srcDir("src/test/resources")
-        getByName("androidTestControl").assets.srcDir("src/test/resources")
     }
 
     buildFeatures { buildConfig = true }
 
-    // Keep both languages available in airplane mode.
+    // Ship both interface languages together.
     bundle {
         language { enableSplit = false }
     }
@@ -71,6 +68,7 @@ kotlin {
 }
 
 dependencies {
+    "controlImplementation"("com.google.mlkit:genai-prompt:1.0.0")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.4.1")

@@ -102,7 +102,7 @@ class PlaylistGuideTest {
         assertTrue(device.wait(Until.gone(finish), 3000))
     }
 
-    @Test fun offlineAnswersStayAboveTheSourceAndRevokeAnEarlierApproval() {
+    @Test fun deviceAnswersStayAboveTheSourceAndRevokeAnEarlierApproval() {
         preview()
         val find = By.pkg(assistant).text("Find")
         fun ask(question: String) {

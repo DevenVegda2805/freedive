@@ -68,9 +68,7 @@ private val guidedDestinations = """
     No code fences, markdown, comments, explanations, or newlines. Begin with [ and end with ].
 """.trimIndent()
 
-internal fun plannerBody(
-    model: String, goal: String, labels: List<String>, noThinking: Boolean = false
-): ByteArray {
+internal fun plannerMessages(goal: String, labels: List<String>, noThinking: Boolean = false): JSONArray {
     val messages = JSONArray()
     fun message(role: String, content: String) {
         messages.put(JSONObject().put("role", role).put("content", content))
@@ -112,12 +110,23 @@ internal fun plannerBody(
         }
     }
     request(goal, description?.candidates(labels) ?: labels)
+    return messages
+}
+
+internal fun plannerBody(
+    model: String, goal: String, labels: List<String>, noThinking: Boolean = false,
+    provider: ModelProvider = ModelProvider.CUSTOM
+): ByteArray {
     val request = JSONObject()
         .put("model", model)
-        .put("messages", messages)
-        .put("temperature", 0)
-        .put("max_tokens", PLANNER_MAX_TOKENS)
+        .put("messages", plannerMessages(goal, labels, noThinking))
         .put("stream", false)
+    if (provider == ModelProvider.OPENAI) {
+        request.put("max_completion_tokens", PLANNER_MAX_TOKENS)
+    } else {
+        request.put("max_tokens", PLANNER_MAX_TOKENS)
+        if (provider == ModelProvider.CUSTOM || provider.url.startsWith("http://")) request.put("temperature", 0)
+    }
     if (noThinking) {
         request.put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
     }
@@ -215,7 +224,7 @@ private fun JsonReader.onlyChoice(): String {
     return requireNotNull(content)
 }
 
-private fun parseSteps(content: String, goal: String, labels: List<String>): List<ControlStep> {
+internal fun parseSteps(content: String, goal: String, labels: List<String>): List<ControlStep> {
     val steps = mutableListOf<ControlStep>()
     val explicit = if (labels.isEmpty()) null else controlSteps(goal)
     strictReader(content).use { reader ->
@@ -259,4 +268,28 @@ internal fun parsePlannerReply(bytes: ByteArray, size: Int, goal: String, labels
     } catch (_: RuntimeException) {
         PlannerResult(usage = usage, error = PlannerError.INVALID_REPLY)
     }
+}
+
+internal fun parseModelIds(bytes: ByteArray, provider: ModelProvider): List<String> {
+    val ids = sortedSetOf<String>()
+    strictReader(bytes.decodeToString(throwOnInvalidSequence = true)).use { reader ->
+        reader.fields { name ->
+            if (name == "data") {
+                beginArray()
+                while (hasNext()) {
+                    fields { key ->
+                        if (key == "id") {
+                            val raw = stringValue()
+                            val id = if (provider == ModelProvider.GEMINI) raw.removePrefix("models/") else raw
+                            if (id.validModelId()) ids.add(id)
+                            require(ids.size <= 4096)
+                        } else skipValue()
+                    }
+                }
+                endArray()
+            } else if (name == "error") nextNull() else skipValue()
+        }
+        require(reader.peek() == JsonToken.END_DOCUMENT)
+    }
+    return ids.toList()
 }

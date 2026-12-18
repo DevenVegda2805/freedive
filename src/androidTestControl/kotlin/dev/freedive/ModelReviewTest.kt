@@ -7,6 +7,9 @@ import android.view.View
 import android.widget.EditText
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -59,6 +62,7 @@ class ModelReviewTest {
         val length = headers.single { it.startsWith("Content-Length:", ignoreCase = true) }
             .substringAfter(':').trim().toInt()
         val body = JSONObject(ByteArray(length) { reader.read().toByte() }.decodeToString())
+        assertEquals(ModelSession.current?.config?.model, body.getString("model"))
         val sent = JSONObject(body.getJSONArray("messages").getJSONObject(1).getString("content"))
         assertEquals("Open calendar", sent.getString("goal"))
         assertEquals(0, sent.getJSONArray("labels").length())
@@ -78,6 +82,32 @@ class ModelReviewTest {
             SystemClock.sleep(25)
         }
         error("No response from the model screen")
+    }
+
+    @Test fun listSelectAndAskUseTheSameServerWithoutSharingAGoalDuringSetup() {
+        val device = UiDevice.getInstance(instrumentation)
+        fun field(id: String) = checkNotNull(device.wait(Until.findObject(By.res(context.packageName, id)), 5000)) { id }
+        instrumentation.runOnMainSync { host.findViewById<View>(R.id.control_model).performClick() }
+        field("model_list").click()
+        server.accept().use { socket ->
+            socket.soTimeout = 5000
+            val reader = socket.getInputStream().bufferedReader()
+            assertEquals("GET /v1/models HTTP/1.1", reader.readLine())
+            val headers = generateSequence { reader.readLine() }.takeWhile { it.isNotEmpty() }.toList()
+            assertFalse(headers.any { it.startsWith("Authorization:", true) || it.startsWith("Content-Length:", true) })
+            val body = """{"data":[{"id":"first"},{"id":"chosen-model"}]}"""
+            socket.getOutputStream().write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n$body".toByteArray())
+        }
+        field("model_filter").text = "chosen"
+        assertTrue(device.wait(Until.gone(By.text("first")), 5000))
+        checkNotNull(device.wait(Until.findObject(By.text("chosen-model")), 5000)).click()
+        assertEquals("chosen-model", field("model_id").text)
+        field("model_apply").click()
+        field("control_model")
+        host.awaitCommandFocus()
+        assertEquals("chosen-model", ModelSession.current?.config?.model)
+        reply("CALENDAR")
+        instrumentation.runOnMainSync { assertTrue(review.isShown) }
     }
 
     @Test fun estimateAndReviewAreVisibleUntilAnEdit() {

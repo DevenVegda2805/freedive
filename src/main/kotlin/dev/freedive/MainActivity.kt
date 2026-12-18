@@ -376,7 +376,7 @@ open class MainActivity : Activity() {
                 if (parsed == null) {
                     if (isMapRequest(command)) return clearPreview(R.string.place_error)
                     practiceMark(command)?.let { return home.drawPractice(it, screen) }
-                    val answer = offlineAnswer(this, command)
+                    val answer = builtInAnswer(this, command)
                     if (answer != null) return home.showAnswer(answer)
                     val suggested = request.suggestCommand()
                     if (suggested != null) return showSuggestion(suggested)

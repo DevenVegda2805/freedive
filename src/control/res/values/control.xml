@@ -3,7 +3,7 @@
     <string name="control_heading">Screen controls</string>
     <string name="control_subheading">Tap the manta over an app to give a command. You can still use Freedive without enabling this feature.</string>
     <string name="control_disclosure">Android Accessibility lets Freedive tap, scroll, drag and fill empty fields. Opening the manta reads visible text and controls in the current app, which can include private information. Freedive keeps this in memory while the panel is open and rechecks it during commands. It takes no screenshots.</string>
-    <string name="control_privacy">Commands stay on this phone unless you choose Ask model. Only the goal and any labels you choose to share go to your server. You can stop at any step.</string>
+    <string name="control_privacy">Ask model shares your goal and only the labels you select with your chosen model. You can stop at any step.</string>
     <string name="control_open_settings">Continue to Accessibility settings</string>
     <string name="control_settings_error">Open Accessibility in Android Settings and select Freedive Control.</string>
     <string name="control_enabled">Accessibility is connected</string>
@@ -16,11 +16,10 @@
     <string name="control_try">Try it in Playlists</string>
     <string name="control_example">Tap Search then type “Sea Glass” into “Song” then tap Find</string>
     <string name="control_try_hint">Try this command on the Playlists home screen. You can also ask to inspect the screen or scroll down.</string>
-    <string name="control_custom">Custom model</string>
-    <string name="control_cost">Freedive is free. Built-in commands and speech need no API subscription. A server you run can have hardware and electricity costs. A hosted model may charge per request or token.</string>
-    <string name="control_model_setup">Set up a model</string>
-    <string name="control_model_edit">Model and pricing</string>
-    <string name="control_model_off">No model connected. Local commands are available.</string>
+    <string name="control_custom">Your model</string>
+    <string name="control_model_setup">Choose a model</string>
+    <string name="control_model_edit">Change or forget model</string>
+    <string name="control_model_off">Choose a provider or use a model on this phone.</string>
     <string name="control_model_ready">%1$s · %2$s</string>
     <string name="control_back">Back to Freedive</string>
     <string name="control_access_description">Use the manta to inspect accessible labels, tap a named control, scroll or fill an empty field in the visible app. The optional model receives only requests and labels you explicitly share. Disable here to disconnect.</string>

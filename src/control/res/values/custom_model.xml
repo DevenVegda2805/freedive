@@ -1,16 +1,16 @@
 <resources>
-    <string name="model_title">Model and pricing</string>
-    <string name="model_disclosure">Optional. Use an OpenAI-compatible Chat Completions server such as SGLang, llama.cpp, Ollama or vLLM. The server can read each request you send. It may keep a copy. Only use a server you trust.</string>
+    <string name="model_title">Choose a model</string>
+    <string name="model_disclosure">Use a model you have access to. Providers may store requests and charge for use.</string>
     <string name="model_address">Base URL</string>
     <string name="model_url_hint">https://example.org/v1</string>
     <string name="model_url_local">Use HTTPS, or http://127.0.0.1:8080/v1 for a local server without a key. Never put a key in the URL.</string>
-    <string name="model_identifier">Served model ID</string>
-    <string name="model_id_hint">Model name on your server</string>
+    <string name="model_identifier">Model ID</string>
+    <string name="model_id_hint">Pick from the list or enter an ID</string>
     <string name="model_key">API key · optional</string>
-    <string name="model_key_hint">Bearer token</string>
-    <string name="model_memory">The key and rates stay in memory until you forget the model or the app process ends. Editing the server clears the key and rates. Changing the model clears the rates.</string>
-    <string name="model_rates">Rates in USD per million tokens</string>
-    <string name="model_rate_hint">Use your provider’s current rates. Enter zero for no token fee or leave both blank for unknown. Estimates exclude other charges.</string>
+    <string name="model_key_hint">Paste your API key</string>
+    <string name="model_memory">Your key stays in memory for this session. Listing models sends it only to the server shown here.</string>
+    <string name="model_rates">Optional cost estimate</string>
+    <string name="model_rate_hint">USD per million tokens. Enter both rates or leave both blank.</string>
     <string name="model_in">Input</string>
     <string name="model_out">Output</string>
     <string name="model_unknown">Price unknown. Your provider may charge you.</string>
@@ -19,10 +19,10 @@
     <string name="model_cost_result">Estimated %1$s</string>
     <string name="model_no_usage">No token usage reported. Check your provider for charges.</string>
     <string name="model_bad_rates">Use two nonnegative rates with at most six decimal places, or leave both blank.</string>
-    <string name="model_bad_config">Check the model ID and base URL ending in /v1. Plain HTTP only works on 127.0.0.1 without a key.</string>
+    <string name="model_bad_config">Check the key and server address. Custom URLs must end in /v1. HTTP works only on 127.0.0.1 without a key.</string>
     <string name="model_use">Use for this session</string>
     <string name="model_forget">Forget model</string>
-    <string name="model_test_intro">Ask for an Android destination in any language your model understands. Only the goal goes to the server. Review the suggestion before opening it.</string>
+    <string name="model_test_intro">Ask your model for an Android destination. Review its suggestion before opening it.</string>
     <string name="model_test_hint">Where do I change my Wi-Fi?</string>
     <string name="model_ask">Ask model</string>
     <string name="model_open">Open %1$s</string>
@@ -39,7 +39,7 @@
     <item type="id" name="model_id" />
     <item type="id" name="model_token" />
     <item type="id" name="model_short" />
-    <string name="model_no_thinking">Disable thinking for Qwen3 on compatible SGLang or vLLM servers</string>
+    <string name="model_no_thinking">Disable thinking on servers that support this option</string>
     <item type="id" name="model_input_rate" />
     <item type="id" name="model_output_rate" />
     <item type="id" name="model_apply" />
@@ -52,4 +52,33 @@
     <item type="id" name="model_stop" />
     <string name="model_refused">Kept on device. Try one clear goal without sensitive data or conflicting instructions.</string>
     <string name="model_with_cost">%1$s\n%2$s</string>
+    <string name="model_on_phone">On this phone</string>
+    <string name="provider_phone">Gemini Nano · Android</string>
+    <string name="phone_usage">Processed by Android on this phone. No token fee.</string>
+    <string name="phone_disclosure">Your phone processes the request without an API key or token fee. ML Kit sends usage and diagnostic data to Google.</string>
+    <string name="phone_checking">Checking whether Gemini Nano is ready…</string>
+    <string name="phone_ready">Gemini Nano is ready.</string>
+    <string name="phone_unavailable">Gemini Nano is unavailable on this phone right now. Choose another provider or try again later.</string>
+    <string name="model_with_key">API key</string>
+    <string name="model_server">Your server</string>
+    <string name="model_server_hint">Ollama and LM Studio use this phone’s loopback address. Choose a custom server for another address or port.</string>
+    <string name="provider_openai">OpenAI</string>
+    <string name="provider_anthropic">Anthropic · Claude</string>
+    <string name="provider_gemini">Google Gemini</string>
+    <string name="provider_openrouter">OpenRouter</string>
+    <string name="provider_deepseek">DeepSeek</string>
+    <string name="provider_ollama">Ollama</string>
+    <string name="provider_lm_studio">LM Studio</string>
+    <string name="provider_custom">Custom · OpenAI-compatible</string>
+    <string name="model_change">Change provider</string>
+    <string name="model_list">List available models</string>
+    <string name="model_list_stop">Stop loading models</string>
+    <string name="model_filter">Filter by model name</string>
+    <string name="model_list_failed">No models found. Check the server and key or enter a model ID.</string>
+    <string name="model_bad_id">Choose a model or enter a valid model ID.</string>
+    <string name="model_key_required">Enter your provider’s API key.</string>
+    <item type="id" name="model_provider" />
+    <item type="id" name="model_custom" />
+    <item type="id" name="model_list" />
+    <item type="id" name="model_filter" />
 </resources>

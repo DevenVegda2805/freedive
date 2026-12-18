@@ -34,11 +34,11 @@ class VoiceStopTest {
         var cancellations = 0
         var releases = 0
         var starts = 0
-        lateinit var onLocale: (OfflineSpeechSupport) -> Unit
+        lateinit var onLocale: (SpeechSupport) -> Unit
 
-        override fun checkLocale(languageTag: String?, result: (OfflineSpeechSupport) -> Unit) {
+        override fun checkLocale(languageTag: String?, result: (SpeechSupport) -> Unit) {
             onLocale = result
-            if (!deferLocale) result(OfflineSpeechSupport.LEGACY)
+            if (!deferLocale) result(SpeechSupport.LEGACY)
         }
 
         override fun listen(listener: VoiceInput.Listener, languageTag: String?) {
@@ -120,7 +120,7 @@ class VoiceStopTest {
             val cancelled = latest
             assertEquals(0, cancelled.starts)
             tap(R.id.stop)
-            cancelled.onLocale(OfflineSpeechSupport.INSTALLED)
+            cancelled.onLocale(SpeechSupport.INSTALLED)
             assertEquals(0, cancelled.starts)
             assertEquals(1, cancelled.releases)
             assertTrue(command.text.isEmpty())
@@ -159,7 +159,7 @@ class VoiceStopTest {
         }
     }
 
-    @Test fun phoneLanguageSearchWorksWhenNoOfflineEngineExists() {
+    @Test fun phoneLanguageSearchWorksWhenNoSpeechEngineExists() {
         val device = UiDevice.getInstance(instrumentation)
         val picker = CommandDialogs(activity, { error("Unexpected command") }, { false }, {})
         val field = By.res(context.packageName, "speech_code")
@@ -201,7 +201,6 @@ class VoiceStopTest {
     @Test fun recognitionIntentUsesOnlyTheSelectedLanguageOrTheDeviceDefault() {
         val intent = speechIntent("sr-Latn-RS")
         assertEquals("sr-Latn-RS", intent.getStringExtra(RecognizerIntent.EXTRA_LANGUAGE))
-        assertTrue(intent.getBooleanExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false))
         assertFalse(speechIntent(null).hasExtra(RecognizerIntent.EXTRA_LANGUAGE))
     }
 

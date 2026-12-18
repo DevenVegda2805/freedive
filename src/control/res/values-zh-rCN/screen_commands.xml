@@ -22,7 +22,7 @@
     <string name="screen_suggested">模型建议 · %1$s</string>
     <string name="screen_remaining">接下来 · %1$s</string>
     <string name="screen_target">%1$s · %2$s</string>
-    <string name="screen_model_intro">%1$s\n询问模型会将目标发送至此服务器。只有选中时才会发送标签。\n%2$s</string>
+    <string name="screen_model_intro">%1$s\n询问模型会分享你的目标。只有选中时才会分享标签。\n%2$s</string>
     <string name="screen_include">仅本次包含这些可见标签</string>
     <string name="screen_hide">隐藏</string>
     <string name="screen_labels">标签</string>

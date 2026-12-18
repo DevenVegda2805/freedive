@@ -281,7 +281,12 @@ internal class HomeScreen(
                 }, dp(if (compact) 60 else 72), dp(48))
                 cell(heading(R.string.title, if (config.fontScale > 1.3f) 25 else 30))
                 if (columnWidth >= 340 * config.fontScale) {
-                    cell(label(R.string.on_device, 11, mint).apply {
+                    val edition = when {
+                        control != null -> R.string.badge_control
+                        assistant -> R.string.badge_assist
+                        else -> R.string.badge_typed
+                    }
+                    cell(label(edition, 11, mint).apply {
                         letterSpacing = 0.08f
                         background = tile(Color.rgb(16, 60, 66))
                         setPadding(dp(11), dp(6), dp(11), dp(6))

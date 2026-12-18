@@ -1,8 +1,8 @@
 # Screen commands in Freedive Control
 
-Install **Control** from the [v0.2.1 prerelease](https://github.com/LarryWg/freedive/releases/tag/v0.2.1) on Android 12 or newer. Add **Playlists** to try the examples with a sample music library. We’ve tested these controls on emulators only. To [build both apps from source](ANDROID.md#build-from-source), run `./gradlew assembleControlDebug :playlist:assembleDebug`.
+Install **Control** from the [v0.2.1 prerelease](https://github.com/LarryWg/freedive/releases/tag/v0.2.1) on Android 12 or newer. Add **Playlists** to try the examples with a sample music library. We tested the prerelease on emulators and the [source build on a Pixel 10 Pro](ANDROID.md#pixel-10-pro). To [build both apps from source](ANDROID.md#build-from-source), run `./gradlew assembleControlDebug :playlist:assembleDebug`.
 
-In the Control build, open **Screen controls and custom model** and review the Android Accessibility disclosure. If you enable Freedive Control, return and tap **Show the manta**. Drag the circle to any free spot on [Home](media/manta-home.png) or over an app. Only the circle receives touches while idle.
+In the Control build, open **Screen controls and models** (**Screen controls and custom model** in v0.2.1) and review the Android Accessibility disclosure. If you enable Freedive Control, return and tap **Show the manta**. Drag the circle to any free spot on [Home](media/manta-home.png) or over an app. Only the circle receives touches while idle.
 
 ## Type, speak and stop
 
@@ -24,7 +24,7 @@ In the Control build, open **Screen controls and custom model** and review the A
   <a href="media/manta-mic.gif"><img src="media/manta-mic.gif" width="504" alt="The floating manta opens Control phone and switches to Listening on an Android emulator with simulated speech"></a>
 </p>
 
-Hold the mic or submit arrow for **More options**, including labels, quick navigation, a configured model and **Hide**. The sliders beside the listening manta open the same options and stop listening. The circle disappears when you hide it or lock the phone.
+With a model selected in a source build, tap the sliders beside the input to open **More options**. You can also hold the mic or submit arrow for **More options**, including labels, quick navigation, a configured model and **Hide**. The sliders beside the listening manta open the same options and stop listening. The circle disappears when you hide it or lock the phone.
 
 ## Follow the pointer
 
@@ -48,7 +48,7 @@ Complete payments, deletions, permission prompts and other sensitive actions you
 
 ## Try a screen command
 
-Use the exact label shown by the app. The built-in parser works offline and has no model fee. Inspection reads visible Android accessibility text and controls in one foreground window. It cannot see pixels, hidden content, password fields, every custom view or every app.
+Use the exact label shown by the app. Inspection reads visible Android accessibility text and controls in one foreground window. It cannot see pixels, hidden content, password fields, every custom view or every app.
 
 | Request | What it asks for |
 | --- | --- |

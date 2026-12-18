@@ -1,12 +1,12 @@
-# Offline command languages
+# Command languages
 
-You can open a supported Android destination or stop a task in 32 languages using fixed phrases. The table adds 30 languages to English and Chinese. [Freedive Control](control-languages.md) also understands selected screen commands in these languages. These commands work offline without a model or API key.
+You can open a supported Android destination or stop a task in 32 languages using fixed phrases. The table adds 30 languages to English and Chinese. [Freedive Control](control-languages.md) also understands selected screen commands in these languages.
 
 ## Find a phrase
 
 Open **Browse commands** in Typed, Assist or Control. Search for an app or settings page in any listed language. Try `cámara`, `電卓` or `калькулятор`. After at least two characters, the catalog can show a translated command such as `abre la cámara`. Selecting it opens a preview. Check the destination or tap **Stop**.
 
-The interface uses English or Simplified Chinese. Speech is separate. In Assist or Control, open **Speech language** and choose a locale or enter its language tag. Recognition requires a matching on-device engine and language pack. A language appearing in the list does not guarantee that speech works offline.
+The interface uses English or Simplified Chinese. Speech is separate. In Assist or Control, open **Speech language** and choose a locale or enter its language tag. Recognition requires a matching on-device engine and language pack. Some listed languages may be unavailable for speech recognition.
 
 ## Teach a phrase
 

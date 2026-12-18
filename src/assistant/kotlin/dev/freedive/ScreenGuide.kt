@@ -605,7 +605,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         val previous = hint?.target
         hint = null
         if (screenContextOff) {
-            val answer = offlineAnswer(ui, input) ?: return panel.status.setText(R.string.guide_context_off)
+            val answer = builtInAnswer(ui, input) ?: return panel.status.setText(R.string.guide_context_off)
             return showAnswer(answer)
         }
         if (isAppRequest(input)) {
@@ -620,7 +620,7 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
             if (target != null && target.box == null) return panel.status.setText(R.string.guide_clipped)
             return panel.annotate(mark, target?.box, occupied)
         }
-        if (command == null) offlineAnswer(ui, input)?.let { return showAnswer(it) }
+        if (command == null) builtInAnswer(ui, input)?.let { return showAnswer(it) }
         if (command == null || command is Command.Open) suggestedPage(input)?.let { destination ->
             if (targets.isEmpty()) return panel.status.setText(R.string.guide_empty)
             dismissKeyboard()

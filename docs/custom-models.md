@@ -1,38 +1,34 @@
-# Use a custom model in Freedive Control
+# Choose a model in Freedive Control
 
-**Local commands cost $0 in model fees.** You can run [screen commands](control-commands.md) on Android 12 or newer without an account, a model download or a subscription. The separate Typed, Assist and Playlists APKs have no Internet permission. Control includes an optional client. You supply a server and any required credentials. The APK contains no model weights.
+Use the [Control source build](ANDROID.md#build-from-source) on Android 12 or newer. Open **Screen controls and models → Choose a model**. The signed v0.2.1 APK has the older manual server form.
+
+| What you have | Choose | What you need |
+| --- | --- | --- |
+| A phone with [Gemini Nano](https://developers.google.com/ml-kit/genai/prompt/android/get-started) ready | **Gemini Nano · Android** | Android must report the model as available. Freedive does not start a download. |
+| An API key | [OpenAI](https://developers.openai.com/api/reference/resources/models/methods/list), [Anthropic · Claude](https://platform.claude.com/docs/en/api/openai-sdk), [Google Gemini](https://ai.google.dev/gemini-api/docs/openai), [OpenRouter](https://openrouter.ai/docs/api/reference/overview) or [DeepSeek](https://api-docs.deepseek.com/) | A key with access to a chat model. For Claude, use a workspace-scoped key. |
+| A server running on your phone | [Ollama](https://docs.ollama.com/api/openai-compatibility) or [LM Studio](https://lmstudio.ai/docs/developer/openai-compat) | The presets use `127.0.0.1` on ports `11434` and `1234` respectively. |
+| Another Chat Completions server, including vLLM | **Custom · OpenAI-compatible** | A base URL ending in `/v1` and a bearer key if required. |
+
+Freedive cannot use a desktop CLI login or a chat app’s subscription. The API key goes directly to the selected service. Use a restricted key and set any spending limit with your provider.
 
 ## Try a destination first
 
-1. Open **Freedive Control → Screen controls and custom model → Set up a model**. You can try a destination with Accessibility turned off.
-2. Enter a trusted Chat Completions base URL ending in `/v1`, the exact served model ID and an optional bearer key. For example, a server at `https://example.org/ai/v1` receives a POST to `https://example.org/ai/v1/chat/completions`. Do not include credentials, query parameters or fragments in the URL.
-3. Leave the two USD rates blank if you do not know them. Enter both if you want an estimate. Tap **Use for this session**. The settings stay in the app process. **Forget model** clears them. Changing the server field clears the key and both rates. Changing the model clears the rates.
-4. Type `Open Wi-Fi settings` and tap **Ask model**. Check the server name, destination and any returned token counts. Tap **Stop** to discard the suggestion or review the button naming the destination to open it. Opening a settings page does not change the setting.
-5. For a local check, try `Do not open the camera`. Freedive should keep it on the device and show no action.
+1. Pick a provider. For a server, enter your key if required and tap **List available models**. This requests `GET /models` under the displayed base URL. It sends no goal or screen labels. Filter the list and select a chat model. If your server omits a model or does not list models, type its ID. A listing alone does not guarantee chat access.
+2. Tap **Use for this session**. You can leave prices blank. The model, key and rates live in memory until you choose **Forget model**, replace the session or the app process ends. Switching providers starts a blank form. Editing a custom URL clears its key and rates. Changing the model clears the rates.
+3. Enter `Open Wi-Fi settings` and tap **Ask model**. Check the destination, then open it or tap **Stop**. You can try this with Accessibility off.
+4. Try `Do not open the camera`. Freedive should decline before contacting the model.
 
-The regular **Run** and voice paths stay local. A failed local command never turns into a network call automatically.
+**Run** and voice commands never silently forward a failed request. Only **Ask model** supplies a goal to your chosen model. An unavailable model or a failed request leaves the choice with you.
 
-## Choose a server
+## Connections and privacy
 
-| Server | What to enter |
-| --- | --- |
-| [SGLang](https://docs.sglang.io/docs/basic_usage/openai_api_completions) | Use the served name. For the tested [Qwen3](https://huggingface.co/Qwen/Qwen3-0.6B) template, turn on **Disable thinking**. This sends `chat_template_kwargs.enable_thinking=false` and adds short examples for destination and literal requests. Leave it off if your server does not support this option. |
-| [llama.cpp](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) | Start `llama-server` separately and enter its model alias. We tested a Qwen2.5 Instruct GGUF in a separate process on an Android emulator. |
-| [Ollama](https://docs.ollama.com/api/openai-compatibility), [vLLM](https://docs.vllm.ai/en/latest/serving/openai_compatible_server/) or another compatible endpoint | Check the model ID and response format. Template support and model behavior vary. These are compatibility options. See the [Android measurements](../benchmarks/CONTROL.md) for the exact combinations tested. |
+Gemini Nano processes prompts through Android AICore. Google’s [ML Kit SDK](https://developers.google.com/ml-kit/android-data-disclosure) reports usage and diagnostic data to Google. See the [ML Kit terms](https://developers.google.com/ml-kit/terms). The phone option uses no API key and has no per-token charge.
 
-Use HTTPS for a remote host. Plain HTTP works only for a server on `127.0.0.1` without a key. On Android that address points to Android itself. Other apps on a shared device could be listening on a local port. Check the server before sharing data. Redirects are refused.
-
-For development, the [Apple silicon SGLang guide](../benchmarks/SGLANG.md) shows how to prepare a server. To test a server listening on the computer's loopback port 18792 with a single authorized emulator, use [Android Debug Bridge](https://developer.android.com/tools/adb).
-
-```sh
-adb reverse tcp:18792 tcp:18792
-```
-
-Set the app URL to `http://127.0.0.1:18792/v1` and use the server's model ID. The request reaches the computer even when the emulator is in airplane mode. Use synthetic inputs. When finished, forget the model and run `adb reverse --remove tcp:18792`.
+For a remote server, use HTTPS. For example, `https://example.org/ai/v1` receives chat requests at `https://example.org/ai/v1/chat/completions`. Leave credentials, query parameters and fragments out of the URL. Freedive rejects redirects. Plain HTTP works only at `127.0.0.1` without a key. This is the phone itself. Other apps can listen there, so check which server is running. Use a custom HTTPS URL to reach a separate computer.
 
 ## What does it cost?
 
-Freedive charges nothing. A self-hosted model can use memory, battery, electricity or paid compute. Hosted services set their own rates. Use the provider's current USD prices per million input and output tokens. Enter zero only when there is no token fee.
+For server models, Freedive charges nothing. A self-hosted model can use memory, battery, electricity or paid compute. Hosted services set their own rates. Use the provider's current USD prices per million input and output tokens. Enter zero only when there is no token fee.
 
 | Illustrative rates per million | 1,000 input tokens + 250 output tokens |
 | --- | ---: |
@@ -44,9 +40,9 @@ Multiply each token count by its rate, add the two amounts and divide by one mil
 
 ## Plan an action in another app
 
-Open the manta over the [Playlists demo](control-commands.md). Type `Tap Search`, hold the submit arrow for more options and select **Include these visible labels once**. Review the exact list and tap **Ask model**. Each proposed step needs a fresh confirmation, even with quick navigation on. A changed screen, expired review or unrecognized reply stops the plan. You can always run the same explicit request locally.
+Open the manta over the [Playlists demo](control-commands.md). Type `Tap Search`, tap the sliders for more options and select **Include these visible labels once**. Review the exact list and tap **Ask model**. Each proposed step needs a fresh confirmation, even with quick navigation on. A changed screen, expired review or unrecognized reply stops the plan. You can also use the regular arrow for supported [screen commands](control-commands.md).
 
-- The server receives fixed instructions and examples, your submitted goal, the model ID and only the eligible labels you selected for this request. Without labels it can propose a single Android destination. The server may retain requests. A label or goal can still reveal personal information. Keep private screens and credentials out of prompts.
+- A selected server receives fixed instructions and examples, your submitted goal, the model ID and only the eligible labels you selected for this request. Without labels it can propose a single Android destination. The server may retain requests. A label or goal can still reveal personal information. Keep private screens and credentials out of prompts.
 - The client sends no screenshots, raw audio, editor contents from other apps or conversation history. A quoted value you type into your goal is part of that goal. Editing the goal clears label sharing. The client can reject sensitive, ambiguous or withdrawn requests before contacting the server.
 - The [response parser](../src/control/kotlin/dev/freedive/PlannerJson.kt) expects one complete assistant message with a JSON array, such as `[{"tap":"Search"}]` or `[]`. It accepts a supported destination or a restricted plan of taps, pointing, scrolling and quoted text entry. It rejects extra prose, tool calls, arbitrary coordinates and truncated replies. A proposal still has to pass local target and action checks. Models can miss requests or suggest the wrong action. Review the result on screen.
 

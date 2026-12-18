@@ -27,7 +27,7 @@ class SuggestionTimingTest {
         return "pss_kb=$pss thermal=${thermal ?: "unavailable"}"
     }
 
-    @Test fun offlineSuggestions() {
+    @Test fun commandSuggestions() {
         assumeTrue(arguments.getString("benchmark") == "true")
         report("api=${Build.VERSION.SDK_INT} model=${Build.MODEL} abi=${Build.SUPPORTED_ABIS.first()}")
         report("before ${state()}")
