@@ -230,7 +230,8 @@ internal class AgentRun(
                 }
             }
             screen = fresh
-            if (vision && fresh.source.visionSafe) {
+            val opening = !journal.progressed && firstLaunch(goal, fresh.app, namedApps) != null
+            if (vision && fresh.source.visionSafe && !opening) {
                 val token = generation
                 service.agentImage(current) { image ->
                     if (!active || token != generation || !guard()) return@agentImage
@@ -258,7 +259,7 @@ internal class AgentRun(
         if (search != null && pendingSearches.isNotEmpty() && screen?.hasSearchResult(search) == true) {
             pendingSearches.removeAll { search.satisfies(it) }
         }
-        screen?.let { journal.rememberSelection(it, goal) }
+        screen?.let { journal.rememberSelection(it, goal, namedApps) }
         val checkNumber = output?.let { screen?.source?.targets?.contains(it) } == true
         val turn = AgentTurn(goal, screen, journal.history, namedApps, journal.feedback, image,
             checkNumber, journal.progressed)
@@ -295,10 +296,14 @@ internal class AgentRun(
                 if (painting && result.action != null && (result.action !is AgentAction.Draw || result.action.canvas != null)) {
                     return@post retry("The streamed drawing changed. Return only the drawing.", R.string.agent_format)
                 }
+                val launch = turn.requestedLaunch()
                 if (result.error == PlannerError.INVALID_REPLY) {
                     retry("Malformed action. Reply with exactly one supported JSON object.", R.string.agent_format)
                 } else if (result.action == null) {
                     fail(result.problem() ?: R.string.agent_format)
+                } else if (launch != null && result.action != AgentAction.Blocked &&
+                    (result.action !is AgentAction.Open || !result.action.app.equals(launch, true))) {
+                    retry("Only open the first named app or stop.", R.string.agent_unverified)
                 } else if (turn.readOnlyQuestion() && result.action !is AgentAction.Answer &&
                     result.action !is AgentAction.Point && result.action != AgentAction.Blocked) {
                     retry("Answer directly. Do not navigate or search.", R.string.agent_manual)
@@ -628,8 +633,10 @@ internal class AgentRun(
             read({ tree.agentSnapshot(origin, ::valid) }) { fresh ->
                 if (!guard()) return@read
                 val directTap = quick && decision == Decision.DIRECT && action is AgentAction.Tap
+                val directPoint = quick && !vision && action is AgentAction.Point
                 val verified = when {
                     current.source.stillMatches(fresh) -> current
+                    directPoint && current.stableTarget(fresh, item.target) -> current
                     directTap && !vision -> current.afterLayout(fresh, item)
                     else -> null
                 }
@@ -646,7 +653,10 @@ internal class AgentRun(
                     if (!guard()) return@fly
                     if (step is ControlStep.Point) {
                         read({ tree.agentSnapshot(origin, ::valid) }) check@{ pointed ->
-                            if (!guard() || !verified.source.stillMatches(pointed)) return@check fail(R.string.agent_focus)
+                            if (!guard()) return@check
+                            if (!verified.source.stillMatches(pointed) && !(directPoint && verified.stableTarget(pointed, target))) {
+                                return@check fail(R.string.agent_focus)
+                            }
                             finish(label, PipMood.DONE, keepCursor = true)
                         }
                         return@fly
@@ -662,14 +672,19 @@ internal class AgentRun(
                             return@performed fail(R.string.agent_focus)
                         }
                         val entry = if (step is ControlStep.Type) VerifiedEntry(target, step.text) else null
-                        outcome(verified, label, entry, tapped = step is ControlStep.Tap)
+                        val finalTab = action is AgentAction.Tap && action.finishOnSelection &&
+                            decision == Decision.DIRECT && !drawing && pendingSearches.isEmpty()
+                        outcome(verified, label, entry, tapped = step is ControlStep.Tap, selection = target.takeIf { finalTab })
                     }
                 }
             }
         }
     }
 
-    private fun outcome(before: AgentScreen, summary: String, entry: VerifiedEntry? = null, tapped: Boolean = false) {
+    private fun outcome(
+        before: AgentScreen, summary: String, entry: VerifiedEntry? = null,
+        tapped: Boolean = false, selection: ControlTarget? = null
+    ) {
         val since = elapsedRealtime()
         fun check(): Unit = read(tree::selectionSource) settled@{ now ->
             pendingClick = false
@@ -704,6 +719,10 @@ internal class AgentRun(
                     else -> changed.ifBlank { "screen changed" }
                 })
                 phase = Phase.OBSERVING
+                if (selection != null && output == null && after.confirmsSelection(before, selection, goal)) {
+                    screen = after
+                    return@read finishWithEvidence(selection.label)
+                }
                 // The post-action snapshot is already fresh. Plan while the animation settles.
                 if (vision || after.items.isEmpty()) observe()
                 else {

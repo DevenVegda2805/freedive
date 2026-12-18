@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -16,6 +17,7 @@ class AgentProtocolTest {
     }
 
     @Test fun oneActionAndOnlyItsArguments() {
+        assertEquals(AgentAction.Tap(4, finishOnSelection = true), reply("""{"select":4}""").action)
         assertEquals(AgentAction.Scroll(ScrollDirection.DOWN, 3), reply("""{"id":3,"scroll":"down"}""").action)
         assertEquals(AgentAction.Type(6, "tides"), reply("""{"text":"tides","type":6}""").action)
         assertEquals(AgentAction.Search(WebSearch(SearchSite.GOOGLE, "new word")),
@@ -30,6 +32,7 @@ class AgentProtocolTest {
 
     @Test fun malformedRepliesAndExtraCommandsAreRefused() {
         for (proposal in listOf(
+            """{"select":3,"tap":2}""", """{"select":0}""", """{"select":1,"done":"ok"}""",
             "null", "{}", "[]", "yes", """{"tap":1,"tap":1}""", """{"tap":1,"open":"Maps"}""",
             """{"tap":"2"}""", """{"tap":0}""", """{"tap":65}""", """{"tap":2.3}""",
             """{"point":2,"text":"x"}""", """{"wait":false}""", """{"back":true}{"back":true}""",
@@ -82,6 +85,25 @@ class AgentProtocolTest {
         val parts = chat.getJSONArray("input").getJSONObject(0).getJSONArray("content")
         assertEquals("input_text", parts.getJSONObject(0).getString("type"))
         assertEquals(photo, parts.getJSONObject(1).getString("image_url"))
+    }
+
+    @Test fun anExplicitFirstLaunchOnlyOffersTheNamedAppAndNeverSendsTheLauncher() {
+        val screen = ControlScreen("demo.home", 12, emptyList()).forAgent("Home")
+        val turn = AgentTurn("Open Sketch Pad then open Notes", screen, listOf("Observed Home with Notes selected"),
+            listOf("Notes", "Sketch Pad"),
+            image = "data:image/jpeg;base64,AAAA")
+        for (provider in listOf(ModelProvider.CHATGPT, ModelProvider.CUSTOM, ModelProvider.PHONE)) {
+            val messages = turn.messages(provider)
+            val prompt = messages.getJSONObject(0).getString("content")
+            val input = JSONObject(messages.getJSONObject(1).getString("content"))
+            assertTrue(prompt.contains("\"open\""))
+            assertFalse(prompt.contains("\"done\""))
+            assertFalse(input.has("app") || input.has("screen") || input.has("history"))
+            assertEquals(1, input.getJSONArray("namedApps").length())
+            assertEquals("Sketch Pad", input.getJSONArray("namedApps").getString(0))
+            assertEquals(turn.goal, input.getString("goal"))
+        }
+        assertNull(turn.copy(progressed = true).requestedLaunch())
     }
 
     @Test fun questionsOfferRepliesWithoutWebOrNavigationTools() {

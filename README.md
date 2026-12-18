@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="website/assets/freedive.mp4?raw=true"><img src="docs/media/freedive.webp" width="100%" alt="Pip and a pearl cursor next to an Android emulator drawing a whale."></a>
+  <a href="website/assets/freedive.mp4?raw=true"><img src="docs/media/freedive.webp" width="100%" alt="Pip and a pearl cursor next to a Pixel 9 drawing a whale."></a>
 </p>
 
 <p align="center">

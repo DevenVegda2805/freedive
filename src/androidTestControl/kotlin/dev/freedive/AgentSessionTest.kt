@@ -9,6 +9,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -38,7 +39,9 @@ class AgentSessionTest {
 
     private fun main(block: () -> Unit) = inst.runOnMainSync(block)
     private fun view(id: String) = By.res(context.packageName, id)
-    private fun visible(id: String) = checkNotNull(device.wait(Until.findObject(view(id)), 6_000)) { id }
+    private fun visible(id: String) = checkNotNull(device.wait(Until.findObject(view(id)), 6_000)) {
+        "Missing $id. Pip status ${device.findObject(view("screen_progress"))?.text}"
+    }
     private fun ready(label: Int) = checkNotNull(device.wait(
         Until.findObject(view("agent_action").text(context.getString(label)).enabled(true)), 6_000
     ))
@@ -83,7 +86,7 @@ class AgentSessionTest {
         val sent = JSONObject(json.getJSONArray("messages").getJSONObject(1).getString("content"))
         lastRequest = sent
         assertEquals(goal, sent.getString("goal"))
-        assertEquals(context.agentScreenAccess, sent.has("screen"))
+        if (!context.agentScreenAccess) assertFalse(sent.has("screen"))
         if (!context.agentScreenAccess) assertFalse(sent.has("namedApps"))
         return connection
     }
@@ -116,6 +119,7 @@ class AgentSessionTest {
         assertWatching(false)
         main { context.agentScreenAccess = true }
         request(question).use {
+            assertTrue(lastRequest.has("screen"))
             assertWatching(true)
             ready(R.string.pause).click()
             ready(R.string.resume)
@@ -146,17 +150,23 @@ class AgentSessionTest {
         val before = device.currentPackageName
         main { context.agentScreenAccess = true }
         request(goal).use { it.reply("""{"open":"Clock"}""") }
+        val originalApp = lastRequest.getString("app")
         request(goal, start = false).use {
-            assertEquals(before, device.currentPackageName)
+            assertEquals(originalApp, lastRequest.getString("app"))
             it.reply("""{"answer":"It keeps time."}""")
         }
         assertEquals("It keeps time.", visible("pip_answer_text").text)
+        assertEquals(before, device.currentPackageName)
     }
 
     @Test fun openingAnAppAloneCannotCompleteALaterSearch() {
         val goal = "Open Clock, then search Google for leaf sheep"
         main { context.agentScreenAccess = true }
-        request(goal).use { it.reply("""{"open":"Clock"}""") }
+        request(goal).use {
+            assertFalse(lastRequest.has("screen"))
+            assertEquals("Clock", lastRequest.getJSONArray("namedApps").getString(0))
+            it.reply("""{"open":"Clock"}""")
+        }
         request(goal, start = false).use {
             val rows = lastRequest.getJSONArray("screen")
             val item = (0 until rows.length()).map(rows::getJSONArray).first { row ->
@@ -166,6 +176,37 @@ class AgentSessionTest {
         }
         request(goal, start = false).use {
             assertTrue(lastRequest.optString("lastResult").contains("search"))
+            it.reply("""{"blocked":true}""")
+        }
+        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_unverified))), 6_000))
+    }
+
+    @Test fun aSelectedTabDoesNotProveAnActivityHasStarted() {
+        val goal = "Open Clock, then start the stopwatch"
+        main { context.agentScreenAccess = true }
+        request(goal).use { it.reply("""{"open":"Clock"}""") }
+        fun stopwatch(): JSONArray {
+            val rows = lastRequest.getJSONArray("screen")
+            val matches = (0 until rows.length()).map(rows::getJSONArray).filter {
+                it.getString(1).equals("Stopwatch", true)
+            }
+            return matches.firstOrNull { "selected" in it.getString(2) }
+                ?: checkNotNull(matches.singleOrNull { "tap" in it.getString(2) }) {
+                    "Expected a stopwatch control, found ${matches.map { it.getString(2) }}"
+                }
+        }
+        val next = request(goal, start = false)
+        val row = stopwatch()
+        val result = if ("selected" in row.getString(2)) next else {
+            next.use { it.reply("""{"select":${row.getInt(0)}}""") }
+            request(goal, start = false)
+        }
+        result.use {
+            assertTrue("selected" in stopwatch().getString(2))
+            it.reply("""{"done":"Stopwatch"}""")
+        }
+        request(goal, start = false).use {
+            assertTrue(lastRequest.has("lastResult"))
             it.reply("""{"blocked":true}""")
         }
         assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_unverified))), 6_000))

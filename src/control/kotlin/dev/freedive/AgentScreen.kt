@@ -52,9 +52,31 @@ internal data class AgentScreen(
             }.maxByOrNull { goal.lastIndexOf(it.label, ignoreCase = true) }
             if (requested != null && !evidence(requested.label)) return null
         }
-        val selected = items.filter { it.target.selected && goal.mentions(it.label) }.singleOrNull()
-        if (selected != null && quote.none(Char::isLetter)) return selected.label
+        val selected = items.filter { it.target.selected && goal.mentions(it.label) }
+        val tab = selected.firstOrNull { it.label.equals(quote, true) }
+            ?: selected.singleOrNull()?.takeIf { quote.none(Char::isLetter) }
+        if (tab != null) return tab.label.takeIf { goal.endsAtTab(it, app) }
         return quote
+    }
+
+    // A final tab has to become selected in the same window. Other taps still need another turn.
+    fun confirmsSelection(before: AgentScreen, target: ControlTarget, goal: String): Boolean {
+        if (target.selected || !target.clickable || target.editor || target.label.isBlank() ||
+            !before.source.canRefresh(source) || !goal.endsAtTab(target.label, app) ||
+            canAnswer(goal, progressed = true) || !navigationRequest.containsMatchIn(goal)) return false
+        fun AgentScreen.match() = items.singleOrNull {
+            (it.target.clickable || it.target.selected) && it.label.equals(target.label, true)
+        }?.target
+        if (before.match() != target) return false
+        val selected = match() ?: return false
+        if (!selected.selected || selected.editor) return false
+        val next = selected.node
+        val prior = target.node
+        if (prior == next) return true
+        // Some apps recreate the navigation bar when the selected page changes.
+        val id = prior.viewId?.takeIf { it.isNotBlank() } ?: return false
+        return id == next.viewId && prior.className == next.className && prior.uniqueId == next.uniqueId &&
+            before.source.targets.count { it.node.viewId == id } == 1 && source.targets.count { it.node.viewId == id } == 1
     }
 
     // Detect keypad progress locally. Filled field values and lengths never enter model input.
@@ -89,13 +111,21 @@ internal fun AgentScreen.afterLayout(fresh: ControlScreen?, row: AgentItem): Age
     return fresh.forAgent(app)
 }
 
+// Pointing is read-only. Confirm the same unique row at the same coordinates.
+internal fun AgentScreen.stableTarget(fresh: ControlScreen?, target: ControlTarget): Boolean {
+    if (fresh == null || !source.canRefresh(fresh) || target.editor || target.label.isBlank()) return false
+    fun unique(page: ControlScreen) = page.targets.singleOrNull {
+        it.available && it.clickable == target.clickable && it.label.equals(target.label, true)
+    } == target
+    return unique(source) && unique(fresh)
+}
+
 // Late rows may justify a new decision. They never authorize the old one.
 internal fun AgentScreen.loadedMore(fresh: ControlScreen?, target: ControlTarget): Boolean {
-    if (fresh == null || !source.sameApp(fresh) ||
-        fresh.requiresPerson() || source.requiresPerson() || fresh.editorSizes != source.editorSizes ||
-        fresh.targets.size <= source.targets.size || target.label.isBlank() || target !in source.targets) return false
-    if (!fresh.targets.containsAll(source.targets) || fresh.targets.any { it.editor && it !in source.targets }) return false
-    if (fresh.targets.singleOrNull { it.clickable && it.label.equals(target.label, true) } != target) return false
+    if (fresh == null || fresh.targets.size <= source.targets.size ||
+        !target.clickable || !stableTarget(fresh, target)) return false
+    val peers = source.targets.filter { it.actionable && it != target }
+    if (!fresh.targets.containsAll(source.targets) && (peers.isEmpty() || !fresh.targets.containsAll(peers))) return false
     return fresh.forAgent(app).fingerprint() != fingerprint()
 }
 
@@ -134,7 +164,10 @@ internal data class AgentItem(val id: Int, val label: String, val target: Contro
         target.right - target.left >= 160 && target.bottom - target.top >= 160
 
     fun flags() = buildList {
-        if (target.clickable) add("tap")
+        if (target.clickable) {
+            add("tap")
+            if (target.node.navigationRole()) add("select")
+        }
         if (target.editable) add("type")
         if (target.selected) add("selected")
         if (target.checked == true) add("on")
@@ -323,6 +356,29 @@ private val onYouTube = Regex(" on youtube$", RegexOption.IGNORE_CASE)
 
 private fun String.requestClauses() =
     nextInstruction.split(this).map { it.replaceFirst(politeStart, "").replaceFirst(politeEnd, "") }
+
+private val launchPrefix = Regex("""^(?:(?:open|launch|go to|take me to|bring up) (?:the )?|(?:打开|启动) *)""", RegexOption.IGNORE_CASE)
+
+// Seeing a tab proves navigation only. The last request must end there.
+private fun String.endsAtTab(label: String, app: String): Boolean {
+    val tab = Regex.escape(label)
+    val where = Regex.escape(app)
+    val destination = Regex(
+        """(?:(?:open|show(?: me)?|go to|take me to|switch to|select|tap|view) )?(?:the )?$tab(?: tab)?(?: in $where)?|""" +
+            """(?:打开|显示|切换到?|转到|选择) *$tab(?:选项卡)?""",
+        RegexOption.IGNORE_CASE
+    )
+    return destination.matches(requestClauses().last())
+}
+
+// An explicit app launch needs no controls or image from the previous app.
+internal fun firstLaunch(goal: String, current: String, applications: List<String>): String? {
+    if (applications.isEmpty()) return null
+    val first = goal.requestClauses().first()
+    val name = first.replaceFirst(launchPrefix, "")
+    if (name == first || name.equals(current, true)) return null
+    return applications.singleOrNull { it.equals(name, true) }
+}
 
 internal fun requiredSearches(goal: String): List<WebSearch> {
     if (localScope.containsMatchIn(goal)) return emptyList()

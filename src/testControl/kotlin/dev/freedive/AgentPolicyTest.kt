@@ -345,6 +345,38 @@ class AgentPolicyTest {
         assertFalse(ui.source.canRefresh(screen(button.copy(editor = true)).source))
     }
 
+    @Test fun anExplicitFirstLaunchOnlyUsesAnExactAppMatch() {
+        val names = listOf("Sketch Pad", "Weather")
+        val goal = "Open sketch pad then show Weather"
+        assertEquals("Sketch Pad", firstLaunch(goal, "Home", names))
+        assertNull(firstLaunch(goal, "Sketch Pad", names))
+        assertNull(firstLaunch("Open a sketch pad", "Home", names))
+        assertNull(firstLaunch("What does Weather do?", "Home", names))
+        assertNull(firstLaunch("Search for clouds then open Weather", "Home", names))
+        assertNull(firstLaunch("Open Weather", "Home", emptyList()))
+        assertNull(firstLaunch("Open Weather", "Home", listOf("Weather", "WEATHER")))
+        val journal = AgentJournal()
+        journal.rememberSelection(screen(target("Weather").copy(selected = true)), goal, names)
+        assertTrue(journal.history.isEmpty())
+    }
+
+    @Test fun onlyAnUnambiguousUnmovedPointerCanSurviveOtherRowsLoading() {
+        val a = target("Forecast").copy(clickable = true)
+        val b = target("Next", 2).copy(clickable = true)
+        val c = target("Humidity", 3)
+        val page = screen(a, b, c)
+        val after = screen(a, b, c.copy(top = 19), target("Rain", 4)).source
+        assertTrue(page.stableTarget(after, a))
+        assertTrue(page.loadedMore(after, a))
+        assertFalse(page.source.stillMatches(after))
+        assertFalse(page.stableTarget(after.copy(windowId = 3), a))
+        assertFalse(page.stableTarget(after.copy(editorSizes = listOf(2)), a))
+        assertFalse(page.stableTarget(after.copy(needsUser = true), a))
+        assertFalse(page.stableTarget(screen(a, b, c.copy(clickable = true, label = a.label)).source, a))
+        assertFalse(page.stableTarget(screen(a.copy(top = 70), b, c).source, a))
+        assertFalse(page.stableTarget(screen(a.copy(node = b.node), b, c).source, a))
+    }
+
     @Test fun lateRowsRequireANewDecisionAndCannotHideEditsOrAmbiguity() {
         val heading = target("Forecast")
         val button = target("Tomorrow", 2).copy(clickable = true)
@@ -451,6 +483,46 @@ class AgentPolicyTest {
         assertTrue(journal.history.isEmpty())
     }
 
+    @Test fun selectingATabCannotCompleteARequestedEdit() {
+        val tab = target("Timer").copy(clickable = true)
+        val timer = screen(tab.copy(selected = true), target("00", 2))
+        val goal = "Open Clock, then set a timer for ten minutes"
+        assertFalse(timer.confirmsSelection(screen(tab), tab, goal))
+        assertNull(timer.result(goal, "Timer"))
+        assertNull(timer.result(goal, "00"))
+    }
+
+    @Test fun aShortcutRequiresTheExactTabToBecomeSelectedInTheLastRequestedStep() {
+        val tab = target("Explore").copy(clickable = true)
+        val before = screen(tab)
+        val selected = tab.copy(selected = true)
+        val after = screen(selected)
+        val goal = "Open Trails, then show me Explore"
+        assertTrue(after.confirmsSelection(before, tab, goal))
+        assertFalse(before.confirmsSelection(before, tab, goal))
+        assertFalse(after.confirmsSelection(after, selected, goal))
+        assertFalse(after.confirmsSelection(before, tab, "$goal then open Notes"))
+        assertFalse(after.confirmsSelection(before, tab, "$goal and explain what you see"))
+        assertFalse(after.confirmsSelection(before, tab, "Show me Trails"))
+        assertTrue(after.confirmsSelection(before, tab, "Go to the Explore tab in Tests"))
+        assertTrue(after.confirmsSelection(before, tab, "Open Trails and then Explore"))
+        for (task in listOf("Open Trails, then start Explore", "Show Explore and create a list",
+            "Open Trails then add a route in Explore")) {
+            assertFalse(after.confirmsSelection(before, tab, task))
+            assertNull(after.result(task, tab.label))
+        }
+        assertFalse(screen(selected.copy(node = target("Other", 3).node)).confirmsSelection(before, tab, goal))
+        assertFalse(screen(selected, selected).confirmsSelection(before, tab, goal))
+        assertFalse(screen(selected, tab).confirmsSelection(before, tab, goal))
+        assertFalse(after.copy(source = after.source.copy(windowId = 2)).confirmsSelection(before, tab, goal))
+        val named = tab.copy(node = tab.node.copy(viewId = "test:id/tab_explore"))
+        val rebuilt = named.copy(selected = true, node = named.node.copy(path = "1.8", source = 5))
+        assertTrue(screen(rebuilt).confirmsSelection(screen(named), named, goal))
+        assertFalse(screen(rebuilt, named).confirmsSelection(screen(named), named, goal))
+        val replaced = rebuilt.copy(node = rebuilt.node.copy(uniqueId = "second"))
+        assertFalse(screen(replaced).confirmsSelection(screen(named), named, goal))
+    }
+
     @Test fun attemptsAndHistoryAreBoundedPerGoal() {
         val journal = AgentJournal()
         val first = screen(target("Map"))
@@ -458,6 +530,7 @@ class AgentPolicyTest {
         val action = AgentAction.Tap(1)
         assertTrue(journal.begin(first, action))
         assertFalse(journal.begin(first, action))
+        assertFalse(journal.begin(first, action.copy(finishOnSelection = true)))
         assertTrue(journal.begin(next, action))
         repeat(3) { assertTrue(journal.begin(next, AgentAction.Wait)) }
         assertFalse(journal.begin(next, AgentAction.Wait))

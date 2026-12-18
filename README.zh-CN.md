@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="website/assets/freedive.mp4?raw=true"><img src="docs/media/freedive.webp" width="100%" alt="毛茸茸的 Pip 和珍珠白光标，旁边的 Android 模拟器上正在画一条鲸鱼。"></a>
+  <a href="website/assets/freedive.mp4?raw=true"><img src="docs/media/freedive.webp" width="100%" alt="毛茸茸的 Pip 和珍珠白光标，旁边的 Pixel 9 上正在画一条鲸鱼。"></a>
 </p>
 
 <p align="center">

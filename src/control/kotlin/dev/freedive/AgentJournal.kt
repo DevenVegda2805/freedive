@@ -17,7 +17,8 @@ internal class AgentJournal {
     val history get() = events.takeLast(AGENT_HISTORY_LIMIT)
 
     // An app can open on a requested tab without needing a tap.
-    fun rememberSelection(screen: AgentScreen, goal: String) {
+    fun rememberSelection(screen: AgentScreen, goal: String, applications: List<String> = emptyList()) {
+        if (!progressed && firstLaunch(goal, screen.app, applications) != null) return
         val selected = screen.items.filter {
             it.target.selected && !it.target.editor && it.target.label == it.label && goal.mentions(it.label)
         }.singleOrNull()?.label
@@ -34,7 +35,8 @@ internal class AgentJournal {
 
     fun begin(screen: AgentScreen?, action: AgentAction): Boolean {
         if (action == AgentAction.Wait) return ++waits <= 3
-        return attempts.add((screen?.fingerprint() ?: 0) to action)
+        val step = if (action is AgentAction.Tap) AgentAction.Tap(action.id) else action
+        return attempts.add((screen?.fingerprint() ?: 0) to step)
     }
 
     fun observed(summary: String, result: String) {
