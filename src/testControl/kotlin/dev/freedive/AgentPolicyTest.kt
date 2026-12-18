@@ -360,6 +360,23 @@ class AgentPolicyTest {
         assertTrue(journal.history.isEmpty())
     }
 
+    @Test fun aTabInsideANamedAppStartsWithThatApp() {
+        val names = listOf("Sketch Pad", "Weather")
+        val goal = "Show me the Saved tab in Sketch Pad"
+        assertEquals("Sketch Pad", firstLaunch(goal, "Home", names))
+        assertEquals("Weather", firstLaunch("Please go to the Local Alerts tab in WEATHER.", "Home", names))
+        assertEquals("Weather", firstLaunch("Open the Forecast tab in Weather then open Sketch Pad", "Home", names))
+        assertNull(firstLaunch(goal, "Sketch Pad", names))
+        assertNull(firstLaunch(goal, "Home", names + "SKETCH PAD"))
+        assertNull(firstLaunch("Explain the Forecast tab in Weather", "Home", names))
+        assertNull(firstLaunch("Search for the Forecast tab in Weather", "Home", names))
+        assertNull(firstLaunch("Show me the Forecast tab in Weather Pro", "Home", names))
+        assertNull(firstLaunch("Show me the Forecast tab in Weather without opening it", "Home", names))
+        val journal = AgentJournal()
+        journal.rememberSelection(screen(target("Saved").copy(selected = true)), goal, names)
+        assertTrue(journal.history.isEmpty())
+    }
+
     @Test fun onlyAnUnambiguousUnmovedPointerCanSurviveOtherRowsLoading() {
         val a = target("Forecast").copy(clickable = true)
         val b = target("Next", 2).copy(clickable = true)

@@ -102,6 +102,12 @@ class AgentProtocolTest {
             assertEquals(1, input.getJSONArray("namedApps").length())
             assertEquals("Sketch Pad", input.getJSONArray("namedApps").getString(0))
             assertEquals(turn.goal, input.getString("goal"))
+
+            val tab = turn.copy(goal = "Show me the Saved tab in Sketch Pad")
+            val data = JSONObject(tab.messages(provider).getJSONObject(1).getString("content"))
+            assertEquals(setOf("goal", "namedApps"), data.keys().asSequence().toSet())
+            assertEquals(tab.goal, data.getString("goal"))
+            assertEquals("Sketch Pad", data.getJSONArray("namedApps").getString(0))
         }
         assertNull(turn.copy(progressed = true).requestedLaunch())
     }

@@ -54,7 +54,7 @@ Other connections and unrecognized model IDs use provider defaults. Models can i
 
 - With **Agent mode** off, Pip can answer a general question, draw, search publicly or open a destination using your goal alone. The receiving app still gets its own search or launch request.
 - With **Agent mode** on, each turn can include visible labels and their action types, the current app name, apps mentioned in the goal and recent results. Filled editor values are omitted from the text list. Visible text elsewhere can still contain private information.
-- When a request starts with an exact app name, such as *“Open Photos, then show me Favorites”*, Pip can request the launch without sending rows, images or history from the previous app. The model still chooses whether to open the named app. Pip checks the new screen before taking another step.
+- For an explicit launch or a tab in a named app, such as *“Show me the Saved tab in Sketch Pad”*, Pip can request the launch without sending rows, images or history from the previous app. The model still chooses whether to open the named app. Pip checks the new screen before taking another step.
 - **Share screenshots** adds an optional image of the active app on Android 14+. Android can deny capture. Pip omits the image when its checks fail. Text filtering cannot remove every private detail from an image.
 - Credentials stay in memory for the session. Use **Forget model** for a manual connection or **Sign out** for an account. A provider can retain requests according to its own terms.
 
