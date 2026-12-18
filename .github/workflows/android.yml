@@ -82,6 +82,8 @@ jobs:
           - suite: control-android-15
             api: 35
             image: default
+            # 37.3.10 exits during the overlay tests on Linux.
+            emulator: 14472402
     steps:
       - uses: actions/checkout@v7
         with:
@@ -176,6 +178,7 @@ jobs:
           api-level: ${{ matrix.api }}
           arch: x86_64
           target: ${{ matrix.image || 'google_apis' }}
+          emulator-build: ${{ matrix.emulator }}
           profile: pixel_6
           cores: 4
           ram-size: 4096M
