@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="website/assets/freedive.mp4?raw=true"><img src="docs/media/freedive.webp" width="100%" alt="毛茸茸的 Pip 和珍珠白光标，旁边的 Pixel 9 上正在画一条鲸鱼。"></a>
+  <a href="https://larrywg.github.io/freedive/#film"><img src="docs/media/freedive.webp" width="100%" alt="毛茸茸的 Pip 和珍珠白光标，旁边的 Pixel 9 上正在画一条鲸鱼。"></a>
 </p>
 
 <p align="center">
@@ -8,16 +8,16 @@
 </p>
 
 <p align="center">
-  <a href="website/assets/freedive.mp4?raw=true"><strong>观看短片 · 1:22</strong></a> ·
+  <a href="https://larrywg.github.io/freedive/#film"><strong>观看短片 · 1:22</strong></a> ·
   <a href="https://larrywg.github.io/freedive/">官网</a> ·
-  <a href="https://github.com/LarryWg/freedive/releases/download/v0.3.0/Freedive-Control.apk">下载 APK</a> ·
+  <a href="https://github.com/LarryWg/freedive/releases/download/v0.4.0/Freedive-Control.apk">下载 APK</a> ·
   <a href="docs/custom-models.md">选择模型</a> ·
   <a href="README.md">English</a>
 </p>
 
 ## 快速上手
 
-在 Android 12 或更高版本的手机上安装 [**Freedive 控制**](https://github.com/LarryWg/freedive/releases/tag/v0.3.0)，也可以[从源码构建](docs/ANDROID.md)。
+在 Android 12 或更高版本的手机上安装 [**Freedive 控制**](https://github.com/LarryWg/freedive/releases/tag/v0.4.0)，也可以[从源码构建](docs/ANDROID.md)。
 
 1. 打开 Freedive，轻点**选择模型**。可以登录已有账号、输入 API 密钥、连接自己的服务器或在支持的手机上使用 Gemini Nano。
 2. 轻点**设置 Pip**，在 Android 无障碍设置中启用 **Freedive 控制**。
@@ -26,12 +26,12 @@
 
 Pip 会观察当前画面，预览下一步并在执行后检查结果。快速导航可以自动搜索和点按普通控件，修改内容前会请你确认。如果应用失去焦点或操作结果无法核实，Pip 会提醒你。
 
-试着问“什么是单圈时间？”答案会显示在秒表旁边。拖动回答卡片或轻点卡片上的小横条，就能调整位置。
+试着问“什么是单圈时间？”Pip 会用一张[可以移动的卡片](https://larrywg.github.io/freedive/#answer)显示答案。拖动卡片或轻点卡片上的小横条，就能调整位置。
 
-[![Pip 在 Pixel 9 上用 29 笔画出一只蜂鸟和一朵花。](docs/media/ink.gif)](website/assets/freedive.mp4?raw=true)
+[![两段 Pixel 9 真机录屏，Pip 一笔一笔画出一只小猫和一头鲸鱼。](docs/media/ink.gif)](https://larrywg.github.io/freedive/#film)
 
-如果模型支持流式输出，Pip 收到最先生成的几笔就能开始画。轻点**保存**就能留下这幅画。也可以[看看 Pip 在 Pixel 8a 上如何用另一个应用画画](website/assets/24-strokes.mp4?raw=true)。
+如果模型支持流式输出，Pip 收到最先生成的几笔就能开始画。轻点**保存**就能留下这幅画。也可以[看看 Pip 在 Pixel 8a 上如何用另一个应用画画](https://larrywg.github.io/freedive/#cabin)。
 
-[短片](website/assets/freedive.mp4?raw=true)在 Pixel 9 真机上录制，使用合成语音，并缩短了等待时间。[查看真机测试记录](docs/device-testing.md)。
+[短片](https://larrywg.github.io/freedive/#film)在 Pixel 9 真机上录制，使用合成语音，并缩短了等待时间。[真机测试记录](docs/device-testing.md) · [速度测试](docs/performance.md)
 
 [Android 指南](docs/ANDROID.md) · [屏幕控制](docs/control-commands.md) · [网站](website/) · [Blender 模型](art/pip/) · [参与开发](.github/CONTRIBUTING.md) · [安全](.github/SECURITY.md) · [MIT](LICENSE)

@@ -140,9 +140,25 @@ for (const dialog of players) {
   })
   dialog.addEventListener('close', () => {
     dialog.querySelector('video').pause()
+    if (location.hash === '#' + dialog.id) {
+      history.replaceState(null, '', location.pathname + location.search)
+    }
     updateMotion()
   })
 }
+
+// Shared film links open the player without starting sound.
+function showLinkedFilm() {
+  const dialog = players.find(player => location.hash === '#' + player.id)
+  if (!dialog || watching()) return
+  demo.pause()
+  dialog.showModal()
+  dialog.querySelector('video').preload = 'metadata'
+  updateMotion()
+}
+
+window.addEventListener('hashchange', showLinkedFilm)
+showLinkedFilm()
 
 const scenes = all('[data-scene]')
 let autoPlayDemo = !reduced.matches && !navigator.connection?.saveData
@@ -155,21 +171,38 @@ function updateDemo() {
   else icon(hear, 'sound', 'Mute recording')
 }
 
-function playScene(button) {
+function playScene(button, play = true) {
   choose(button)
   const name = button.dataset.scene
-  demo.setAttribute('aria-label', button.textContent.trim() + ' on a Pixel 9')
+  const caption = [...button.children].map(span => span.textContent.trim()).join('. ')
+  demo.setAttribute('aria-label', caption + ' on a Pixel 9')
   demo.src = 'assets/' + name + '.mp4'
   hear.hidden = name !== 'voice'
   if (hear.hidden) demo.muted = true
-  demo.play().catch(updateDemo)
+  if (play) demo.play().catch(updateDemo)
+  else updateDemo()
 }
+
+function showLinkedScene() {
+  const scene = scenes.find(button => location.hash === '#' + button.dataset.scene)
+  if (!scene || watching()) return
+  autoPlayDemo = false
+  demo.muted = true
+  playScene(scene, !reduced.matches && !navigator.connection?.saveData)
+  $('.stage').scrollIntoView({block: 'center', behavior: 'instant'})
+}
+
+window.addEventListener('hashchange', showLinkedScene)
+showLinkedScene()
 
 for (const event of ['play', 'pause', 'ended', 'volumechange']) demo.addEventListener(event, updateDemo)
 for (const button of scenes) {
   button.addEventListener('click', () => {
     autoPlayDemo = false
     playScene(button)
+    if (scenes.some(scene => location.hash === '#' + scene.dataset.scene)) {
+      history.replaceState(null, '', '#' + button.dataset.scene)
+    }
     const stage = $('.stage')
     if (stage.getBoundingClientRect().top > innerHeight * .6) stage.scrollIntoView({block: 'center'})
   })

@@ -66,14 +66,15 @@
   <section class="showcase wrap" id="how" aria-labelledby="how-title">
     <div class="steps">
       <h2 class="ts-title" id="how-title">Start at Home.</h2>
-      <p>Tap Pip, then speak or type a request. A little pearl cursor shows you where Pip is headed.</p>
+      <p>Speak or type a request. Watch the little pearl cursor move, or ask a question and drag the answer anywhere.</p>
       <div class="scenes" role="group" aria-label="Choose a phone recording">
         <button data-scene="voice" aria-pressed="true"><span>Speak</span><span>“Open Clock, then show me the stopwatch.”</span></button>
-        <button data-scene="search" aria-pressed="false"><span>Search</span><span>“Search for axolotl.”</span></button>
+        <button data-scene="answer" aria-pressed="false"><span>Ask</span><span>“What is a lap time?”</span></button>
+        <button data-scene="search" aria-pressed="false"><span>Search</span><span>“Search for glass frogs.”</span></button>
         <button data-scene="point" aria-pressed="false"><span>Point</span><span>“Where is the timer in Clock?”</span></button>
         <button data-scene="stop" aria-pressed="false"><span>Stop</span><span>Tap the red square to take over.</span></button>
       </div>
-      <p class="aside">Recorded on a Pixel 9 with shorter waits for playback. Android heard a synthetic voice sample.</p>
+      <p class="aside">Physical Pixel 9 recordings. The earlier voice clip uses synthetic speech and shorter waits.</p>
     </div>
     <div class="stage">
       <figure class="phone">
@@ -154,7 +155,7 @@
 
   <section class="proof" aria-labelledby="proof-title">
     <h2 id="proof-title" class="ts-title">How Pip gets to 63.</h2>
-    <p>We asked “What is 7 times 9 in Calculator?” Pip checked the screen after each tap to decide what to do next.</p>
+    <p>In this earlier Pixel 9 recording, we asked “What is 7 times 9 in Calculator?” Pip checked the screen after each tap.</p>
     <button class="button dark" data-start="0" aria-haspopup="dialog">
       <svg class="icon" aria-hidden="true"><use href="#play"/></svg> Watch all five steps
     </button>
@@ -186,6 +187,7 @@
     <h2 class="ts-title" id="faq-title">Good to know.</h2>
     <div class="questions">
       <details><summary>What do I need?</summary><p>An Android phone running Android 12 or later. Choose a model and enable Freedive in Android Accessibility so Pip can navigate. Turn on agent mode for tasks that take more than one step.</p></details>
+      <details><summary>How fast is Pip?</summary><p>That depends on your model, connection and task. Pip opened Clock and selected the requested tab in a median 3.24 seconds across 24 trials on an Android 15 emulator. We used a warmed-up Qwen3.5-4B server. <a href="https://github.com/LarryWg/freedive/blob/main/docs/performance.md"><u>See every trial</u></a>.</p></details>
       <details><summary>What gets shared?</summary><p>When you use a model, it receives your request. Agent mode also sends visible controls, app names and recent steps. They can contain private information. On Android 14 or later you can opt in to images of the active window with compatible models.</p></details>
       <details><summary>Can I stop a task?</summary><p>Yes. Tap the red square on Pip. You can also pause while Pip is planning or previewing a step. Pip asks before edits and leaves sensitive actions such as signing in or making a payment to you.</p></details>
       <details><summary>Does Pip work in every app?</summary><p>Some screens keep their controls private, and models can make mistakes. Pip may ask you to take over. Your phone’s speech service also needs to support your chosen language for voice input.</p></details>
@@ -200,8 +202,8 @@
     </picture>
     <div>
       <h2 class="ts-title" id="get-title">Take Pip with you.</h2>
-      <a class="button dark" href="https://github.com/LarryWg/freedive/releases/download/v0.3.0/Freedive-Control.apk"><svg class="icon"><use href="#down"/></svg>Download APK</a>
-      <p>Android 12 and up · <a href="https://github.com/LarryWg/freedive/releases/tag/v0.3.0">v0.3.0 preview</a></p>
+      <a class="button dark" href="https://github.com/LarryWg/freedive/releases/download/v0.4.0/Freedive-Control.apk"><svg class="icon"><use href="#down"/></svg>Download APK</a>
+      <p>Android 12 and up · <a href="https://github.com/LarryWg/freedive/releases/tag/v0.4.0">v0.4.0 preview</a></p>
     </div>
   </section>
 </main>
@@ -223,7 +225,7 @@
 </dialog>
 <dialog id="cabin" aria-label="Drawing in Slate on a Pixel 8a">
   <button class="round pale dismiss" aria-label="Close sketch film" autofocus>×</button>
-  <video controls playsinline preload="none" src="assets/24-strokes.mp4" aria-label="On a physical Pixel 8a, Pip opens a test sketchpad, asks once and draws a cabin in 24 strokes. The sketchpad recorded 908 touch samples.">
+  <video controls playsinline preload="none" src="assets/24-strokes.mp4" aria-label="In an earlier recording on a physical Pixel 8a, Pip opens a test sketchpad, asks once and draws a cabin in 24 strokes. The sketchpad recorded 908 touch samples.">
     <track kind="captions" label="English" srclang="en" src="assets/24-strokes.vtt">
   </video>
 </dialog>

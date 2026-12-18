@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="website/assets/freedive.mp4?raw=true"><img src="docs/media/freedive.webp" width="100%" alt="Pip and a pearl cursor next to a Pixel 9 drawing a whale."></a>
+  <a href="https://larrywg.github.io/freedive/#film"><img src="docs/media/freedive.webp" width="100%" alt="Pip and a pearl cursor next to a Pixel 9 drawing a whale."></a>
 </p>
 
 <p align="center">
@@ -8,16 +8,16 @@
 </p>
 
 <p align="center">
-  <a href="website/assets/freedive.mp4?raw=true"><strong>Watch the film · 1:22</strong></a> ·
+  <a href="https://larrywg.github.io/freedive/#film"><strong>Watch the film · 1:22</strong></a> ·
   <a href="https://larrywg.github.io/freedive/">Website</a> ·
-  <a href="https://github.com/LarryWg/freedive/releases/download/v0.3.0/Freedive-Control.apk">Download APK</a> ·
+  <a href="https://github.com/LarryWg/freedive/releases/download/v0.4.0/Freedive-Control.apk">Download APK</a> ·
   <a href="docs/custom-models.md">Choose a model</a> ·
   <a href="README.zh-CN.md">简体中文</a>
 </p>
 
 ## Quick start
 
-Install [**Freedive Control**](https://github.com/LarryWg/freedive/releases/tag/v0.3.0) on Android 12 or later. You can also [build it from source](docs/ANDROID.md).
+Install [**Freedive Control**](https://github.com/LarryWg/freedive/releases/tag/v0.4.0) on Android 12 or later. You can also [build it from source](docs/ANDROID.md).
 
 1. Open Freedive and tap **Choose a model**. Sign in, enter an API key, connect a server or use Gemini Nano on a supported phone.
 2. Tap **Set up Pip** and enable **Freedive Control** in Android Accessibility.
@@ -26,12 +26,12 @@ Install [**Freedive Control**](https://github.com/LarryWg/freedive/releases/tag/
 
 Pip previews the next action and checks what changed. Quick navigation handles searches and ordinary taps. Edits need approval. If Pip loses the app or can’t verify a result, it tells you.
 
-Ask *“What’s a lap time?”* and the answer appears alongside the stopwatch. Drag it out of the way, or tap the little handle to move it.
+Ask *“What’s a lap time?”* for a [movable answer card](https://larrywg.github.io/freedive/#answer). Drag it out of the way or tap its handle to switch sides.
 
-[![Pip draws a hummingbird and a flower in 29 strokes on a Pixel 9.](docs/media/ink.gif)](website/assets/freedive.mp4?raw=true)
+[![Pip draws a kitten and a whale on two Pixel 9 recordings, stroke by stroke.](docs/media/ink.gif)](https://larrywg.github.io/freedive/#film)
 
-With streaming enabled, Pip can start sketching as your model sends the first strokes. Tap **Save** to keep the picture, or [watch Pip draw in a second app on a Pixel 8a](website/assets/24-strokes.mp4?raw=true).
+With streaming enabled, Pip can sketch as the first strokes arrive. Tap **Save** to keep the picture, or [watch Pip draw in a second app on a Pixel 8a](https://larrywg.github.io/freedive/#cabin).
 
-The [film](website/assets/freedive.mp4?raw=true) uses a physical Pixel 9, synthetic speech and shorter waits. [See what ran on the phone](docs/device-testing.md).
+The [film](https://larrywg.github.io/freedive/#film) uses a physical Pixel 9, synthetic speech and shorter waits. [Device results](docs/device-testing.md) · [Speed tests](docs/performance.md)
 
 [Android guide](docs/ANDROID.md) · [Screen controls](docs/control-commands.md) · [Website](website/) · [Pip in Blender](art/pip/) · [Contribute](.github/CONTRIBUTING.md) · [Security](.github/SECURITY.md) · [MIT](LICENSE)
