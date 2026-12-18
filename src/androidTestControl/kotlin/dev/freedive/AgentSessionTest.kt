@@ -280,16 +280,20 @@ class AgentSessionTest {
         val done = view("screen_progress").text(context.getString(R.string.agent_evidence, "Timer"))
         val finished = device.wait(Until.hasObject(done), 6_000)
         assertEquals(clock.packageName, device.currentPackageName)
-        // AOSP Clock can lack a native tab group. Verify the next turn uses its screen.
-        if (!finished && clock.packageName != "com.google.android.deskclock") {
+        // Some Clock versions expose plain buttons instead of a verifiable tab group.
+        if (!finished) {
+            val source = checkNotNull(service.tree.selectionSource())
+            val page = checkNotNull(service.tree.agentSnapshot(source) { true }).forAgent("Clock")
+            assertEquals(clock.packageName, source.packageName)
+            assertTrue("A native Timer tab should finish in one reply", page.namedTarget(goal, "Timer") == null)
             request(goal, start = false).use {
                 assertEquals("Clock", lastRequest.getString("app"))
-                assertTrue(lastRequest.has("screen"))
+                val rows = lastRequest.getJSONArray("screen")
+                assertTrue((0 until rows.length()).any { rows.getJSONArray(it).getString(1).equals("Timer", true) })
                 it.reply("""{"blocked":true}""")
             }
             return
         }
-        assertTrue("Pip status " + device.findObject(view("screen_progress"))?.text, finished)
         val selected = By.pkg(clock.packageName).selected(true)
         assertTrue(device.hasObject(selected.desc("Timer")) ||
             device.hasObject(By.selected(true).text("Timer")) ||
