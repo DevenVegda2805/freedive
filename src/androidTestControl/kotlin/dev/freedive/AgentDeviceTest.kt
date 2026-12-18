@@ -137,11 +137,13 @@ class AgentDeviceTest {
         val elapsed = SystemClock.elapsedRealtime() - start
         // Read the receiving app separately, outside the timed interval.
         args.getString("agentTabPackage")?.let { pkg ->
-            val tabs = device.findObjects(By.pkg(pkg).selected(true))
-            passed = passed && device.currentPackageName == pkg && tabs.any { tab ->
-                tab.text.equals(expected, true) || tab.contentDescription.equals(expected, true) ||
-                    tab.hasObject(By.text(expected)) || tab.hasObject(By.desc(expected))
-            }
+            val label = Regex(Regex.escape(expected), RegexOption.IGNORE_CASE).toPattern()
+            fun tab() = By.pkg(pkg).selected(true)
+            passed = passed && device.currentPackageName == pkg && (
+                device.hasObject(tab().desc(label)) || device.hasObject(tab().text(label)) ||
+                    device.hasObject(tab().hasDescendant(By.text(label))) ||
+                    device.hasObject(tab().hasDescendant(By.desc(label)))
+                )
         }
         Log.i("PipTiming", "run=$index firstPreviewMs=$first totalMs=$elapsed verified=$passed")
         instrumentation.runOnMainSync { ControlService.connected?.showHandle() }
