@@ -5,6 +5,8 @@ const compact = matchMedia($('.landscape source').media)
 const film = $('#film')
 const math = $('#math')
 const cabin = $('#cabin')
+const sources = $('#how').dataset
+const devices = {pixel: 'Physical Pixel 9', emulator: 'Android emulator'}
 const players = [film, math, cabin]
 const watching = () => players.some(dialog => dialog.open)
 const demo = $('#demo')
@@ -119,27 +121,115 @@ watch($('.hero'), .05, shown => {
 document.addEventListener('visibilitychange', updateMotion)
 setStage()
 
-function openVideo(dialog, start = 0) {
+function filmCut(video, tall) {
+  film.classList.toggle('tall', tall)
+  const src = tall ? video.dataset.tall : video.dataset.wide
+  if (video.getAttribute('src') === src) return
+  video.poster = tall ? 'assets/hero-portrait.webp' : 'assets/hero-loop-poster.webp'
+  video.src = src
+}
+
+function chapterButtons(dialog, video, track) {
+  const list = dialog.querySelector('.chapters')
+  const cues = Array.from(track.cues || [])
+  if (!cues.length) return
+  for (const cue of cues) {
+    const button = document.createElement('button')
+    const time = document.createElement('span')
+    const seconds = Math.floor(cue.startTime)
+    time.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+    button.append(time, ' ' + cue.text.trim())
+    button.addEventListener('click', () => {
+      video.currentTime = cue.startTime
+      video.play().catch(() => {})
+    })
+    list.append(button)
+  }
+  list.hidden = false
+  function markChapter() {
+    const current = list.children[cues.indexOf(track.activeCues?.[0])]
+    list.querySelector('[aria-current]')?.removeAttribute('aria-current')
+    if (!current) return
+    current.setAttribute('aria-current', 'true')
+    if (dialog.open && !list.matches(':focus-within, :hover')) {
+      current.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'instant'})
+    }
+  }
+  track.addEventListener('cuechange', markChapter)
+  markChapter()
+}
+
+function loadTake(dialog, video) {
+  const base = 'assets/' + dialog.id
+  video.src = base + '.mp4'
+  const captions = document.createElement('track')
+  Object.assign(captions, {kind: 'captions', label: 'English', srclang: 'en', src: base + '.vtt'})
+  const chapters = document.createElement('track')
+  Object.assign(chapters, {kind: 'chapters', label: 'Chapters', srclang: 'en', src: base + '-chapters.vtt'})
+  chapters.addEventListener('load', () => chapterButtons(dialog, video, chapters.track), {once: true})
+  video.append(captions, chapters)
+  // Load chapter cues even when the viewer turns captions off.
+  if (chapters.track) chapters.track.mode = 'hidden'
+}
+
+function showVideo(dialog) {
   demo.pause()
   const video = dialog.querySelector('video')
+  dialog.querySelector('.video-error')?.remove()
+  if (dialog === film) {
+    // Pick once per viewing so rotating the phone never interrupts playback.
+    filmCut(video, !!video.dataset.tall && matchMedia('(orientation: portrait)').matches)
+  } else if (dialog.classList.contains('take') && !video.src) loadTake(dialog, video)
+  if (video.error) video.load()
   dialog.showModal()
   updateMotion()
+  return video
+}
+
+function openVideo(dialog, start = 0) {
+  const video = showVideo(dialog)
   video.currentTime = start
   video.play().catch(() => {})
 }
 
 $('.film-open').addEventListener('click', () => openVideo(film))
 $('.cabin-open').addEventListener('click', () => openVideo(cabin))
+for (const dialog of all('dialog.take')) {
+  const device = devices[sources[dialog.id]]
+  if (!device) continue
+  players.push(dialog)
+  dialog.querySelector('.device').textContent = device
+  $('.takes').hidden = false
+  const button = $('.takes [aria-controls="' + dialog.id + '"]')
+  button.hidden = false
+  button.querySelector('small').textContent = device
+  button.addEventListener('click', () => openVideo(dialog))
+}
 for (const button of all('[data-start]')) {
   button.addEventListener('click', () => openVideo(math, Number(button.dataset.start)))
 }
 for (const dialog of players) {
+  const video = dialog.querySelector('video')
+  video.addEventListener('error', () => {
+    if (!dialog.open) return
+    if (dialog === film && film.classList.contains('tall')) {
+      const playing = !video.paused
+      filmCut(video, false)
+      if (playing) video.play().catch(() => {})
+      return
+    }
+    const message = document.createElement('p')
+    message.className = 'video-error'
+    message.setAttribute('role', 'alert')
+    message.textContent = 'Couldn’t load this video. Close and reopen to retry.'
+    dialog.append(message)
+  })
   dialog.querySelector('.dismiss').addEventListener('click', () => dialog.close())
   dialog.addEventListener('click', event => {
     if (event.target === dialog) dialog.close()
   })
   dialog.addEventListener('close', () => {
-    dialog.querySelector('video').pause()
+    video.pause()
     if (location.hash === '#' + dialog.id) {
       history.replaceState(null, '', location.pathname + location.search)
     }
@@ -147,27 +237,45 @@ for (const dialog of players) {
   })
 }
 
-const scenes = all('[data-scene]')
+const newClips = all('[data-scene][hidden]')
+if (devices[sources.run]) {
+  for (const clip of newClips) clip.hidden = false
+  $('#run-info').hidden = false
+}
+const scenes = all('[data-scene]:not([hidden])')
 const quote = $('.scene-quote')
 const picker = $('.scenes')
 const stage = $('.stage')
-quote.textContent = scenes.find(live).lastElementChild.textContent
+const clipError = $('.stage .video-error')
+describeScene(scenes.find(live))
 let autoPlayDemo = !reduced.matches && !navigator.connection?.saveData
 
 function updateDemo() {
-  if (demo.ended) icon(replay, 'replay', 'Replay recording')
+  if (demo.error) icon(replay, 'replay', 'Retry recording')
+  else if (demo.ended) icon(replay, 'replay', 'Replay recording')
   else if (demo.paused) icon(replay, 'play', 'Play recording')
   else icon(replay, 'pause', 'Pause recording')
   if (demo.muted) icon(hear, 'muted', 'Replay with sound')
   else icon(hear, 'sound', 'Mute recording')
 }
 
+function describeScene(button) {
+  quote.textContent = button.lastElementChild.textContent
+  const caption = [...button.children].map(span => span.textContent.trim()).join('. ')
+  demo.setAttribute('aria-label', caption)
+  const latest = sources.run === 'pixel' || newClips.includes(button)
+  let note = latest ? devices[sources.run] + ' · GPT-6.2-Sol Ultrafast' : 'Physical Pixel 9'
+  if (button.dataset.scene === 'voice') {
+    note += latest ? ' · Synthetic voice' : ' · Synthetic voice, waits shortened.'
+  }
+  $('#source-note').textContent = note
+}
+
 function playScene(button, play = true) {
   choose(button)
-  quote.textContent = button.lastElementChild.textContent
+  describeScene(button)
+  clipError.hidden = true
   const name = button.dataset.scene
-  const caption = [...button.children].map(span => span.textContent.trim()).join('. ')
-  demo.setAttribute('aria-label', caption + ' on a Pixel 9')
   demo.src = 'assets/' + name + '.mp4'
   hear.hidden = name !== 'voice'
   if (hear.hidden) demo.muted = true
@@ -180,8 +288,9 @@ function frameRecording(linked = false) {
   const controls = picker.getBoundingClientRect()
   const stacked = phone.top >= controls.bottom
   if (!linked && phone.bottom <= innerHeight && phone.top >= 0 && (!stacked || controls.top >= 0)) return
-  const target = stacked ? picker : stage
-  target.scrollIntoView({block: stacked ? 'start' : 'center', behavior: linked ? 'instant' : 'auto'})
+  const fits = stacked && phone.bottom - controls.top + 16 <= innerHeight
+  const target = fits ? picker : stage
+  target.scrollIntoView({block: fits ? 'start' : 'center', behavior: linked ? 'instant' : 'auto'})
 }
 
 function showRecording() {
@@ -192,10 +301,7 @@ function showRecording() {
   if (dialog) {
     if (dialog.open) return
     // Shared links wait for a tap before playing sound.
-    demo.pause()
-    dialog.showModal()
-    dialog.querySelector('video').preload = 'metadata'
-    updateMotion()
+    showVideo(dialog).preload = 'metadata'
     return
   }
   const scene = scenes.find(button => location.hash === '#' + button.dataset.scene)
@@ -207,6 +313,11 @@ function showRecording() {
 }
 
 window.addEventListener('hashchange', showRecording)
+demo.addEventListener('error', () => {
+  clipError.hidden = false
+  hear.hidden = true
+  updateDemo()
+})
 showRecording()
 
 for (const event of ['play', 'pause', 'ended', 'volumechange']) demo.addEventListener(event, updateDemo)
@@ -222,7 +333,7 @@ for (const button of scenes) {
 }
 function toggleScene() {
   autoPlayDemo = false
-  if (!demo.src) playScene(scenes.find(live))
+  if (!demo.src || demo.error) playScene(scenes.find(live))
   else if (demo.paused) demo.play().catch(updateDemo)
   else demo.pause()
 }

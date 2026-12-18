@@ -10,6 +10,19 @@ Open **Freedive → Choose a model**. Tap the current model name to change it. E
 | A provider API key | **Use an API key**. Choose OpenAI, Anthropic, Gemini, OpenRouter or DeepSeek. |
 | Your own model server | **Connect a server**. Choose Ollama, LM Studio or a custom OpenAI-compatible address. |
 
+## Live mode
+
+1. Choose **Use an API key → OpenAI** and select a supported `gpt-realtime` model. For your own [Realtime WebSocket server](https://developers.openai.com/api/docs/guides/realtime-websocket/), choose **Connect a server → Custom** and enter `realtime/<model ID>`. The server must implement [Realtime conversation events](https://developers.openai.com/api/docs/guides/realtime-conversations/). An ordinary Chat Completions endpoint alone cannot accept this connection.
+2. With Accessibility connected, enable **Settings → Agent mode → Live mode**. Enable **Share screenshots** separately if you want to include images. Live mode starts off for every new model selection. ChatGPT sign-in uses a different connection and does not enable this switch.
+3. Tap Pip’s mic over an app. Android recognizes speech on the phone. Pip sends changing transcripts and visible screen text to the same session while you speak. A typed request starts sharing when you submit. With images enabled, Pip also samples the eligible active window and sends changed thumbnails. It skips private windows and excludes its own overlay.
+4. Pause or tap Stop to disconnect. Resume starts a new connection and checks the screen again. Closing the panel, replacing the model or finishing the task also ends the stream.
+
+With Quick navigation, Pip can prepare a named app launch or public search during a pause in speech. It uses a prepared result only if the final words and destination match. The model can name a tab or a pointing target in its launch reply. Pip verifies the app, matches the user’s words to one live control, previews the next action and checks the result. Other tasks can require further model decisions.
+
+Partial transcripts, screen updates and discarded predictions can incur provider charges. Use a test screen without private information.
+
+When Pip recognizes a request to draft an email, it disconnects Live mode for the rest of that utterance and finishes listening on the phone. The provider may already have received screen text, optional images and earlier partial transcripts. Pip sends the final draft request separately with only your words and drafting instructions. To avoid sharing screen content, type the request or turn off Live mode before speaking.
+
 ## Sign in through your browser
 
 1. Choose an account. The system browser opens the provider’s site. Freedive briefly listens on this phone for the sign-in response. You can cancel in Freedive.
@@ -33,7 +46,7 @@ The picker uses `GET /models` under the base URL. Choose a model that returns st
 
 Pip connects directly to the selected provider. A [session](../src/control/kotlin/dev/freedive/ModelTransport.kt) reuses HTTP connections or the phone model client across requests. Idle connections may close. Switching models, forgetting a connection or signing out cancels requests on the old session. The selection and screen consent expire when Android ends the app process.
 
-Agent turns request a stream from `POST /chat/completions`. A compatible server can return server-sent events (`text/event-stream`) or one complete JSON response to the same request. ChatGPT sign-in uses a Responses stream at `POST /responses`. A connection failure never switches providers.
+Standard server connections request a stream from `POST /chat/completions`. A compatible server can return server-sent events (`text/event-stream`) or one complete JSON response to the same request. ChatGPT sign-in uses a Responses stream at `POST /responses`. A connection failure never switches providers.
 
 Pip checks the complete action before touching another app. Only a [drawing preview](control-commands.md#drawing) can appear while text is arriving. **Stop** cancels the active request and discards late replies. It cannot recall data already sent.
 
@@ -52,7 +65,7 @@ Other connections and unrecognized model IDs use provider defaults. Models can i
 
 ## What your model receives
 
-- For [email drafts](control-commands.md#draft-an-email), Pip sends just your request with drafting instructions. The model cannot choose a recipient or send the email. Copying or opening the draft in a mail app takes a separate tap.
+- For [email drafts](control-commands.md#draft-an-email), the drafting request contains only your goal and drafting instructions. See [Live mode](#live-mode) for what may already have been shared while listening. The model cannot choose a recipient or send the email. Copying or opening the draft in a mail app takes a separate tap.
 - With **Agent mode** off, Pip can answer a general question, draw, search publicly or open a destination using your goal alone. The receiving app still gets its own search or launch request.
 - With **Agent mode** on, each turn can include visible labels and their action types, the current app name, apps mentioned in the goal and recent results. Filled editor values are omitted from the text list. Visible text elsewhere can still contain private information.
 - For an explicit launch or a tab in a named app, such as *“Show me the Saved tab in Sketch Pad”*, Pip can request the launch without sending rows, images or history from the previous app. The model still chooses whether to open the named app. Pip checks the new screen before taking another step.

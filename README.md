@@ -10,19 +10,23 @@
 <p align="center">
   <a href="https://larrywg.github.io/freedive/#film"><strong>Watch the film · 1:22</strong></a> ·
   <a href="https://larrywg.github.io/freedive/">Website</a> ·
-  <a href="https://github.com/LarryWg/freedive/releases/download/v0.4.2/Freedive-Control.apk">Download APK</a> ·
+  <a href="https://github.com/LarryWg/freedive/releases/download/v0.5.0/Freedive-Control.apk">Download APK</a> ·
   <a href="docs/custom-models.md">Choose a model</a> ·
   <a href="README.zh-CN.md">简体中文</a>
 </p>
 
 ## Quick start
 
-Install [**Freedive Control**](https://github.com/LarryWg/freedive/releases/tag/v0.4.2) on Android 12 or later. You can also [build it from source](docs/ANDROID.md).
+Install [**Freedive Control**](https://github.com/LarryWg/freedive/releases/tag/v0.5.0) on Android 12 or later. You can also [build it from source](docs/ANDROID.md).
 
 1. Open Freedive and tap **Choose a model**. Sign in, enter an API key, connect a server or use Gemini Nano on a supported phone.
 2. Tap **Set up Pip** and enable **Freedive Control** in Android Accessibility.
 3. In Freedive settings, turn on **Agent mode** to share visible text and controls with your model. Screenshots have their own switch. Both start off.
 4. Tap **Show Pip**, go Home and ask *“Where’s the timer in Clock?”*
+
+[Watch GPT](https://larrywg.github.io/freedive/#run) · [Watch Qwen](https://larrywg.github.io/freedive/#qwen) · Both Android emulator recordings play at 1×.
+
+For a [live session](docs/custom-models.md#live-mode), choose a Realtime model and turn on **Live mode**. As you speak, Pip shares the changing screen and partial transcripts with that model. Tap Stop to disconnect.
 
 Pip previews the next action and checks what changed. Quick navigation handles searches and ordinary taps. Edits need approval. If Pip loses the app or can’t verify a result, it tells you.
 

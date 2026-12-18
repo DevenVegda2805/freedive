@@ -63,23 +63,39 @@
     </div>
   </section>
 
-  <section class="showcase wrap" id="how" aria-labelledby="how-title">
+  <section class="showcase wrap" id="how" aria-labelledby="how-title" data-run="emulator" data-qwen="emulator">
     <div class="steps">
       <h2 class="ts-title" id="how-title">Start at Home.</h2>
-      <p>Speak or type a request. Watch the little pearl cursor move, or ask a question and drag the answer anywhere.</p>
+      <p>Speak or type a request. Follow the pearl cursor or drag an answer anywhere.</p>
       <div class="scenes" role="group" aria-label="Choose a phone recording">
         <button data-scene="voice" aria-pressed="true"><span>Speak</span><span>“Open Clock, then show me the stopwatch.”</span></button>
         <button data-scene="answer" aria-pressed="false"><span>Ask</span><span>“What is a lap time?”</span></button>
+        <button data-scene="draft" aria-pressed="false" hidden><span>Draft</span><span>“Draft an email to Jo asking to move rehearsal to Friday at six.”</span></button>
         <button data-scene="search" aria-pressed="false"><span>Search</span><span>“Search for glass frogs.”</span></button>
+        <button data-scene="youtube" aria-pressed="false" hidden><span>YouTube</span><span>“Find sea otters on YouTube.”</span></button>
         <button data-scene="point" aria-pressed="false"><span>Point</span><span>“Where is the timer in Clock?”</span></button>
         <button data-scene="stop" aria-pressed="false"><span>Stop</span><span>Tap the red square to take over.</span></button>
         <div class="scene-quote" aria-hidden="true"></div>
       </div>
-      <p class="aside">Physical Pixel 9 recordings. The earlier voice clip uses synthetic speech and shorter waits.</p>
+      <div class="recording">
+        <p class="aside" id="source-note" aria-live="polite">Physical Pixel 9 · Synthetic voice, waits shortened.</p>
+        <div class="takes" role="group" aria-labelledby="takes-title" hidden>
+          <h3 id="takes-title">Watch in real time</h3>
+          <button aria-controls="run" aria-haspopup="dialog" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#play"/></svg>
+            <span>GPT-6.2-Sol<small></small></span>
+          </button>
+          <button aria-controls="qwen" aria-haspopup="dialog" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#play"/></svg>
+            <span>Qwen3.5-4B<small></small></span>
+          </button>
+        </div>
+      </div>
     </div>
     <div class="stage">
       <figure class="phone">
-        <video id="demo" playsinline muted preload="none" poster="assets/home.webp" aria-label="Android demonstration"></video>
+        <video id="demo" playsinline muted preload="none" poster="assets/home.webp" aria-label="Android demonstration" aria-describedby="source-note"></video>
+        <p class="video-error aside" role="status" hidden>Couldn’t load this clip. Tap to retry.</p>
       </figure>
       <button type="button" id="replay-scene" class="round" aria-label="Play recording">
         <svg class="icon"><use href="#play"/></svg>
@@ -188,7 +204,10 @@
     <h2 class="ts-title" id="faq-title">Good to know.</h2>
     <div class="questions">
       <details><summary>What do I need?</summary><p>An Android phone running Android 12 or later. Choose a model and enable Freedive in Android Accessibility so Pip can navigate. Turn on agent mode for tasks that take more than one step.</p></details>
-      <details><summary>How fast is Pip?</summary><p>That depends on your model, connection and task. In 24 trials on an Android 15 emulator, Freedive 0.4.0 opened Clock and selected a requested tab in a median 3.24 seconds. We used a warmed-up Qwen3.5-4B server. <a href="https://github.com/LarryWg/freedive/blob/main/docs/performance.md"><u>See every trial</u></a>.</p></details>
+      <details id="run-info" hidden><summary>How were the demos recorded?</summary><p>We edited the launch film from physical Pixel 9 recordings. Both real-time videos show the Android emulator at 1×, including typing, pauses and waits. We fed synthetic speech to Android. Test adapters connected Pip to GPT-6.2-Sol Ultrafast through Codex signed in with ChatGPT, and to Qwen3.5-4B through llama.cpp on a Mac. <a href="https://github.com/LarryWg/freedive/blob/main/docs/device-testing.md"><u>See the setup</u></a>.</p></details>
+      <details><summary>What does Live mode share?</summary><p>With a compatible Realtime model, Pip can share screen changes and partial transcripts while you speak. Screenshots have a separate switch. Tap Stop to disconnect. <a href="https://github.com/LarryWg/freedive/blob/main/docs/custom-models.md#live-mode"><u>Set up Live mode</u></a>.</p></details>
+      <details><summary>Can Pip write an email?</summary><p>Yes. Pip writes a subject and a message. Copy the draft or open it in your mail app. You choose the recipients and send it yourself. Type your request to keep the screen private. When you speak in Live mode, the model can receive screen updates before Pip recognizes a draft request.</p></details>
+      <details><summary>How fast is Pip?</summary><p>We asked Pip to open Clock and show the stopwatch from Home. On an Android 15 emulator, the time from the final transcript to a verified result ranged from 2.8 to 5 seconds in three GPT runs. One Qwen run took 1.25 seconds. Your model, network and apps all affect timing. <a href="https://github.com/LarryWg/freedive/blob/main/docs/device-testing.md#live-sessions-in-050"><u>See the setup and times</u></a>.</p></details>
       <details><summary>What gets shared?</summary><p>When you use a model, it receives your request. Agent mode also sends visible controls, app names and recent steps. They can contain private information. On Android 14 or later you can opt in to images of the active window with compatible models.</p></details>
       <details><summary>Can I stop a task?</summary><p>Yes. Tap the red square on Pip. You can also pause while Pip is planning or previewing a step. Pip asks before edits and leaves sensitive actions such as signing in or making a payment to you.</p></details>
       <details><summary>Does Pip work in every app?</summary><p>Some screens keep their controls private, and models can make mistakes. Pip may ask you to take over. Your phone’s speech service also needs to support your chosen language for voice input.</p></details>
@@ -203,8 +222,8 @@
     </picture>
     <div>
       <h2 class="ts-title" id="get-title">Take Pip with you.</h2>
-      <a class="button dark" href="https://github.com/LarryWg/freedive/releases/download/v0.4.2/Freedive-Control.apk"><svg class="icon"><use href="#down"/></svg>Download APK</a>
-      <p>Android 12 and up · <a href="https://github.com/LarryWg/freedive/releases/tag/v0.4.2">v0.4.2 preview</a></p>
+      <a class="button dark" href="https://github.com/LarryWg/freedive/releases/download/v0.5.0/Freedive-Control.apk"><svg class="icon"><use href="#down"/></svg>Download APK</a>
+      <p>Android 12 and up · <a href="https://github.com/LarryWg/freedive/releases/tag/v0.5.0">v0.5.0 preview</a></p>
     </div>
   </section>
 </main>
@@ -213,12 +232,28 @@
   <a href="https://github.com/naklecha/caramel-2">Film voices by Cloudy’s Caramel-2</a>
   <a href="https://github.com/LarryWg/freedive">Source on GitHub <svg class="icon"><use href="#out"/></svg></a>
 </footer>
-<dialog id="film" aria-label="Meet Pip launch film">
+<dialog id="film" aria-label="Meet Pip launch film, edited from physical Pixel 9 recordings">
   <button class="round pale dismiss" aria-label="Close film" autofocus>×</button>
-  <video controls playsinline preload="none" poster="assets/hero-loop-poster.webp" aria-label="Freedive launch film">
-    <source src="assets/freedive.mp4" type="video/mp4">
+  <video controls playsinline preload="none" aria-label="Freedive launch film"
+         data-wide="assets/freedive.mp4" data-tall="assets/freedive-portrait.mp4">
     <track kind="captions" label="English" srclang="en" src="assets/freedive.vtt">
   </video>
+</dialog>
+<dialog class="take" id="run" aria-labelledby="run-model" aria-describedby="run-label">
+  <div class="run-title">
+    <p><strong id="run-model">GPT-6.2-Sol Ultrafast</strong><span id="run-label"><span class="device"></span> · 1× · Synthetic voice</span></p>
+    <button class="round pale dismiss" aria-label="Close recording" autofocus>×</button>
+  </div>
+  <video controls playsinline preload="none" aria-label="Pip using GPT-6.2-Sol Ultrafast through Codex signed in with ChatGPT"></video>
+  <div class="chapters" role="group" aria-label="Play from a chapter" hidden></div>
+</dialog>
+<dialog class="take" id="qwen" aria-labelledby="qwen-model" aria-describedby="qwen-label">
+  <div class="run-title">
+    <p><strong id="qwen-model">Qwen3.5-4B</strong><span id="qwen-label"><span class="device"></span> · 1× · Synthetic voice</span></p>
+    <button class="round pale dismiss" aria-label="Close recording" autofocus>×</button>
+  </div>
+  <video controls playsinline preload="none" aria-label="Pip using Qwen3.5-4B through llama.cpp on a Mac"></video>
+  <div class="chapters" role="group" aria-label="Play from a chapter" hidden></div>
 </dialog>
 <dialog id="math" aria-label="Calculator recording">
   <button class="round pale dismiss" aria-label="Close recording" autofocus>×</button>

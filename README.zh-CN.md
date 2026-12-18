@@ -10,19 +10,23 @@
 <p align="center">
   <a href="https://larrywg.github.io/freedive/#film"><strong>观看短片 · 1:22</strong></a> ·
   <a href="https://larrywg.github.io/freedive/">官网</a> ·
-  <a href="https://github.com/LarryWg/freedive/releases/download/v0.4.2/Freedive-Control.apk">下载 APK</a> ·
+  <a href="https://github.com/LarryWg/freedive/releases/download/v0.5.0/Freedive-Control.apk">下载 APK</a> ·
   <a href="docs/custom-models.md">选择模型</a> ·
   <a href="README.md">English</a>
 </p>
 
 ## 快速上手
 
-在 Android 12 或更高版本的手机上安装 [**Freedive 控制**](https://github.com/LarryWg/freedive/releases/tag/v0.4.2)，也可以[从源码构建](docs/ANDROID.md)。
+在 Android 12 或更高版本的手机上安装 [**Freedive 控制**](https://github.com/LarryWg/freedive/releases/tag/v0.5.0)，也可以[从源码构建](docs/ANDROID.md)。
 
 1. 打开 Freedive，轻点**选择模型**。可以登录已有账号、输入 API 密钥、连接自己的服务器或在支持的手机上使用 Gemini Nano。
 2. 轻点**设置 Pip**，在 Android 无障碍设置中启用 **Freedive 控制**。
 3. 在 Freedive 设置中打开**智能体模式**，允许模型查看屏幕上可见的文字和控件。截屏分享需单独开启。两项功能默认关闭。
 4. 轻点**显示 Pip**，返回桌面，试试问它“时钟里的计时器在哪儿？”
+
+[观看 GPT](https://larrywg.github.io/freedive/#run) · [观看 Qwen](https://larrywg.github.io/freedive/#qwen) · 两段 Android 模拟器录屏均以原速播放。
+
+选择支持 Realtime 的模型，开启[实时模式](docs/custom-models.md#live-mode)。说话时，Pip 会把屏幕变化和实时转写发送给所选模型。轻点停止即可断开连接。
 
 Pip 会观察当前画面，预览下一步并在执行后检查结果。快速导航可以自动搜索和点按普通控件，修改内容前会请你确认。如果应用失去焦点或操作结果无法核实，Pip 会提醒你。
 

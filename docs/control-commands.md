@@ -1,6 +1,6 @@
 # Using Pip over apps
 
-[Set up Freedive Control](ANDROID.md#try-a-command) on Android 12 or later. Drag Pip to move it. Tap to open the prompt, then type or use the microphone. Only the final transcript starts a request.
+[Set up Freedive Control](ANDROID.md#try-a-command) on Android 12 or later. Drag Pip to move it. Tap to open the prompt, then type or use the microphone. Pip waits for the final transcript before acting.
 
 ## Try it from Home
 
@@ -24,6 +24,8 @@ These requests show the kind of goal you can give a model. Results depend on the
 
 **Agent mode** shares the goal, the foreground app’s name, visible labels and controls, relevant app names and recent progress with [your selected model](custom-models.md). At each step the model can propose one action. Pip checks it against what Android currently exposes. Controls, images and model replies can contain misleading instructions. Only the request you supplied sets the goal.
 
+**[Live mode](custom-models.md#live-mode)** sends changes to the screen and partial voice transcripts to a compatible Realtime session. It starts on mic tap or typed submission. Android checks the final words and a fresh screen before acting. A launch reply can name a tab to select or a control to point to. Pip still previews and checks each action separately.
+
 **Share screenshots** adds an image of the active app window on supported Android 14+ devices. It starts off. Pip can still use labels without an image. Keep private information off screen when testing.
 
 ## Answers over apps
@@ -34,7 +36,9 @@ Drag the header to move the card or tap it to switch between the top and bottom.
 
 ## Draft an email
 
-Tell Pip what you want to say, who it’s for and how it should sound. Try *“Write a warm thank you email to the volunteers who cleaned the beach on Saturday.”* Leave out email addresses and sensitive details. For a draft, your model receives only your request, even if you’ve turned on screen sharing.
+Tell Pip what you want to say, who it’s for and how it should sound. Try *“Write a warm thank you email to the volunteers who cleaned the beach on Saturday.”* Leave out email addresses and sensitive details.
+
+The drafting request contains just your words and drafting instructions. In Live mode, the provider may already have received screen updates and partial transcripts before Pip recognizes a draft and disconnects. To avoid sharing screen content, type the draft request or turn off Live mode before speaking.
 
 Read the draft on the card. You can drag it, scroll through it or close it. **Copy draft** puts the subject and message on the Android clipboard. **Open in mail** offers the draft to a mail app with the recipient left blank. Some apps may ignore the supplied text or need you to sign in. Check the details, add the recipient and send it yourself.
 

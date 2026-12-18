@@ -33,9 +33,28 @@ A separate Android test app recreated its controls and inserted a weather row du
 
 The 0.4.0 Pixel recordings predate the final menu fix. The same goal passed on the Android 15 emulator with the fix. The voice scene and Calculator clip come from the earlier physical walkthrough.
 
+## Live sessions in 0.5.0
+
+The [GPT](https://larrywg.github.io/freedive/#run) and [Qwen](https://larrywg.github.io/freedive/#qwen) recordings show the Android 15 emulator at normal speed. The recording build enabled capture and timing logs. The harness supplied Caramel-2 audio to Android speech recognition, entered the other goals and checked the results. It did not choose the model’s actions. The audio track plays the same input sample. These recordings do not test a phone microphone.
+
+The Android app sent screen changes and partial transcripts over a WebSocket to a test adapter on a Mac. Screenshots were off. The GPT adapter forwarded requests for generation to a signed-in Codex session with tools disabled. It received live updates but only passed the referenced context to GPT at generation time. The Qwen adapter used llama.cpp on the Mac and could run and discard speculative predictions. Neither adapter is part of the APK. We have not verified these sessions against the hosted OpenAI Realtime service.
+
+The spoken request started on Home. Android heard *“Open Clock, then show me the stopwatch.”* Pip prepared the launch while listening, checked the final words and verified the tab in Clock. One model reply covered both actions. Times below start when the agent received the final transcript, excluding speech and recognition. These individual trials include development builds with different fixes. They cannot establish a ranking or a typical time.
+
+| Model | First preview | Verified Stopwatch |
+| --- | ---: | ---: |
+| GPT-6.2-Sol Ultrafast, first run | 3.684 s | 4.976 s |
+| GPT-6.2-Sol Ultrafast, second run | 2.566 s | 3.639 s |
+| GPT-6.2-Sol Ultrafast, third run | 1.975 s | 2.802 s |
+| Qwen3.5-4B Q4_K_M | 0.237 s | 1.246 s |
+
+The uncut Live GPT recording shows the third run. Nine goals passed. The YouTube results were visible but Pip could not verify the video rows from Chrome’s accessibility data. It stopped and asked for help. The [separate search clip](https://larrywg.github.io/freedive/#youtube) comes from the [standard GPT run](https://github.com/LarryWg/freedive/releases/download/v0.5.0/Freedive-GPT-Standard.mp4) with Live mode off. All ten goals passed there. Both recordings include the pause and stop checks. A search checks the results page without playing a video. The email demo copies an unsent draft.
+
 ## Signed APKs
 
-On an Android 15 emulator, all three signed APKs upgraded from 0.3.0 through 0.4.0 and 0.4.1 to 0.4.2. Android retained the first install times and each app reached its launcher activity. All 781 release unit tests passed. We also ran 74 focused Android tests for streaming, sign-in flows with simulated providers, cancellation and ink. Live account sign-in, Gemini Nano inference, microphone pickup and YouTube playback remain unverified end to end.
+On an Android 15 emulator, all three signed APKs upgraded from 0.3.0 through 0.4.0, 0.4.1 and 0.4.2 to 0.5.0. Android retained the first install times and each app reached its launcher activity. All 800 release unit tests passed. We also ran 100 focused Android tests for streaming, sign-in flows with simulated providers, cancellation, ink, same-length edits and spoken drafts. Live account sign-in in the Android app, Gemini Nano inference, microphone pickup and YouTube playback remain unverified end to end.
+
+We also tested the signed Control APK without the recording harness. We chose the custom Realtime server in the model picker and enabled Agent mode and Live mode with images off. From Home, *“Show me the Timer tab in Clock”* used one GPT reply. Android reported Timer selected and the connection closed. On versions of Clock without a verifiable tab group, Pip can request another turn with the visible controls.
 
 ### Tabs inside a named app
 
