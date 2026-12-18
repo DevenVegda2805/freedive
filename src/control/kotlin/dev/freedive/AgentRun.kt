@@ -275,12 +275,13 @@ internal class AgentRun(
                     observe(since, search, fresh.source, named)
                 }
             }
+            // A launch can clip the outer tabs before Android finishes positioning the app.
+            if (launched != null && screen == null && search == null &&
+                elapsedRealtime() - since < 750 && fresh.hasLoadingTabs(named)) {
+                return@read afterChange(120) { observe(since, search, fresh.source, named) }
+            }
             if (named != null && quick && !drawing && pendingSearches.isEmpty()) {
                 val action = fresh.namedTarget(goal, named)
-                // Android may expose the navigation bar before its last tab is enabled.
-                if (action == null && elapsedRealtime() - since < 750 && fresh.hasLoadingTabs(named)) {
-                    return@read afterChange(120) { observe(since, search, fresh.source, named) }
-                }
                 if (action != null) {
                     if (!journal.nextTurn()) return@read fail(R.string.agent_limit)
                     screen = fresh
@@ -768,51 +769,64 @@ internal class AgentRun(
                         retry("More rows loaded. No action was taken. Use the updated IDs for the next action.")
                     } else fail(R.string.agent_focus)
                 }
-                if (verified == null) return@read changed(current, fresh, item.target)
-                val verifiedItem = verified.item(item.id) ?: return@read fail(R.string.agent_focus)
-                val target = verifiedItem.target
-                if (verified !== current) strip.reveal(target)
-                if (step is ControlStep.Point) {
-                    fun point(view: AgentScreen, row: AgentItem, follow: Boolean) {
-                        service.fly(row.target, step) {
-                            if (!guard()) return@fly
+                val followTab = directTap && byLabel && item.target.node.navigationRole()
+                fun flyTo(view: AgentScreen, row: AgentItem, follow: Boolean) {
+                    val target = row.target
+                    // Android reports Changed before dispatch. Only follow a bounds-only move once.
+                    fun shifted(after: ControlScreen?) {
+                        val moved = if (follow) view.afterLayout(after, row) else null
+                        val next = moved?.item(row.id)
+                        if (moved == null || next == null || next.target == target) return changed(view, after, target)
+                        phase = Phase.ACTING
+                        strip.reveal(next.target)
+                        flyTo(moved, next, false)
+                    }
+                    service.fly(target, step) {
+                        if (!guard()) return@fly
+                        if (step is ControlStep.Point) {
                             read({ tree.agentSnapshot(origin, ::valid) }) check@{ pointed ->
                                 if (!guard()) return@check
-                                if (view.source.stillMatches(pointed) || directPoint && view.stableTarget(pointed, row.target)) {
-                                    return@check finish(label, PipMood.DONE, keepCursor = true)
+                                if (!view.source.stillMatches(pointed) && !(directPoint && view.stableTarget(pointed, target))) {
+                                    return@check shifted(pointed)
                                 }
-                                // A launch animation can finish in flight. Follow a bounds-only move once.
-                                val moved = if (follow) view.afterLayout(pointed, row) else null
-                                val next = moved?.item(row.id)
-                                if (moved == null || next == null || next.target == row.target) {
-                                    return@check changed(view, pointed, row.target)
-                                }
-                                strip.reveal(next.target)
-                                point(moved, next, false)
+                                finish(label, PipMood.DONE, keepCursor = true)
+                            }
+                            return@fly
+                        }
+                        pendingClick = true
+                        phase = Phase.CHECKING
+                        feed?.follow(null)
+                        read({ tree.agentPerform(origin, target, step, view.source, ::valid) }) performed@{ result ->
+                            if (result != AgentDispatch.Sent) {
+                                pendingClick = false
+                                if (result is AgentDispatch.Changed && guard()) return@performed shifted(result.screen)
+                                return@performed fail(R.string.agent_focus)
+                            }
+                            val entry = if (step is ControlStep.Type) VerifiedEntry(target, step.text) else null
+                            val finalTab = action is AgentAction.Tap && action.finishOnSelection &&
+                                decision == Decision.DIRECT && !drawing && pendingSearches.isEmpty()
+                            outcome(view, label, entry, tapped = step is ControlStep.Tap, selection = target.takeIf { finalTab })
+                        }
+                    }
+                }
+                if (verified == null) {
+                    if (followTab && fresh != null && current.awaitingTabLayout(fresh, item)) {
+                        return@read later(85) {
+                            if (!guard()) return@later
+                            read({ tree.agentSnapshot(origin, ::valid) }) check@{ settled ->
+                                if (!guard()) return@check
+                                val ready = current.afterLayout(settled, item) ?: return@check fail(R.string.agent_focus)
+                                val row = ready.item(item.id) ?: return@check fail(R.string.agent_focus)
+                                strip.reveal(row.target)
+                                flyTo(ready, row, false)
                             }
                         }
                     }
-                    return@read point(verified, verifiedItem, directPoint)
+                    return@read changed(current, fresh, item.target)
                 }
-                service.fly(target, step) {
-                    if (!guard()) return@fly
-                    pendingClick = true
-                    phase = Phase.CHECKING
-                    feed?.follow(null)
-                    read({ tree.agentPerform(origin, target, step, verified.source, ::valid) }) performed@{ result ->
-                        if (result != AgentDispatch.Sent) {
-                            pendingClick = false
-                            if (result is AgentDispatch.Changed && guard()) {
-                                return@performed changed(verified, result.screen, target)
-                            }
-                            return@performed fail(R.string.agent_focus)
-                        }
-                        val entry = if (step is ControlStep.Type) VerifiedEntry(target, step.text) else null
-                        val finalTab = action is AgentAction.Tap && action.finishOnSelection &&
-                            decision == Decision.DIRECT && !drawing && pendingSearches.isEmpty()
-                        outcome(verified, label, entry, tapped = step is ControlStep.Tap, selection = target.takeIf { finalTab })
-                    }
-                }
+                val verifiedItem = verified.item(item.id) ?: return@read fail(R.string.agent_focus)
+                if (verified !== current) strip.reveal(verifiedItem.target)
+                flyTo(verified, verifiedItem, directPoint || followTab)
             }
         }
     }

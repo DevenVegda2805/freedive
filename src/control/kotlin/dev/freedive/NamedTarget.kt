@@ -28,9 +28,9 @@ internal fun AgentScreen.namedTarget(goal: String, expected: String): AgentActio
     return AgentAction.Tap(row.id, finishOnSelection = true)
 }
 
-internal fun AgentScreen.hasLoadingTabs(expected: String): Boolean {
+internal fun AgentScreen.hasLoadingTabs(expected: String? = null): Boolean {
     val tabs = source.targets.filter { it.node.navigationRole() }
-    return tabs.any { it.label.equals(expected, true) } && tabs.any { !it.available }
+    return (expected == null || tabs.any { it.label.equals(expected, true) }) && tabs.any { !it.available }
 }
 
 internal fun AgentScreen.sameNamedSelection(before: AgentScreen, goal: String, name: String): Boolean {

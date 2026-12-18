@@ -77,6 +77,13 @@ class NamedTargetTest {
         assertNull(loading.namedTarget(goal, "Alarm"))
         val ready = screen(timer, alarm, stopwatch)
         assertFalse(ready.hasLoadingTabs("Alarm"))
+        assertTrue(loading.hasLoadingTabs())
+        val row = checkNotNull(ready.item(2))
+        assertTrue(ready.awaitingTabLayout(loading.source, row))
+        assertNull(ready.afterLayout(loading.source, row))
+        assertFalse(ready.awaitingTabLayout(loading.source.copy(windowId = 2), row))
+        assertFalse(ready.awaitingTabLayout(screen(timer, alarm.copy(available = false), stopwatch).source, row))
+        assertFalse(ready.awaitingTabLayout(screen(timer, tab("Other", 2), stopwatch.copy(available = false)).source, row))
         assertEquals(AgentAction.Tap(2, true), ready.namedTarget(goal, "Alarm"))
     }
 

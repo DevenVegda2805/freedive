@@ -143,6 +143,21 @@ internal fun AgentScreen.sameRows(fresh: AgentScreen) =
         old.label == new.label && old.flags() == new.flags()
     }
 
+// Clipped siblings can justify one more read, never a dispatch.
+internal fun AgentScreen.awaitingTabLayout(fresh: ControlScreen, row: AgentItem): Boolean {
+    if (source.targets.size != fresh.targets.size || !row.target.node.navigationRole()) return false
+    var clipped = false
+    val restored = fresh.targets.mapIndexed { index, now ->
+        val old = source.targets[index]
+        if (!now.available && old.available) {
+            if (old == row.target) return false
+            clipped = clipped || old.node.navigationRole()
+            now.copy(available = true)
+        } else now
+    }
+    return clipped && afterLayout(fresh.copy(targets = restored), row) != null
+}
+
 // A launch animation can resize every row. Only bounds may differ before a direct tap.
 internal fun AgentScreen.afterLayout(fresh: ControlScreen?, row: AgentItem): AgentScreen? {
     if (fresh == null || source.requiresPerson() || fresh.requiresPerson() ||
