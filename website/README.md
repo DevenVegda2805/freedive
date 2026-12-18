@@ -6,11 +6,9 @@ The site serves the launch film, [portrait short](assets/24-strokes.mp4?raw=true
 
 ## Preview
 
-Run from the repository root. The first two lines make the download button work with a local development build. The APK is ignored by Git.
+The [live website](https://larrywg.github.io/freedive/) deploys from this folder through [GitHub Pages](../.github/workflows/pages.yml). Downloads link to the signed Control APK on GitHub Releases. To preview locally, run this command from the repository root.
 
 ```sh
-./gradlew assembleControlDebug
-cp build/outputs/apk/control/debug/freedive-control-debug.apk website/Freedive.apk
 python3 -m http.server 8080 --bind 127.0.0.1 --directory website
 ```
 

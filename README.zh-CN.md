@@ -9,18 +9,15 @@
 
 <p align="center">
   <a href="website/assets/freedive.mp4?raw=true"><strong>观看短片 · 1:22</strong></a> ·
-  <a href="#快速上手">安装</a> ·
+  <a href="https://larrywg.github.io/freedive/">官网</a> ·
+  <a href="https://github.com/LarryWg/freedive/releases/download/v0.3.0/Freedive-Control.apk">下载 APK</a> ·
   <a href="docs/custom-models.md">选择模型</a> ·
   <a href="README.md">English</a>
 </p>
 
 ## 快速上手
 
-本预览版需从源码构建。请在电脑上准备 JDK 17 和 Android SDK 35，连接一部运行 Android 12 或更高版本的手机，再安装 **Freedive 控制**。
-
-```sh
-./gradlew installControlDebug
-```
+在 Android 12 或更高版本的手机上安装 [**Freedive 控制**](https://github.com/LarryWg/freedive/releases/tag/v0.3.0)，也可以[从源码构建](docs/ANDROID.md)。
 
 1. 打开 Freedive，轻点**选择模型**。可以登录已有账号、输入 API 密钥、连接自己的服务器或在支持的手机上使用 Gemini Nano。
 2. 轻点**设置 Pip**，在 Android 无障碍设置中启用 **Freedive 控制**。
