@@ -135,12 +135,14 @@ class ControlService : AccessibilityService() {
         }, 380L)
     }
 
-    internal fun beginAgent(text: String, model: ModelSession, originWindow: Int?): Boolean {
+    internal fun beginAgent(
+        text: String, model: ModelSession, originWindow: Int?, listening: LiveFeed? = null
+    ): Boolean {
         if (connected !== this || handle == null || model !== ModelSession.current) return false
         collapse()
         return try {
             handle?.visibility = View.GONE
-            val run = AgentRun(this, manager, model, text.trim(), originWindow)
+            val run = AgentRun(this, manager, model, text.trim(), originWindow, listening)
             agent = run
             run.start()
             true
@@ -254,6 +256,7 @@ class ControlService : AccessibilityService() {
         val window = event == null || event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
             event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         if (window) panel?.checkWindow()
+        if (event != null && event.packageName != packageName) panel?.contentChanged(event.windowId)
         val run = agent ?: return
         if (window) run.checkWindow()
         if (event != null && event.packageName != packageName) {

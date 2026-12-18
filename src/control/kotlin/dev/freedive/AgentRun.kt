@@ -20,7 +20,8 @@ internal class AgentRun(
     manager: WindowManager,
     private val model: ModelSession,
     private val goal: String,
-    private val originWindow: Int?
+    private val originWindow: Int?,
+    listening: LiveFeed? = null
 ) : AutoCloseable {
     private val main = Handler(Looper.getMainLooper())
     private val tree get() = service.tree
@@ -34,8 +35,12 @@ internal class AgentRun(
     private val consent = service.agentScreenAccess
     private val sharing = consent && !draft
     private val vision = sharing && service.agentVision
+    private val live = sharing && service.agentLive
+    private var channel = listening?.channel
+    private var prepared = listening?.prepared
+    private var feed: LiveFeed? = null
     private val quick = service.quickNavigation
-    private var apps: List<LaunchableApp> = emptyList()
+    @Volatile private var apps: List<LaunchableApp> = listening?.directory.orEmpty()
     private var directoryReady = false
     private var namedApps: List<String> = emptyList()
     private var launched: LaunchableApp? = null
@@ -60,9 +65,26 @@ internal class AgentRun(
     private enum class Phase { STARTING, OBSERVING, PLANNING, PREVIEW, REVIEW, PAUSED, ACTING, CHECKING, FINISHED }
 
     private fun text(id: Int, vararg args: Any) = service.getString(id, *args)
-    private val heading get() = text(R.string.agent_heading, journal.turns.coerceAtLeast(1), model.config.model)
+    private val heading get(): String {
+        val name = if (live) text(R.string.agent_live_active, model.config.model.removePrefix("realtime/")) else model.config.model
+        return text(R.string.agent_heading, journal.turns.coerceAtLeast(1), name)
+    }
     private fun valid() = active && ModelSession.current === model && service.agentScreenAccess == consent &&
-        (!vision || service.agentVision) && elapsedRealtime() - began < MAX_RUN_MS
+        (!vision || service.agentVision) && (!live || service.agentLive) && elapsedRealtime() - began < MAX_RUN_MS
+
+    private fun connect() {
+        if (!model.config.isRealtime || !model.config.isValid) return
+        val connection = channel ?: model.connectRealtime().also { channel = it }
+        if (live) feed = LiveFeed(service, model, connection) { fail(R.string.agent_focus) }
+    }
+
+    private fun disconnect() {
+        prepared = null
+        feed?.close()
+        feed = null
+        channel?.close()
+        channel = null
+    }
 
     private fun outside(event: MotionEvent) {
         val own = pendingClick && event.deviceId == 0 && event.getToolType(0) == MotionEvent.TOOL_TYPE_UNKNOWN
@@ -72,26 +94,31 @@ internal class AgentRun(
     fun start() {
         strip.show()
         if (!validAgentGoal(goal)) return fail(R.string.model_refused)
-        strip.update(PipMood.THINKING, model.config.model, text(R.string.agent_starting))
+        connect()
+        strip.update(PipMood.THINKING, if (live) heading else model.config.model, text(R.string.agent_starting))
         main.postDelayed({ fail(R.string.agent_limit) }, MAX_RUN_MS)
         directoryReady = draft || readOnlyQuestion(goal, canLocateApp = sharing) ||
             firstSiteSearch(goal, only = true) != null
+        if (!directoryReady && apps.isNotEmpty()) {
+            namedApps = apps.namedApps(service, goal)
+            directoryReady = true
+        }
         if (!directoryReady) loadApps()
-        later(if (originWindow == null) 150 else 0) { startWhenReady() }
+        startWhenReady()
     }
 
     private fun loadApps() {
         service.requests.execute {
             val entries = runCatching { AppDirectory(service).entries() }.getOrDefault(emptyList())
-            val names = if (!sharing) emptyList() else entries.asSequence().filter { entry ->
-                goal.mentions(entry.label) && controlApp(entry.packageName, service.packageName)
-            }.map { it.label }.distinct().take(12).toList()
+            val names = if (sharing) entries.namedApps(service, goal) else emptyList()
             main.post {
                 if (!active) return@post
                 apps = entries
                 namedApps = names
                 directoryReady = true
-                if (source != null) observe()
+                val current = source ?: return@post
+                if (!sharing) plan(null)
+                else screen?.let { ready(current, it.source.forAgent(appName(current.packageName))) }
             }
         }
     }
@@ -110,7 +137,7 @@ internal class AgentRun(
         startingApp = current.packageName
         phase = Phase.OBSERVING
         if (sharing) service.watchContent(true)
-        if (directoryReady) observe()
+        if (sharing || directoryReady) observe()
     }
 
     private fun later(delay: Long, work: () -> Unit) {
@@ -157,6 +184,7 @@ internal class AgentRun(
 
     fun screenChanged(windowId: Int, window: Boolean) {
         if (!active || !sharing || phase == Phase.PAUSED || source == null) return
+        feed?.changed(windowId)
         if (windowId != source?.windowId && !(window && phase == Phase.CHECKING)) return
         changeWait?.let {
             main.removeCallbacks(it)
@@ -199,14 +227,11 @@ internal class AgentRun(
 
     private fun appName(pkg: String) = launched?.takeIf { it.packageName == pkg }?.label
         ?: apps.singleOrNull { it.packageName == pkg }?.label
-        ?: runCatching {
-            val pm = service.packageManager
-            @Suppress("DEPRECATION")
-            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
-        }.getOrDefault("Current app")
+        ?: service.appLabel(pkg)
 
     private fun observe(
-        since: Long = elapsedRealtime(), search: WebSearch? = null, previous: ControlScreen? = null
+        since: Long = elapsedRealtime(), search: WebSearch? = null, previous: ControlScreen? = null,
+        named: String? = null
     ) {
         if (!guard()) return
         phase = Phase.OBSERVING
@@ -216,7 +241,7 @@ internal class AgentRun(
             if (!guard()) return@read
             if (fresh == null) {
                 val limit = if (search == null) 1200L else SEARCH_LOAD_MS
-                if (elapsedRealtime() - since < limit) afterChange(160) { observe(since, search) }
+                if (elapsedRealtime() - since < limit) afterChange(160) { observe(since, search, named = named) }
                 else fail(R.string.agent_private)
                 return@read
             }
@@ -244,29 +269,47 @@ internal class AgentRun(
             if (settling && elapsedRealtime() - since < budget) {
                 if (search != null && !fresh.hasSearchResult(search)) return@read afterChange(240) { observe(since, search) }
                 if (fresh.source != previous) return@read later(if (search == null) 85 else 140) {
-                    observe(since, search, fresh.source)
+                    observe(since, search, fresh.source, named)
                 }
             }
-            screen = fresh
-            val opening = !journal.progressed && (firstLaunch(goal, fresh.app, namedApps) != null || firstSiteSearch(goal) != null)
-            if (vision && fresh.source.visionSafe && !opening) {
-                val token = generation
-                service.agentImage(current) { image ->
-                    if (!active || token != generation || !guard()) return@agentImage
-                    if (image == null) return@agentImage plan(null)
-                    read({ tree.agentSnapshot(current, ::valid) }) check@{ after ->
-                        if (!guard()) return@check
-                        if (after == null) return@check fail(R.string.agent_private)
-                        if (after.requiresPerson()) return@check fail(R.string.agent_challenge)
-                        if (fresh.canShareImage(after)) plan(image)
-                        else {
-                            screen = after.forAgent(fresh.app)
-                            plan(null)
-                        }
+            if (named != null && quick && !drawing && pendingSearches.isEmpty()) {
+                val action = fresh.namedTarget(goal, named)
+                if (action != null) {
+                    if (!journal.nextTurn()) return@read fail(R.string.agent_limit)
+                    screen = fresh
+                    feed?.follow(current.windowId)
+                    if (action is AgentAction.Tap && fresh.item(action.id)?.target?.selected == true) {
+                        return@read finishWithEvidence(named)
+                    }
+                    return@read target(action, fresh, fromLaunch = true)
+                }
+            }
+            if (directoryReady) ready(current, fresh) else screen = fresh
+        }
+    }
+
+    private fun ready(current: SelectionSource, fresh: AgentScreen) {
+        if (!guard()) return
+        screen = fresh
+        feed?.follow(current.windowId)
+        val opening = !journal.progressed && (firstLaunch(goal, fresh.app, namedApps) != null || firstSiteSearch(goal) != null)
+        if (vision && fresh.source.visionSafe && !opening) {
+            val token = generation
+            service.agentImage(current) { image ->
+                if (!active || token != generation || !guard()) return@agentImage
+                if (image == null) return@agentImage plan(null)
+                read({ tree.agentSnapshot(current, ::valid) }) check@{ after ->
+                    if (!guard()) return@check
+                    if (after == null) return@check fail(R.string.agent_private)
+                    if (after.requiresPerson()) return@check fail(R.string.agent_challenge)
+                    if (fresh.canShareImage(after)) plan(image)
+                    else {
+                        screen = after.forAgent(fresh.app)
+                        plan(null)
                     }
                 }
-            } else plan(null)
-        }
+            }
+        } else plan(null)
     }
 
     private fun plan(image: String?) {
@@ -290,6 +333,9 @@ internal class AgentRun(
         }
         strip.update(PipMood.THINKING, heading, text(status), R.string.pause, clicked = ::pause)
         val request = model.newRequest()
+        val connection = channel
+        val early = prepared
+        prepared = null
         client = request
         val token = generation
         val expected = source
@@ -308,8 +354,10 @@ internal class AgentRun(
             }
         }
         service.requests.execute {
-            if (token != generation || !valid() || tree.selectionSource() != expected || token != generation) request.cancel()
-            val result = request.next(turn, stream?.let { it::feed })
+            val result = if (token != generation || !valid() || tree.selectionSource() != expected || token != generation) {
+                PlannerResult(error = PlannerError.CANCELLED)
+            } else if (connection != null) early?.take(turn) ?: connection.next(turn, stream?.let { it::feed })
+            else request.next(turn, stream?.let { it::feed })
             main.post {
                 if (!active || client !== request || token != generation) return@post
                 client = null
@@ -348,6 +396,7 @@ internal class AgentRun(
     private fun pause() {
         if (!active || phase !in setOf(Phase.PLANNING, Phase.PREVIEW)) return
         advance()
+        disconnect()
         client?.cancel()
         client = null
         ink.clear()
@@ -356,6 +405,7 @@ internal class AgentRun(
         phase = Phase.PAUSED
         strip.update(PipMood.PAUSED, heading, text(R.string.agent_paused), R.string.resume) {
             if (phase == Phase.PAUSED && guard()) {
+                connect()
                 if (sharing) service.watchContent(true)
                 observe()
             }
@@ -558,6 +608,7 @@ internal class AgentRun(
                     if (!guard()) return@dispatch
                     if (intent == null) return@dispatch fail(R.string.agent_missing)
                     phase = Phase.CHECKING
+                    feed?.follow(null)
                     try {
                         service.startActivity(intent)
                     } catch (_: RuntimeException) {
@@ -629,7 +680,7 @@ internal class AgentRun(
         if (action is AgentAction.Search) {
             strip.update(PipMood.THINKING, heading, text(R.string.agent_wait))
             observe(since, search = action.request)
-        } else observe()
+        } else observe(named = (action as? AgentAction.Open)?.target)
     }
 
     private fun back() {
@@ -641,13 +692,14 @@ internal class AgentRun(
                 if (!guard() || !before.source.stillMatches(fresh)) return@read fail(R.string.agent_focus)
                 phase = Phase.CHECKING
                 navigatedInApp = false
+                feed?.follow(null)
                 if (!service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)) return@read fail(R.string.agent_stuck)
                 outcome(before, "Back")
             }
         }
     }
 
-    private fun target(action: AgentAction, current: AgentScreen) {
+    private fun target(action: AgentAction, current: AgentScreen, fromLaunch: Boolean = false) {
         val item = when (action) {
             is AgentAction.Tap -> current.item(action.id)
             is AgentAction.Type -> current.item(action.id)
@@ -691,11 +743,13 @@ internal class AgentRun(
             read({ tree.agentSnapshot(origin, ::valid) }) { fresh ->
                 if (!guard()) return@read
                 val directTap = quick && decision == Decision.DIRECT && action is AgentAction.Tap
-                val directPoint = quick && !vision && action is AgentAction.Point
+                // A named launch targets a label before any image of this app is used.
+                val byLabel = !vision || fromLaunch
+                val directPoint = quick && byLabel && action is AgentAction.Point
                 val verified = when {
                     current.source.stillMatches(fresh) -> current
                     directPoint -> current.beforePoint(fresh, item)
-                    directTap && !vision -> current.afterLayout(fresh, item)
+                    directTap && byLabel -> current.afterLayout(fresh, item)
                     else -> null
                 }
                 fun changed(before: AgentScreen, after: ControlScreen?, target: ControlTarget) {
@@ -721,6 +775,7 @@ internal class AgentRun(
                     }
                     pendingClick = true
                     phase = Phase.CHECKING
+                    feed?.follow(null)
                     read({ tree.agentPerform(origin, target, step, verified.source, ::valid) }) performed@{ result ->
                         if (result != AgentDispatch.Sent) {
                             pendingClick = false
@@ -777,6 +832,7 @@ internal class AgentRun(
                     else -> changed.ifBlank { "screen changed" }
                 })
                 phase = Phase.OBSERVING
+                feed?.follow(now.windowId)
                 if (selection != null && output == null && after.confirmsSelection(before, selection, goal)) {
                     screen = after
                     return@read finishWithEvidence(selection.label, keepCursor = true)
@@ -877,6 +933,7 @@ internal class AgentRun(
     private fun stop() {
         active = false
         phase = Phase.FINISHED
+        disconnect()
         advance()
         service.watchContent(false)
         main.removeCallbacksAndMessages(null)

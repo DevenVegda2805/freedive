@@ -35,7 +35,11 @@ internal class AgentJournal {
 
     fun begin(screen: AgentScreen?, action: AgentAction): Boolean {
         if (action == AgentAction.Wait) return ++waits <= 3
-        val step = if (action is AgentAction.Tap) AgentAction.Tap(action.id) else action
+        val step = when (action) {
+            is AgentAction.Tap -> AgentAction.Tap(action.id)
+            is AgentAction.Open -> AgentAction.Open(action.app)
+            else -> action
+        }
         return attempts.add((screen?.fingerprint() ?: 0) to step)
     }
 

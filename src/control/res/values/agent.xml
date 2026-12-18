@@ -3,6 +3,9 @@
     <item type="id" name="agent_panel" />
     <item type="id" name="agent_state" />
     <item type="id" name="agent_action" />
+    <item type="id" name="agent_live" />
+    <string name="agent_live_listening">Live · Listening</string>
+    <string name="agent_live_active">Live · %1$s</string>
     <string name="agent_use_model">Use my model</string>
     <string name="agent_use_named">Use %1$s</string>
     <string name="agent_goal">Ask Pip…</string>

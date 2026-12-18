@@ -279,15 +279,22 @@ class ControlActivity : Activity() {
             session.config.phone -> getText(R.string.provider_phone)
             else -> session.config.model
         }
-        summary.setText(when {
+        val sharing = when {
             service == null && session == null -> R.string.pip_setup_hint
             service == null -> R.string.pip_no_access
             session == null -> R.string.pip_manual
             agentVision -> R.string.pip_vision_mode
             agentScreenAccess -> R.string.pip_text_mode
             else -> R.string.pip_agent_off
-        })
-        ask.stateDescription = if (session != null) summary.text else null
+        }
+        val live = when {
+            service == null || !agentLive -> null
+            agentVision -> R.string.pip_live_vision_mode
+            else -> R.string.pip_live_text_mode
+        }
+        summary.setText(live ?: sharing)
+        ask.stateDescription = if (session != null) getText(sharing) else null
+        findViewById<View>(R.id.pip_mic).stateDescription = if (live != null) summary.text else null
     }
 
     private fun hideKeyboard() {

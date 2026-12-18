@@ -6,6 +6,9 @@
     <string name="model_url_local">使用 HTTPS，或在本机使用不带密钥的 http://127.0.0.1:8080/v1。请勿将密钥放入网址。</string>
     <string name="model_identifier">模型 ID</string>
     <string name="model_id_hint">输入模型 ID</string>
+    <string name="model_live_key">如需实时模式，请选择 gpt-realtime 系列模型。需开通付费的 OpenAI API 服务。</string>
+    <string name="model_live_server">如需实时模式，请使用兼容 Realtime 的服务器，选择 gpt-realtime 系列模型或在模型 ID 前加上 realtime/。</string>
+    <string name="model_live_ready">实时模式默认关闭。保存后，可前往“设置”开启“智能体模式”和“实时模式”。</string>
     <string name="model_key">API 密钥（可选）</string>
     <string name="model_key_hint">粘贴 API 密钥</string>
     <string name="model_memory">密钥仅保存在本次会话的内存中，只会发送到此服务器。</string>

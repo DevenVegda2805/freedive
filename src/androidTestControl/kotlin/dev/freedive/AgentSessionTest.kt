@@ -80,7 +80,13 @@ class AgentSessionTest {
 
     private fun request(goal: String, start: Boolean = true): Socket {
         if (start) main { check(service.startGoal(goal)) }
-        return server.accept().apply { readGoal(goal) }
+        val socket = try {
+            server.accept()
+        } catch (timeout: SocketTimeoutException) {
+            val status = device.findObject(view("screen_progress"))?.text
+            throw AssertionError("No request for $goal. Pip status $status", timeout)
+        }
+        return socket.apply { readGoal(goal) }
     }
 
     private fun Socket.readGoal(goal: String) {
@@ -263,6 +269,55 @@ class AgentSessionTest {
             assertEquals("Clock", lastRequest.optString("app"))
             assertTrue(lastRequest.has("screen"))
             it.reply("""{"blocked":true}""")
+        }
+    }
+
+    @Test fun oneReplyCanNameTheAppAndItsVerifiedFinalTab() {
+        // This shortcut needs Google Clock's native tab group.
+        val clock = resolveApp("Clock", AppDirectory(context).entries())
+        assumeTrue(clock?.packageName == "com.google.android.deskclock")
+        val goal = "Show me the Timer tab in Clock"
+        main { context.agentScreenAccess = true }
+        request(goal).use { it.reply("""{"open":"Clock","target":"Timer"}""") }
+        val done = view("screen_progress").text(context.getString(R.string.agent_evidence, "Timer"))
+        assertTrue(device.wait(Until.hasObject(done), 6_000))
+        assertEquals(clock?.packageName, device.currentPackageName)
+        val selected = By.pkg(requireNotNull(clock).packageName).selected(true)
+        assertTrue(device.hasObject(selected.desc("Timer")) ||
+            device.hasObject(By.selected(true).text("Timer")) ||
+            device.hasObject(By.selected(true).hasDescendant(By.text("Timer"))))
+    }
+
+    @Test fun aTargetFromTheWrongRequestIsNotTapped() {
+        val goal = "Where is the stopwatch in Clock?"
+        val clock = checkNotNull(resolveApp("Clock", AppDirectory(context).entries()))
+        main { context.agentScreenAccess = true }
+        request(goal).use { it.reply("""{"open":"Clock","target":"Alarm"}""") }
+        request(goal, start = false).use {
+            assertEquals("Clock", lastRequest.getString("app"))
+            it.reply("""{"tap":1}""")
+        }
+        assertTrue(device.wait(Until.hasObject(view("screen_progress").text(context.getString(R.string.agent_manual))), 6_000))
+        assertEquals(clock.packageName, device.currentPackageName)
+    }
+
+    @Test fun liveModeNeedsFreshConsentAfterRevocationOrModelChange() {
+        fun session() = ModelSession(PlannerConfig("http://127.0.0.1:8080/v1", "realtime/demo"), null)
+        main {
+            ModelSession.current = session()
+            context.agentLive = true
+            assertFalse(context.agentLive)
+            context.agentScreenAccess = true
+            assertFalse(context.agentLive)
+            context.agentLive = true
+            assertTrue(context.agentLive)
+            context.agentScreenAccess = false
+            context.agentScreenAccess = true
+            assertFalse(context.agentLive)
+            context.agentLive = true
+            ModelSession.current = session()
+            context.agentScreenAccess = true
+            assertFalse(context.agentLive)
         }
     }
 

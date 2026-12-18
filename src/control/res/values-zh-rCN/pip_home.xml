@@ -15,6 +15,8 @@
     <string name="pip_agent_off">仅发送目标 · 管理屏幕权限</string>
     <string name="pip_text_mode">智能体模式 · 分享屏幕文字</string>
     <string name="pip_vision_mode">智能体模式 · 分享文字和截屏</string>
+    <string name="pip_live_text_mode">实时模式已开启 · 分享语音转写和屏幕文字</string>
+    <string name="pip_live_vision_mode">实时模式已开启 · 分享语音转写、屏幕文字和截屏</string>
     <string name="pip_settings">设置</string>
     <string name="pip_assistant">助手</string>
     <string name="pip_model">模型</string>
@@ -24,6 +26,11 @@
     <string name="pip_agent_detail">执行每一步时，模型会收到屏幕上的可见文字、控件及你提到的应用名称，其中可能包含隐私信息。</string>
     <string name="pip_choose_first">选择模型后，Pip 即可跨应用操作。</string>
     <string name="pip_vision">分享截屏</string>
+    <string name="pip_live">实时模式</string>
+    <string name="pip_live_enable">请先开启智能体模式，再单独开启实时模式。</string>
+    <string name="pip_live_detail">Pip 在聆听或执行任务时会向模型实时发送屏幕上的可见文字。点按麦克风后，还会实时发送语音转写。点按“停止”即可结束传输。</string>
+    <string name="pip_live_images">Pip 在聆听或执行任务时会向模型实时发送屏幕上的可见文字和截屏。点按麦克风后，还会实时发送语音转写。点按“停止”即可结束传输。</string>
+    <string name="pip_vision_live">在 Pip 聆听或执行任务时分享截屏。需选择支持图片的模型。</string>
     <string name="pip_vision_detail">执行任务期间还会分享截屏。需选择支持图片的模型。</string>
     <string name="pip_vision_off">需使用 Android 14 或更高版本和支持图片的服务商。</string>
     <string name="pip_enable_first">请先启用智能体模式，即可分享截屏。</string>

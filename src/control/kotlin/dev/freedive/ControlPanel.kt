@@ -44,6 +44,7 @@ internal class ControlPanel(
     private val model = ModelSession.current
     private val runner = ControlRunner(service, this)
     private val voicePill = VoicePill(service)
+    private var feed: LiveFeed? = null
     private var artwork: ScreenArtwork? = null
     private val root = object : LinearLayout(service) {
         override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
@@ -340,6 +341,19 @@ internal class ControlPanel(
         main.postDelayed(verifyWindow, 100)
     }
 
+    fun contentChanged(id: Int) = feed?.changed(id)
+
+    private fun endFeed(goal: String? = null): LiveFeed? {
+        val live = feed ?: return null
+        feed = null
+        live.close()
+        service.watchContent(false)
+        if (goal != null && service.agentLive && !wantsEmailDraft(goal) &&
+            live.prepared?.matches(goal) != false) return live
+        live.channel.close()
+        return null
+    }
+
     private fun sameWindow(id: Int): Boolean = try {
         service.withWindows { windows ->
             windows.any { it.id == id } && windows.none {
@@ -384,6 +398,7 @@ internal class ControlPanel(
 
     fun close() {
         active = false
+        endFeed()
         main.removeCallbacksAndMessages(null)
         runner.cancel()
         artwork?.let {
@@ -445,6 +460,7 @@ internal class ControlPanel(
     }
 
     private fun stopVoice() {
+        endFeed()
         voice.cancel()
         voicePill.reset()
         done("", false)
@@ -462,14 +478,31 @@ internal class ControlPanel(
         options.visibility = View.GONE
         entry.visibility = View.GONE
         voice.language = VoicePreference.language
-        voicePill.begin()
-        voice.start(voicePill, voicePill::partial, { final ->
+        val window = runner.windowId
+        if (model != null && model === ModelSession.current && useAgent.isChecked && service.agentLive &&
+            window != null && model.config.isValid) {
+            val channel = model.connectRealtime()
+            feed = LiveFeed(service, model, channel) {
+                endFeed()
+                voice.cancel()
+                voicePill.reset()
+                done(service.getString(R.string.agent_focus), true)
+            }
+            service.watchContent(true)
+            feed?.listen(window)
+        }
+        voicePill.begin(if (feed != null) service.getString(R.string.agent_live_listening) else null)
+        voice.start(voicePill, { partial ->
+            feed?.speech(partial)
+            voicePill.partial(if (feed != null) service.getString(R.string.agent_live_active, partial) else partial)
+        }, { final ->
             voicePill.reset()
             writing = true
             input.setText(final)
             writing = false
             run(false)
         }, { message ->
+            endFeed()
             voicePill.reset()
             done(message, false)
         })
@@ -480,17 +513,21 @@ internal class ControlPanel(
         service.clearCursor()
         keyboard(false)
         if (!ready || input.text.hasAmbiguousFormatting()) {
+            endFeed()
             done(service.getString(R.string.screen_no_match), !ready)
             return
         }
         val text = input.text.toString()
         if (!withModel && model != null && useAgent.isChecked && parseCommand(text) != Command.Stop) {
             val window = runner.windowId
-            if (window == null || ModelSession.current !== model || !service.beginAgent(text, model, window)) {
+            val stream = endFeed(text)
+            if (window == null || ModelSession.current !== model || !service.beginAgent(text, model, window, stream)) {
+                stream?.channel?.close()
                 if (active) done(service.getString(R.string.model_cancelled), true)
             }
             return
         }
+        endFeed()
         val include = share.isChecked
         share.isChecked = false
         runner.run(input.text.toString(), quick.isChecked, if (withModel) model else null, include)

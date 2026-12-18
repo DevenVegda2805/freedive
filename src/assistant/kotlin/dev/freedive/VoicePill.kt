@@ -118,9 +118,10 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
         addView(logo, FrameLayout.LayoutParams(dp(70), dp(48), Gravity.CENTER))
         addView(settings, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END))
     }
+    private var liveLabel: String? = null
     private val fold = Runnable {
         if (!message.isPressed && !stop.isPressed && !message.isAccessibilityFocused) {
-            message.setText(R.string.pill_listening)
+            message.text = liveLabel ?: context.getString(R.string.pill_listening)
             display(Stage.LISTENING)
         }
     }
@@ -140,15 +141,16 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
         addView(capsule, MATCH_PARENT, WRAP_CONTENT)
     }
 
-    fun begin() {
+    fun begin(live: String? = null) {
         reset()
+        liveLabel = live
         visibility = VISIBLE
-        message.setText(R.string.pill_starting)
+        message.text = liveLabel ?: context.getString(R.string.pill_starting)
         display(Stage.STARTING)
     }
 
     override fun ready() {
-        message.setText(R.string.pill_talk)
+        message.text = liveLabel ?: context.getString(R.string.pill_talk)
         display(Stage.TALK)
         postDelayed(fold, 1000)
     }
@@ -167,7 +169,7 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
 
     override fun processing() {
         removeCallbacks(fold)
-        message.setText(R.string.pill_finishing)
+        message.text = liveLabel ?: context.getString(R.string.pill_finishing)
         display(Stage.FINISHING)
     }
 
@@ -204,6 +206,7 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
     }
 
     fun reset() {
+        liveLabel = null
         removeCallbacks(fold)
         mascot.animate().cancel()
         mascot.alpha = 1f

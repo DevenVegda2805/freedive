@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.text.TextUtils
+import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.CompoundButton
@@ -56,8 +57,11 @@ class PipSettings : Activity() {
     private lateinit var access: Button
     private lateinit var mic: Button
     private lateinit var agent: CompoundButton
+    private lateinit var live: CompoundButton
     private lateinit var vision: CompoundButton
     private lateinit var quick: CompoundButton
+    private var refreshing = false
+    private var displayedModel: ModelSession? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -86,10 +90,8 @@ class PipSettings : Activity() {
                     }
                 }
             }
-            agent = preference(R.id.agent_screen_access) {
-                agentScreenAccess = it
-                refresh()
-            }
+            agent = preference(R.id.agent_screen_access) { agentScreenAccess = it }
+            live = preference(R.id.agent_live) { agentLive = it }
             vision = preference(R.id.agent_vision) { agentVision = it }
             quick = preference(R.id.screen_quick) { quickNavigation = it }.apply {
                 text = itemText(R.string.screen_quick, getString(R.string.pip_quick_detail))
@@ -99,6 +101,7 @@ class PipSettings : Activity() {
                 section(R.string.pip_privacy)
                 line(model, 10)
                 line(agent)
+                line(live)
                 line(vision)
                 section(R.string.pip_assistant)
                 line(access, 10)
@@ -127,7 +130,12 @@ class PipSettings : Activity() {
         setLineSpacing(dp(3).toFloat(), 1f)
         isSaveEnabled = false
         filterTouchesWhenObscured = true
-        setOnClickListener { change(isChecked) }
+        setOnCheckedChangeListener { _, checked ->
+            if (!refreshing) {
+                if (isEnabled && ModelSession.current === displayedModel) change(checked)
+                refresh()
+            }
+        }
     }
 
     override fun onResume() {
@@ -135,8 +143,14 @@ class PipSettings : Activity() {
         refresh()
     }
 
+    override fun onPause() {
+        displayedModel = null
+        super.onPause()
+    }
+
     private fun refresh() = with(ui) {
-        val config = ModelSession.current?.config
+        displayedModel = ModelSession.current
+        val config = displayedModel?.config
         model.text = itemText(R.string.pip_model, when {
             config == null -> getString(R.string.control_model_setup)
             config.phone -> getString(R.string.provider_phone)
@@ -149,18 +163,30 @@ class PipSettings : Activity() {
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
                 R.string.pip_mic_on else R.string.pip_mic_hint
         ))
-        agent.isEnabled = config != null
+        // Updating the switches must never grant consent.
+        refreshing = true
         agent.isChecked = agentScreenAccess
+        live.isChecked = agentLive
+        vision.isChecked = agentVision
+        quick.isChecked = quickNavigation
+        refreshing = false
+        agent.isEnabled = config != null
         agent.text = itemText(R.string.pip_agent, getString(
             if (config == null) R.string.pip_choose_first else R.string.pip_agent_detail
         ))
-        vision.isChecked = agentVision
+        live.visibility = if (config?.isRealtime == true) View.VISIBLE else View.GONE
+        live.isEnabled = agentScreenAccess && config?.isRealtime == true
+        live.text = itemText(R.string.pip_live, getString(when {
+            !agentScreenAccess -> R.string.pip_live_enable
+            agentVision -> R.string.pip_live_images
+            else -> R.string.pip_live_detail
+        }))
         vision.isEnabled = agentScreenAccess && config?.supportsVision == true
         vision.text = itemText(R.string.pip_vision, getString(when {
             config != null && !config.supportsVision -> R.string.pip_vision_off
             !agentScreenAccess -> R.string.pip_enable_first
+            agentLive -> R.string.pip_vision_live
             else -> R.string.pip_vision_detail
         }))
-        quick.isChecked = quickNavigation
     }
 }

@@ -52,9 +52,22 @@ internal data class TokenRates(val input: BigDecimal, val output: BigDecimal) {
 
 internal class ModelSession(val config: PlannerConfig, val rates: TokenRates?) {
     @Volatile var access = ScreenAccess.GOAL
+    @Volatile var live = false
     private val transport = ModelTransport()
+    private var realtime: RealtimeChannel? = null
 
     fun newRequest() = PlannerClient(config, transport)
+
+    @Synchronized fun connectRealtime(): RealtimeChannel {
+        check(current === this && config.isRealtime && config.isValid)
+        realtime?.close()
+        return RealtimeChannel(config).also { realtime = it }
+    }
+
+    @Synchronized fun cancelRealtime() {
+        realtime?.close()
+        realtime = null
+    }
 
     companion object {
         @Volatile var current: ModelSession? = null
@@ -62,6 +75,7 @@ internal class ModelSession(val config: PlannerConfig, val rates: TokenRates?) {
                 val previous = field
                 if (previous === value) return
                 field = value
+                previous?.cancelRealtime()
                 previous?.transport?.close()
             }
     }
@@ -286,6 +300,17 @@ class ModelSettings : Activity() {
             }
             fun configuration() = PlannerConfig(url.text.toString().trim(), name.text.toString().trim(),
                 key.text.toString(), noThinking.isChecked, provider)
+            val liveHint = if (custom || provider == ModelProvider.OPENAI) label(size = 14) else null
+            fun updateLiveHint() {
+                if (liveHint == null) return
+                val realtime = provider.isRealtime(name.text.toString().trim())
+                noThinking.isGone = realtime
+                liveHint.setText(when {
+                    realtime -> R.string.model_live_ready
+                    custom -> R.string.model_live_server
+                    else -> R.string.model_live_key
+                })
+            }
             fun validServer(config: PlannerConfig): Boolean {
                 if (provider.requiresKey && config.token.isEmpty()) {
                     key.error = getString(R.string.model_key_required)
@@ -339,10 +364,14 @@ class ModelSettings : Activity() {
                 resetModelOptions()
             }
             key.onEdit { cancelLookup() }
-            name.onEdit(::resetModelOptions)
+            name.onEdit {
+                resetModelOptions()
+                updateLiveHint()
+            }
             input.onEdit(::preview)
             output.onEdit(::preview)
             preview()
+            updateLiveHint()
             val apply = button(R.string.model_use, R.id.model_apply, primaryText).apply {
                 setOnClickListener {
                     val config = configuration()
@@ -398,6 +427,7 @@ class ModelSettings : Activity() {
                 }
                 section(R.string.model_identifier)
                 line(name)
+                liveHint?.let { line(it, 6) }
                 line(list)
                 line(note, 12)
                 line(apply, 16)

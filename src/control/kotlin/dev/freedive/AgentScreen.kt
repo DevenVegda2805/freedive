@@ -366,7 +366,7 @@ internal fun AgentItem.tapDecision(goal: String, screen: AgentScreen? = null): D
     return if (target.selected || commonNavigation.matches(label) || target.node.navigationRole()) Decision.DIRECT else Decision.REVIEW
 }
 
-private fun ControlNode.navigationRole() = className?.endsWith("TabView") == true ||
+internal fun ControlNode.navigationRole() = className?.endsWith("TabView") == true ||
     viewId?.substringAfterLast('/')?.matches(Regex("""(?:tab|nav|navigation|bottom_nav)_[a-z_]+""")) == true
 
 private val commonNavigation = Regex(
@@ -432,7 +432,7 @@ private val watchTopic = Regex(
 private val videoPrefix = Regex("""^(?:(?:a|some|the) )?videos? (?:on|of|about|for) +""", RegexOption.IGNORE_CASE)
 private val onYouTube = Regex(" on youtube$", RegexOption.IGNORE_CASE)
 
-private fun String.requestClauses() =
+internal fun String.requestClauses() =
     nextInstruction.split(this).map { it.replaceFirst(politeStart, "").replaceFirst(politeEnd, "") }
 
 private val launchPrefix = Regex("""^(?:(?:open|launch|go to|take me to|bring up) (?:the )?|(?:打开|启动) *)""", RegexOption.IGNORE_CASE)
@@ -452,7 +452,7 @@ internal fun locationApp(goal: String): String? {
 }
 
 // Seeing a tab proves navigation only. The last request must end there.
-private fun String.endsAtTab(label: String, app: String): Boolean {
+internal fun String.endsAtTab(label: String, app: String): Boolean {
     val tab = Regex.escape(label)
     val where = Regex.escape(app)
     val destination = Regex(
