@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="https://larrywg.github.io/freedive/#film"><strong>Watch the film · 1:22</strong></a> ·
+  <a href="https://larrywg.github.io/freedive/#film"><strong>Watch the film · 1:00</strong></a> ·
   <a href="https://larrywg.github.io/freedive/">Website</a> ·
   <a href="https://github.com/LarryWg/freedive/releases/download/v0.5.0/Freedive-Control.apk">Download APK</a> ·
   <a href="docs/custom-models.md">Choose a model</a> ·
@@ -34,8 +34,8 @@ Ask *“What’s a lap time?”* for a [movable answer card](https://larrywg.git
 
 [![Pip draws a kitten and a whale on two Pixel 9 recordings, stroke by stroke.](docs/media/ink.gif)](https://larrywg.github.io/freedive/#film)
 
-With streaming enabled, Pip can sketch as the first strokes arrive. Tap **Save** to keep the picture, or [watch Pip draw in a second app on a Pixel 8a](https://larrywg.github.io/freedive/#cabin).
+With streaming enabled, Pip can sketch as the first strokes arrive. Tap **Save** to keep the picture, or [watch Pip draw in Slate](https://larrywg.github.io/freedive/#cabin).
 
-The [film](https://larrywg.github.io/freedive/#film) uses a physical Pixel 9, synthetic speech and shorter waits. [Device results](docs/device-testing.md) · [Speed tests](docs/performance.md)
+The [film](https://larrywg.github.io/freedive/#film) pairs Pixel 9 footage with a spoken request on an Android emulator. We used synthetic speech and trimmed waits. [Device results](docs/device-testing.md) · [Speed tests](docs/performance.md)
 
 [Android guide](docs/ANDROID.md) · [Screen controls](docs/control-commands.md) · [Website](website/) · [Pip in Blender](art/pip/) · [Contribute](.github/CONTRIBUTING.md) · [Security](.github/SECURITY.md) · [MIT](LICENSE)

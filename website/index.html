@@ -14,8 +14,8 @@
   <title>Freedive · Meet Pip</title>
   <link rel="icon" type="image/png" href="assets/pip.png">
   <link rel="stylesheet" href="assets/font.css">
-  <link rel="stylesheet" href="site.css?v=0.5.0">
-  <script src="site.js?v=0.5.0" defer></script>
+  <link rel="stylesheet" href="site.css?v=0.5.0-film2">
+  <script src="site.js?v=0.5.0-film2" defer></script>
   <script src="ink.js" defer></script>
 </head>
 <body id="top">
@@ -78,7 +78,7 @@
         <div class="scene-quote" aria-hidden="true"></div>
       </div>
       <div class="recording">
-        <p class="aside" id="source-note" aria-live="polite">Physical Pixel 9 · Synthetic voice, waits shortened.</p>
+        <p class="aside" id="source-note" aria-live="polite">Android emulator · GPT-6.2-Sol Ultrafast · Synthetic voice</p>
         <div class="takes" role="group" aria-labelledby="takes-title" hidden>
           <h3 id="takes-title">Watch in real time</h3>
           <button aria-controls="run" aria-haspopup="dialog" hidden>
@@ -94,7 +94,7 @@
     </div>
     <div class="stage">
       <figure class="phone">
-        <video id="demo" playsinline muted preload="none" poster="assets/home.webp" aria-label="Android demonstration" aria-describedby="source-note"></video>
+        <video id="demo" playsinline muted preload="none" poster="assets/home.webp?v=0.5.0-film2" aria-label="Android demonstration" aria-describedby="source-note"></video>
         <p class="video-error aside" role="status" hidden>Couldn’t load this clip. Tap to retry.</p>
       </figure>
       <button type="button" id="replay-scene" class="round" aria-label="Play recording">
@@ -172,28 +172,28 @@
 
   <section class="proof" aria-labelledby="proof-title">
     <h2 id="proof-title" class="ts-title">How Pip gets to 63.</h2>
-    <p>In this earlier Pixel 9 recording, we asked “What is 7 times 9 in Calculator?” Pip checked the screen after each tap.</p>
+    <p>We asked “What is 7 times 9 in Calculator?” Pip checked the screen after each tap. This earlier Pixel 9 recording was edited for time.</p>
     <button class="button dark" data-start="0" aria-haspopup="dialog">
       <svg class="icon" aria-hidden="true"><use href="#play"/></svg> Watch all five steps
     </button>
     <div class="frames" role="group" aria-label="Replay from a step on the Pixel 9">
-      <button data-start="5.3" aria-haspopup="dialog">
+      <button data-start="6.5" aria-haspopup="dialog">
         <img src="assets/math-1.webp" alt="" loading="lazy" width="456" height="1024">
         <span>Open Calculator</span>
       </button>
-      <button data-start="7.5" aria-haspopup="dialog">
-        <img src="assets/math-2.webp" alt="" loading="lazy" width="456" height="1024">
+      <button data-start="9.2" aria-haspopup="dialog">
+        <img src="assets/math-2.webp?v=0.5.0-film2" alt="" loading="lazy" width="456" height="1024">
         <span>Tap 7</span>
       </button>
-      <button data-start="9.9" aria-haspopup="dialog">
-        <img src="assets/math-3.webp" alt="" loading="lazy" width="456" height="1024">
+      <button data-start="10.6" aria-haspopup="dialog">
+        <img src="assets/math-3.webp?v=0.5.0-film2" alt="" loading="lazy" width="456" height="1024">
         <span>Tap multiply</span>
       </button>
       <button data-start="12.4" aria-haspopup="dialog">
-        <img src="assets/math-4.webp" alt="" loading="lazy" width="456" height="1024">
+        <img src="assets/math-4.webp?v=0.5.0-film2" alt="" loading="lazy" width="456" height="1024">
         <span>Tap 9</span>
       </button>
-      <button data-start="14.9" aria-haspopup="dialog">
+      <button data-start="13.0" aria-haspopup="dialog">
         <img src="assets/math-5.webp" alt="" loading="lazy" width="456" height="1024">
         <span>Check 63</span>
       </button>
@@ -204,10 +204,10 @@
     <h2 class="ts-title" id="faq-title">Good to know.</h2>
     <div class="questions">
       <details><summary>What do I need?</summary><p>An Android phone running Android 12 or later. Choose a model and enable Freedive in Android Accessibility so Pip can navigate. Turn on agent mode for tasks that take more than one step.</p></details>
-      <details id="run-info" hidden><summary>How were the demos recorded?</summary><p>We edited the launch film from physical Pixel 9 recordings. Both real-time videos show the Android emulator at 1×, including typing, pauses and waits. We fed synthetic speech to Android. Test adapters connected Pip to GPT-6.2-Sol Ultrafast through Codex signed in with ChatGPT, and to Qwen3.5-4B through llama.cpp on a Mac. <a href="https://github.com/LarryWg/freedive/blob/main/docs/device-testing.md"><u>See the setup</u></a>.</p></details>
+      <details id="run-info" hidden><summary>How were the demos recorded?</summary><p>The one-minute film uses Pixel 9 footage and an Android emulator for the spoken request. We trimmed waits and kept the drawings at their original speed. The Slate sketch also ran on the emulator. Android recognized synthetic speech. The two 1× comparisons keep every wait and replay the same words in a new voice. We used signed-in Codex for GPT and llama.cpp on a Mac for Qwen. <a href="https://github.com/LarryWg/freedive/blob/main/docs/device-testing.md"><u>See the setup</u></a>.</p></details>
       <details><summary>What does Live mode share?</summary><p>With a compatible Realtime model, Pip can share screen changes and partial transcripts while you speak. Screenshots have a separate switch. Tap Stop to disconnect. <a href="https://github.com/LarryWg/freedive/blob/main/docs/custom-models.md#live-mode"><u>Set up Live mode</u></a>.</p></details>
       <details><summary>Can Pip write an email?</summary><p>Yes. Pip writes a subject and a message. Copy the draft or open it in your mail app. You choose the recipients and send it yourself. Type your request to keep the screen private. When you speak in Live mode, the model can receive screen updates before Pip recognizes a draft request.</p></details>
-      <details><summary>How fast is Pip?</summary><p>We asked Pip to open Clock and show the stopwatch from Home. On an Android 15 emulator, the time from the final transcript to a verified result ranged from 2.8 to 5 seconds in three GPT runs. One Qwen run took 1.25 seconds. Your model, network and apps all affect timing. <a href="https://github.com/LarryWg/freedive/blob/main/docs/device-testing.md#live-sessions-in-050"><u>See the setup and times</u></a>.</p></details>
+      <details><summary>How fast is Pip?</summary><p>We asked Pip to open Clock and show the stopwatch from Home. On an Android 15 emulator, Pip verified the tab 2.8 to 5 seconds after the final transcript in four GPT runs. One Qwen run took 1.25 seconds. Qwen ran locally on a Mac and started processing partial speech. GPT used a remote service through Codex. Your setup affects the timing. <a href="https://github.com/LarryWg/freedive/blob/main/docs/device-testing.md#live-sessions-in-050"><u>See the setup and times</u></a>.</p></details>
       <details><summary>What gets shared?</summary><p>When you use a model, it receives your request. Agent mode also sends visible controls, app names and recent steps. They can contain private information. On Android 14 or later you can opt in to images of the active window with compatible models.</p></details>
       <details><summary>Can I stop a task?</summary><p>Yes. Tap the red square on Pip. You can also pause while Pip is planning or previewing a step. Pip asks before edits and leaves sensitive actions such as signing in or making a payment to you.</p></details>
       <details><summary>Does Pip work in every app?</summary><p>Some screens keep their controls private, and models can make mistakes. Pip may ask you to take over. Your phone’s speech service also needs to support your chosen language for voice input.</p></details>
@@ -229,19 +229,19 @@
 </main>
 <footer>
   <a class="brand" href="#top">Freedive</a>
-  <a href="https://github.com/naklecha/caramel-2">Film voices by Cloudy’s Caramel-2</a>
+  <a href="https://github.com/naklecha/caramel-2">Film voice by Cloudy’s Caramel-2</a>
   <a href="https://github.com/LarryWg/freedive">Source on GitHub <svg class="icon"><use href="#out"/></svg></a>
 </footer>
-<dialog id="film" aria-label="Meet Pip launch film, edited from physical Pixel 9 recordings">
+<dialog id="film" aria-label="Meet Pip, filmed on a Pixel 9 and an Android emulator">
   <button class="round pale dismiss" aria-label="Close film" autofocus>×</button>
   <video controls playsinline preload="none" aria-label="Freedive launch film"
-         data-wide="assets/freedive.mp4" data-tall="assets/freedive-portrait.mp4">
-    <track kind="captions" label="English" srclang="en" src="assets/freedive.vtt">
+         data-wide="assets/freedive.mp4?v=0.5.0-film2" data-tall="assets/freedive-portrait.mp4?v=0.5.0-film2">
+    <track kind="captions" label="English" srclang="en" src="assets/freedive.vtt?v=0.5.0-film2">
   </video>
 </dialog>
 <dialog class="take" id="run" aria-labelledby="run-model" aria-describedby="run-label">
   <div class="run-title">
-    <p><strong id="run-model">GPT-6.2-Sol Ultrafast</strong><span id="run-label"><span class="device"></span> · 1× · Synthetic voice</span></p>
+    <p><strong id="run-model">GPT-6.2-Sol Ultrafast</strong><span id="run-label"><span class="device"></span> · 1× · Revoiced command</span></p>
     <button class="round pale dismiss" aria-label="Close recording" autofocus>×</button>
   </div>
   <video controls playsinline preload="none" aria-label="Pip using GPT-6.2-Sol Ultrafast through Codex signed in with ChatGPT"></video>
@@ -249,20 +249,20 @@
 </dialog>
 <dialog class="take" id="qwen" aria-labelledby="qwen-model" aria-describedby="qwen-label">
   <div class="run-title">
-    <p><strong id="qwen-model">Qwen3.5-4B</strong><span id="qwen-label"><span class="device"></span> · 1× · Synthetic voice</span></p>
+    <p><strong id="qwen-model">Qwen3.5-4B</strong><span id="qwen-label"><span class="device"></span> · 1× · Revoiced command</span></p>
     <button class="round pale dismiss" aria-label="Close recording" autofocus>×</button>
   </div>
   <video controls playsinline preload="none" aria-label="Pip using Qwen3.5-4B through llama.cpp on a Mac"></video>
   <div class="chapters" role="group" aria-label="Play from a chapter" hidden></div>
 </dialog>
-<dialog id="math" aria-label="Calculator recording">
+<dialog id="math" aria-label="Pixel 9 Calculator recording, edited for time">
   <button class="round pale dismiss" aria-label="Close recording" autofocus>×</button>
-  <video controls playsinline muted preload="none" src="assets/math.mp4" aria-label="Pip opens Calculator, taps seven, multiply and nine, then checks that the result is 63"></video>
+  <video controls playsinline muted preload="none" src="assets/math.mp4?v=0.5.0-film2" aria-label="Pip opens Calculator, taps seven, multiply and nine, then checks that the result is 63"></video>
 </dialog>
-<dialog id="cabin" aria-label="Drawing in Slate on a Pixel 8a">
+<dialog id="cabin" aria-label="Drawing in Slate on an Android emulator">
   <button class="round pale dismiss" aria-label="Close sketch film" autofocus>×</button>
-  <video controls playsinline preload="none" src="assets/24-strokes.mp4" aria-label="In an earlier recording on a physical Pixel 8a, Pip opens a test sketchpad, asks once and draws a cabin in 24 strokes. The sketchpad recorded 908 touch samples.">
-    <track kind="captions" label="English" srclang="en" src="assets/24-strokes.vtt">
+  <video controls playsinline preload="none" src="assets/26-strokes.mp4" aria-label="Pip opens Slate and asks once before drawing a cabin. The sketchpad recorded all 26 strokes on an Android emulator.">
+    <track kind="captions" label="English" srclang="en" src="assets/26-strokes.vtt">
   </video>
 </dialog>
 </body>

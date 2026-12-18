@@ -2,16 +2,16 @@
 
 [![Pip with the Android app](assets/product.webp)](https://larrywg.github.io/freedive/#film)
 
-The [launch film](https://larrywg.github.io/freedive/#film) uses physical Pixel 9 recordings edited for time. The [drawing short](https://larrywg.github.io/freedive/#cabin) shows a separate sketchpad on a Pixel 8a. The site serves the videos, captions, fonts and [Pip renders](../art/pip/) locally.
+The [launch film](https://larrywg.github.io/freedive/#film) runs for one minute. It combines physical Pixel 9 footage with a new spoken request on an Android emulator. The [drawing short](https://larrywg.github.io/freedive/#cabin) shows 26 strokes in Slate on the emulator. The site serves the videos, captions, fonts and [Pip renders](../art/pip/) locally.
 
 ## Watch in real time
 
-Both runs show Freedive on an Android emulator at 1×, including typing, pauses and waits. Select a chapter to play from that step. The test connections ran on a separate Mac. [See the device checks](../docs/device-testing.md).
+Both runs show Freedive on an Android emulator at 1×, including typing, pauses and waits. Select a chapter to play from that step. The test connections ran on a separate Mac. The new male voice repeats the original words. The video frames and timing are unchanged. [See the device checks](../docs/device-testing.md).
 
 - [GPT-6.2-Sol Ultrafast](https://larrywg.github.io/freedive/#run) used Codex signed in with ChatGPT. Android received a synthetic voice sample. After nine successful goals, Pip opens the requested YouTube results but cannot verify them and hands control back. The [standard GPT recording](https://github.com/LarryWg/freedive/releases/download/v0.5.0/Freedive-GPT-Standard.mp4) shows all ten goals verified with Live mode off.
-- [Qwen3.5-4B](https://larrywg.github.io/freedive/#qwen) ran on the Mac with llama.cpp. It uses the same synthetic voice sample. Both recordings have English captions.
+- [Qwen3.5-4B](https://larrywg.github.io/freedive/#qwen) ran on the Mac with llama.cpp. Android received the same synthetic command in both runs. Both recordings have English captions.
 
-The [email draft](https://larrywg.github.io/freedive/#draft) and [YouTube search](https://larrywg.github.io/freedive/#youtube) clips use the emulator. The earlier [voice](https://larrywg.github.io/freedive/#voice), [answer](https://larrywg.github.io/freedive/#answer), [search](https://larrywg.github.io/freedive/#search), [pointing](https://larrywg.github.io/freedive/#point) and [stop](https://larrywg.github.io/freedive/#stop) clips come from physical Pixel 9 devices.
+The [voice](https://larrywg.github.io/freedive/#voice), [email draft](https://larrywg.github.io/freedive/#draft) and [YouTube search](https://larrywg.github.io/freedive/#youtube) clips use the emulator. The [answer](https://larrywg.github.io/freedive/#answer), [search](https://larrywg.github.io/freedive/#search), [pointing](https://larrywg.github.io/freedive/#point) and [stop](https://larrywg.github.io/freedive/#stop) clips come from physical Pixel 9 devices.
 
 ## Preview
 
@@ -31,6 +31,6 @@ The film player selects the wide or portrait edit when it opens, keeps it on rot
 
 Keep each real-time recording in `assets/` with its captions and chapters. For example, the GPT player loads `run.mp4`, `run.vtt` and `run-chapters.vtt`. The Qwen player uses the same filenames with `qwen` in place of `run`. Each chapter cue supplies a button title and start time.
 
-The `#how` section in [index.html](index.html) labels each recording with `data-run` and `data-qwen`. Both currently use `emulator`. Use `pixel` only for physical Pixel 9 footage. The GPT setting also enables `draft.mp4` and `youtube.mp4` and assumes all seven clips are from the phone when set to `pixel`.
+The `#how` section in [index.html](index.html) labels each recording with `data-run` and `data-qwen`. Both currently use `emulator`. Use `pixel` only for physical Pixel 9 footage. The GPT setting labels the voice clip and also enables `draft.mp4` and `youtube.mp4` and assumes all seven clips are from the phone when set to `pixel`.
 
 [Instrument Sans license](assets/OFL.txt) · [Caramel-2 voice generator](https://github.com/naklecha/caramel-2) · [Design guidance](https://github.com/Leonxlnx/taste-skill)

@@ -1,6 +1,6 @@
 # What ran on a phone
 
-The [launch film](https://larrywg.github.io/freedive/#film) uses recordings of real Pixel 9 devices from Firebase Test Lab on Android 15, in English and portrait mode. The edit trims setup and waiting, adds narration and music, and shows two separate drawings side by side at recording speed. For timing, see the [separate, instrumented comparison](performance.md).
+The [launch film](https://larrywg.github.io/freedive/#film) combines physical Pixel 9 recordings from Firebase Test Lab with the spoken Clock request from an Android 15 emulator. The edit trims setup and waiting, adds narration and music, and shows two separate drawings side by side at recording speed. For timing, see the [separate, instrumented comparison](performance.md).
 
 ## What the model did
 
@@ -8,7 +8,7 @@ The test entered the prompts and operated the controls a person would use to set
 
 | Request or control | Result on the phone |
 | --- | --- |
-| [Open Clock, then show me the stopwatch](https://larrywg.github.io/freedive/#voice) | Android recognized the words from Home. Pip opened Clock, tapped Stopwatch and checked the selected tab. The film uses the earlier 0.3.0 recording of this step. |
+| [Open Clock, then show me the stopwatch](https://larrywg.github.io/freedive/#voice) | Android recognized the words from Home. Pip opened Clock, tapped Stopwatch and checked the selected tab. The new voice recording uses the 0.5.0 Control build with capture and test audio enabled. |
 | [What is a lap time?](https://larrywg.github.io/freedive/#answer) | A short definition appeared over Clock. The test dragged the card and verified its new position. |
 | [Search for glass frogs](https://larrywg.github.io/freedive/#search) | From Home, Pip launched a Google search. Android verified the result heading and the recording shows the images. |
 | Why do bees dance? | Pip answered on Home and the card could be moved and dismissed. |
@@ -23,7 +23,7 @@ The recording builds allowed the test phone to capture Pip’s windows. The publ
 
 We used [Caramel-2 by Cloudy](https://github.com/naklecha/caramel-2) for narration and a synthetic speech sample. [Android speech recognition](https://developer.android.com/reference/android/speech/RecognizerIntent#EXTRA_AUDIO_SOURCE) received the sample as audio, without a typed transcript. The film mixes that same sample back into the silent screen recording. This checks recognition and the resulting command. It doesn't test the phone’s microphone.
 
-The voice scene uses an earlier live Codex session. During the 0.4.0 tests the harness selected Qwen3.5-4B with reasoning off for Clock navigation, the lap time question and search. It selected GPT-6.2-sol with low reasoning for the second question, pointing and ink. A temporary test endpoint streamed requests to a running llama.cpp server or a persistent [Codex app server](https://developers.openai.com/codex/app-server/) with tools disabled. It accepted only synthetic test prompts. The models ran off the phone. The regular app uses your selected model directly, never depends on the recording server and does not switch providers on its own.
+The voice scene uses GPT-6.2-Sol Ultrafast through a signed-in Codex session. During the 0.4.0 tests the harness selected Qwen3.5-4B with reasoning off for Clock navigation, the lap time question and search. It selected GPT-6.2-sol with low reasoning for the second question, pointing and ink. A temporary test endpoint streamed requests to a running llama.cpp server or a persistent [Codex app server](https://developers.openai.com/codex/app-server/) with tools disabled. It accepted only synthetic test prompts. The models ran off the phone. The regular app uses your selected model directly, never depends on the recording server and does not switch providers on its own.
 
 ### What failed along the way
 
@@ -31,11 +31,11 @@ One physical run caught Clock inserting a weather row while Pip prepared to sele
 
 A separate Android test app recreated its controls and inserted a weather row during inference. The app logged one click on the new Explore button after the change. A second check confirmed the selected tab in the receiving app. Tests also cover duplicate labels, changed editors and window changes.
 
-The 0.4.0 Pixel recordings predate the final menu fix. The same goal passed on the Android 15 emulator with the fix. The voice scene and Calculator clip come from the earlier physical walkthrough.
+The 0.4.0 Pixel recordings predate the final menu fix. The same goal passed on the Android 15 emulator with the fix. The Calculator clip uses the earlier physical walkthrough, trimmed between inputs.
 
 ## Live sessions in 0.5.0
 
-The [GPT](https://larrywg.github.io/freedive/#run) and [Qwen](https://larrywg.github.io/freedive/#qwen) recordings show the Android 15 emulator at normal speed. The recording build enabled capture and timing logs. The harness supplied Caramel-2 audio to Android speech recognition, entered the other goals and checked the results. It did not choose the model’s actions. The audio track plays the same input sample. These recordings do not test a phone microphone.
+The [GPT](https://larrywg.github.io/freedive/#run) and [Qwen](https://larrywg.github.io/freedive/#qwen) recordings show the Android 15 emulator at normal speed. The recording build enabled capture and timing logs. The harness supplied Caramel-2 audio to Android speech recognition, entered the other goals and checked the results. It did not choose the model’s actions. In these comparisons a new male voice repeats the words from the original synthetic sample. We kept every frame and timestamp. These recordings do not test a phone microphone.
 
 The Android app sent screen changes and partial transcripts over a WebSocket to a test adapter on a Mac. Screenshots were off. The GPT adapter forwarded requests for generation to a signed-in Codex session with tools disabled. It received live updates but only passed the referenced context to GPT at generation time. The Qwen adapter used llama.cpp on the Mac and could run and discard speculative predictions. Neither adapter is part of the APK. We have not verified these sessions against the hosted OpenAI Realtime service.
 
@@ -46,7 +46,12 @@ The spoken request started on Home. Android heard *“Open Clock, then show me t
 | GPT-6.2-Sol Ultrafast, first run | 3.684 s | 4.976 s |
 | GPT-6.2-Sol Ultrafast, second run | 2.566 s | 3.639 s |
 | GPT-6.2-Sol Ultrafast, third run | 1.975 s | 2.802 s |
+| GPT-6.2-Sol Ultrafast, new film take | 2.645 s | 4.483 s |
 | Qwen3.5-4B Q4_K_M | 0.237 s | 1.246 s |
+
+Most of the gap came before the first response. From the start of the model request, the adapter saw the first text after 2.561 seconds in the third GPT run and 0.380 seconds in the Qwen run. The complete replies took 2.641 and 0.730 seconds respectively. These clocks can start before the final transcript, which explains why a preview in the table can appear sooner.
+
+The Codex process stayed open, but each request started a fresh conversation and reached the hosted model. Qwen ran on a Mac with reasoning off and could start work on partial input. The comparison includes those setup differences. It cannot isolate model speed.
 
 The uncut Live GPT recording shows the third run. Nine goals passed. The YouTube results were visible but Pip could not verify the video rows from Chrome’s accessibility data. It stopped and asked for help. The [separate search clip](https://larrywg.github.io/freedive/#youtube) comes from the [standard GPT run](https://github.com/LarryWg/freedive/releases/download/v0.5.0/Freedive-GPT-Standard.mp4) with Live mode off. All ten goals passed there. Both recordings include the pause and stop checks. A search checks the results page without playing a video. The email demo copies an unsent draft.
 
@@ -82,7 +87,11 @@ For the earlier Pixel 9 walkthrough, including [Calculator](https://larrywg.gith
 
 On a physical Pixel 8a running Android 15, the test selected a server and a model through the picker and went Home. The only request was *“Draw a mountain cabin and pine trees on the canvas in Slate.”* Pip opened Slate, found its canvas and proposed 24 strokes. The harness approved that one edit. It supplied no coordinates.
 
-Slate is a separate test sketchpad. It draws only the touch events it receives. It recorded all 24 strokes, 908 movement and lift samples and zero cancellations. The [30-second portrait cut](https://larrywg.github.io/freedive/#cabin) shortens entry and waiting. From the first stroke to the last, the drawing runs at its original speed. The counter follows Slate’s pen-lift times.
+Slate is a separate test sketchpad. It draws only the touch events it receives. It recorded all 24 strokes, 908 movement and lift samples and zero cancellations. The [original Pixel recording](https://github.com/LarryWg/freedive/releases/download/v0.4.0/24-strokes.mp4) shows the earlier cursor.
+
+The [current 30-second cut](https://larrywg.github.io/freedive/#cabin) shows a separate run with GPT-6.2-Sol Ultrafast on an Android 15 emulator. We asked for a cozy mountain cabin with two pine trees, then tapped **Allow once**. Slate logged 26 completed strokes, 860 movement and lift samples and zero cancellations. The edit trims typing and waiting. The drawing plays at 1× and the counter follows Slate’s pen lifts.
+
+The general test expected **Done** and reported a failure when Pip asked us to check the canvas. We verified this drawing using the recording and Slate’s touch log.
 
 For an external canvas, Pip reports that Android sent the strokes and asks you to check the canvas. Other apps can interpret gestures differently.
 

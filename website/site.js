@@ -6,6 +6,7 @@ const film = $('#film')
 const math = $('#math')
 const cabin = $('#cabin')
 const sources = $('#how').dataset
+const mediaVersion = '?v=0.5.0-film2'
 const devices = {pixel: 'Physical Pixel 9', emulator: 'Android emulator'}
 const players = [film, math, cabin]
 const watching = () => players.some(dialog => dialog.open)
@@ -161,11 +162,11 @@ function chapterButtons(dialog, video, track) {
 
 function loadTake(dialog, video) {
   const base = 'assets/' + dialog.id
-  video.src = base + '.mp4'
+  video.src = base + '.mp4' + mediaVersion
   const captions = document.createElement('track')
-  Object.assign(captions, {kind: 'captions', label: 'English', srclang: 'en', src: base + '.vtt'})
+  Object.assign(captions, {kind: 'captions', label: 'English', srclang: 'en', src: base + '.vtt' + mediaVersion})
   const chapters = document.createElement('track')
-  Object.assign(chapters, {kind: 'chapters', label: 'Chapters', srclang: 'en', src: base + '-chapters.vtt'})
+  Object.assign(chapters, {kind: 'chapters', label: 'Chapters', srclang: 'en', src: base + '-chapters.vtt' + mediaVersion})
   chapters.addEventListener('load', () => chapterButtons(dialog, video, chapters.track), {once: true})
   video.append(captions, chapters)
   // Load chapter cues even when the viewer turns captions off.
@@ -263,11 +264,10 @@ function describeScene(button) {
   quote.textContent = button.lastElementChild.textContent
   const caption = [...button.children].map(span => span.textContent.trim()).join('. ')
   demo.setAttribute('aria-label', caption)
-  const latest = sources.run === 'pixel' || newClips.includes(button)
+  const voice = button.dataset.scene === 'voice'
+  const latest = voice || sources.run === 'pixel' || newClips.includes(button)
   let note = latest ? devices[sources.run] + ' · GPT-6.2-Sol Ultrafast' : 'Physical Pixel 9'
-  if (button.dataset.scene === 'voice') {
-    note += latest ? ' · Synthetic voice' : ' · Synthetic voice, waits shortened.'
-  }
+  if (voice) note += ' · Synthetic voice'
   $('#source-note').textContent = note
 }
 
@@ -276,7 +276,7 @@ function playScene(button, play = true) {
   describeScene(button)
   clipError.hidden = true
   const name = button.dataset.scene
-  demo.src = 'assets/' + name + '.mp4'
+  demo.src = 'assets/' + name + '.mp4' + mediaVersion
   hear.hidden = name !== 'voice'
   if (hear.hidden) demo.muted = true
   if (play) demo.play().catch(updateDemo)
