@@ -103,6 +103,11 @@ class ModelReviewTest {
         fun search() = respond("Where can I learn about puffins?", """[{"search":"GOOGLE","query":"puffins"}]""")
         instrumentation.addMonitor(monitor)
         try {
+            context.quickNavigation = false
+            search()
+            instrumentation.runOnMainSync { assertTrue(review.isShown) }
+            assertNull(launches.poll(SEARCH_PREVIEW_MS + 250, TimeUnit.MILLISECONDS))
+
             context.quickNavigation = true
             search()
             instrumentation.runOnMainSync {
@@ -111,13 +116,11 @@ class ModelReviewTest {
                 host.findViewById<View>(R.id.model_stop).performClick()
             }
             assertNull(launches.poll(SEARCH_PREVIEW_MS + 250, TimeUnit.MILLISECONDS))
+
+            // Launch last because Android pauses the host while delivering the intercepted result.
             search()
             val intent = requireNotNull(launches.poll(4, TimeUnit.SECONDS))
             assertEquals("puffins", intent.getStringExtra(SearchManager.QUERY) ?: intent.data?.getQueryParameter("q"))
-            context.quickNavigation = false
-            search()
-            instrumentation.runOnMainSync { assertTrue(review.isShown) }
-            assertNull(launches.poll(SEARCH_PREVIEW_MS + 250, TimeUnit.MILLISECONDS))
         } finally {
             instrumentation.removeMonitor(monitor)
             context.quickNavigation = previousQuick
