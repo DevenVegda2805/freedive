@@ -119,13 +119,17 @@ internal class ControlTree(private val service: AccessibilityService) {
 
     fun launchWindow(): LaunchWindow {
         var inaccessible: Int? = null
-        val destination = source(allowSettings = true) { inaccessible = it }
-        return LaunchWindow(destination, inaccessible)
+        var waitingForRoot = false
+        val destination = source(allowSettings = true) { id, missing ->
+            inaccessible = id
+            waitingForRoot = missing
+        }
+        return LaunchWindow(destination, inaccessible, waitingForRoot)
     }
 
-    data class LaunchWindow(val destination: SelectionSource?, val inaccessible: Int?)
+    data class LaunchWindow(val destination: SelectionSource?, val inaccessible: Int?, val waitingForRoot: Boolean)
 
-    private fun source(allowSettings: Boolean, blocked: ((Int) -> Unit)? = null): SelectionSource? = try {
+    private fun source(allowSettings: Boolean, blocked: ((Int, Boolean) -> Unit)? = null): SelectionSource? = try {
         active { window ->
             val root = window.root
             try {
@@ -133,7 +137,7 @@ internal class ControlTree(private val service: AccessibilityService) {
                 if (pkg != null && (if (pkg == settingsPackage) allowSettings else controlApp(pkg, service.packageName))) {
                     SelectionSource(window.id, pkg)
                 } else {
-                    blocked?.invoke(window.id)
+                    blocked?.invoke(window.id, root == null)
                     null
                 }
             } finally {

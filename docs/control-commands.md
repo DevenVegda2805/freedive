@@ -77,7 +77,11 @@ Pip can go Home or Back, display All Apps or Recents, open the notification shad
 
 ## Search from any app
 
-For a public search, the model supplies a destination and the topic from your request. Android opens Google or YouTube with that query. The destination can keep its own history. If a public search fails, the model can propose the same query and site in your browser. It stops at account setup or verification.
+Try “Look for jazz piano on YouTube” while another app is open. With **Agent mode** on, your model can ask Pip to stop when the results appear. Pip checks the receiving app and the query again on the phone. If the destination can’t show a matching result or an explicit empty result, Pip can ask the model to try again. With Agent mode off, check the destination yourself.
+
+For “Find the receipt in Files and tell me its name”, the model can keep going after the search. It reads the visible results and can answer from the filename. A receiving app may keep previous searches in its history or Back stack.
+
+For a public search, the model supplies a destination and the topic from your request. Android opens Google or YouTube with that query. If a public search fails, the model can propose the same query and site in your browser. It stops at account setup or verification.
 
 For in-app search, the model can request Android’s search action in a named app. If the app has no public search action, Pip opens it so the model can use its visible controls. Only text you supplied can go into an empty field. Android 13 and newer also let Pip use the focused keyboard connection. It verifies the field and query before using the Search key. Pip asks before submitting an existing query. It never uses a generic Enter key for this or copies the query to the clipboard.
 

@@ -757,13 +757,15 @@ internal class AgentRun(
         private var hiddenWindow: Int? = null
         private var hiddenSince = 0L
 
-        // A splash can briefly have no root. Android also hides permission prompts this way.
-        fun needsUser(id: Int?): Boolean {
+        // A cold start can have a window before Android exposes its first view.
+        fun needsUser(window: ControlTree.LaunchWindow): Boolean {
+            val id = window.inaccessible
             if (hiddenWindow != id) {
                 hiddenWindow = id
                 hiddenSince = elapsedRealtime()
             }
-            return id != null && elapsedRealtime() - hiddenSince >= 1000L
+            val limit = if (firstWindowAt == null && window.waitingForRoot) SETTLE_MS else 1000L
+            return id != null && elapsedRealtime() - hiddenSince >= limit
         }
     }
 
@@ -773,7 +775,7 @@ internal class AgentRun(
         if (elapsedRealtime() - pending.since >= LAUNCH_MS) return fail(R.string.agent_unverified)
         read(tree::launchWindow) { window ->
             if (!valid() || !strip.visible) return@read fail(R.string.agent_focus)
-            if (pending.needsUser(window.inaccessible)) return@read finish(text(R.string.agent_protected_handoff), PipMood.PAUSED)
+            if (pending.needsUser(window)) return@read finish(text(R.string.agent_protected_handoff), PipMood.PAUSED)
             val current = window.destination
             if (current == null || current == source && pending.firstWindowAt == null &&
                 current.packageName != pending.launch.packageName) {
