@@ -10,6 +10,8 @@ In **Control**, Pip uses a model you choose to answer questions over apps, navig
 
 ## Build or install
 
+Download [Freedive Control](https://github.com/LarryWg/freedive/releases/download/v0.6.0/Freedive-Control.apk) or see [all three APKs and checksums](https://github.com/LarryWg/freedive/releases/tag/v0.6.0).
+
 ### Build from source
 
 Use JDK 17, Android SDK Platform 35 and Build Tools 35.0.0. Set `ANDROID_HOME` or use an untracked `local.properties`. With USB debugging enabled on a test phone, check that `adb devices` shows only the intended device.
@@ -42,7 +44,7 @@ Ask `Why do we have leap years?` with screen access off. Pip displays the answer
 
 Tap the microphone and grant microphone access when Android asks. Speak after the listening indicator appears. The final transcript starts a request. Partial words cannot authorize a step. Recognition depends on the language and speech service available on the phone. If listening fails, check **Settings → Microphone** or type the request.
 
-For continuous screen video and microphone audio in a source build, open **Settings → [Live sessions](custom-models.md#live-sessions)**. GPT-Live uses its own voice connection and requires a separately billed OpenAI API key. Skydive opens in Joyride with a separate sign-in.
+For continuous screen video and microphone audio in Control, open **Settings → [Live sessions](custom-models.md#live-sessions)**. GPT-Live uses its own voice connection and requires a separately billed OpenAI API key. Skydive opens in Joyride with a separate sign-in.
 
 ### Drawing
 
