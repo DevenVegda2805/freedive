@@ -1088,7 +1088,7 @@ internal class AgentRun(
             is AgentAction.Tap -> {
                 step = ControlStep.Tap(item.label)
                 label = text(R.string.agent_tap, item.label)
-                decision = item.tapDecision(goal)
+                decision = item.tapDecision(goal, screen = current.source)
             }
             is AgentAction.Hold -> {
                 step = ControlStep.Tap(item.label, hold = true)

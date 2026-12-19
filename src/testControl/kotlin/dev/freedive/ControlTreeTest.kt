@@ -196,10 +196,10 @@ class ControlTreeTest {
     }
 
     @Test fun homeWidgetsDoNotHideNearbyShortcutsOrPermitCoveredControls() {
-        val widget = ControlNode("0.1", 1, null, null, null).opaqueWidget(0, 20, 300, 180)
+        val widget = ControlNode("0.1", 1, null, null, null).opaqueRegion(0, 20, 300, 180)
         val covered = song.copy(label = "Covered")
         val camera = song.copy(label = "Camera", node = node.copy(path = "0.3", source = 13), top = 180, bottom = 300)
-        val home = screen(*listOf(widget, covered, camera).outsideWidgets(listOf(widget)).toTypedArray())
+        val home = screen(*listOf(widget, covered, camera).outsideRegions(listOf(widget)).toTypedArray())
         val page = home.forAgent("Home")
         assertEquals(listOf("Camera"), page.items.map { it.label })
         assertEquals(camera, home.resolve(ControlStep.Point("Camera")))
@@ -207,14 +207,30 @@ class ControlTreeTest {
         val point = checkNotNull(page.item(1))
         assertEquals(page, page.beforePoint(home, point))
         val moved = widget.copy(bottom = 181)
-        val changed = screen(*listOf(moved, covered, camera).outsideWidgets(listOf(moved)).toTypedArray())
+        val changed = screen(*listOf(moved, covered, camera).outsideRegions(listOf(moved)).toTypedArray())
         assertNull(page.beforePoint(changed, point))
         assertFalse(page.stableTarget(changed, camera))
     }
 
+    @Test fun aMaskedTabKeepsItsContentsAndResourceNameOutOfTheScreen() {
+        val item = node.copy(viewId = "example:id/tab_voicemail")
+        assertTrue(privateControl("Voicemail"))
+        assertTrue(item.canMaskNavigationId())
+        for (id in listOf("tab_email", "tab_userEmail", "field_myemail", "tab_account_password",
+            "tab_voicemail_password", "tab_mypassword", "nav_apitoken", "tab_otp")) {
+            assertFalse(id, item.copy(viewId = id).canMaskNavigationId())
+        }
+        val region = item.opaqueRegion(0, 0, 200, 125)
+        assertNull(region.node.viewId)
+        assertNull(region.node.className)
+        val peer = song.copy(label = "Albums", left = 210, right = 290)
+        val visible = listOf(region, song, peer).outsideRegions(listOf(region))
+        assertEquals(listOf("Albums"), screen(*visible.toTypedArray()).forAgent("Songs").items.map { it.label })
+    }
+
     @Test fun opaqueWidgetsBlockAmbiguousCaptionsAndOverlappingInkWithoutBecomingTargets() {
         val widget = ControlNode("0.3", 13, "android.appwidget.AppWidgetHostView", null, null)
-            .opaqueWidget(120, 70, 230, 185)
+            .opaqueRegion(120, 70, 230, 185)
         val title = song.copy(clickable = false)
         assertNull(controlCaption(listOf(title, widget)))
         val canvas = ControlTarget("Canvas", node.copy(path = "1"), 0, 0, 360, 500)

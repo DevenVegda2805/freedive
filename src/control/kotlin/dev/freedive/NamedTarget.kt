@@ -13,7 +13,7 @@ internal fun AgentScreen.namedTarget(goal: String, expected: String, point: Bool
     val row = items.singleOrNull { it.target == target && it.label == target.label } ?: return null
     if (point) return AgentAction.Point(row.id)
     if (!source.tabGroupContains(target)) return null
-    if (target.clickable && row.tapDecision(goal) != Decision.DIRECT) return null
+    if (target.clickable && row.tapDecision(goal, screen = source) != Decision.DIRECT) return null
     return AgentAction.Tap(row.id, finishOnSelection = true)
 }
 
@@ -33,7 +33,7 @@ internal fun AgentScreen.sameNamedSelection(before: AgentScreen, goal: String, n
 }
 
 // A resource name alone cannot turn an ordinary button into a tab.
-private fun ControlScreen.tabGroupContains(target: ControlTarget): Boolean {
+internal fun ControlScreen.tabGroupContains(target: ControlTarget, requireCollection: Boolean = false): Boolean {
     val type = target.node.className ?: return false
     if (!type.endsWith("TabView") && type !in setOf("android.widget.FrameLayout", "android.widget.LinearLayout",
             "android.view.View")) return false
@@ -41,6 +41,11 @@ private fun ControlScreen.tabGroupContains(target: ControlTarget): Boolean {
     if (parent.isEmpty()) return false
     val tabs = targets.filter {
         it.node.className == type && it.node.path.substringBeforeLast('.', "") == parent && it.node.navigationRole()
+    }
+    if (requireCollection) {
+        val group = tabRows.singleOrNull { target.node in it } ?: return false
+        if (group.filter { it.className != null }.toSet() != tabs.map { it.node }.toSet() ||
+            targets.count { it.label.equals(target.label, true) } != 1) return false
     }
     return target in tabs && tabs.size >= 2 && tabs.count { it.selected } == 1 && tabs.all {
         it.available && (it.clickable || it.selected) && !it.editor && it.checked == null &&

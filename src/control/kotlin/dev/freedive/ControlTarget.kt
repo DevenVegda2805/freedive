@@ -43,7 +43,8 @@ internal data class ControlScreen(
     val visionSafe: Boolean = false,
     val editorSizes: List<Int> = emptyList(),
     val needsUser: Boolean = false,
-    val searchField: SearchField? = null
+    val searchField: SearchField? = null,
+    val tabRows: List<List<ControlNode>> = emptyList()
 ) {
     val numberedTargets get() = targets.filter { it.visibleName }
 
@@ -129,6 +130,14 @@ private val protectedLabel = Regex(
 )
 
 internal fun privateControl(name: String?) = !name.isNullOrEmpty() && protectedLabel.containsMatchIn(name)
+
+// A tab ID can end in the letters "email" inside a longer word.
+internal fun ControlNode.canMaskNavigationId(): Boolean {
+    val name = viewId?.substringAfterLast('/') ?: return false
+    val marker = protectedLabel.find(name) ?: return false
+    return marker.value == "email" && marker.range.last == name.lastIndex && marker.range.first > 0 &&
+        name[marker.range.first - 1] in 'a'..'z' && navigationRole()
+}
 
 internal fun privateInput(type: Int): Boolean = when (type and InputType.TYPE_MASK_CLASS) {
     InputType.TYPE_CLASS_PHONE -> true

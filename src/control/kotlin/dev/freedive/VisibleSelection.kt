@@ -18,6 +18,13 @@ internal fun selectableLabel(label: String) = controlLabel(label) == label &&
 
 internal data class SelectionAnswer(val target: SelectionEvidence, val peers: List<SelectionEvidence>)
 
+internal fun SelectionCollection.complete(members: List<SelectionEvidence?>): List<SelectionEvidence>? {
+    val peers = members.filterNotNull()
+    if (peers.size != members.size || peers.size.toLong() != rows.toLong() * columns ||
+        peers.map { it.row to it.column }.toSet().size != peers.size || peers.count { it.selected } != 1) return null
+    return peers.sortedWith(compareBy(SelectionEvidence::row, SelectionEvidence::column))
+}
+
 // Retain peer metadata, but no names other than the user's exact query.
 internal class SelectionProbe(label: String) {
     private val key = label.lowercase()
@@ -36,10 +43,6 @@ internal class SelectionProbe(label: String) {
     fun answer(): SelectionAnswer? {
         val target = match ?: return null
         val members = groups[target.collection] ?: return null
-        val peers = members.filterNotNull()
-        val count = target.collection.rows.toLong() * target.collection.columns
-        if (peers.size != members.size || peers.size.toLong() != count ||
-            peers.map { it.row to it.column }.toSet().size != peers.size || peers.count { it.selected } != 1) return null
-        return SelectionAnswer(target, peers.sortedWith(compareBy(SelectionEvidence::row, SelectionEvidence::column)))
+        return SelectionAnswer(target, target.collection.complete(members) ?: return null)
     }
 }

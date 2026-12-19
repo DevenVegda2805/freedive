@@ -132,11 +132,35 @@ class NamedTargetTest {
         assertTrue(loading.hasLoadingTabs())
         val row = checkNotNull(ready.item(2))
         assertTrue(ready.awaitingTabLayout(loading.source, row))
+        val reported = ready.copy(source = ready.source.copy(tabRows = listOf(ready.source.targets.map { it.node })))
+        assertTrue(reported.awaitingTabLayout(loading.source, row))
+        assertNull(reported.afterLayout(ready.source, row))
         assertNull(ready.afterLayout(loading.source, row))
         assertFalse(ready.awaitingTabLayout(loading.source.copy(windowId = 2), row))
         assertFalse(ready.awaitingTabLayout(screen(timer, alarm.copy(available = false), stopwatch).source, row))
         assertFalse(ready.awaitingTabLayout(screen(timer, tab("Other", 2), stopwatch.copy(available = false)).source, row))
         assertEquals(AgentAction.Tap(2, true), ready.namedTarget(goal, "Alarm"))
+    }
+
+    @Test fun onlyACompleteSelectionRowCanDisambiguateAnActivityNoun() {
+        val goal = "Show me my past activity"
+        val first = tab("Home", 1, selected = true)
+        val next = tab("Previous", 2)
+        fun decision(id: String, title: String = next.label, complete: Boolean = true): Decision {
+            val destination = next.copy(label = title, node = next.node.copy(viewId = "demo:id/$id"))
+            val group = if (complete) listOf(first.node, destination.node) else listOf(destination.node)
+            val ui = screen(first, destination).source.copy(tabRows = listOf(group))
+            val item = checkNotNull(ui.forAgent("Library").item(2))
+            return item.tapDecision(goal, screen = ui)
+        }
+        assertEquals(Decision.DIRECT, decision("tab_call_history"))
+        assertEquals(Decision.DIRECT, decision("nav_purchase_overview"))
+        assertEquals(Decision.MANUAL, decision("tab_call_history", complete = false))
+        assertEquals(Decision.MANUAL, decision("tab_call_history", "Call"))
+        for (id in listOf("tab_call", "tab_call_now", "tab_send", "tab_place_order", "tab_delete_history",
+            "tab_delete_call_history", "button_call_history")) {
+            assertEquals(id, Decision.MANUAL, decision(id))
+        }
     }
 
     @Test fun aHeadingCannotReplaceASelectedTabOnTheSecondRead() {

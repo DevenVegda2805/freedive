@@ -288,21 +288,36 @@ internal class ControlScan(
     isHome: () -> Boolean
 ) {
     private val home by lazy(LazyThreadSafetyMode.NONE, isHome)
-    private val widgets = mutableListOf<ControlTarget>()
+    private val opaqueRegions = mutableListOf<ControlTarget>()
     private var visionSafe = agent
     private var needsUser = false
     private val editorSizes = mutableListOf<Int>()
     private val deadline = SystemClock.elapsedRealtime() + 2_000
     private val targets = mutableListOf<ControlTarget>()
     private val byId = mutableMapOf<ControlNode, Node>()
+    private val linkedLabels = mutableSetOf<Node>()
+    private var visibleNodes: Set<Node>? = null
+    private val tabGroups = mutableMapOf<SelectionCollection, MutableList<SelectionEvidence?>>()
+    private val maskedRows = mutableSetOf<SelectionCollection>()
 
     fun screen(): ControlScreen {
-        val visible = targets.outsideWidgets(widgets)
+        val visible = targets.outsideRegions(opaqueRegions)
+        if (opaqueRegions.isNotEmpty()) {
+            // A visible control can reference a label inside an omitted subtree.
+            val readable = visible.filter { it.available }.mapNotNullTo(mutableSetOf()) { byId[it.node] }
+            require(readable.containsAll(linkedLabels))
+            visibleNodes = readable
+        }
         val search = if (agent && !needsUser && service != null && Build.VERSION.SDK_INT >= 33) {
             visible.singleOrNull { it.editor && it.available && !it.editable && byId[it.node]?.isFocused == true }
                 ?.let { target -> service.searchField(byId.getValue(target.node), target.node) }
         } else null
-        return ControlScreen(pkg, windowId, visible, visionSafe, editorSizes.toList(), needsUser, search)
+        val tabs = tabGroups.mapNotNull { (group, cells) ->
+            val peers = group.complete(cells)
+            if (group in maskedRows && peers == null) throw StaleRead()
+            peers?.map { it.node }
+        }
+        return ControlScreen(pkg, windowId, visible, visionSafe, editorSizes.toList(), needsUser, search, tabs)
     }
 
     fun visit(node: Node, path: String, clip: Rect, enabled: Boolean, collection: SelectionCollection? = null) {
@@ -313,33 +328,47 @@ internal class ControlScan(
         if ((!fresh || !node.isVisibleToUser) && !node.refresh()) throw StaleRead()
         if (!node.isVisibleToUser) return
         val widget = agent && isAgentWidget(pkg, node.packageName?.toString(), node.className) { home }
-        checkReadable(node, widget)
-        if (widget) visionSafe = false
+        val id = node.key(path)
+        val tabRow = collection?.takeIf {
+            agent && selection == null && it.rows == 1 && it.columns > 1
+        }
+        val tab = tabRow != null && !widget && id.navigationRole()
+        val opaque = checkPrivacy(node, widget, if (tab) id else null) || widget
+        if (opaque) visionSafe = false
         val bounds = Rect().also(node::getBoundsInScreen)
         val visible = Rect(bounds)
         if (!visible.intersect(clip)) return
-        if (widget) {
+        val active = enabled && node.isEnabled
+        val available = active && clip.contains(bounds)
+        val region = if (opaque) id.opaqueRegion(visible.left, visible.top, visible.right, visible.bottom) else null
+        if (tabRow != null) {
+            // Only the anonymous cell position of a masked tab counts toward the row.
+            if (opaque && !widget) {
+                maskedRows.add(tabRow)
+                if (verificationCue(node.text) || verificationCue(node.hintText) ||
+                    verificationCue(node.contentDescription)) needsUser = true
+            }
+            val customClick = node.actionList.any { it.id == Node.ACTION_CLICK && !it.label.isNullOrBlank() }
+            val cell = if (!tab || customClick) null else selectionCell(node, region?.node ?: id, bounds, available, tabRow)
+            tabGroups.getOrPut(tabRow) { mutableListOf() }.add(cell)
+        }
+        if (region != null) {
             require(targets.size < 160)
-            val id = ControlNode(path, node.hashCode(), null, null, null)
-            val region = id.opaqueWidget(visible.left, visible.top, visible.right, visible.bottom)
-            widgets.add(region)
+            opaqueRegions.add(region)
             targets.add(region)
             return
         }
-        val id = node.key(path)
-        val active = enabled && node.isEnabled
-        val available = active && clip.contains(bounds)
         if (selection != null) {
             // An observation creates no actionable targets and does not change the normal scan.
             if (node.isEditor()) {
                 checkEditorLabels(node.hintText, node.contentDescription, associatedLabel(node))
                 return
             }
-            captureSelection(node, id, bounds, available, collection)
-            val info = node.collectionInfo
-            val children = if (info == null) collection else if (
-                info.selectionMode == Node.CollectionInfo.SELECTION_MODE_SINGLE && info.rowCount > 0 && info.columnCount > 0
-            ) SelectionCollection(id, info.rowCount, info.columnCount) else null
+            if (node.collectionItemInfo != null) {
+                selection.record(listOf(node.text, node.contentDescription, node.hintText, associatedLabel(node)),
+                    collection, selectionCell(node, id, bounds, available, collection))
+            }
+            val children = if (node.collectionInfo == null) collection else singleChoice(node, id)
             visitChildren(node, path, visible, active, children)
             return
         }
@@ -354,7 +383,7 @@ internal class ControlScan(
             targets.add(row)
         }
         if (row.editor) return
-        visitChildren(node, path, visible, active)
+        visitChildren(node, path, visible, active, if (agent) singleChoice(node, id) else null)
 
         // Many Android rows expose a title inside an otherwise unnamed button.
         if (!named && (row.clickable || row.longClickable)) {
@@ -376,27 +405,36 @@ internal class ControlScan(
         }
     }
 
-    private fun captureSelection(
+    private fun singleChoice(node: Node, id: ControlNode): SelectionCollection? {
+        val info = node.collectionInfo ?: return null
+        if (info.selectionMode != Node.CollectionInfo.SELECTION_MODE_SINGLE || info.rowCount < 1 ||
+            info.columnCount < 1) return null
+        return SelectionCollection(id, info.rowCount, info.columnCount)
+    }
+
+    private fun selectionCell(
         node: Node, id: ControlNode, bounds: Rect, available: Boolean, collection: SelectionCollection?
-    ) {
-        val item = node.collectionItemInfo ?: return
-        val valid = collection != null && available && !node.isHeading && item.rowSpan == 1 && item.columnSpan == 1 &&
+    ): SelectionEvidence? {
+        if (collection == null) return null
+        val item = node.collectionItemInfo ?: return null
+        val valid = available && !node.isHeading && item.rowSpan == 1 && item.columnSpan == 1 &&
             item.rowIndex in 0 until collection.rows && item.columnIndex in 0 until collection.columns &&
             item.isSelected == node.isSelected
-        val evidence = if (valid) SelectionEvidence(
+        return if (valid) SelectionEvidence(
             id, collection, item.rowIndex, item.columnIndex,
             listOf(bounds.left, bounds.top, bounds.right, bounds.bottom), node.isSelected
         ) else null
-        selection?.record(listOf(node.text, node.contentDescription, node.hintText, associatedLabel(node)),
-            collection, evidence)
     }
 
-    private fun checkReadable(node: Node, widget: Boolean = false) {
+    // Return true only for a region whose contents and controls must be omitted.
+    private fun checkPrivacy(node: Node, widget: Boolean = false, item: ControlNode? = null): Boolean {
         require(node.windowId == windowId && (widget || node.packageName?.toString() == pkg))
         require(!node.isPassword && !privateInput(node.inputType) &&
-            !privateControl(node.viewIdResourceName?.substringAfterLast('/')) &&
             !privateControl(node.className?.toString()))
         if (Build.VERSION.SDK_INT >= 34) require(!node.isAccessibilityDataSensitive)
+        if (!privateControl(node.viewIdResourceName?.substringAfterLast('/'))) return false
+        require(item != null && node.collectionItemInfo != null && !node.isEditor() && item.canMaskNavigationId())
+        return true
     }
 
     private fun describe(node: Node, id: ControlNode, bounds: Rect, available: Boolean): ControlTarget {
@@ -441,9 +479,13 @@ internal class ControlScan(
         val label = node.labeledBy ?: return null
         nodes.add(label)
         if (!label.refresh()) throw StaleRead()
-        checkReadable(label)
+        checkPrivacy(label)
         require(!agent || !isWidgetHost(label.className))
         require(label.isVisibleToUser && !label.isEditor())
+        if (agent) {
+            require(visibleNodes?.contains(label) != false)
+            linkedLabels.add(label)
+        }
         return requireNotNull(controlName(label.text, label.hintText, label.contentDescription, null))
     }
 
@@ -451,7 +493,7 @@ internal class ControlScan(
         val node = byId.getValue(id)
         require(node.refresh() && node.key(id.path) == id)
         require(node.isVisibleToUser && node.isEnabled)
-        checkReadable(node)
+        checkPrivacy(node)
         return node
     }
 
@@ -550,19 +592,19 @@ internal fun isWidgetHost(className: CharSequence?) = when (className?.toString(
 internal inline fun isAgentWidget(pkg: String, owner: String?, className: CharSequence?, home: () -> Boolean) =
     if (owner == pkg) isWidgetHost(className) else !owner.isNullOrBlank() && home()
 
-internal fun List<ControlTarget>.outsideWidgets(widgets: List<ControlTarget>): List<ControlTarget> {
-    if (widgets.isEmpty()) return toList()
+internal fun List<ControlTarget>.outsideRegions(regions: List<ControlTarget>): List<ControlTarget> {
+    if (regions.isEmpty()) return toList()
     return map { row ->
-        val covered = row.available && widgets.any {
+        val covered = row.available && regions.any {
             it.left < row.right && it.right > row.left && it.top < row.bottom && it.bottom > row.top
         }
         if (covered) row.copy(available = false) else row
     }
 }
 
-// A widget can intercept touches and invalidate a sibling caption. Its contents stay opaque.
-internal fun ControlNode.opaqueWidget(left: Int, top: Int, right: Int, bottom: Int) =
-    ControlTarget("", this, left, top, right, bottom, available = false, clickable = true)
+// A hidden region can intercept touches and invalidate a sibling caption.
+internal fun ControlNode.opaqueRegion(left: Int, top: Int, right: Int, bottom: Int) =
+    ControlTarget("", ControlNode(path, source, null, null, null), left, top, right, bottom, available = false, clickable = true)
 
 private fun Node.key(path: String) = ControlNode(
     path, hashCode(), className?.toString(), viewIdResourceName,

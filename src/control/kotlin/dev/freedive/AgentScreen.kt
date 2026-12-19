@@ -105,7 +105,9 @@ internal fun AgentScreen.awaitingTabLayout(fresh: ControlScreen, row: AgentItem)
             now.copy(available = true)
         } else now
     }
-    return clipped && afterLayout(fresh.copy(targets = restored), row) != null
+    // Missing cells can justify another scan. Dispatch still needs a complete, matching row.
+    return clipped && source.tabRows.containsAll(fresh.tabRows) &&
+        afterLayout(fresh.copy(targets = restored, tabRows = source.tabRows), row) != null
 }
 
 // A launch animation can resize every row. Only bounds may differ before a direct tap.
@@ -285,12 +287,19 @@ private val changesState = Regex(
     RegexOption.IGNORE_CASE
 )
 
-internal fun AgentItem.tapDecision(goal: String, hold: Boolean = false): Decision {
+// Some verbs are also nouns in a section title. Only interpret them this way in Android tab metadata.
+private val recordNoun = Regex("""\b(?:call|order|purchase|transfer)(?= (?:history|overview|details)$)""")
+
+internal fun AgentItem.tapDecision(goal: String, hold: Boolean = false, screen: ControlScreen? = null): Decision {
     val available = if (hold) target.longClickable else target.clickable
     if (!available || !target.available || target.editor || target.label != label) return Decision.MISSING
     val semanticId = target.node.viewId?.substringAfterLast('/')?.replace('_', ' ').orEmpty()
     val words = "$label $semanticId"
-    if (words.riskyControl()) return Decision.MANUAL
+    if (words.riskyControl()) {
+        val section = semanticId.replace(recordNoun, "")
+        if (hold || target.caption != null || "$label $section".riskyControl() ||
+            screen?.tabGroupContains(target, requireCollection = true) != true) return Decision.MANUAL
+    }
     if (hold || target.checked != null) return Decision.REVIEW
     if (changesState.containsMatchIn(words)) return Decision.REVIEW
     if (isSearchControl() && target.caption == null) return Decision.DIRECT
