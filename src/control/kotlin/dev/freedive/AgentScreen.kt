@@ -2,6 +2,28 @@ package dev.freedive
 
 internal const val AGENT_MAX_ITEMS = 64
 
+internal data class PendingSearch(
+    val packageName: String,
+    val query: String,
+    val web: WebSearch? = null,
+    val input: Input = Input.INTENT,
+    val resultsOnly: Boolean = false,
+    private val loadingWindow: Int? = null
+) {
+    enum class Input { INTENT, MISSING, TYPED }
+
+    fun observe(screen: AgentScreen): PendingSearch {
+        if (input != Input.INTENT || screen.source.packageName != packageName ||
+            screen.source.requiresPerson() || !screen.showsQuery(query)) return this
+        if (screen.source.targets.any { it.scrollable }) return this
+        return copy(loadingWindow = screen.source.windowId)
+    }
+
+    fun verifiedOn(screen: AgentScreen?) = input != Input.MISSING && screen != null &&
+        screen.source.packageName == packageName && screen.hasSearchResult(query, entered = input == Input.TYPED,
+            listAppeared = loadingWindow == screen.source.windowId)
+}
+
 internal data class AgentScreen(
     val source: ControlScreen,
     val app: String,
@@ -16,23 +38,46 @@ internal data class AgentScreen(
         return matches.none { it.target.clickable } && matches.any { it.target.caption == null }
     }
 
+    fun showsQuery(query: String) = items.any {
+        it.target.available && !it.target.editor && !it.target.selected &&
+            it.label.equals(query, true) && it.target.isSearchControl()
+    }
+
     // A filled input, a page title or a launcher link alone cannot verify a search.
-    fun hasSearchResult(search: WebSearch): Boolean {
+    fun hasSearchResult(query: String, entered: Boolean = false, listAppeared: Boolean = false): Boolean {
         if (source.requiresPerson()) return false
         val rows = items.filter { it.target.available && !it.target.editor && !it.target.selected }
         val text = rows.filter { !it.target.actionable && it.target.caption == null }.map { it.label }
-        val headings = text.mapNotNull { searchHeading.matchEntire(it)?.groupValues?.get(1) }
-        if (headings.isNotEmpty()) return headings.all { it.trim(' ', '"', '“', '”').equals(search.query, true) }
-        if (text.any(searchResults::matches) && text.any { it.equals(search.query, true) }) return true
+        val headings = text.mapNotNull(searchHeading::matchEntire)
+        if (headings.any { !it.groupValues[1].trim(' ', '"', '“', '”').equals(query, true) }) return false
+        if (headings.any { it.value.startsWith("no ", true) }) return true
+        val queryLabel = text.any { it.equals(query, true) }
+        if (queryLabel && text.any(emptyResults::matches)) return true
+        val namedResults = headings.isNotEmpty() || queryLabel && text.any(searchResults::matches)
+        if (showsQuery(query)) {
+            for (list in rows.filter { it.target.scrollable }) {
+                val prefix = list.target.node.path + "."
+                // Count separate visible results locally, even when a long title cannot be shared.
+                val entries = source.targets.filter {
+                    it.available && it.clickable && !it.editor && !it.selected &&
+                        it.node.path.startsWith(prefix) && !it.label.equals(query, true)
+                }
+                if (entries.any { it.label.isNotEmpty() && it.label.supplies(query) }) return true
+                val role = list.target.node.viewId?.substringAfterLast('/')?.replace('_', ' ')
+                if (listAppeared && role?.mentions("results") == true &&
+                    entries.map { it.node.path.removePrefix(prefix).substringBefore('.') }.distinct().size > 1) return true
+            }
+        }
         return rows.any { row ->
             val item = row.target
-            if (!row.label.supplies(search.query)) return@any false
+            if (searchHeading.matches(row.label) || row.label.equals(query, true)) return@any false
             if (item.node.className == "android.webkit.WebView") {
+                if (!row.label.supplies(query)) return@any false
                 val children = rows.filter { it.target.node.path.startsWith(item.node.path + ".") }
                 children.any { it.target.clickable } && children.any {
-                    !it.target.actionable && it.target.label.isNotBlank() && !it.label.equals(search.query, true)
+                    !it.target.actionable && it.target.label.isNotBlank() && !it.label.equals(query, true)
                 }
-            } else !item.actionable && item.caption == null && !item.label.equals(search.query, true)
+            } else (entered || namedResults) && item.caption == null && row.label.supplies(query)
         }
     }
 
@@ -230,7 +275,8 @@ internal data class AgentItem(val id: Int, val label: String, val target: Contro
 }
 
 private val searchHeading = Regex("""(?:search results|no (?:search )?results(?: found)?) for (.+)""", RegexOption.IGNORE_CASE)
-private val searchResults = Regex("""search results|no (?:search )?results(?: found)?|搜索结果|未找到结果""", RegexOption.IGNORE_CASE)
+private val searchResults = Regex("""search results|搜索结果""", RegexOption.IGNORE_CASE)
+private val emptyResults = Regex("""no (?:search )?results(?: found)?|未找到结果""", RegexOption.IGNORE_CASE)
 private val verification = Regex(
     """captcha|not a robot|unusual traffic|(?:verify|prove|confirm) (?:that )?you(?: are|['’]re) (?:human|a person)|""" +
         """by continuing,? (?:you|I) agree|agree to (?:the |our )?terms of service|人机验证|不是机器人|继续即表示您同意""",
@@ -307,7 +353,7 @@ internal fun AgentItem.tapDecision(goal: String, hold: Boolean = false, screen: 
     }
     if (hold || target.checked != null) return Decision.REVIEW
     if (changesState.containsMatchIn(words)) return Decision.REVIEW
-    if (isSearchControl() && target.caption == null) return Decision.DIRECT
+    if (target.isSearchControl() && target.caption == null) return Decision.DIRECT
     if (target.caption != null && !goal.mentions(label)) return Decision.REVIEW
     if (goal.mentions(label) || label.lowercase() in navigationLabels) return Decision.DIRECT
     return if (target.selected || commonNavigation.matches(label) || target.node.navigationRole()) Decision.DIRECT else Decision.REVIEW
@@ -323,9 +369,9 @@ private val commonNavigation = Regex(
         """搜索|返回|首页|主页|更多|下一页|上一页""", RegexOption.IGNORE_CASE
 )
 
-private fun AgentItem.isSearchControl(): Boolean {
-    val role = target.node.viewId?.substringAfterLast('/')?.replace('_', ' ').orEmpty()
-    return target.node.className?.endsWith("SearchView") == true ||
+internal fun ControlTarget.isSearchControl(): Boolean {
+    val role = node.viewId?.substringAfterLast('/')?.replace('_', ' ').orEmpty()
+    return node.className?.endsWith("SearchView") == true ||
         searchLabels.any { label.mentions(it) || role.mentions(it) }
 }
 
@@ -350,7 +396,7 @@ internal fun AgentItem.entryDecision(
     if (!target.available || !target.editor || !target.editable || !text.isVisibleValue(MAX_ENTRY)) return Decision.MISSING
     if (privateControl(text) || label.riskyControl() || unsafeGoal.containsMatchIn(text) ||
         !goal.supplies(text)) return Decision.MANUAL
-    if (!isSearchControl()) return Decision.REVIEW
+    if (!target.isSearchControl()) return Decision.REVIEW
     val named = app.isNotBlank() && app != "Current app" && goal.supplies(app)
     if (!named && (!startedHere || namedApps.isNotEmpty() || localScope.containsMatchIn(goal))) return Decision.MANUAL
     if (localScope.containsMatchIn(text)) return Decision.MANUAL

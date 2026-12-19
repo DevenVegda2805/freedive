@@ -125,7 +125,7 @@ class AgentPolicyTest {
         val ui = screen(target("Search results"), target("Red kite Bird", 2).copy(clickable = true),
             target("Red kite", 3), target("Bird", 4), target("Search", 5).copy(selected = true))
         val goal = "Open Maps then search Google for red kite"
-        assertTrue(ui.hasSearchResult(WebSearch(SearchSite.GOOGLE, "red kite")))
+        assertTrue(ui.hasSearchResult("red kite"))
         assertNull(ui.result(goal, "Red kite Bird"))
         assertEquals("Red kite", ui.result(goal, "Red kite"))
     }
@@ -157,17 +157,19 @@ class AgentPolicyTest {
         assertNull(ui.result("Look up Glasgow", "Glasgow"))
         assertEquals("London", ui.result("Show me London", "28"))
         assertEquals("Sunny skies", ui.result("Weather", "Sunny skies"))
-        assertFalse(ui.hasSearchResult(WebSearch(SearchSite.GOOGLE, "London")))
-        val topic = WebSearch(SearchSite.GOOGLE, "sunny")
-        assertTrue(ui.hasSearchResult(topic))
+        assertFalse(ui.hasSearchResult("London"))
+        val topic = "sunny"
+        assertFalse(ui.hasSearchResult(topic))
+        assertTrue(ui.hasSearchResult(topic, entered = true))
         assertFalse(screen(target("Sunny").copy(clickable = true)).hasSearchResult(topic))
         assertFalse(screen(target("Sunny")).hasSearchResult(topic))
-        assertTrue(screen(target("Search results"), target("Sunny", 2)).hasSearchResult(topic))
+        assertFalse(screen(target("Search results"), target("Sunny", 2)).hasSearchResult(topic))
         assertFalse(screen(target("Search results")).hasSearchResult(topic))
         assertFalse(screen(target("Search results for fog"), target("Sunny", 2)).hasSearchResult(topic))
         assertFalse(screen(target("No results found for rain")).hasSearchResult(topic))
         assertFalse(screen(target("Search results for sunny days")).hasSearchResult(topic))
-        assertTrue(screen(target("Search results for “Sunny”")).hasSearchResult(topic))
+        assertFalse(screen(target("Search results for “Sunny”")).hasSearchResult(topic))
+        assertTrue(screen(target("No results found for “Sunny”")).hasSearchResult(topic))
         assertTrue(screen(target("Verify you are human")).source.requiresPerson())
         assertTrue(screen(target("Unusual traffic")).source.requiresPerson())
         assertFalse(ui.source.requiresPerson())
@@ -412,8 +414,49 @@ class AgentPolicyTest {
         assertFalse(screen(target("Picture")).item(1)!!.canvas)
     }
 
+    @Test fun aNativeSearchNeedsTheRequestedTopicInTheRightApp() {
+        val search = PendingSearch("dev.example", "tern")
+        val result = screen(target("Search results for tern"), target("Arctic tern", 2).copy(clickable = true))
+        assertFalse(search.verifiedOn(screen(target("Welcome"), target("Next", 2))))
+        assertFalse(search.verifiedOn(screen(target("Search results for heron"))))
+        assertFalse(search.copy(input = PendingSearch.Input.MISSING).verifiedOn(result))
+        assertFalse(search.copy(packageName = "dev.other").verifiedOn(result))
+        assertTrue(search.verifiedOn(result))
+    }
+
+    @Test fun clickableResultsNeedTheQueryAndASeparateListItem() {
+        val search = target("rainforest").let {
+            it.copy(clickable = true, node = it.node.copy(viewId = "example:id/search_box"))
+        }
+        val list = target("Feed", 2).copy(scrollActions = mapOf(ScrollDirection.DOWN to 1))
+        val title = target("Rainforest sounds", 3).let {
+            it.copy(clickable = true, node = it.node.copy(path = list.node.path + ".2"))
+        }
+        assertFalse(screen(search, list).hasSearchResult("rainforest"))
+        assertFalse(screen(search, list, title.copy(label = "Ocean waves")).hasSearchResult("rainforest"))
+        assertFalse(screen(search, title).hasSearchResult("rainforest"))
+        assertTrue(screen(search, list, title).hasSearchResult("rainforest"))
+        val results = list.copy(node = list.node.copy(viewId = "example:id/book_results"))
+        val book = title.copy(label = "Trees of the Amazon")
+        val other = title.copy(label = "Tropical birds", node = title.node.copy(path = list.node.path + ".3"))
+        assertFalse(screen(search, results, book).hasSearchResult("rainforest"))
+        assertFalse(screen(search.copy(label = "old query"), results, book, other).hasSearchResult("rainforest"))
+        val pending = PendingSearch("dev.example", "rainforest")
+        val loaded = screen(search, results, book, other)
+        assertFalse(pending.observe(loaded).verifiedOn(loaded))
+        assertFalse(pending.observe(screen(search, results.copy(available = false))).verifiedOn(loaded))
+        val loading = pending.observe(screen(search))
+        assertTrue(loading.verifiedOn(loaded))
+        assertFalse(loading.verifiedOn(loaded.copy(source = loaded.source.copy(windowId = 83))))
+        val longTitle = other.copy(label = "")
+        assertTrue(loading.verifiedOn(screen(search, results, book, longTitle)))
+        assertFalse(loading.verifiedOn(screen(search, results, book, longTitle.copy(available = false))))
+        val menu = book.copy(node = book.node.copy(path = book.node.path + ".1"))
+        assertFalse(loading.verifiedOn(screen(search, results, book, menu)))
+    }
+
     @Test fun aWebTitleAndQueryWithoutLoadedContentCannotProveResults() {
-        val search = WebSearch(SearchSite.GOOGLE, "tundra")
+        val search = "tundra"
         val top = target("tundra - Search").let {
             it.copy(node = it.node.copy(className = "android.webkit.WebView"))
         }

@@ -67,6 +67,12 @@ class AgentProtocolTest {
         assertEquals(AgentAction.Type(6, "tides"), reply("""{"text":"tides","type":6}""").action)
         assertEquals(AgentAction.Search(WebSearch(SearchSite.GOOGLE, "new word")),
             reply("""{"query":"new word","search":"google"}""").action)
+        val results = AgentAction.Search(WebSearch(SearchSite.GOOGLE, "seashells"), browser = true, resultsOnly = true)
+        assertEquals(results, reply("""{"query":"seashells","search":"google","only":true,"browser":true}""").action)
+        assertFalse(results.launchOnly)
+        assertEquals(AgentAction.AppSearch("Atlas", "Alberta", resultsOnly = true),
+            reply("""{"appSearch":"Atlas","query":"Alberta","only":true}""").action)
+        assertNull(reply("""{"appSearch":"Atlas","query":"Alberta","only":true,"browser":true}""").action)
         assertEquals(AgentAction.Tap(1), reply("""{"tap":1}""").action)
         assertEquals(AgentAction.Point(4), reply("""{"point":4}""").action)
         assertEquals(AgentAction.Open("Weather", "Forecast"), reply("""{"target":"Forecast","open":"Weather"}""").action)

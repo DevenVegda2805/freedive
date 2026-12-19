@@ -31,6 +31,7 @@
     <string name="agent_allow">Allow once</string>
     <string name="agent_missing">Could not find a unique app to open.</string>
     <string name="agent_search">Search %1$s for “%2$s”</string>
+    <string name="agent_results">Search results for “%1$s”</string>
     <string name="agent_browser_retry">%1$s couldn’t load. Trying “%2$s” in your browser.</string>
     <string name="agent_browser_missing">No browser is available to try that search.</string>
     <string name="agent_open">Open %1$s</string>

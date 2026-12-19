@@ -24,7 +24,7 @@ internal class AgentLaunch(
     private val handler: AndroidHandler? = null,
     private val resolvedRole: Boolean = false
 ) {
-    val nativeSearch get() = intent.action == Intent.ACTION_SEARCH
+    val nativeSearch get() = intent.action == Intent.ACTION_SEARCH || intent.action == Intent.ACTION_WEB_SEARCH
 
     private fun sameHandler(context: Context, installed: List<LaunchableApp>): Boolean {
         if (systemPage) {
@@ -44,7 +44,11 @@ internal class AgentLaunch(
             val info = context.packageManager.resolveActivity(it, 0)?.activityInfo
             info != null && info.enabled && info.exported && info.permission.isNullOrEmpty() &&
                 info.packageName == packageName && it.component == ComponentName(info.packageName, info.name)
-        }?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }?.apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            // Restoring the old task alone can leave the previous query on screen.
+            if (nativeSearch) addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        }
     } catch (_: RuntimeException) {
         null
     }

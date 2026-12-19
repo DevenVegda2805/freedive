@@ -27,6 +27,7 @@
     <string name="agent_allow">允许一次</string>
     <string name="agent_missing">未能找到唯一匹配的应用。</string>
     <string name="agent_search">在 %1$s 搜索“%2$s”</string>
+    <string name="agent_results">“%1$s”的搜索结果</string>
     <string name="agent_browser_retry">%1$s 无法加载。正在浏览器中重试“%2$s”。</string>
     <string name="agent_browser_missing">没有可用于这次搜索的浏览器。</string>
     <string name="agent_open">打开 %1$s</string>

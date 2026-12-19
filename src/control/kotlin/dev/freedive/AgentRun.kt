@@ -16,7 +16,7 @@ private const val APPROVAL_MS = 25_000L
 // One user goal per instance. No callback survives Stop or a new run.
 internal class AgentRun(
     private val service: ControlService,
-    manager: WindowManager,
+    private val manager: WindowManager,
     private val model: ModelSession,
     private val goal: String,
     private val originWindow: Int?,
@@ -53,8 +53,7 @@ internal class AgentRun(
     private var client: PlannerClient? = null
     private var source: SelectionSource? = null
     private var startingApp: String? = null
-    private var currentSearch: WebSearch? = null
-    private var unenteredSearch: AgentAction.AppSearch? = null
+    private var currentSearch: PendingSearch? = null
     private var availableApps: List<String> = emptyList()
     private var navigatedInApp = false
     private var screen: AgentScreen? = null
@@ -276,6 +275,7 @@ internal class AgentRun(
     private fun ready(current: SelectionSource, fresh: AgentScreen, retryBusy: Boolean = true) {
         if (!guard()) return
         screen = fresh
+        if (finishSearch(fresh)) return
         if (vision && fresh.source.visionSafe) {
             feed?.imageFor(fresh)?.let { return plan(it) }
             feed?.follow(null)
@@ -421,11 +421,16 @@ internal class AgentRun(
                 else -> R.string.agent_declined
             })
         }
-        // Launching an app without ACTION_SEARCH has not submitted the requested query.
-        if (unenteredSearch != null && (action is AgentAction.Done || action is AgentAction.Answer ||
-                action is AgentAction.Launch && action.launchOnly)) {
-            return retry("The app was opened but no search was performed. Use its search field or report blocked.",
-                R.string.agent_unverified)
+        val search = currentSearch
+        if (search != null && (action is AgentAction.Done || action is AgentAction.Answer ||
+                action is AgentAction.Launch && action.launchOnly || action is AgentAction.Navigate && !action.follow) &&
+            !search.verifiedOn(screen)) {
+            val issue = if (search.input == PendingSearch.Input.MISSING) {
+                "The app was opened but no search was performed. Use its search field or report blocked."
+            } else {
+                "No result for the requested search is visible. Check the search controls, wait if loading or report blocked."
+            }
+            return retry(issue, R.string.agent_unverified)
         }
         val current = screen
         if (source?.let(tree::isSettings) == true && action !is AgentAction.Answer &&
@@ -513,8 +518,7 @@ internal class AgentRun(
     }
 
     private fun reply(action: AgentAction.Answer) {
-        val missingResult = currentSearch?.let { screen?.hasSearchResult(it) != true } == true
-        if (missingResult || output != null) {
+        if (output != null) {
             return retry("An answer cannot confirm that action. Verify the requested result.", R.string.agent_unverified)
         }
         val observed = screen
@@ -537,7 +541,8 @@ internal class AgentRun(
             if (!guard()) return@read
             if (fresh == null || !observed.source.canRefresh(fresh)) return@read fail(R.string.agent_focus)
             val current = fresh.forAgent(observed.app)
-            if (plannedWithImage && observed.source != fresh || !observed.sameRows(current)) {
+            if (plannedWithImage && observed.source != fresh || !observed.sameRows(current) ||
+                currentSearch?.verifiedOn(current) == false) {
                 return@read retry("The screen changed. Use the current rows to answer.", R.string.agent_focus)
             }
             if (!isValidAnswer(action, current)) return@read fail(R.string.agent_focus)
@@ -567,7 +572,7 @@ internal class AgentRun(
                 return@read fail(R.string.agent_unverified)
             }
             val result = fresh?.result(goal, quote)?.takeIf {
-                screen?.evidence(quote) == true && currentSearch?.let(fresh::hasSearchResult) != false
+                screen?.evidence(quote) == true && currentSearch?.verifiedOn(fresh) != false
             }
             if (result.isNullOrBlank()) {
                 val issue = if (screen?.evidence(quote) != true) {
@@ -655,7 +660,7 @@ internal class AgentRun(
         val browser = action is AgentAction.Search && action.browser
         val searchDecision = (action as? AgentAction.Search)?.request?.agentDecision(goal, continuing, previous?.goal)
         if (action is AgentAction.Search) {
-            if (browser && action.request != currentSearch) return fail(R.string.agent_manual)
+            if (browser && action.request != currentSearch?.web) return fail(R.string.agent_manual)
             if (searchDecision == Decision.MANUAL) return fail(R.string.agent_manual)
         }
         val origin = source ?: return fail(R.string.agent_focus)
@@ -740,6 +745,14 @@ internal class AgentRun(
     }
 
     private class PendingLaunch(val launch: AgentLaunch, val action: AgentAction.Launch, val since: Long) {
+        var search = when (action) {
+            is AgentAction.Search -> PendingSearch(launch.packageName, action.request.query, action.request,
+                resultsOnly = action.resultsOnly)
+            is AgentAction.AppSearch -> PendingSearch(launch.packageName, action.query,
+                input = if (launch.nativeSearch) PendingSearch.Input.INTENT else PendingSearch.Input.MISSING,
+                resultsOnly = action.resultsOnly)
+            else -> null
+        }
         var firstWindowAt: Long? = null
         private var hiddenWindow: Int? = null
         private var hiddenSince = 0L
@@ -787,7 +800,7 @@ internal class AgentRun(
     private fun checkArrival(pending: PendingLaunch, current: SelectionSource, previous: ControlScreen?) {
         val launch = pending.launch
         val action = pending.action
-        val search = (action as? AgentAction.Search)?.request
+        val search = pending.search?.takeUnless { it.input == PendingSearch.Input.MISSING }
         val opening = action as? AgentAction.Open
         read({
             val name = launch.app?.label ?: service.appLabel(current.packageName)
@@ -801,8 +814,21 @@ internal class AgentRun(
                 return@read afterChange(160) { awaitLaunch(pending, current) }
             }
             if (fresh.source.requiresPerson()) return@read fail(R.string.agent_challenge)
-            if (search != null && elapsed < SEARCH_LOAD_MS && !fresh.hasSearchResult(search)) {
-                return@read afterChange(240) { awaitLaunch(pending, current, fresh.source) }
+            // Android can report the whole window at its mid-animation offset.
+            if (elapsed < 750) {
+                val display = manager.maximumWindowMetrics.bounds
+                val outside = fresh.items.any { row ->
+                    val target = row.target
+                    target.actionable && !display.contains(target.left, target.top, target.right, target.bottom)
+                }
+                if (outside) return@read later(65) { awaitLaunch(pending, current) }
+            }
+            if (search != null && elapsed < SEARCH_LOAD_MS) {
+                pending.search = search.observe(fresh)
+                if (!search.verifiedOn(fresh)) {
+                    return@read afterChange(240) { awaitLaunch(pending, current, fresh.source) }
+                }
+                if (search.resultsOnly) return@read acceptLaunch(pending, current, fresh)
             }
             val budget = if (search == null) SETTLE_MS else SEARCH_LOAD_MS
             if (elapsed < budget && fresh.source != previous) {
@@ -811,18 +837,17 @@ internal class AgentRun(
             if (search == null && elapsed < 750 && fresh.hasLoadingTabs(opening?.target)) {
                 return@read afterChange(120) { awaitLaunch(pending, current, fresh.source) }
             }
-            acceptLaunch(launch, action, current, fresh)
+            acceptLaunch(pending, current, fresh)
         }
     }
 
-    private fun acceptLaunch(
-        launch: AgentLaunch, action: AgentAction.Launch, current: SelectionSource, fresh: AgentScreen
-    ) {
+    private fun acceptLaunch(pending: PendingLaunch, current: SelectionSource, fresh: AgentScreen) {
+        val launch = pending.launch
+        val action = pending.action
         source = current
         launched = launch.app
         navigatedInApp = false
-        currentSearch = (action as? AgentAction.Search)?.request
-        if (action is AgentAction.AppSearch) unenteredSearch = action.takeUnless { launch.nativeSearch }
+        currentSearch = pending.search ?: currentSearch?.takeUnless { it.verifiedOn(screen) }
         observing = true
         service.watchContent(true)
         val summary = when (action) {
@@ -846,6 +871,21 @@ internal class AgentRun(
             }
         }
         ready(current, fresh)
+    }
+
+    private fun finishSearch(observed: AgentScreen): Boolean {
+        val search = currentSearch ?: return false
+        if (!search.resultsOnly || !search.verifiedOn(observed)) return false
+        val window = source ?: return false
+        phase = Phase.CHECKING
+        read({ tree.agentSnapshot(window, ::valid) }) { fresh ->
+            if (!guard()) return@read
+            if (fresh == null || !observed.source.canRefresh(fresh)) return@read fail(R.string.agent_focus)
+            if (search.verifiedOn(fresh.forAgent(observed.app))) {
+                finish(text(R.string.agent_results, search.query), PipMood.DONE)
+            } else retry("The search changed. Verify the current results.", R.string.agent_unverified)
+        }
+        return true
     }
 
     private fun locateApp(action: AgentAction.LocateApp) {
@@ -1009,7 +1049,7 @@ internal class AgentRun(
                             }
                             return finish(text(status), PipMood.DONE)
                         }
-                        currentSearch = null
+                        if (currentSearch?.verifiedOn(screen) == true) currentSearch = null
                         launched = null
                         navigatedInApp = false
                         screen = null
@@ -1240,10 +1280,10 @@ internal class AgentRun(
                     return@read retry("Android accepted $summary. No labels changed. Filled fields are hidden. Do not repeat it.")
                 }
                 if (!guard()) return@read
-                if (entry != null && unenteredSearch?.let {
-                        it.app.equals(before.app, true) && it.query.equals(entry.text, true)
-                    } == true) {
-                    unenteredSearch = null
+                val search = currentSearch
+                if (entry != null && search != null && search.packageName == now.packageName &&
+                    search.query.equals(entry.text, true) && entry.target.isSearchControl()) {
+                    currentSearch = search.copy(input = PendingSearch.Input.TYPED)
                 }
                 if (submit && entry != null) {
                     if (after.source.searchField == null && elapsedRealtime() - since < 450) {
@@ -1261,7 +1301,8 @@ internal class AgentRun(
                 }
                 if (tapped) {
                     navigatedInApp = true
-                    currentSearch = null
+                    // A setup page can change without showing results.
+                    if (currentSearch?.verifiedOn(before) == true) currentSearch = null
                     output = after.newOutput(before, output)
                 }
                 val old = before.items.map { it.label to it.flags() }.toSet()
@@ -1274,10 +1315,12 @@ internal class AgentRun(
                 })
                 phase = Phase.OBSERVING
                 feed?.follow(now.windowId)
-                if (selection != null && output == null && after.confirmsSelection(before, selection, goal)) {
+                if (selection != null && output == null && currentSearch == null &&
+                    after.confirmsSelection(before, selection, goal)) {
                     screen = after
                     return@read finishWithEvidence(selection.label, keepCursor = true)
                 }
+                if (finishSearch(after)) return@read
                 // The post-action snapshot is already fresh. Plan while the animation settles.
                 if (vision || after.items.isEmpty()) observe()
                 else {
