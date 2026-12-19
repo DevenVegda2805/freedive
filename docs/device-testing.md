@@ -2,6 +2,30 @@
 
 The [36-second launch film](https://larrywg.github.io/freedive/#film) shows model selection and stopping on a physical Pixel 9 in Firebase Test Lab. Clock, the answer card, the email draft and the 22-stroke whale ran on an Android 15 emulator. The edit trims setup and waiting, preserves the drawing speed and replaces device audio with music and sound effects. For timing, see the [separate, instrumented comparison](performance.md).
 
+## Files and changing screens in 0.6.2
+
+These development runs used Android 17 with synthetic files. GPT-6.2-Sol chose each action over a local test connection to Codex, signed in with ChatGPT and with external tools disabled. Times start at submission and include app loading and any manual approvals.
+
+| Request | Observed result | Time |
+| --- | --- | --- |
+| Find my saved Freedive drawing in Files | I approved opening the location menu and choosing Images. Pip entered the folder and pointed at the PNG. Five model calls. | 22.61 s |
+| Search Files for ferry and tell me the name of the file | Pip refreshed the visible rows after the keyboard opened. It returned `Ferry-receipt-March.txt`. A second run took a different route through device storage and needed two approvals. | 18.53 s and 39.40 s |
+| Find Bonsai in Files and give me the exact filename | Pip opened Files, chose Search, submitted the word and returned `Bonsai-workshop.ics`. Four calls with no approval or retry. | 15.24 s |
+
+Earlier attempts exposed three failures. The model chose a folder instead of a file, Android hid history rows under the keyboard and the test connection stalled before answering the last request. We changed the model guidance and screen checks, then restarted the connection for the calendar file. These are individual results. A different model or a different start folder can change the outcome.
+
+### Signed APK
+
+From Home on Android 17, “Draw a smiling strawberry with a tiny flower” streamed onto Pip’s page. The first response arrived after 3.32 s and the model finished in 5.76 s. I tapped **Save** and checked the 2048 × 2048 PNG in Pictures/Freedive.
+
+“Show me my newest saved Freedive drawing in Files” took a longer route. Android had no unique default for files. GPT opened Files by name, found nothing in Downloads, went back and navigated to Images. It pointed at `Freedive drawing Dec 19 at 03h59.png` among four files. The model chose the folders and controls. This took nine model calls and two manual approvals.
+
+From Files, “Where can I manage printers on this phone” opened Android’s Printing page. From there “Open my music player” opened YouTube Music’s welcome page. Each request used a single model call with just the goal. No setting was changed and no account was connected.
+
+### Compatibility
+
+All three signed editions updated over 0.6.1 and launched on Android 12, 15 and 17 emulators. All nine kept their original install times, with unchanged signing certificates and permissions. Accessibility remained connected on Android 15 and 17. We also ran 28 targeted checks across those emulators, including review cancellation, search input and drawing export. These checks did not exercise a physical microphone or GPT-Live.
+
 ## Android navigation in 0.6.1
 
 These runs used the signed Control APK on an Android 15 emulator with synthetic data. GPT-6.2-Sol chose the actions through a local adapter to Codex, signed in with ChatGPT with tools disabled.
