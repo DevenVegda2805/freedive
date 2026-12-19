@@ -43,6 +43,7 @@ class AgentProtocolTest {
     }
 
     @Test fun discoveryAndIntentProposalsUseOnlyTheDeclaredArguments() {
+        assertEquals(AgentAction.DefaultApp(AndroidHandler.BROWSER, true), reply("""{"defaultApp":"browser","only":true}""").action)
         assertEquals(AgentAction.Apps, reply("""{"apps":true}""").action)
         assertEquals(AgentAction.Settings(SettingsPage.KEYBOARD), reply("""{"settings":"keyboard"}""").action)
         assertEquals(AgentAction.AppSearch("Atlas", "Ontario"), reply("""{"appSearch":"Atlas","query":"Ontario"}""").action)
@@ -50,6 +51,7 @@ class AgentProtocolTest {
         assertEquals(AgentAction.Open("Atlas", "Layers", pointOnly = true),
             reply("""{"open":"Atlas","pointAt":"Layers"}""").action)
         for (invalid in listOf(
+            """{"defaultApp":"browser","url":"test"}""", """{"defaultApp":"com.android.chrome"}""",
             """{"settings":"permission"}""", """{"settings":"android.settings.SETTINGS"}""",
             """{"apps":true,"open":"Atlas"}""", """{"appSearch":"Atlas","uri":"data"}""",
             """{"open":"Atlas","only":true,"target":"Layers"}""", """{"open":"Atlas","browser":true}""",

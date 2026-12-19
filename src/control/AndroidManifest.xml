@@ -4,6 +4,7 @@
     <queries>
         <package android:name="inc.fun.joyride" />
         <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <intent><action android:name="android.provider.Telephony.SMS_DELIVER" /></intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.HOME" />

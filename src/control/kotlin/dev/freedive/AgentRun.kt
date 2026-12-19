@@ -60,6 +60,7 @@ internal class AgentRun(
     private var output: ControlTarget? = null
     private var phase = Phase.STARTING
     private var reviewingLaunch = false
+    private var changedDestination = false
     private var pendingClick = false
     private var changeWait: Runnable? = null
     private var refreshing = false
@@ -444,14 +445,13 @@ internal class AgentRun(
         }
         // Launching an app without ACTION_SEARCH has not submitted the requested query.
         if (unenteredSearch != null && (action is AgentAction.Done || action is AgentAction.Answer ||
-                action is AgentAction.Open && action.launchOnly)) {
+                action is AgentAction.Launch && action.launchOnly)) {
             return retry("The app was opened but no search was performed. Use its search field or report blocked.",
                 R.string.agent_unverified)
         }
         val current = screen
         if (source?.let(tree::isSettings) == true && action !is AgentAction.Answer &&
-            action !is AgentAction.Open && action !is AgentAction.Settings && action !is AgentAction.Search &&
-            action !is AgentAction.AppSearch && action !is AgentAction.Draft &&
+            action !is AgentAction.Launch && action !is AgentAction.Draft &&
             !(action is AgentAction.Navigate && action.key in setOf(SystemNavigation.HOME, SystemNavigation.BACK))) {
             return fail(R.string.agent_settings_private)
         }
@@ -472,8 +472,7 @@ internal class AgentRun(
                 if (!sharing) return fail(R.string.agent_needs_screen)
                 withDirectory { shareApps() }
             }
-            is AgentAction.Open, is AgentAction.Search, is AgentAction.AppSearch, is AgentAction.Settings ->
-                withDirectory { launch(action) }
+            is AgentAction.Launch -> withDirectory { launch(action) }
             is AgentAction.Draw -> draw(action)
             is AgentAction.Navigate -> navigate(action)
             else -> {
@@ -591,8 +590,7 @@ internal class AgentRun(
         if (!guard()) return
         if (decision == Decision.MANUAL) return fail(R.string.agent_manual)
         if (decision == Decision.MISSING) return retry("The requested control is unavailable. Choose a different action.")
-        val launching = action is AgentAction.Open || action is AgentAction.Search ||
-            action is AgentAction.Settings || action is AgentAction.AppSearch
+        val launching = action is AgentAction.Launch
         if (launching || action is AgentAction.Draw || action == AgentAction.Apps) strip.reveal()
         val review = decision == Decision.REVIEW || !quick
         reviewingLaunch = review && action is AgentAction.Open && goal.supplies(action.app)
@@ -602,7 +600,7 @@ internal class AgentRun(
             if (!active || token != generation || phase !in setOf(Phase.PREVIEW, Phase.REVIEW)) return
             if (!guard()) return
             advance()
-            if (!journal.begin(screen, action)) return retry("Already tried on this screen. Do something different.")
+            if (!launching && !journal.begin(screen, action)) return retry("Already tried on this screen. Do something different.")
             if (action !is AgentAction.Tap) output = null
             phase = Phase.ACTING
             strip.update(PipMood.WORKING, heading, label)
@@ -653,7 +651,7 @@ internal class AgentRun(
         }
     }
 
-    private fun launch(action: AgentAction) {
+    private fun launch(action: AgentAction.Launch) {
         if (action is AgentAction.Open && action.target != null && !goal.supplies(action.target)) {
             return retry("That target was not named. Open the app alone and use its current screen.")
         }
@@ -676,12 +674,14 @@ internal class AgentRun(
             if (launch == null) {
                 val issue = when (action) {
                     is AgentAction.AppSearch -> "Native search unavailable. Open the app and use its controls."
+                    is AgentAction.DefaultApp -> "Android has no unique default for that purpose. Use a named app or ask for available apps."
                     is AgentAction.Settings -> "This Android page is unavailable on this phone."
                     else -> "No unique installed match. Check available apps or use another route."
                 }
                 return@read retry(issue, R.string.agent_missing)
             }
-            if (sharing && !tree.isSettings(origin) && screen == null && (!quick || launch.decision == Decision.REVIEW)) {
+            if (!action.launchOnly && sharing && !tree.isSettings(origin) && screen == null &&
+                (!quick || launch.decision == Decision.REVIEW)) {
                 return@read read({ tree.agentSnapshot(origin, ::valid) }) checked@{ before ->
                     if (!guard()) return@checked
                     if (before == null) return@checked fail(R.string.agent_private)
@@ -694,7 +694,7 @@ internal class AgentRun(
         }
     }
 
-    private fun previewLaunch(action: AgentAction, launch: AgentLaunch, browser: Boolean) {
+    private fun previewLaunch(action: AgentAction.Launch, launch: AgentLaunch, browser: Boolean) {
         val label = when (action) {
             is AgentAction.Search -> text(if (browser) R.string.agent_browser_retry else R.string.agent_search,
                 launch.label, action.request.query)
@@ -702,10 +702,24 @@ internal class AgentRun(
                 else text(R.string.agent_open, launch.label)
             else -> text(R.string.agent_open, launch.label)
         }
-        preview(action, label, launch.decision, requireSameScreen = browser) {
+        val decision = if (changedDestination && launch.decision == Decision.DIRECT) Decision.REVIEW else launch.decision
+        preview(action, label, decision, requireSameScreen = browser) {
             read({ launch.checkedIntent(service) }) dispatch@{ intent ->
                 if (!guard()) return@dispatch
-                if (intent == null) return@dispatch fail(R.string.agent_missing)
+                if (intent == null) {
+                    // A default or installed app changed. Discard its approval before replanning.
+                    apps = emptyList()
+                    namedApps = emptyList()
+                    availableApps = emptyList()
+                    changedDestination = true
+                    if (screen == null) {
+                        observing = false
+                        service.watchContent(false)
+                    }
+                    return@dispatch retry("The destination changed before launch. Select it again.", R.string.agent_missing)
+                }
+                if (!journal.begin(screen, action)) return@dispatch retry("This app was already opened. Try another action.")
+                changedDestination = false
                 phase = Phase.CHECKING
                 feed?.follow(null)
                 try {
@@ -723,12 +737,12 @@ internal class AgentRun(
         }
     }
 
-    private fun awaitLaunch(launch: AgentLaunch, action: AgentAction, since: Long, candidate: SelectionSource? = null) {
+    private fun awaitLaunch(launch: AgentLaunch, action: AgentAction.Launch, since: Long, candidate: SelectionSource? = null) {
         read(tree::sessionSource) { current -> checkLaunch(launch, action, since, candidate, current) }
     }
 
     private fun checkLaunch(
-        launch: AgentLaunch, action: AgentAction, since: Long, candidate: SelectionSource?, current: SelectionSource?
+        launch: AgentLaunch, action: AgentAction.Launch, since: Long, candidate: SelectionSource?, current: SelectionSource?
     ) {
         if (current?.packageName != launch.packageName) {
             if ((current == source || current == null) && elapsedRealtime() - since < LAUNCH_MS) {
@@ -744,7 +758,7 @@ internal class AgentRun(
         acceptLaunch(launch, action, current, since)
     }
 
-    private fun acceptLaunch(launch: AgentLaunch, action: AgentAction, current: SelectionSource, since: Long) {
+    private fun acceptLaunch(launch: AgentLaunch, action: AgentAction.Launch, current: SelectionSource, since: Long) {
         source = current
         launched = launch.app
         navigatedInApp = false
@@ -755,7 +769,7 @@ internal class AgentRun(
             return
         }
         // The foreground package and window matched twice. No screen needs to go back to the model.
-        if (action is AgentAction.Open && launch.app != null && action.launchOnly) {
+        if (launch.app != null && action.launchOnly) {
             return finish(text(R.string.agent_evidence, launch.label), PipMood.DONE)
         }
         observing = true

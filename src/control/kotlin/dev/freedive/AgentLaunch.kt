@@ -20,13 +20,16 @@ internal class AgentLaunch(
     val decision: Decision,
     private val intent: Intent,
     val app: LaunchableApp? = null,
-    val systemPage: Boolean = false
+    val systemPage: Boolean = false,
+    private val handler: AndroidHandler? = null
 ) {
     val nativeSearch get() = intent.action == Intent.ACTION_SEARCH
 
     // Revalidate the installed component, even when opening an app's search activity.
     fun checkedIntent(context: Context): Intent? = try {
-        if (app != null && context.agentDirectory().entries().uniqueApp(app.label) != app) null
+        val installed = if (app == null) emptyList() else context.agentDirectory().entries()
+        if (app != null && installed.uniqueApp(app.label) != app) null
+        else if (handler != null && !intent.filterEquals(context.defaultLaunch(handler, installed, "")?.intent)) null
         else intent.takeIf {
             val info = context.packageManager.resolveActivity(it, 0)?.activityInfo
             info != null && info.enabled && info.exported && info.permission.isNullOrEmpty() &&
@@ -51,7 +54,7 @@ private fun Context.systemLaunch(goal: String, page: SettingsPage): AgentLaunch?
 }
 
 internal fun Context.agentLaunch(
-    goal: String, action: AgentAction, apps: List<LaunchableApp>, searchDecision: Decision?
+    goal: String, action: AgentAction.Launch, apps: List<LaunchableApp>, searchDecision: Decision?
 ): AgentLaunch? {
     val intent: Intent
     val decision: Decision
@@ -60,12 +63,11 @@ internal fun Context.agentLaunch(
     when (action) {
         is AgentAction.Settings -> return systemLaunch(goal, action.page)
         is AgentAction.Open -> {
-            app = apps.uniqueApp(action.app)
-            if (app == null) {
-                val page = SettingsPage.GENERAL
-                if (!action.app.equals(getString(page.label), true) && !action.app.equals(page.tool, true)) return null
+            val page = SettingsPage.GENERAL
+            if (action.app.equals(getString(page.label), true) || action.app.equals(page.tool, true)) {
                 return systemLaunch(goal, page)
             }
+            app = apps.uniqueApp(action.app) ?: return null
             label = app.label
             intent = Intent.makeMainActivity(ComponentName(app.packageName, app.className))
             decision = if (goal.supplies(label)) Decision.DIRECT else Decision.REVIEW
@@ -93,7 +95,7 @@ internal fun Context.agentLaunch(
                 action.request.browserIntent().setPackage(handler.packageName)
             } else action.request.intent(this)
         }
-        else -> return null
+        is AgentAction.DefaultApp -> return defaultLaunch(action.handler, apps, goal)
     }
     val component = intent.resolveActivity(packageManager) ?: return null
     if (!controlApp(component.packageName, packageName) || app != null && component.packageName != app.packageName) return null

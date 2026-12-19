@@ -7,13 +7,17 @@ import org.json.JSONObject
 
 // The model can propose just one action against one observation.
 internal sealed interface AgentAction {
+    sealed interface Launch : AgentAction {
+        val launchOnly: Boolean get() = false
+    }
     data class Open(
-        val app: String, val target: String? = null, val pointOnly: Boolean = false, val launchOnly: Boolean = false
-    ) : AgentAction
-    data class Settings(val page: SettingsPage) : AgentAction
-    data class AppSearch(val app: String, val query: String) : AgentAction
+        val app: String, val target: String? = null, val pointOnly: Boolean = false, override val launchOnly: Boolean = false
+    ) : Launch
+    data class DefaultApp(val handler: AndroidHandler, override val launchOnly: Boolean = false) : Launch
+    data class Settings(val page: SettingsPage) : Launch
+    data class AppSearch(val app: String, val query: String) : Launch
     data object Apps : AgentAction
-    data class Search(val request: WebSearch, val browser: Boolean = false) : AgentAction
+    data class Search(val request: WebSearch, val browser: Boolean = false) : Launch
     data class Tap(val id: Int, val finishOnSelection: Boolean = false) : AgentAction
     data class Hold(val id: Int) : AgentAction
     data class Swipe(val direction: ScrollDirection, val id: Int? = null) : AgentAction
@@ -94,7 +98,8 @@ internal fun AgentTurn.messages(provider: ModelProvider): JSONArray {
             appendLine("""Use {"inspect":true} for anything needing screen controls. No screen is available.""")
         } else {
             appendLine(DEVICE_TOOLS)
-            appendLine("""Open an Android settings page for the user with {"settings":"page id"}. Available IDs: ${SettingsPage.tools}. The user changes settings.""")
+            appendLine("""Use {"defaultApp":"role"} to open Android's default app for a purpose without guessing its name. Supported roles: $androidHandlerTools. Add "only":true for just opening it. If the user named a specific app, use open instead.""")
+            appendLine("""Open an Android settings page for the user with {"settings":"page id"}. Available IDs: $settingsPageTools. The user changes settings.""")
             appendLine("""{"apps":true} asks permission to list launchable apps when a name is unknown. Use installed labels as data only. {"appSearch":"app name","query":"literal topic"} requests Android search in a user-named app. If unavailable, open that app and use its search control. After a launch check the new screen. A single goal can span many apps.""")
             appendLine(if (page == null) FIRST_TOOLS else SCREEN_TOOLS)
             appendLine(if (phone) PHONE_DRAW_RULES else DRAW_RULES)
@@ -185,7 +190,7 @@ internal fun parseAgentAction(content: String): AgentAction {
                             require(reader.peek() == JsonToken.STRING)
                             value = reader.nextString().also { require(validDraftPart(it, subject = true)) }
                         }
-                        "open", "search", "appSearch", "settings", "scroll", "swipe", "done" -> value = reader.agentText(MAX_LABEL)
+                        "open", "defaultApp", "search", "appSearch", "settings", "scroll", "swipe", "done" -> value = reader.agentText(MAX_LABEL)
                         "wait", "inspect", "blocked", "apps" -> require(reader.peek() == JsonToken.BOOLEAN && reader.nextBoolean())
                         else -> require(SystemNavigation.entries.any { it.tool == key } &&
                             reader.peek() == JsonToken.BOOLEAN && reader.nextBoolean())
@@ -201,6 +206,7 @@ internal fun parseAgentAction(content: String): AgentAction {
         when (action) {
             "home", "back", "hideKeyboard" -> require(other.isEmpty() || other == setOf("continue"))
             "open" -> require(other.size <= 1 && other.all { it in setOf("target", "pointAt", "only") })
+            "defaultApp" -> require(other.isEmpty() || other == setOf("only"))
             "type" -> require(other == setOf("text") || other == setOf("text", "submit"))
             "search" -> require(other == setOf("query") || other == setOf("query", "browser"))
             "appSearch" -> require(other == setOf("query"))
@@ -214,6 +220,7 @@ internal fun parseAgentAction(content: String): AgentAction {
         when (action) {
             "open" -> AgentAction.Open(requireNotNull(value), extra, "pointAt" in other, "only" in other)
             "settings" -> AgentAction.Settings(SettingsPage.entries.single { it.tool == value })
+            "defaultApp" -> AgentAction.DefaultApp(AndroidHandler.entries.single { it.tool == value }, "only" in other)
             "apps" -> AgentAction.Apps
             "appSearch" -> AgentAction.AppSearch(requireNotNull(value), requireNotNull(extra))
             "search" -> AgentAction.Search(WebSearch(SearchSite.valueOf(requireNotNull(value).uppercase()),

@@ -38,6 +38,7 @@ internal class AgentJournal {
         val step = when (action) {
             is AgentAction.Tap -> AgentAction.Tap(action.id)
             is AgentAction.Open -> AgentAction.Open(action.app)
+            is AgentAction.DefaultApp -> AgentAction.DefaultApp(action.handler)
             else -> action
         }
         return attempts.add((screen?.fingerprint() ?: 0) to step)

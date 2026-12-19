@@ -23,9 +23,7 @@ internal enum class SettingsPage(val tool: String, val action: String, val label
     NFC("nfc", Settings.ACTION_NFC_SETTINGS, R.string.page_nfc),
     CAST("cast", Settings.ACTION_CAST_SETTINGS, R.string.page_cast),
     PRINT("print", Settings.ACTION_PRINT_SETTINGS, R.string.page_print),
-    ABOUT("about", Settings.ACTION_DEVICE_INFO_SETTINGS, R.string.page_about);
-
-    companion object {
-        val tools = entries.filter { it.action.isNotBlank() }.joinToString(",") { it.tool }
-    }
+    ABOUT("about", Settings.ACTION_DEVICE_INFO_SETTINGS, R.string.page_about)
 }
+
+internal val settingsPageTools = SettingsPage.entries.filter { it.action.isNotBlank() }.joinToString(",") { it.tool }
