@@ -25,6 +25,7 @@ jobs:
       - run: python3 -m unittest discover -q
       - run: >-
           ./gradlew testTypedDebugUnitTest testAssistantDebugUnitTest testControlDebugUnitTest
+          createTypedDebugUnitTestCoverageReport createAssistantDebugUnitTestCoverageReport createControlDebugUnitTestCoverageReport
           assembleDebug assembleTypedDebugAndroidTest assembleAssistantDebugAndroidTest assembleControlDebugAndroidTest
           lintTypedDebug lintAssistantDebug lintControlDebug
       - name: Check packaged permission sets
@@ -63,6 +64,12 @@ jobs:
             build/outputs/apk/androidTest/typed/debug/*.apk
             build/outputs/apk/androidTest/assistant/debug/*.apk
             build/outputs/apk/androidTest/control/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        with:
+          name: freedive-coverage
+          path: build/reports/coverage
           if-no-files-found: error
           retention-days: 7
   devices:
@@ -152,7 +159,16 @@ jobs:
             adb shell am instrument -w -r -e notClass dev.freedive.InteractionTimingTest dev.freedive.assistant.test/androidx.test.runner.AndroidJUnitRunner | tee assistant-tests.log
             test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' assistant-tests.log)" = 0
             grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.SpeechChoiceTest[[:space:]]*$' assistant-tests.log
+            grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.VoiceStopTest[[:space:]]*$' assistant-tests.log
             grep -qE '^INSTRUMENTATION_STATUS: test=stopDiscardsAPartialAndBothQueuedAndLateResults[[:space:]]*$' assistant-tests.log
+            grep -qE '^INSTRUMENTATION_STATUS: test=tappingSpeakAgainDoesNotRestartAfterFailedTeardown[[:space:]]*$' assistant-tests.log
+            grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.AssistantSetupTest[[:space:]]*$' assistant-tests.log
+            grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.DestinationReviewTest[[:space:]]*$' assistant-tests.log
+            grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.GuideLayoutTest[[:space:]]*$' assistant-tests.log
+            grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.GuidePageLayoutTest[[:space:]]*$' assistant-tests.log
+            grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.GuidePanelMoveTest[[:space:]]*$' assistant-tests.log
+            grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.MicrophonePermissionTest[[:space:]]*$' assistant-tests.log
+            grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.VoicePillLayoutTest[[:space:]]*$' assistant-tests.log
             grep -qE '^INSTRUMENTATION_STATUS: class=dev\.freedive\.QuickAccessTest[[:space:]]*$' assistant-tests.log
             grep -E '^OK \([1-9][0-9]* tests?\)' assistant-tests.log
       - uses: reactivecircus/android-emulator-runner@v2

@@ -59,6 +59,7 @@ android {
         }
         debug {
             versionNameSuffix = "-dev"
+            enableUnitTestCoverage = true
         }
     }
 }
