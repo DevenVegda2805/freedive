@@ -64,13 +64,18 @@ internal class LiveTranscript {
 
     fun startsAfter(offset: Long) = end >= 0 && start > offset
 
-    fun append(delta: String, startMs: Long, endMs: Long) {
+    fun awaitingSpeech(offset: Long) = !invalid && answered == null && consumed < offset && end < offset
+
+    fun append(delta: String, startMs: Long, endMs: Long): Boolean {
         require(startMs >= 0 && endMs >= startMs)
         answered = null
+        // Old audio cannot become part of the next request.
+        if (endMs <= consumed) return false
         if (end < 0) start = startMs
         if (startMs <= consumed || endMs < end || words.length + delta.length > MAX_GOAL) invalid = true
         if (!invalid) words.append(delta)
         end = maxOf(endMs, end)
+        return true
     }
 
     val text get() = if (invalid) "" else words.toString().trim()

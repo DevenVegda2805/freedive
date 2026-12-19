@@ -34,6 +34,7 @@ internal class LiveConversation(
     fun displayChanged(started: Boolean) {
         // Keep the media session. Drop targets and overlays tied to the old bounds.
         origin = null
+        pending?.let { begin(it, interrupted = true) }
         interrupt()
         drawing = null
         strip?.close()
@@ -64,23 +65,37 @@ internal class LiveConversation(
         if (delta.isEmpty()) return
         val start = event.millis("start_ms")
         val finish = event.millis("end_ms")
-        transcript.previousGoal?.let { remember(it, "", null) }
-        transcript.append(delta, start, finish)
-        if (parseCommand(transcript.text.trimEnd('.', '!', '?')) == Command.Stop) {
+        if ((pending != null || task != null) && parseCommand(delta) == Command.Stop) {
             return end(R.string.call_ended, false)
         }
         pending?.let {
-            if (transcript.startsAfter(it.offset)) begin(it)
+            if (start > it.offset) begin(it, interrupted = true)
         }
         if (closed) return
-        if (delta.any { it.isLetterOrDigit() || it.isSurrogate() }) {
+        val spoken = delta.any { it.isLetterOrDigit() || it.isSurrogate() }
+        val bindWindow = pending == null || transcript.text.isEmpty()
+        val previousGoal = transcript.previousGoal
+        if (!transcript.append(delta, start, finish)) {
+            // A running action may have started from incomplete speech.
+            if (spoken && task != null) {
+                interrupt()
+                reset.run()
+            }
+            return
+        }
+        previousGoal?.let { remember(it, "", null) }
+        if (parseCommand(transcript.text) == Command.Stop) return end(R.string.call_ended, false)
+        if (spoken) {
             interrupt()
             drawing = null
-            // Bind speech to the last app the user was speaking in, before any plan exists.
-            origin = controls.tree.activeWindowId()
+            // A delayed transcript must not retarget a pending request.
+            if (bindWindow) origin = controls.tree.activeWindowId()
         }
         speaking = false
         show(transcript.text.takeLast(95).ifBlank { controls.getString(R.string.call_prompt) })
+        pending?.let {
+            if (!transcript.awaitingSpeech(it.offset)) begin(it)
+        }
     }
 
     private fun output(event: JSONObject) {
@@ -106,13 +121,13 @@ internal class LiveConversation(
         }
         val next = Pending(id, offset)
         pending = next
-        // The last transcript fragment can arrive just after the delegation.
-        if (transcript.text.isEmpty() && transcript.previousGoal == null) {
+        // Wait for a missing suffix as well as a missing first fragment.
+        if (transcript.awaitingSpeech(offset)) {
             main.postDelayed({ begin(next) }, 350)
         } else begin(next)
     }
 
-    private fun begin(next: Pending) {
+    private fun begin(next: Pending, interrupted: Boolean = false) {
         if (closed || pending !== next) return
         pending = null
         val id = next.id
@@ -127,6 +142,7 @@ internal class LiveConversation(
         }
         val window = origin
         origin = null
+        if (interrupted) return result(id, controls.getString(R.string.call_interrupted))
         if (goal == null) return result(id, controls.getString(R.string.call_repeat))
         if (window == null || controls.tree.activeWindowId() != window) {
             return result(id, controls.getString(R.string.call_moved))

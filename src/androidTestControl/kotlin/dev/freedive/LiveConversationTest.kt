@@ -33,6 +33,7 @@ class LiveConversationTest {
     private val previous = ModelSession.current
     private val sent = LinkedBlockingQueue<JSONObject>()
     private val requests = LinkedBlockingQueue<JSONObject>()
+    private var ended: Int? = null
     private lateinit var device: UiDevice
     private lateinit var controls: ControlService
     private lateinit var call: LiveConversation
@@ -60,7 +61,10 @@ class LiveConversationTest {
             ModelSession.current = model
             context.agentScreenAccess = true
             check(controls.showHandle())
-            call = LiveConversation(controls, model, { sent.offer(JSONObject(it)) }, { _, keep -> call.close(keep) })
+            call = LiveConversation(controls, model, { sent.offer(JSONObject(it)) }) { reason, keep ->
+                ended = reason
+                call.close(keep)
+            }
             call.connected()
         }
     }
@@ -85,6 +89,42 @@ class LiveConversationTest {
     private fun speak(text: String, time: Int) = event(speech(text, time))
 
     private fun delegate(id: String, time: Int) = event(delegation(id, time))
+
+    @Test fun aLateFinalFragmentBelongsToTheOriginalDelegation() {
+        inst.runOnMainSync {
+            call.event(JSONObject(speech("Open YouTube", 100)))
+            call.event(JSONObject(delegation("search", 800)))
+            call.event(JSONObject(speech(" and search for puffins", 500)))
+        }
+        val request = checkNotNull(requests.poll(8, SECONDS))
+        assertEquals("Open YouTube and search for puffins", request.getString("goal"))
+    }
+
+    @Test fun newSpeechCancelsAPendingPrefixWithoutCombiningTheTwoGoals() {
+        inst.runOnMainSync {
+            call.event(JSONObject(speech("Open YouTube", 100)))
+            call.event(JSONObject(delegation("old", 800)))
+            call.event(JSONObject(speech("Suggest a craft", 900)))
+            call.event(JSONObject(delegation("new", 1200)))
+        }
+        val interrupted = sent.remove()
+        assertEquals("old", interrupted.getString("delegation_id"))
+        assertEquals(context.getString(R.string.call_interrupted), interrupted.getString("content"))
+        assertEquals("new", checkNotNull(sent.poll(8, SECONDS)).getString("delegation_id"))
+        assertEquals("Suggest a craft", requests.remove().getString("goal"))
+        assertTrue(requests.isEmpty())
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test fun stopDuringTheGracePeriodClosesTheCallBeforeDispatch() {
+        inst.runOnMainSync {
+            call.event(JSONObject(speech("Open YouTube", 100)))
+            call.event(JSONObject(delegation("search", 800)))
+            call.event(JSONObject(speech("Stop!", 500)))
+            assertEquals(R.string.call_ended, ended)
+        }
+        assertTrue(requests.isEmpty())
+    }
 
     private fun openEditor() {
         assumeTrue(device.executeShellCommand("pm path dev.freedive").startsWith("package:"))
@@ -112,7 +152,7 @@ class LiveConversationTest {
         speak("Select the second item", 100)
         openEditor()
         delegate("old", 400)
-        assertEquals(context.getString(R.string.call_moved), sent.remove().getString("content"))
+        assertEquals(context.getString(R.string.call_moved), checkNotNull(sent.poll(2, SECONDS)).getString("content"))
         assertTrue(requests.isEmpty())
         speak("What can I fold?", 500)
         delegate("new", 800)
@@ -120,6 +160,19 @@ class LiveConversationTest {
         val next = requests.remove()
         assertEquals("What can I fold?", next.getString("goal"))
         assertFalse(next.has("previous"))
+    }
+
+    @Test fun oldSpeechCannotMoveANewRequestToAnotherWindow() {
+        speak("Suggest a craft", 100)
+        delegate("first", 300)
+        assertEquals("first", checkNotNull(sent.poll(8, SECONDS)).getString("delegation_id"))
+        requests.remove()
+        speak("Select the second item", 500)
+        openEditor()
+        speak(" late fragment", 100)
+        delegate("second", 700)
+        assertEquals(context.getString(R.string.call_moved), sent.remove().getString("content"))
+        assertTrue(requests.isEmpty())
     }
 
     @Test fun acknowledgmentCanArriveFirstButCannotSupplyTheGoalOrReplayIt() {
@@ -137,10 +190,10 @@ class LiveConversationTest {
         // Issue both turns on the main thread before planner callbacks can drain.
         inst.runOnMainSync {
             call.event(JSONObject(speech("Suggest a craft", 100)))
-            call.event(JSONObject(delegation("first", 400)))
+            call.event(JSONObject(delegation("first", 300)))
             val old = checkNotNull(call.task)
             call.event(JSONObject(speech("Actually, suggest a paper craft", 500)))
-            call.event(JSONObject(delegation("second", 800)))
+            call.event(JSONObject(delegation("second", 700)))
             val current = checkNotNull(call.task)
             assertNotEquals(old, current)
             old.finished("Late answer", PipMood.DONE)
