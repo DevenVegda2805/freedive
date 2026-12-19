@@ -9,7 +9,7 @@ import androidx.core.net.toUri
 
 // Launcher labels are data. The command grammar used for manual shortcuts does not apply to them.
 internal fun Context.agentDirectory() = AppDirectory(this) { label, pkg ->
-    controlApp(pkg, packageName) && label == label.trim() && label.isVisibleValue(80) && !privateControl(label)
+    controlApp(pkg, packageName) && label == label.trim() && label.isVisibleValue(80) && safeReplyText(label)
 }
 
 internal fun List<LaunchableApp>.uniqueApp(label: String) = singleOrNull { it.label.equals(label, true) }
@@ -21,15 +21,21 @@ internal class AgentLaunch(
     private val intent: Intent,
     val app: LaunchableApp? = null,
     val systemPage: Boolean = false,
-    private val handler: AndroidHandler? = null
+    private val handler: AndroidHandler? = null,
+    private val resolvedRole: Boolean = false
 ) {
     val nativeSearch get() = intent.action == Intent.ACTION_SEARCH
+
+    private fun sameHandler(context: Context, installed: List<LaunchableApp>): Boolean {
+        val current = context.defaultLaunch(handler ?: return true, installed, "") ?: return false
+        return intent.filterEquals(current.intent) && (!resolvedRole || current.resolvedRole)
+    }
 
     // Revalidate the installed component, even when opening an app's search activity.
     fun checkedIntent(context: Context): Intent? = try {
         val installed = if (app == null) emptyList() else context.agentDirectory().entries()
         if (app != null && installed.uniqueApp(app.label) != app) null
-        else if (handler != null && !intent.filterEquals(context.defaultLaunch(handler, installed, "")?.intent)) null
+        else if (!sameHandler(context, installed)) null
         else intent.takeIf {
             val info = context.packageManager.resolveActivity(it, 0)?.activityInfo
             info != null && info.enabled && info.exported && info.permission.isNullOrEmpty() &&
@@ -54,7 +60,8 @@ private fun Context.systemLaunch(goal: String, page: SettingsPage): AgentLaunch?
 }
 
 internal fun Context.agentLaunch(
-    goal: String, action: AgentAction.Launch, apps: List<LaunchableApp>, searchDecision: Decision?
+    goal: String, action: AgentAction.Launch, apps: List<LaunchableApp>, searchDecision: Decision?,
+    goalOnly: Boolean = false
 ): AgentLaunch? {
     val intent: Intent
     val decision: Decision
@@ -95,7 +102,8 @@ internal fun Context.agentLaunch(
                 action.request.browserIntent().setPackage(handler.packageName)
             } else action.request.intent(this)
         }
-        is AgentAction.DefaultApp -> return defaultLaunch(action.handler, apps, goal)
+        is AgentAction.DefaultApp -> return defaultLaunch(action.handler, apps, goal,
+            verifyRoleName = action.launchOnly && goalOnly)
     }
     val component = intent.resolveActivity(packageManager) ?: return null
     if (!controlApp(component.packageName, packageName) || app != null && component.packageName != app.packageName) return null

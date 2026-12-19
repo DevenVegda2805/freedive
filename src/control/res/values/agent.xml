@@ -35,6 +35,7 @@
     <string name="agent_browser_missing">No browser is available to try that search.</string>
     <string name="agent_open">Open %1$s</string>
     <string name="agent_handoff">Another app took over. Check the result there.</string>
+    <string name="agent_protected_handoff">Android needs you here. Handle the prompt, then ask Pip again.</string>
     <string name="agent_system_handoff">Continue in %1$s. Pip can’t read Android settings.</string>
     <string name="agent_opened">Opened %1$s. Screen access is off, so check the result there.</string>
     <string name="agent_home">Go Home</string>

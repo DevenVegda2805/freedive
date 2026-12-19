@@ -6,9 +6,10 @@ import android.os.PersistableBundle
 import androidx.core.net.toUri
 import java.text.Normalizer
 
+private const val WRITING_VERBS = "(?:draft|write|compose|prepare|create|put together)"
 private val draftRequest = Regex(
     """^(?:please +)?(?:(?:can|could|would|will) you +)?(?:please +)?(?:help me +)?""" +
-        """(?:draft|write|compose|prepare|create|put together) +(?:[\p{L}-]+,? +){0,6}e-?mail\b|""" +
+        """$WRITING_VERBS +(?:[\p{L}-]+,? +){0,6}e-?mail\b|""" +
         """^(?:请你?)?(?:帮我)?(?:给[\p{L} ]{1,16})?(?:写|起草|草拟|拟)""" +
         """(?:一?[封份个]\p{L}{0,8})?(?:电子)?邮件""",
     RegexOption.IGNORE_CASE
@@ -24,7 +25,10 @@ private val header = Regex(
     setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE)
 )
 private val emailAddress = Regex("""\be-?mail[ -]+address\b|(?:邮箱|邮件)地址""", RegexOption.IGNORE_CASE)
-private val otherMailWriting = Regex("""(?:写|起草|拟).*邮件|邮件.*(?:写|起草|拟)""")
+private val otherMailWriting = Regex(
+    """(?:写|起草|拟).*邮件|邮件.*(?:写|起草|拟)|\b$WRITING_VERBS\b.*\be-?mails?\b""",
+    RegexOption.IGNORE_CASE
+)
 
 // Normalize pasted punctuation only for checks. Keep the original for display and drafting.
 private fun String.mailCheckText() = Normalizer.normalize(this, Normalizer.Form.NFKC).replace('\u2010', '-')
@@ -40,7 +44,11 @@ internal fun safeReplyText(line: String): Boolean {
 
 internal fun safeAgentText(goal: String): Boolean {
     val text = goal.mailCheckText()
-    if (!draftRequest.containsMatchIn(text)) return !privateControl(text) && !otherMailWriting.containsMatchIn(text)
+    if (!draftRequest.containsMatchIn(text)) {
+        if (otherMailWriting.containsMatchIn(text)) return false
+        if (!emailTopic.containsMatchIn(text)) return !privateControl(text)
+        return safeReplyText(text) && !header.containsMatchIn(text) && !deliveryRequest.containsMatchIn(text)
+    }
     // Only the word naming the draft is exempt from the protected-label check.
     return !privateControl(text.replaceFirst(emailNoun, "draft")) &&
         !privateAnswer.containsMatchIn(text) && !emailAddress.containsMatchIn(text) &&

@@ -31,6 +31,7 @@
     <string name="agent_browser_missing">没有可用于这次搜索的浏览器。</string>
     <string name="agent_open">打开 %1$s</string>
     <string name="agent_handoff">已转到其他应用，请在其中确认结果。</string>
+    <string name="agent_protected_handoff">此处需要你操作。处理 Android 提示后，请再问 Pip。</string>
     <string name="agent_opened">已打开 %1$s。屏幕访问已关闭，请自行查看结果。</string>
     <string name="agent_home">返回主屏幕</string>
     <string name="agent_recents">显示最近使用的应用</string>

@@ -10,18 +10,28 @@ import android.os.UserHandle
 import android.provider.Telephony
 import androidx.core.net.toUri
 
-internal enum class AndroidHandler(val tool: String, val intent: () -> Intent) {
-    CAMERA("camera", Destination.CAMERA::intent),
-    BROWSER("browser", Destination.BROWSER::intent),
-    CALCULATOR("calculator", Destination.CALCULATOR::intent),
-    CALENDAR("calendar", Destination.CALENDAR::intent),
-    CONTACTS("contacts", Destination.CONTACTS::intent),
-    EMAIL("email", { Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_EMAIL) }),
-    FILES("files", Destination.FILES::intent),
-    GALLERY("gallery", Destination.GALLERY::intent),
-    MAPS("maps", Destination.MAPS::intent),
-    MESSAGING("messaging", { Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING) }),
-    MUSIC("music", Destination.MUSIC::intent)
+internal enum class AndroidHandler(val destination: Destination? = null, val custom: (() -> Intent)? = null) {
+    CAMERA(Destination.CAMERA),
+    BROWSER(Destination.BROWSER),
+    CALCULATOR(Destination.CALCULATOR),
+    CALENDAR(Destination.CALENDAR),
+    CONTACTS(Destination.CONTACTS),
+    EMAIL(custom = { Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_EMAIL) }),
+    FILES(Destination.FILES),
+    GALLERY(Destination.GALLERY),
+    MAPS(Destination.MAPS),
+    MESSAGING(custom = { Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING) }),
+    MUSIC(Destination.MUSIC)
+}
+
+internal val AndroidHandler.tool get() = name.lowercase()
+internal fun AndroidHandler.intent() = destination?.intent() ?: requireNotNull(custom).invoke()
+
+// Check the role the model chose. Never use these names to select a route.
+internal fun AndroidHandler.isNamedIn(goal: String): Boolean {
+    if (goal.supplies(tool)) return true
+    val role = destination ?: return false
+    return goal.supplies(role.title) || goal.supplies(role.chineseName) || role.aliases.any(goal::supplies)
 }
 
 internal val androidHandlerTools = AndroidHandler.entries.joinToString(",") { it.tool }
@@ -42,7 +52,9 @@ private fun Context.resolvedActivity(intent: Intent): ActivityInfo? {
     return info
 }
 
-internal fun Context.defaultLaunch(handler: AndroidHandler, apps: List<LaunchableApp>, goal: String): AgentLaunch? {
+internal fun Context.defaultLaunch(
+    handler: AndroidHandler, apps: List<LaunchableApp>, goal: String, verifyRoleName: Boolean = false
+): AgentLaunch? {
     val request = handler.intent()
     val category = request.selector ?: request
     val candidate = resolvedActivity(category)
@@ -68,6 +80,7 @@ internal fun Context.defaultLaunch(handler: AndroidHandler, apps: List<Launchabl
     }
     val role = handler == AndroidHandler.BROWSER || handler == AndroidHandler.MESSAGING
     val conflicting = role && (preferred == null || candidate != null && candidate.packageName != preferred)
-    val decision = if (!conflicting && goal.supplies(app.label)) Decision.DIRECT else Decision.REVIEW
-    return AgentLaunch(app.label, app.packageName, decision, intent, app, handler = handler)
+    val roleNamed = verifyRoleName && handler.isNamedIn(goal) && apps.none { it != app && goal.supplies(it.label) }
+    val decision = if (!conflicting && (goal.supplies(app.label) || roleNamed)) Decision.DIRECT else Decision.REVIEW
+    return AgentLaunch(app.label, app.packageName, decision, intent, app, handler = handler, resolvedRole = !conflicting)
 }

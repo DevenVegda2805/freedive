@@ -36,7 +36,7 @@ class AnswerTest {
             assertTrue(goal, validAgentGoal(goal))
         }
         for (goal in listOf(
-            "Open my email", "Write my email address", "Draft an email to sam@example.test",
+            "Write my email address", "Draft an email to sam@example.test",
             "Draft a password email", "Draft an email and send it to Jo", "Write an email with my passcode",
             "Draft an email to Jo. Send it now", "Draft and send an email to Jo",
             "Draft an email with the link https://example.test", "起草一封邮件并发送"
@@ -44,6 +44,17 @@ class AnswerTest {
         for (goal in listOf("Write a poem", "What is a draft?", "Draft a drawing", "Read an email")) {
             assertFalse(goal, wantsEmailDraft(goal))
         }
+    }
+
+    @Test fun emailAsAPurposeDoesNotDiscloseAnAddressOrAnAmbiguousDraft() {
+        assertTrue(validAgentGoal("Open my email"))
+        assertTrue(validAgentGoal("Which email apps do I have?"))
+        for (goal in listOf("My email address", "Open email for Jo＠example.test", "Email password",
+            "Open Notes and compose an email", "Open my email, then send it", "To: Email",
+            "Draft two emails to Jo", "Open Notes then create an email to Jo")) {
+            assertFalse(goal, validAgentGoal(goal))
+        }
+        assertTrue(privateControl("Email"))
     }
 
     @Test fun spokenAndPastedDraftRequestsStayInGoalOnlyMode() {

@@ -8,12 +8,41 @@ import android.provider.Telephony
 import androidx.core.net.toUri
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AndroidHandlerTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Test fun onlyTheRequestedRoleCanUseQuickNavigation() {
+        val apps = context.agentDirectory().entries()
+        val handler = AndroidHandler.entries.first {
+            it != AndroidHandler.MESSAGING && it != AndroidHandler.BROWSER && context.defaultLaunch(it, apps, "") != null
+        }
+        val role = AgentAction.DefaultApp(handler, true)
+        val goal = "Open my ${handler.tool}"
+        fun decision(text: String, action: AgentAction.DefaultApp = role) =
+            context.agentLaunch(text, action, apps, null, goalOnly = true)?.decision
+        assertEquals(Decision.DIRECT, decision(goal))
+        assertEquals(Decision.REVIEW, decision("What is rain?"))
+        assertEquals(Decision.REVIEW, decision("hi"))
+        assertTrue(AndroidHandler.CONTACTS.isNamedIn("Bring up my address book"))
+        assertFalse(AndroidHandler.CAMERA.isNamedIn("Bring up my address book"))
+        assertTrue(AndroidHandler.CONTACTS.isNamedIn("打开我的通讯录"))
+        assertTrue(AndroidHandler.EMAIL.isNamedIn("Open my email"))
+    }
+
+    @Test fun aLauncherWithTheSettingsLabelCannotReplaceTheSystemPage() {
+        val page = SettingsPage.GENERAL
+        val label = context.getString(page.label)
+        val decoy = context.agentDirectory().entries().first().copy(label = label)
+        val launch = requireNotNull(context.agentLaunch(label, AgentAction.Open(label), listOf(decoy), null))
+        assertTrue(launch.systemPage)
+        assertNull(launch.app)
+        assertEquals(page.action, launch.checkedIntent(context)?.action)
+    }
 
     @Test fun handlersOnlyOpenAppsAndCarryNoUserData() {
         val ids = androidHandlerTools.split(",")

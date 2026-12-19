@@ -117,16 +117,28 @@ internal class ControlTree(private val service: AccessibilityService) {
     // A user can leave Android Settings without granting any access to its controls.
     fun sessionSource() = source(allowSettings = true)
 
-    private fun source(allowSettings: Boolean): SelectionSource? = try {
+    fun launchWindow(): LaunchWindow {
+        var inaccessible: Int? = null
+        val destination = source(allowSettings = true) { inaccessible = it }
+        return LaunchWindow(destination, inaccessible)
+    }
+
+    data class LaunchWindow(val destination: SelectionSource?, val inaccessible: Int?)
+
+    private fun source(allowSettings: Boolean, blocked: ((Int) -> Unit)? = null): SelectionSource? = try {
         active { window ->
-            val root = window.root ?: return@active null
+            val root = window.root
             try {
-                val pkg = root.packageName?.toString() ?: return@active null
-                val allowed = if (pkg == settingsPackage) allowSettings else controlApp(pkg, service.packageName)
-                if (allowed) SelectionSource(window.id, pkg) else null
+                val pkg = root?.packageName?.toString()
+                if (pkg != null && (if (pkg == settingsPackage) allowSettings else controlApp(pkg, service.packageName))) {
+                    SelectionSource(window.id, pkg)
+                } else {
+                    blocked?.invoke(window.id)
+                    null
+                }
             } finally {
                 @Suppress("DEPRECATION")
-                if (Build.VERSION.SDK_INT < 33) root.recycle()
+                if (Build.VERSION.SDK_INT < 33) root?.recycle()
             }
         }
     } catch (_: RuntimeException) {

@@ -305,6 +305,19 @@ class AgentSessionTest {
         assertWatching(false)
     }
 
+    @Test fun aMissingAppDoesNotExposeTheUnrelatedScreenOnRetry() {
+        main { context.agentScreenAccess = true }
+        val goal = "Open ZephyrApp"
+        request(goal).use { it.reply("""{"open":"ZephyrApp","only":true}""") }
+        request(goal, start = false).use {
+            assertTrue(lastRequest.has("lastResult"))
+            assertFalse(lastRequest.has("screen"))
+            assertFalse(lastRequest.has("app"))
+            assertWatching(false)
+            it.reply("""{"blocked":true}""")
+        }
+    }
+
     @Test fun anUnexpectedAppProposalCannotLaunchWithoutReview() {
         val home = device.currentPackageName
         main {
