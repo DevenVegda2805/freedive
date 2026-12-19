@@ -272,14 +272,17 @@ open class MainActivity : Activity() {
         if (left == 0L) {
             countdown = null
             if (session.isTimerPreview) clearPreview(R.string.preview_expired)
+            // Announce once, from the dialog when it covers the timer.
+            val inDialog = dialogs.timerFinished()?.isShown == true
+            home.timerStatus.accessibilityLiveRegion =
+                if (inDialog) View.ACCESSIBILITY_LIVE_REGION_NONE else View.ACCESSIBILITY_LIVE_REGION_POLITE
             home.timerStatus.setText(R.string.timer_done)
             home.timerControl.setText(R.string.close)
-            val notice = dialogs.timerFinished() ?: home.timerStatus
-            notice.announceForAccessibility(notice.text)
             if (showingTimerStatus()) home.status.setText(R.string.initial_hint)
             return
         }
         val label = durationLabel(((left + 999) / 1000).toInt())
+        home.timerStatus.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE
         home.timerStatus.text = getString(if (timer.paused) R.string.timer_paused else R.string.timer_left, label)
         home.timerControl.setText(if (timer.paused) R.string.resume else R.string.pause)
         home.timerControl.visibility = View.VISIBLE

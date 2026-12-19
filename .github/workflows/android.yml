@@ -32,7 +32,7 @@ jobs:
         run: |
           for apk in build/outputs/apk/{typed,assistant,control}/debug/*.apk
           do
-            permissions=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk")
+            permissions=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$apk")
             echo "$permissions"
             actual=$(awk -F"'" '/uses-permission/{print $2}' <<< "$permissions")
             if [[ "$apk" == */control/* ]]

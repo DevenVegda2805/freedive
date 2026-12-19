@@ -78,6 +78,7 @@ internal class CommandDialogs(
         isFocusable = false
         isAllCaps = false
         setTextColor(activity.getColor(R.color.pip_night_accent))
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         setText(R.string.timer_done)
         setAccessibilityDelegate(object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {

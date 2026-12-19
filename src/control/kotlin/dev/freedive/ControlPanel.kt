@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Rect
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
@@ -20,6 +21,8 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.core.content.edit
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
@@ -137,6 +140,7 @@ internal class ControlPanel(
     private var followUpWindow: SelectionSource? = null
     private var voiceGeneration = 0L
     private var editing = false
+    private var closeOnBack: Any? = null
     var inspection: ControlScreen? = null
         private set
     private var ready = false
@@ -460,6 +464,7 @@ internal class ControlPanel(
             return
         }
         editing = open
+        backCloses(open)
         val ime = service.getSystemService(InputMethodManager::class.java)
         if (open) {
             service.endVoiceFollowUp()
@@ -476,6 +481,16 @@ internal class ControlPanel(
             position.flags = position.flags or LayoutParams.FLAG_NOT_FOCUSABLE
             if (active) place()
         }
+    }
+
+    // Android 16 sends Back here instead of KEYCODE_BACK.
+    private fun backCloses(open: Boolean) {
+        if (Build.VERSION.SDK_INT < 33) return
+        val dispatcher = root.findOnBackInvokedDispatcher() ?: return
+        (closeOnBack as? OnBackInvokedCallback)?.let(dispatcher::unregisterOnBackInvokedCallback)
+        closeOnBack = if (open) OnBackInvokedCallback { keyboard(false) }.also {
+            dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, it)
+        } else null
     }
 
     private fun toggleOptions() {
