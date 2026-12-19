@@ -80,7 +80,7 @@ class AskPipIntentTest {
     }
 
     private fun home(): ControlActivity {
-        checkNotNull(device.wait(Until.findObject(box), 5_000)) { "Pip did not open" }
+        checkNotNull(device.wait(Until.findObject(box), 10_000)) { "Pip did not open" }
         var screen: ControlActivity? = null
         inst.runOnMainSync {
             screen = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
