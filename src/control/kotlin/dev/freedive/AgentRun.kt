@@ -311,7 +311,8 @@ internal class AgentRun(
         if (!journal.nextTurn()) return fail(R.string.agent_limit)
         phase = Phase.PLANNING
         plannedWithImage = image != null
-        feed?.follow(source?.takeUnless(tree::isSettings)?.windowId)
+        // A goal-only turn must also leave the Realtime side channel paused.
+        feed?.follow(if (observing) source?.takeUnless(tree::isSettings)?.windowId else null)
         screen?.let { journal.rememberSelection(it, goal, namedApps) }
         val checkNumber = output?.let { screen?.source?.targets?.contains(it) } == true
         val turn = AgentTurn(goal, screen, journal.history, namedApps, journal.feedback, image,
@@ -974,17 +975,19 @@ internal class AgentRun(
                 if (panel) {
                     return@read finish(text(R.string.agent_panel_handoff), PipMood.PAUSED)
                 }
-                val until = elapsedRealtime() + SETTLE_MS
+                // An app may block its accessibility read while finishing.
+                val timeout = Runnable { fail(R.string.agent_unverified) }
+                main.postDelayed(timeout, SETTLE_MS)
                 fun check(candidate: SelectionSource? = null): Unit = read(tree::sessionSource) settled@{ now ->
                     if (!valid() || !strip.visible) return@settled fail(R.string.agent_focus)
                     val home = key == SystemNavigation.HOME
                     val changed = now != origin || ime && !service.keyboardVisible()
                     if (hide && now != null && now != origin) return@settled fail(R.string.agent_focus)
-                    if (now == null || candidate != now || home && now.packageName != launcher) {
-                        if (elapsedRealtime() >= until) return@settled fail(R.string.agent_unverified)
+                    if (now == null || candidate != now || home && now.packageName != launcher)
                         return@settled later(80) { check(now) }
-                    }
+                    if (tree.activeWindowId() != now.windowId) return@settled later(80) { check() }
                     fun arrived() {
+                        main.removeCallbacks(timeout)
                         source = now
                         if (!action.follow) {
                             val status = when {
@@ -1005,18 +1008,17 @@ internal class AgentRun(
                         observe()
                     }
                     if (home || changed) return@settled arrived()
-                    if (hide) {
-                        if (elapsedRealtime() < until) later(80) { check(now) } else fail(R.string.agent_unverified)
-                        return@settled
-                    }
+                    if (hide) return@settled later(80) { check(now) }
                     // Back can replace an app fragment without replacing its Android window.
                     read({ tree.agentSnapshot(now, ::valid) }) verified@{ after ->
-                        if (!guard()) return@verified
+                        if (!valid() || !strip.visible) return@verified fail(R.string.agent_focus)
+                        // Back can also finish the activity while its old fragment is being read.
+                        if (tree.activeWindowId() != now.windowId) return@verified check()
                         if (baseline != null && after != null && !after.requiresPerson() &&
                             baseline.forAgent("").fingerprint() != after.forAgent("").fingerprint()) {
                             return@verified arrived()
                         }
-                        if (elapsedRealtime() < until) later(95) { check(now) } else fail(R.string.agent_unverified)
+                        later(95) { check(now) }
                     }
                 }
                 afterChange(90) { check() }
