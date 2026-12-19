@@ -14,6 +14,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeProvider
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.window.OnBackInvokedDispatcher
 
 // A separate app that reports the gesture it actually received.
 class GestureTargetActivity : Activity() {
@@ -60,6 +61,8 @@ class GestureTargetActivity : Activity() {
         }
         if (intent.hasExtra("slowBack")) {
             stateLabel.rows = ChangingList(stateLabel, true, this)
+            if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT) { stateLabel.text = "Refreshing" }
         } else if (intent.hasExtra("persistent")) {
             stateLabel.rows = ChangingList(stateLabel, intent.getBooleanExtra("persistent", false), null)
             source.text = "Refresh"

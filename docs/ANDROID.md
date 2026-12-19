@@ -14,7 +14,7 @@ Download [Freedive Control](https://github.com/LarryWg/freedive/releases/downloa
 
 ### Build from source
 
-Use JDK 17, Android SDK Platform 35 and Build Tools 35.0.0. Set `ANDROID_HOME` or use an untracked `local.properties`. With USB debugging enabled on a test phone, check that `adb devices` shows only the intended device.
+Use JDK 17, Android SDK Platform 36 and Build Tools 36.0.0. Set `ANDROID_HOME` or use an untracked `local.properties`. With USB debugging enabled on a test phone, check that `adb devices` shows only the intended device.
 
 ```sh
 ./gradlew installControlDebug
@@ -85,7 +85,7 @@ python3 -m unittest discover -q
 
 1. Set a new version name and increasing version code in [gradle.properties](../gradle.properties). Debug builds append `-dev`.
 2. From a clean checkout, run the checks above and the release checks below. Unsigned APKs appear under `build/outputs/apk/{typed,assistant,control}/release/`.
-3. With Android Build Tools 35.0.0, check alignment with `zipalign -c -P 16 4`. Sign with the original release key using `apksigner sign --alignment-preserved true`. Keep the key and password outside the repository. Verify each APK with `apksigner verify --verbose --print-certs` and inspect `aapt dump permissions`.
+3. With Android Build Tools 36.0.0, check alignment with `zipalign -c -P 16 4`. Sign with the original release key using `apksigner sign --alignment-preserved true`. Keep the key and password outside the repository. Verify each APK with `apksigner verify --verbose --print-certs` and inspect `aapt dump permissions`.
 4. Test an update over the previous signed build on a disposable phone. Check screen consent, model switching, voice, navigation, drawing, Stop and the refusal paths. Restore test settings afterward.
 5. Generate checksums for the signed artifacts. Keep developer previews separate from production releases.
 
