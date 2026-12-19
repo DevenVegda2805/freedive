@@ -657,7 +657,15 @@ internal class AgentRun(
                     is AgentAction.AppSearch -> "Native search unavailable. Open the app and use its controls."
                     is AgentAction.DefaultApp -> "Android has no unique default for that purpose. Use a named app or ask for available apps."
                     is AgentAction.Settings -> "This Android page is unavailable on this phone."
-                    else -> "No unique installed match. Check available apps or use another route."
+                    is AgentAction.Search -> "No verified app could open that public search."
+                    is AgentAction.Open -> {
+                        val hint = when {
+                            observing -> " If the user meant an item on this screen, use its visible row."
+                            sharing && !tree.isSettings(origin) -> " Inspect only if the user meant content in the current app."
+                            else -> ""
+                        }
+                        "No unique app matched. For an explicit app request, ask the user to clarify its name.$hint"
+                    }
                 }
                 return@read retry(issue, R.string.agent_missing)
             }

@@ -14,6 +14,9 @@ These are individual trials on an Android 15 emulator with synthetic data. Freed
 | Calendar | Open my email | Gmail opened in 4.63 s. There was no recipient or message. |
 | Contacts | Where is the Camera app | GPT requested the icon directly. Pip checked it in All Apps in 6.06 s and left Camera closed. |
 | Contacts | Look in Files under Downloads and tell me which month my climbing schedule is for | Pip opened Files and answered “August” from the filename in 8.04 s. On an earlier try, Files still had a search open. Pip asked before clearing it. The tester closed the old search before this run. |
+| Files | Can you look inside Seeds and tell me what is in there | An earlier build mistook a folder for an app. After a change to the model instructions, GPT inspected the screen, opened the folder and reported the two visible filenames in 13.51 s. Pip discarded an early answer while the list was loading. |
+| Contacts | Open the Cloud Marbles app | The test app name did not exist. GPT asked for clarification. The retry included the goal and launch failure, with no screen, foreground app or installed-app list. |
+| Files | Open my contacts and see if I have any saved here | GPT requested the contacts app by purpose and checked “No contacts yet”. A separate request, “Actually go back to where I was”, returned to Downloads without an approval prompt. |
 | Home | Point to my texting app | Pip pointed to Messages without opening it. |
 | Photos | Describe the first picture here including the background color | With screenshot sharing enabled, GPT identified the white character, cursor and purple background. The first attempt saw the backup prompt. The tester dismissed it. |
 
@@ -23,7 +26,7 @@ On an Android 12 emulator we added 64 temporary launcher entries and asked *“F
 
 Separate Android 12 and 15 tests used controlled replies to check gestures, keyboard dismissal, keeping a draft intact across Home, stale app identities, delayed speech, cancellation and a row disappearing mid-read. The temporary row failure recovered. A persistent gap blocked dispatch. On Android 15 we made a destination unavailable during approval and separately paused a launch preview. In both cases the next request omitted the previous app and its screen. These cases exercise Android behavior independently of model quality.
 
-On both Android versions we reproduced three Live issues with synthetic voice events. A late first word could move a task into a different app, an old fragment could interrupt the next request and the cursor disappeared as soon as the call resumed listening. After the fixes, the app rejected the first task, completed the second and kept the pointer visible until Stop.
+On both Android versions we reproduced three Live issues with synthetic voice events. A late first word could move a task into a different app, an old fragment could interrupt the next request and the cursor disappeared as soon as the call resumed listening. After the fixes, the app rejected the first task and completed the second. We verified that the cursor stayed visible, then cleared on Stop, an app change, new speech or timeout.
 
 ## What the model did
 
