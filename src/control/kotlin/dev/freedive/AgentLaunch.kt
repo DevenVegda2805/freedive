@@ -27,6 +27,10 @@ internal class AgentLaunch(
     val nativeSearch get() = intent.action == Intent.ACTION_SEARCH
 
     private fun sameHandler(context: Context, installed: List<LaunchableApp>): Boolean {
+        if (systemPage) {
+            val page = context.settingsIntent(intent.action ?: return false) ?: return false
+            return intent.filterEquals(page)
+        }
         val current = context.defaultLaunch(handler ?: return true, installed, "") ?: return false
         return intent.filterEquals(current.intent) && (!resolvedRole || current.resolvedRole)
     }
@@ -56,29 +60,30 @@ internal fun Context.settingsIntent(action: String): Intent? {
     return intent.setClassName(info.packageName, info.name).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
 }
 
-private fun Context.systemLaunch(goal: String, page: SettingsPage): AgentLaunch? {
+internal fun Context.isSettingsName(label: String) = SettingsPage.GENERAL.let {
+    label.equals(getString(it.label), true) || label.equals(it.tool, true)
+}
+
+private fun Context.systemLaunch(goal: String, page: SettingsPage, quickHandoff: Boolean = false): AgentLaunch? {
     val intent = settingsIntent(page.action) ?: return null
     val name = getString(page.label)
     val named = goal.supplies(name) || goal.supplies(page.tool.replace('_', ' '))
-    return AgentLaunch(name, checkNotNull(intent.component).packageName, if (named) Decision.DIRECT else Decision.REVIEW,
-        intent, systemPage = true)
+    val decision = if (named || quickHandoff) Decision.DIRECT else Decision.REVIEW
+    return AgentLaunch(name, checkNotNull(intent.component).packageName, decision, intent, systemPage = true)
 }
 
 internal fun Context.agentLaunch(
     goal: String, action: AgentAction.Launch, apps: List<LaunchableApp>, searchDecision: Decision?,
-    goalOnly: Boolean = false
+    quickHandoff: Boolean = false
 ): AgentLaunch? {
     val intent: Intent
     val decision: Decision
     val label: String
     var app: LaunchableApp? = null
     when (action) {
-        is AgentAction.Settings -> return systemLaunch(goal, action.page)
+        is AgentAction.Settings -> return systemLaunch(goal, action.page, quickHandoff)
         is AgentAction.Open -> {
-            val page = SettingsPage.GENERAL
-            if (action.app.equals(getString(page.label), true) || action.app.equals(page.tool, true)) {
-                return systemLaunch(goal, page)
-            }
+            if (isSettingsName(action.app)) return systemLaunch(goal, SettingsPage.GENERAL)
             app = apps.uniqueApp(action.app) ?: return null
             label = app.label
             intent = Intent.makeMainActivity(ComponentName(app.packageName, app.className))
@@ -108,7 +113,7 @@ internal fun Context.agentLaunch(
             } else action.request.intent(this)
         }
         is AgentAction.DefaultApp -> return defaultLaunch(action.handler, apps, goal,
-            verifyRoleName = action.launchOnly && goalOnly)
+            verifyRoleName = action.launchOnly && quickHandoff)
     }
     val component = intent.resolveActivity(packageManager) ?: return null
     if (!controlApp(component.packageName, packageName) || app != null && component.packageName != app.packageName) return null

@@ -24,7 +24,7 @@ class AndroidHandlerTest {
         val role = AgentAction.DefaultApp(handler, true)
         val goal = "Open my ${handler.tool}"
         fun decision(text: String, action: AgentAction.DefaultApp = role) =
-            context.agentLaunch(text, action, apps, null, goalOnly = true)?.decision
+            context.agentLaunch(text, action, apps, null, quickHandoff = true)?.decision
         assertEquals(Decision.DIRECT, decision(goal))
         assertEquals(Decision.REVIEW, decision("What is rain?"))
         assertEquals(Decision.REVIEW, decision("hi"))
@@ -32,6 +32,19 @@ class AndroidHandlerTest {
         assertFalse(AndroidHandler.CAMERA.isNamedIn("Bring up my address book"))
         assertTrue(AndroidHandler.CONTACTS.isNamedIn("打开我的通讯录"))
         assertTrue(AndroidHandler.EMAIL.isNamedIn("Open my email"))
+    }
+
+    @Test fun aSettingsHandoffCanUseTheModelsChoiceWithoutPassingTheRequestToAndroid() {
+        val goal = "Where do I change how my phone rings?"
+        val page = AgentAction.Settings(SettingsPage.SOUND)
+        val launch = requireNotNull(context.agentLaunch(goal, page, emptyList(), null, quickHandoff = true))
+        assertEquals(Decision.DIRECT, launch.decision)
+        assertTrue(launch.systemPage)
+        val intent = requireNotNull(launch.checkedIntent(context))
+        assertEquals(page.page.action, intent.action)
+        assertNull(intent.data)
+        assertNull(intent.extras)
+        assertEquals(Decision.REVIEW, context.agentLaunch(goal, page, emptyList(), null)?.decision)
     }
 
     @Test fun aLauncherWithTheSettingsLabelCannotReplaceTheSystemPage() {

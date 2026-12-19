@@ -458,7 +458,11 @@ internal class AgentRun(
                 }
                 withDirectory { locateApp(action) }
             }
-            is AgentAction.Launch -> withDirectory { launch(action) }
+            is AgentAction.Settings -> launch(action)
+            is AgentAction.Launch -> {
+                if (action is AgentAction.Open && service.isSettingsName(action.app)) launch(action)
+                else withDirectory { launch(action) }
+            }
             is AgentAction.Draw -> draw(action)
             is AgentAction.Navigate -> navigate(action)
             else -> {
@@ -655,9 +659,10 @@ internal class AgentRun(
             if (searchDecision == Decision.MANUAL) return fail(R.string.agent_manual)
         }
         val origin = source ?: return fail(R.string.agent_focus)
-        val goalOnly = sharing && !observing && !live && call == null && previous == null && journal.turns == 1
-        // Opening a named app does not require reading the previous app's contents.
-        read({ service.agentLaunch(goal, action, apps, searchDecision, goalOnly) }) { launch ->
+        // Only infer a destination directly from an isolated user request.
+        val firstRequest = !observing && !live && call == null && previous == null && journal.turns == 1
+        val quickHandoff = firstRequest && (sharing || action is AgentAction.Settings)
+        read({ service.agentLaunch(goal, action, apps, searchDecision, quickHandoff) }) { launch ->
             if (!guard()) return@read
             if (browser && launch == null) return@read fail(R.string.agent_browser_missing)
             if (launch == null) {
@@ -678,7 +683,7 @@ internal class AgentRun(
                 return@read retry(issue, R.string.agent_missing)
             }
             if (sharing && !observing && !tree.isSettings(origin)) service.watchContent(true)
-            if (!action.launchOnly && sharing && !tree.isSettings(origin) && screen == null &&
+            if (!launch.systemPage && !action.launchOnly && sharing && !tree.isSettings(origin) && screen == null &&
                 (!quick || launch.decision == Decision.REVIEW || changedDestination)) {
                 return@read read({ tree.agentObservation(origin, ::valid)?.screen }) checked@{ before ->
                     if (!guard()) return@checked
