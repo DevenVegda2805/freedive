@@ -2,6 +2,21 @@
 
 The [36-second launch film](https://larrywg.github.io/freedive/#film) shows model selection and stopping on a physical Pixel 9 in Firebase Test Lab. Clock, the answer card, the email draft and the 22-stroke whale ran on an Android 15 emulator. The edit trims setup and waiting, preserves the drawing speed and replaces device audio with music and sound effects. For timing, see the [separate, instrumented comparison](performance.md).
 
+## Android navigation in 0.6.1
+
+These runs used the signed Control APK on an Android 15 emulator with synthetic data. GPT-6.2-Sol chose the actions through a local adapter to Codex, signed in with ChatGPT with tools disabled.
+
+| Starting screen | Request | Observed result |
+| --- | --- | --- |
+| Home | Show me where to change how my phone rings | With screen sharing off, GPT received only the request. Its reply took 3.29 s. Android opened Sound & vibration and left the ringtone unchanged. |
+| Phone | Can you take me to where I can see what is using up space on my phone | With screen sharing off, one model reply took 2.82 s. Android opened Storage. The model received no storage data. |
+| Display settings | Can you check Phone for any missed calls | With Agent mode on, Pip opened Phone, selected Recents from Favorites and reported that no missed calls were visible. The test phone’s list was empty. |
+| Answer over Phone | Take me to where I can change how long the screen stays on | The model received the previous exchange and proposed Display. Pip waited for approval. The tester tapped Stop and Phone stayed open. |
+
+The times above measure individual model replies. They exclude opening the page. The first build sometimes stopped when the Phone launch animation moved the empty search field. The update follows a verified tab when only its position or size changes and the field stays empty and unfocused.
+
+We upgraded all three APKs in place from 0.6.0 on Android 12 and 15 emulators. All six kept their original installation times and launched. A separate Android 12 test app exercised 19 navigation cases, including hidden labels, duplicate captions and buttons with conflicting action descriptions. Hands-free and Stop tests used controlled speech events on both versions. These checks did not use a physical microphone or the paid GPT-Live service.
+
 ## Across apps in 0.6.0
 
 These are individual trials on an Android 15 emulator with synthetic data. Freedive Control sent requests through a local adapter to GPT-6.2-Sol in Codex, signed in with ChatGPT and with tools disabled. The times run from submitting the goal to the checked result. They include model calls and app startup. They are not a comparison with another product or a measurement of GPT-Live.

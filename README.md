@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://larrywg.github.io/freedive/">Website</a> ·
-  <a href="https://github.com/LarryWg/freedive/releases/download/v0.6.0/Freedive-Control.apk">Download APK</a> ·
+  <a href="https://github.com/LarryWg/freedive/releases/latest/download/Freedive-Control.apk">Download APK</a> ·
   <a href="docs/custom-models.md">Choose a model</a> ·
   <a href="README.zh-CN.md" title="简体中文">中文</a>
 </p>
@@ -21,7 +21,7 @@
 
 ## Quick start
 
-Install [**Freedive Control**](https://github.com/LarryWg/freedive/releases/tag/v0.6.0) on Android 12 or later. You can also [build it from source](docs/ANDROID.md).
+Install [**Freedive Control**](https://github.com/LarryWg/freedive/releases/latest) on Android 12 or later. You can also [build it from source](docs/ANDROID.md).
 
 1. Open Freedive and tap **Choose a model**. Sign in, enter an API key, connect a server or use Gemini Nano on a supported phone.
 2. Tap **Set up Pip** and enable **Freedive Control** in Android Accessibility.
@@ -29,6 +29,8 @@ Install [**Freedive Control**](https://github.com/LarryWg/freedive/releases/tag/
 4. Tap **Show Pip**, open another app and tap the floating Pip. Type *“Bring up my address book”* or tap the mic and say it. You can also open Pip with the [Ask Pip tile or assistant gesture](docs/ANDROID.md#optional-assistant).
 
 [Watch GPT](https://larrywg.github.io/freedive/#run) · [Watch Qwen](https://larrywg.github.io/freedive/#qwen) · Both Android emulator recordings play at 1×.
+
+For hands-free requests, turn on **[Keep listening after a task](docs/ANDROID.md#voice)** and tap the mic once. Each request starts fresh. Tap Stop to end the session.
 
 For live video and voice, open **Settings → [Live sessions](docs/custom-models.md#live-sessions)** to share your screen and mic with GPT-Live using an OpenAI API key, or open Joyride for Skydive. The [Realtime option](docs/custom-models.md#live-mode) shares partial transcripts and screen updates.
 

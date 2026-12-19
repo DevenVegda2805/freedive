@@ -12,6 +12,7 @@
 | “Search Google for axolotl.” | A brief preview of the query, then a Google search. |
 | “Where is the Camera app?” | Pip can point to its icon in All Apps without opening it. |
 | “Bring up my address book.” | Android resolves the contacts app on your phone. |
+| “Show me where to change how my phone rings.” | Pip opens Android’s Sound page. You choose the ringtone. |
 | “Hide the keyboard.” | The editor stays open with your draft intact. |
 | “Where is the timer in Clock?” | Pip’s cursor points to Timer without tapping. |
 | “What is 7 times 9 in Calculator?” | Pip taps the keypad and checks the result for 63. |
@@ -72,7 +73,7 @@ Ask Pip to hide the keyboard, scroll a list, swipe in a direction, press and hol
 
 When you ask where a named app is, the model can ask Android to show All Apps. Pip looks through the launcher on the phone and points to one verified icon. It stops if the launcher is unsupported, the label is ambiguous, or the target changes. This lookup keeps the app list out of the action model’s requests. A GPT-Live call can still see your display.
 
-Pip can go Home or Back, display All Apps or Recents, open the notification shade or show Quick Settings. A system panel puts you in control. Pip can also take you to Android settings pages that the device supports. In Settings you can still ask a question, go Home or open a named app. Pip does not read Settings controls or change them. During a Live call, Android shares the display you approved separately.
+Pip can go Home or Back, display All Apps or Recents, open the notification shade or show Quick Settings. A system panel puts you in control. Pip can also take you to Android settings pages that the device supports. With Quick navigation, a fresh request can open a page by meaning even when screen sharing is off. If the page is inferred from a shared screen or a previous exchange, Pip asks you to review it. In Settings you can still ask a question, go Home or open a named app. Pip does not read Settings controls or change them. During a Live call, Android shares the display you approved separately.
 
 ## Search from any app
 
