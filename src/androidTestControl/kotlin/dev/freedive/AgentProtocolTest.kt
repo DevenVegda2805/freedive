@@ -26,10 +26,12 @@ class AgentProtocolTest {
             assertEquals(AgentAction.Navigate(key), reply("""{"${key.tool}":true}""").action)
         }
         assertEquals(AgentAction.Navigate(SystemNavigation.HOME, true), reply("""{"continue":true,"home":true}""").action)
+        assertEquals(AgentAction.LocateApp("Lumière"), reply("""{"locateApp":"Lumière"}""").action)
         assertEquals(AgentAction.Submit, reply("""{"submit":true}""").action)
         assertEquals(AgentAction.Type(2, "météo", true), reply("""{"submit":true,"type":2,"text":"météo"}""").action)
         for (invalid in listOf(
             """{"home":false}""", """{"recents":true,"continue":true}""", """{"back":true,"home":true}""",
+            """{"locateApp":"Oak","tap":1}""", """{"locateApp":""}""", """{"allApps":true,"continue":true}""",
             """{"tap":3,"submit":true}""", """{"submit":false}""", """{"submit":true,"submit":true}""",
             """{"type":2,"text":"query","submit":true,"tap":3}""", """{"submit":"send"}""", """{"enter":true}"""
         )) assertNull(invalid, reply(invalid).action)

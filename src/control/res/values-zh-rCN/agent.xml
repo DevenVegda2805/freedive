@@ -37,6 +37,9 @@
     <string name="agent_recents">显示最近使用的应用</string>
     <string name="agent_notifications">打开通知</string>
     <string name="agent_quick_settings">打开快捷设置</string>
+    <string name="agent_all_apps">显示所有应用</string>
+    <string name="agent_locate">在所有应用中查找%1$s</string>
+    <string name="agent_icon_missing">Pip 无法确认%1$s 的唯一可见图标。</string>
     <string name="agent_at_home">已回到主屏幕</string>
     <string name="agent_went_back">已返回</string>
     <string name="agent_panel_handoff">请在手机上查看系统面板。</string>

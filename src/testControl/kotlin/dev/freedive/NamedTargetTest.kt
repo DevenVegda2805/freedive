@@ -25,6 +25,32 @@ class NamedTargetTest {
         assertNull(listOf(app, app.copy(packageName = "another.reader")).uniqueApp("Été+"))
     }
 
+    @Test fun pointingUsesTheWholeDrawerAndRejectsAmbiguousOrUnavailableIcons() {
+        val icon = tab("Marigold", 68).copy(longClickable = true)
+        val rows = (0..67).map { tab("Orchid $it", it).copy(longClickable = true) }
+        val labels = setOf("Orchid 66", "Marigold")
+        val page = ControlScreen("launcher", 4, rows + icon)
+        assertEquals(icon, page.launcherIcon("marigold", labels))
+        assertNull(page.launcherIcon("Mary", labels))
+        assertNull(page.copy(targets = listOf(icon)).launcherIcon("Marigold", labels))
+        assertNull(page.copy(targets = page.targets + tab("Marigold", 69)).launcherIcon("Marigold", labels))
+        assertNull(page.copy(targets = rows + icon.copy(available = false)).launcherIcon("Marigold", labels))
+        assertNull(page.copy(needsUser = true).launcherIcon("Marigold", labels))
+    }
+
+    @Test fun aDrawerListMustContainSeveralKnownIconsAndNoQuery() {
+        val list = ControlTarget("", ControlNode("0.2", 10, "List", null, null), 0, 0, 500, 900,
+            scrollActions = mapOf(ScrollDirection.DOWN to 1))
+        val page = ControlScreen("launcher", 1, listOf(list, tab("Lily", 0).copy(longClickable = true),
+            tab("Rose", 1).copy(longClickable = true)))
+        val apps = setOf("Lily", "Rose")
+        assertEquals(list, page.launcherList(apps))
+        assertNull(page.launcherList(setOf("Lily")))
+        assertNull(page.copy(editorSizes = listOf(1)).launcherList(apps))
+        val outer = list.copy(node = list.node.copy(path = "0"))
+        assertNull(page.copy(targets = page.targets + outer).launcherList(apps))
+    }
+
     @Test fun minimalRealtimeReasoningDependsOnlyOnProviderAndModel() {
         val provider = ModelProvider.OPENAI
         assertTrue(minimalRealtimeReasoning(provider, "gpt-realtime-2"))

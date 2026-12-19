@@ -196,6 +196,11 @@ class ControlService : AccessibilityService() {
         onFailure
     }
 
+    internal fun pointAtIcon(icon: ControlTarget, arrived: () -> Unit) {
+        val tip = PointF((icon.left + icon.right) / 2f - area.left, icon.top + (icon.bottom - icon.top) * .28f - area.top)
+        flyTo(tip, null, true, tip.y >= ui.dp(40), arrived)
+    }
+
     internal fun fly(target: ControlTarget, step: ControlStep, drop: ControlTarget? = null, arrived: () -> Unit) {
         val bounds = area
         val tip = PointF((target.left + target.right) / 2f, (target.top + target.bottom) / 2f)

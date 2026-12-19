@@ -425,8 +425,9 @@ internal class AgentRun(
         }
         val current = screen
         if (source?.let(tree::isSettings) == true && action !is AgentAction.Answer &&
-            action !is AgentAction.Launch && action !is AgentAction.Draft &&
-            !(action is AgentAction.Navigate && action.key in setOf(SystemNavigation.HOME, SystemNavigation.BACK))) {
+            action !is AgentAction.Launch && action !is AgentAction.Draft && action !is AgentAction.LocateApp &&
+            !(action is AgentAction.Navigate && action.key in setOf(
+                SystemNavigation.HOME, SystemNavigation.BACK, SystemNavigation.ALL_APPS))) {
             return fail(R.string.agent_settings_private)
         }
         when (action) {
@@ -445,6 +446,13 @@ internal class AgentRun(
             AgentAction.Apps -> {
                 if (!sharing) return fail(R.string.agent_needs_screen)
                 withDirectory { shareApps() }
+            }
+            is AgentAction.LocateApp -> {
+                if (!sharing) return fail(R.string.agent_needs_screen)
+                if (!goal.supplies(action.app) && availableApps.none { it.equals(action.app, true) }) {
+                    return retry("Use an app named by the user or request available apps.", R.string.agent_missing)
+                }
+                withDirectory { locateApp(action) }
             }
             is AgentAction.Launch -> withDirectory { launch(action) }
             is AgentAction.Draw -> draw(action)
@@ -565,7 +573,9 @@ internal class AgentRun(
         if (decision == Decision.MANUAL) return fail(R.string.agent_manual)
         if (decision == Decision.MISSING) return retry("The requested control is unavailable. Choose a different action.")
         val launching = action is AgentAction.Launch
-        if (launching || action is AgentAction.Draw || action == AgentAction.Apps) strip.reveal()
+        if (launching || action is AgentAction.Draw || action == AgentAction.Apps || action is AgentAction.LocateApp) {
+            strip.reveal()
+        }
         val review = decision == Decision.REVIEW || !quick
         reviewingLaunch = review && action is AgentAction.Open && goal.supplies(action.app)
         phase = if (review) Phase.REVIEW else Phase.PREVIEW
@@ -815,6 +825,104 @@ internal class AgentRun(
             }
         }
         ready(current, fresh)
+    }
+
+    private fun locateApp(action: AgentAction.LocateApp) {
+        val app = apps.uniqueApp(action.app) ?: return retry("No unique launchable app matched.", R.string.agent_missing)
+        val origin = source ?: return fail(R.string.agent_focus)
+        val decision = if (call != null) Decision.REVIEW else Decision.DIRECT
+        service.watchContent(true)
+        preview(action, text(R.string.agent_locate, app.label), decision) {
+            read({
+                service.homePackage()?.takeIf {
+                    controlApp(it, service.packageName) && service.agentDirectory().entries().uniqueApp(app.label) == app &&
+                        tree.sessionSource() == origin
+                }
+            }) { launcher ->
+                if (!guard()) return@read
+                if (launcher == null) return@read fail(R.string.agent_focus)
+                feed?.follow(null)
+                screen = null
+                observing = false
+                phase = Phase.CHECKING
+                val finder = IconFinder(app, launcher)
+                if (service.performGlobalAction(SystemNavigation.HOME.action)) later(90) { finder.scan() }
+                else fail(R.string.agent_unverified)
+            }
+        }
+    }
+
+    // This action ends on the phone. No drawer rows or screenshots enter a new model turn.
+    private inner class IconFinder(val app: LaunchableApp, val launcher: String) {
+        private val until = elapsedRealtime() + LAUNCH_MS
+        private val pages = mutableSetOf<List<String>>()
+        private val labels = apps.mapTo(mutableSetOf()) { it.label }
+        private var home: ControlScreen? = null
+        private var arrived = false
+
+        private fun missing() = finish(text(R.string.agent_icon_missing, app.label), PipMood.PAUSED)
+
+        fun scan(previous: ControlScreen? = null) {
+            if (!valid() || !strip.visible) return fail(R.string.agent_focus)
+            if (elapsedRealtime() >= until) return missing()
+            read({
+                val window = tree.sessionSource()
+                val view = if (window?.packageName == launcher) tree.agentSnapshot(window, ::valid) else null
+                window to view
+            }) { (window, view) ->
+                if (!valid() || !strip.visible) return@read fail(R.string.agent_focus)
+                if (window == null || window.packageName != launcher) {
+                    if (arrived || window != null && window != source) return@read fail(R.string.agent_focus)
+                    return@read afterChange(110) { scan() }
+                }
+                if (arrived && window != source) return@read fail(R.string.agent_focus)
+                source = window
+                arrived = true
+                phase = Phase.ACTING
+                if (!guard()) return@read
+                if (view == null || view != previous) return@read later(90) { scan(view) }
+                if (view.requiresPerson() || view.editorSizes.any { it > 0 }) return@read fail(R.string.agent_challenge)
+                if (home == null) {
+                    // From another app some launchers show a system taskbar instead of the drawer.
+                    home = view
+                    arrived = false
+                    phase = Phase.CHECKING
+                    if (!service.performGlobalAction(SystemNavigation.ALL_APPS.action)) return@read missing()
+                    return@read later(service.resources.getInteger(android.R.integer.config_mediumAnimTime).toLong()) { scan() }
+                }
+                if (view == home) return@read missing()
+                val icon = view.launcherIcon(app.label, labels)
+                if (icon != null && service.area.contains(icon.left, icon.top, icon.right, icon.bottom)) {
+                    return@read point(window, icon)
+                }
+                if (icon == null && view.targets.any { it.clickable && it.label.equals(app.label, true) }) return@read missing()
+                val list = view.launcherList(labels) ?: return@read missing()
+                val page = view.targets.filter { it.clickable }.map { it.label }
+                if (pages.size >= 12 || !pages.add(page)) return@read missing()
+                val down = ControlStep.Scroll(ScrollDirection.DOWN)
+                read({ tree.agentPerform(window, list, down, view, ::valid) }) page@{ result ->
+                    if (!guard()) return@page
+                    if (result != AgentDispatch.Sent) return@page missing()
+                    later(180) { scan() }
+                }
+            }
+        }
+
+        private fun point(window: SelectionSource, icon: ControlTarget) {
+            if (service.keyboardVisible()) return missing()
+            strip.reveal(icon)
+            service.pointAtIcon(icon) {
+                if (!guard()) return@pointAtIcon
+                read({
+                    service.homePackage() == launcher && service.agentDirectory().entries().uniqueApp(app.label) == app &&
+                        tree.agentSnapshot(window, ::valid)?.launcherIcon(app.label, labels) == icon
+                }) { confirmed ->
+                    if (!guard()) return@read
+                    if (!confirmed || service.keyboardVisible()) return@read fail(R.string.agent_focus)
+                    finish(text(R.string.agent_point, app.label), PipMood.DONE, keepCursor = true)
+                }
+            }
+        }
     }
 
     private fun navigate(action: AgentAction.Navigate) {
