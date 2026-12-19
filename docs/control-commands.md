@@ -73,7 +73,9 @@ Ask Pip to hide the keyboard, scroll a list, swipe in a direction, press and hol
 
 When you ask where a named app is, the model can ask Android to show All Apps. Pip looks through the launcher on the phone and points to one verified icon. It stops if the launcher is unsupported, the label is ambiguous, or the target changes. This lookup keeps the app list out of the action model’s requests. A GPT-Live call can still see your display.
 
-Pip can go Home or Back, display All Apps or Recents, open the notification shade or show Quick Settings. A system panel puts you in control. Pip can also take you to Android settings pages that the device supports. With Quick navigation, a fresh request can open a page by meaning even when screen sharing is off. If the page is inferred from a shared screen or a previous exchange, Pip asks you to review it. In Settings you can still ask a question, go Home or open a named app. Pip does not read Settings controls or change them. During a Live call, Android shares the display you approved separately.
+Pip can go Home or Back, display All Apps or Recents, open the notification shade or show Quick Settings. A system panel puts you in control. Pip can also take you to Android settings pages that the device supports. With Quick navigation, a fresh request can open a page by meaning even when screen sharing is off. If the page is inferred from a shared screen or a previous exchange, Pip asks you to review it.
+
+From Settings, you can still ask a question, sketch on Pip’s own page, switch apps or open a system panel. If you approve sharing app names, Pip asks again before locating an app you didn’t name. Pip doesn’t read or change Settings controls. During a GPT-Live call, the model can see the display you separately agreed to share.
 
 ## Search from any app
 

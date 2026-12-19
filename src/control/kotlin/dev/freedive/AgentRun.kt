@@ -409,6 +409,19 @@ internal class AgentRun(
         afterChange(100) { observe() }
     }
 
+    // Pip can use its own overlay and Android shortcuts without inspecting Settings.
+    private fun AgentAction.availableFromSettings() = when (this) {
+        is AgentAction.Answer, is AgentAction.Launch, is AgentAction.Draft,
+        is AgentAction.LocateApp, AgentAction.Apps -> true
+        is AgentAction.Draw -> canvas == null
+        is AgentAction.Navigate -> when (key) {
+            SystemNavigation.HIDE_KEYBOARD -> false
+            SystemNavigation.HOME, SystemNavigation.BACK, SystemNavigation.ALL_APPS,
+            SystemNavigation.RECENTS, SystemNavigation.NOTIFICATIONS, SystemNavigation.QUICK_SETTINGS -> true
+        }
+        else -> false
+    }
+
     private fun consider(action: AgentAction) {
         // A private draft never authorizes screen access or another app.
         if (draft && action !is AgentAction.Draft && action !is AgentAction.Answer && action != AgentAction.Blocked) {
@@ -433,10 +446,7 @@ internal class AgentRun(
             return retry(issue, R.string.agent_unverified)
         }
         val current = screen
-        if (source?.let(tree::isSettings) == true && action !is AgentAction.Answer &&
-            action !is AgentAction.Launch && action !is AgentAction.Draft && action !is AgentAction.LocateApp &&
-            !(action is AgentAction.Navigate && action.key in setOf(
-                SystemNavigation.HOME, SystemNavigation.BACK, SystemNavigation.ALL_APPS))) {
+        if (source?.let(tree::isSettings) == true && !action.availableFromSettings()) {
             return fail(R.string.agent_settings_private)
         }
         when (action) {
@@ -644,7 +654,7 @@ internal class AgentRun(
         if (labels.isEmpty()) return retry("No launchable apps were found.")
         val label = service.resources.getQuantityString(R.plurals.agent_apps, labels.size, labels.size, model.config.model)
         preview(AgentAction.Apps, label, Decision.REVIEW) {
-            read({ tree.selectionSource() == source && service.agentDirectory().entries() == apps }) { unchanged ->
+            read({ tree.sessionSource() == source && service.agentDirectory().entries() == apps }) { unchanged ->
                 if (!guard() || !unchanged) return@read fail(R.string.agent_focus)
                 availableApps = labels
                 if (observing) observe() else plan(null)
@@ -893,7 +903,7 @@ internal class AgentRun(
     private fun locateApp(action: AgentAction.LocateApp) {
         val app = apps.uniqueApp(action.app) ?: return retry("No unique launchable app matched.", R.string.agent_missing)
         val origin = source ?: return fail(R.string.agent_focus)
-        val decision = if (call != null) Decision.REVIEW else Decision.DIRECT
+        val decision = if (call != null || !goal.supplies(app.label)) Decision.REVIEW else Decision.DIRECT
         service.watchContent(true)
         preview(action, text(R.string.agent_locate, app.label), decision) {
             read({

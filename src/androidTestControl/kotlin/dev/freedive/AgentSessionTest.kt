@@ -197,6 +197,7 @@ class AgentSessionTest {
         val target = "${inst.context.packageName}/dev.freedive.GestureTargetActivity"
         device.executeShellCommand("am start -W -S -n $target --ez slowBack true")
         assertTrue(device.wait(Until.hasObject(By.text("Ready")), 5_000))
+        device.awaitFixtureSource(service.tree)
         service.awaitKeyboard(false)
         val goal = "Go back and then bring up the display settings"
         main {
@@ -245,6 +246,7 @@ class AgentSessionTest {
         main { context.agentScreenAccess = true }
         device.executeShellCommand("am start -W -S -n ${inst.context.packageName}/dev.freedive.GestureTargetActivity")
         assertTrue(device.wait(Until.hasObject(By.text("Ready")), 5_000))
+        device.awaitFixtureSource(service.tree)
         request(goal).use { it.reply("""{"inspect":true}""") }
         request(goal, false).use { it.reply("""{"swipe":"up"}""") }
     }
@@ -418,23 +420,52 @@ class AgentSessionTest {
         assertEquals(home, device.currentPackageName)
     }
 
+    private fun openSettings() {
+        device.executeShellCommand("am start -W -a android.settings.SETTINGS")
+        assertTrue(device.wait({ service.tree.sessionSource()?.let(service.tree::isSettings) == true }, 6_000))
+        device.waitForIdle()
+        main { context.agentScreenAccess = true }
+    }
+
+    @Test fun recentsFromSettingsDoesNotGrantAccessToThePage() {
+        openSettings()
+        try {
+            request("Read the page").use {
+                assertEquals(setOf("goal"), lastRequest.keys().asSequence().toSet())
+                it.reply("""{"inspect":true}""")
+            }
+            assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_settings_private))), 6_000))
+            ready(R.string.close).click()
+            visible("control_handle")
+            request("Show my recent apps").use {
+                assertEquals(setOf("goal"), lastRequest.keys().asSequence().toSet())
+                it.reply("""{"recents":true}""")
+            }
+            assertTrue(device.wait({ device.currentPackageName == device.launcherPackageName }, 6_000))
+            assertWatching(false)
+        } finally {
+            device.pressHome()
+        }
+    }
+
     @Test fun listingInstalledAppsRequiresOneApprovalAndCannotActOnItsOwn() {
         val goal = "Which editors could I use here?"
-        val home = device.currentPackageName
-        main { context.agentScreenAccess = true }
+        openSettings()
+        val page = service.tree.sessionSource()
         request(goal).use {
-            assertFalse(lastRequest.has("availableApps"))
+            assertEquals(setOf("goal"), lastRequest.keys().asSequence().toSet())
             it.reply("""{"apps":true}""")
         }
         ready(R.string.agent_allow).click()
         request(goal, start = false).use {
             val labels = lastRequest.getJSONArray("availableApps")
             assertTrue(labels.length() > 0)
-            assertFalse(lastRequest.has("screen"))
-            it.reply("""{"answer":"Choose an editor to continue."}""")
+            assertEquals(setOf("goal", "availableApps"), lastRequest.keys().asSequence().toSet())
+            it.reply(JSONObject().put("locateApp", labels.getString(0)).toString())
         }
-        visible("pip_answer_text")
-        assertEquals(home, device.currentPackageName)
+        ready(R.string.agent_allow)
+        visible("screen_cancel").click()
+        assertEquals(page, service.tree.sessionSource())
     }
 
     @Test fun aQuestionCannotLaunchAnUnrequestedSearch() {
@@ -753,7 +784,9 @@ class AgentSessionTest {
                 // Stop can close the connection before the last line.
             }
         }
+        openSettings()
         val page = request(goal).use { socket ->
+            assertEquals(setOf("goal"), lastRequest.keys().asSequence().toSet())
             socket.previewInk().also { socket.sendInk(last = true) }
         }
         ready(R.string.agent_save)
