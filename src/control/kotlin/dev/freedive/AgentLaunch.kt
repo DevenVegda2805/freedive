@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.net.toUri
+import java.util.UUID
 
 // Launcher labels are data. The command grammar used for manual shortcuts does not apply to them.
 internal fun Context.agentDirectory() = AppDirectory(this) { label, pkg ->
@@ -44,10 +45,10 @@ internal class AgentLaunch(
             val info = context.packageManager.resolveActivity(it, 0)?.activityInfo
             info != null && info.enabled && info.exported && info.permission.isNullOrEmpty() &&
                 info.packageName == packageName && it.component == ComponentName(info.packageName, info.name)
-        }?.apply {
+        }?.let { Intent(it) }?.apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            // Restoring the old task alone can leave the previous query on screen.
-            if (nativeSearch) addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            // Android ignores query extras when matching a previous task.
+            if (nativeSearch) identifier = UUID.randomUUID().toString()
         }
     } catch (_: RuntimeException) {
         null

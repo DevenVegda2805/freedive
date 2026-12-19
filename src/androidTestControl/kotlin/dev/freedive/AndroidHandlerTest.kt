@@ -1,5 +1,6 @@
 package dev.freedive
 
+import android.app.SearchManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -15,6 +16,23 @@ import org.junit.Test
 
 class AndroidHandlerTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Test fun androidCanDistinguishTwoQueriesForTheSameActivity() {
+        val component = ComponentName(context, ControlActivity::class.java)
+        for (action in listOf(Intent.ACTION_SEARCH, Intent.ACTION_WEB_SEARCH)) {
+            fun query(topic: String): Intent {
+                val request = Intent(action).setComponent(component).putExtra(SearchManager.QUERY, topic)
+                val launch = AgentLaunch("Search", context.packageName, Decision.DIRECT, request)
+                val intent = requireNotNull(launch.checkedIntent(context))
+                assertEquals(component, intent.component)
+                assertEquals(topic, intent.getStringExtra(SearchManager.QUERY))
+                assertFalse(requireNotNull(intent.identifier).contains(topic))
+                assertEquals(Intent.FLAG_ACTIVITY_NEW_TASK, intent.flags)
+                return intent
+            }
+            assertFalse(query("rainforest").filterEquals(query("mountains")))
+        }
+    }
 
     @Test fun onlyTheRequestedRoleCanUseQuickNavigation() {
         val apps = context.agentDirectory().entries()
