@@ -51,7 +51,8 @@ internal class ControlTree(private val service: AccessibilityService) {
     ): AgentDispatch = inspect(expectedSource = source, agent = true, running = running) { current, scan ->
         if (!observed.stillMatches(current)) return@inspect AgentDispatch.Changed(current)
         if (current.targets.singleOrNull { it.node == target.node } != target) return@inspect AgentDispatch.Rejected
-        if (step is ControlStep.Tap && !target.clickable || step is ControlStep.Type && !target.editable ||
+        if (step is ControlStep.Tap && !(if (step.hold) target.longClickable else target.clickable) ||
+            step is ControlStep.Type && !target.editable ||
             step is ControlStep.Scroll && step.direction !in target.scrollActions) return@inspect AgentDispatch.Rejected
         val sent = scan.perform(target, step, running) { running() && selectionSource() == source && running() }
         if (sent) AgentDispatch.Sent else AgentDispatch.Rejected
@@ -140,25 +141,35 @@ internal class ControlTree(private val service: AccessibilityService) {
         } == true
     }
 
+    fun agentDrag(
+        origin: SelectionSource, screen: ControlScreen, from: ControlTarget, to: ControlTarget,
+        running: () -> Boolean, unobscured: () -> Boolean
+    ): Boolean = inspect(expectedSource = origin, agent = true, running = running) { current, scan ->
+        screen.stillMatches(current) && current.canAgentDrag(from, to) &&
+            drag(current, scan, from, ControlStep.Drag(from.label, to.label), running, origin, unobscured)
+    } == true
+
     private fun drag(
-        screen: ControlScreen, scan: ControlScan, source: ControlTarget, step: ControlStep.Drag, running: () -> Boolean
+        screen: ControlScreen, scan: ControlScan, source: ControlTarget, step: ControlStep.Drag,
+        running: () -> Boolean, origin: SelectionSource? = null, unobscured: () -> Boolean = { true }
     ): Boolean {
+        fun ready() = running() && (origin == null || selectionSource() == origin) && unobscured() && running()
         if (Build.VERSION.SDK_INT < 32 || screen.decision(step, false, false) != Decision.REVIEW) return false
         val target = screen.resolve(ControlStep.Point(step.destination)) ?: return false
         val node = scan.ready(source, running) ?: return false
         if (node.actionList.none { it.id == Action.ACTION_DRAG_START.id } ||
             node.actionList.any { it.id == Action.ACTION_DRAG_CANCEL.id }) return false
-        if (!running() || !node.performAction(Action.ACTION_DRAG_START.id)) return false
+        if (!ready() || !node.performAction(Action.ACTION_DRAG_START.id)) return false
         var dropped = false
         try {
             // Android reveals drop actions only after the drag starts.
-            dropped = inspect { current, fresh ->
+            dropped = inspect(expectedSource = origin, agent = origin != null, running = running) { current, fresh ->
                 if (current != screen || !running()) return@inspect false
                 val from = fresh.ready(source, running) ?: return@inspect false
                 val to = fresh.ready(target, running) ?: return@inspect false
                 from.actionList.any { it.id == Action.ACTION_DRAG_CANCEL.id } &&
                     to.actionList.any { it.id == Action.ACTION_DRAG_DROP.id } &&
-                    running() && to.performAction(Action.ACTION_DRAG_DROP.id)
+                    ready() && to.performAction(Action.ACTION_DRAG_DROP.id)
             } == true
             return dropped
         } finally {

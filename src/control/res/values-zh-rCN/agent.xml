@@ -40,6 +40,8 @@
     <string name="agent_went_back">已返回</string>
     <string name="agent_panel_handoff">请在手机上查看系统面板。</string>
     <string name="agent_back">返回</string>
+    <string name="agent_hide_keyboard">收起键盘</string>
+    <string name="agent_keyboard_hidden">键盘已收起</string>
     <string name="agent_tap">点按“%1$s”</string>
     <string name="agent_type_search">在 %2$s 中输入“%1$s”并搜索</string>
     <string name="agent_submit">搜索当前输入框中的内容</string>
@@ -86,6 +88,13 @@
     <string name="page_cast">投屏</string>
     <string name="page_print">打印</string>
     <string name="page_about">关于手机</string>
-    <string name="agent_apps">仅本次请求，向 %2$s 分享 %1$d 个可启动应用的名称？</string>
+    <plurals name="agent_apps">
+        <item quantity="other">仅本次请求，向 %2$s 分享 %1$d 个可启动应用的名称？</item>
+    </plurals>
     <string name="agent_settings_private">Pip 可以退出安卓设置或打开其他应用。请自行选择设置。</string>
+    <string name="agent_swipe_up">向上滑动</string>
+    <string name="agent_swipe_down">向下滑动</string>
+    <string name="agent_swipe_left">向左滑动</string>
+    <string name="agent_swipe_right">向右滑动</string>
+    <string name="agent_swipe_area">在“%2$s”内%1$s</string>
 </resources>

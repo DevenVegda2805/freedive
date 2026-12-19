@@ -19,6 +19,16 @@ class AgentPolicyTest {
         return AgentItem(1, label, row.copy(node = row.node.copy(viewId = id), clickable = true))
     }
 
+    @Test fun aFollowUpSearchNeedsAUserTopicAndANewExplicitDestination() {
+        val topic = WebSearch(SearchSite.YOUTUBE, "puffins")
+        assertEquals(Decision.REVIEW, topic.agentDecision("YouTube", previousGoal = "Search for puffins"))
+        for (previous in listOf("Look that up", "Find puffins in my photos", "Google puffins", "Draft an email about puffins")) {
+            assertEquals(Decision.MANUAL, topic.agentDecision("YouTube", previousGoal = previous))
+        }
+        assertEquals(Decision.MANUAL, topic.agentDecision("Sure", previousGoal = "Search for puffins"))
+        assertEquals(Decision.MANUAL, topic.agentDecision("YouTube", continuing = true, previousGoal = "Search for puffins"))
+    }
+
     @Test fun publicSearchNeedsTheUserTopicAndCannotChangeAnExplicitDestination() {
         val request = WebSearch(SearchSite.YOUTUBE, "kingfishers")
         val goal = "Me buscas kingfishers en YouTube"
@@ -335,6 +345,19 @@ class AgentPolicyTest {
         assertFalse(loading.loadedMore(screen(heading, weather, button.copy(left = 16)).source, button))
     }
 
+    @Test fun aRefreshCanReplaceAnUnrelatedRowButNeverAuthorizeAnOldTap() {
+        val search = target("Search").copy(clickable = true)
+        val page = screen(search, target("Loading", 2))
+        val fresh = screen(search, target("Six albums", 2)).source
+        assertTrue(page.canReplan(fresh, search))
+        assertFalse(page.source.stillMatches(fresh))
+        assertFalse(page.canReplan(fresh.copy(windowId = 99), search))
+        assertFalse(page.canReplan(fresh.copy(editorSizes = listOf(2)), search))
+        assertFalse(page.canReplan(fresh.copy(needsUser = true), search))
+        assertFalse(page.canReplan(screen(search, search.copy(top = 900)).source, search))
+        assertFalse(page.canReplan(page.source, search))
+    }
+
     @Test fun aReadOnlyPointerFollowsTheSameTabBeforeFlightOnly() {
         val heading = target("Weather")
         val tab = target("Forecast", 2).copy(clickable = true)
@@ -433,6 +456,10 @@ class AgentPolicyTest {
         assertFalse(timer.confirmsSelection(screen(tab), tab, goal))
         assertNull(timer.result(goal, "Timer"))
         assertNull(timer.result(goal, "00"))
+        val nested = screen(tab.copy(selected = true), target("Timer", 2).copy(selected = true), target("00", 3))
+        assertNull(nested.result(goal, "Timer"))
+        assertNull(nested.result(goal, "00"))
+        assertEquals("Timer", nested.result("Go to Timer", "Timer"))
     }
 
     @Test fun aShortcutRequiresTheExactTabToBecomeSelectedInTheLastRequestedStep() {

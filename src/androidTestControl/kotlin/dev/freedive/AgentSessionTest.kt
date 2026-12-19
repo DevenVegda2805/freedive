@@ -81,6 +81,8 @@ class AgentSessionTest {
 
     private fun request(goal: String, start: Boolean = true): Socket {
         if (start) main { check(service.startGoal(goal)) }
+        // A cold launch and its screen check can outlast the first model turn.
+        server.soTimeout = if (start) 8_000 else 18_000
         val socket = try {
             server.accept()
         } catch (timeout: SocketTimeoutException) {
@@ -151,16 +153,53 @@ class AgentSessionTest {
         main { context.agentScreenAccess = true }
         editor.click()
         device.waitForIdle()
-        assertTrue("The input method must be showing", service.keyboardVisible())
+        service.awaitKeyboard(true)
         val goal = "Take me out to the launcher without changing the draft"
         request(goal).use { it.reply("""{"home":true}""") }
         assertTrue("Home did not reach the launcher", device.wait(
             Until.hasObject(By.pkg(device.launcherPackageName).depth(0)), 6_000
         ))
-        assertFalse(device.hasObject(view("agent_action").text(context.getString(R.string.agent_allow))))
-        device.executeShellCommand("am start -W -n dev.freedive/.MainActivity")
+        assertFalse(device.hasObject(view("screen_approve")))
+        device.openTypedApp()
         val restored = device.wait(Until.findObject(By.res("dev.freedive", "command")), 5_000)
         assertEquals("cat", restored?.text)
+    }
+
+    @Test fun backCannotDiscardAnUnrelatedDraftInQuickMode() = device.withTypedEditor(service) { editor ->
+        main { context.agentScreenAccess = true }
+        assertFalse(service.keyboardVisible())
+        request("How many words are in a haiku?").use { it.reply("""{"back":true}""") }
+        ready(R.string.agent_allow)
+        assertEquals("cat", editor.text)
+        visible("screen_cancel").click()
+        assertEquals("cat", editor.text)
+    }
+
+    @Test fun hideKeyboardLeavesTheEditorAndItsDraftIntact() = device.withTypedEditor(service) { editor ->
+        main { context.agentScreenAccess = true }
+        editor.click()
+        device.waitForIdle()
+        service.awaitKeyboard(true)
+        request("Put the keyboard away").use { it.reply("""{"hideKeyboard":true}""") }
+        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_keyboard_hidden))), 6_000))
+        assertFalse(service.keyboardVisible())
+        assertEquals("cat", editor.text)
+    }
+
+    @Test fun backCanContinueWithoutSendingTheUnexpectedApp() {
+        main { context.agentScreenAccess = true }
+        device.executeShellCommand("am start -W -S -n ${inst.context.packageName}/dev.freedive.GestureTargetActivity")
+        assertTrue(device.wait(Until.hasObject(By.text("Ready")), 5_000))
+        device.waitForIdle()
+        val goal = "Go back and then bring up the display settings"
+        request(goal).use { it.reply("""{"back":true,"continue":true}""") }
+        request(goal, false).use {
+            assertFalse(lastRequest.has("app"))
+            assertFalse(lastRequest.has("screen"))
+            assertTrue(lastRequest.getJSONArray("history").length() > 0)
+            it.reply("""{"settings":"display"}""")
+        }
+        assertTrue(device.wait(Until.hasObject(By.pkg("com.android.settings").depth(0)), 6_000))
     }
 
     @Test fun backFromAnUnrelatedAppRequiresNoExtraTapInQuickMode() {
@@ -178,7 +217,63 @@ class AgentSessionTest {
         assertTrue("Back should leave the app", device.wait(
             Until.hasObject(By.pkg(device.launcherPackageName).depth(0)), 6_000
         ))
-        assertFalse(device.hasObject(view("agent_action").text(context.getString(R.string.agent_allow))))
+        assertFalse(device.hasObject(view("screen_approve")))
+    }
+
+    private fun proposeSwipe(goal: String) {
+        main { context.agentScreenAccess = true }
+        device.executeShellCommand("am start -W -S -n ${inst.context.packageName}/dev.freedive.GestureTargetActivity")
+        assertTrue(device.wait(Until.hasObject(By.text("Ready")), 5_000))
+        request(goal).use { it.reply("""{"inspect":true}""") }
+        request(goal, false).use { it.reply("""{"swipe":"up"}""") }
+    }
+
+    @Test fun aGestureNeedsItsOwnReviewAndAnObservedResult() {
+        fun row(label: String): JSONArray {
+            val rows = lastRequest.getJSONArray("screen")
+            return (0 until rows.length()).map(rows::getJSONArray).single { it.getString(1) == label }
+        }
+        fun allowAfter(label: String) {
+            val review = ready(R.string.agent_allow)
+            assertTrue(device.hasObject(By.text(label)))
+            review.click()
+        }
+        val canDrag = android.os.Build.VERSION.SDK_INT >= 32
+        val goal = if (canDrag) "Swipe up, move Draft to Folder, then hold Folder" else "Swipe up then hold Folder"
+        proposeSwipe(goal)
+        allowAfter("Ready")
+        if (canDrag) {
+            request(goal, false).use { next ->
+                row("Up")
+                val draft = row("Draft")
+                assertTrue("drag" in draft.getString(2))
+                next.reply("""{"drag":${draft.getInt(0)},"to":${row("Folder").getInt(0)}}""")
+            }
+            allowAfter("Up")
+        }
+        val result = if (canDrag) "Moved" else "Up"
+        request(goal, false).use { next ->
+            row(result)
+            val folder = row("Folder")
+            assertTrue("hold" in folder.getString(2))
+            next.reply("""{"hold":${folder.getInt(0)}}""")
+        }
+        allowAfter(result)
+        request(goal, false).use { next ->
+            row("Held")
+            next.reply("""{"done":"Held"}""")
+        }
+        assertTrue(device.wait(Until.hasObject(view("agent_state").text(context.getString(R.string.agent_done))), 5_000))
+        assertTrue(device.hasObject(By.text("Held")))
+    }
+
+    @Test fun stoppingAtGestureReviewLeavesTheAppUntouched() {
+        proposeSwipe("Swipe up")
+        ready(R.string.agent_allow)
+        visible("screen_cancel").click()
+        visible("control_handle")
+        assertFalse(device.hasObject(view("screen_approve")))
+        assertTrue(device.hasObject(By.text("Ready")))
     }
 
     @Test fun screenObservationStopsOnPauseAndOnAnswer() {
@@ -289,6 +384,29 @@ class AgentSessionTest {
         request("Why do bees dance?").use { it.reply("""{"search":"GOOGLE","query":"bees"}""") }
         ready(R.string.agent_allow)
         assertEquals(home, device.currentPackageName)
+    }
+
+    @Test fun openingAnAppWithoutSearchSupportIsNotASearchResult() {
+        main { context.agentScreenAccess = true }
+        val app = service.agentDirectory().entries().single { it.packageName == "dev.freedive" }
+        device.executeShellCommand("am start -W -a android.settings.SETTINGS")
+        assertTrue(device.wait(Until.hasObject(By.pkg("com.android.settings").depth(0)), 5_000))
+        device.waitForIdle()
+        val goal = "Search ${app.label} for alder"
+        request(goal).use {
+            assertEquals(setOf("goal"), lastRequest.keys().asSequence().toSet())
+            it.reply(JSONObject().put("appSearch", app.label).put("query", "alder").toString())
+        }
+        request(goal, false).use {
+            assertEquals(app.label, lastRequest.getString("app"))
+            it.reply("""{"answer":"Tap Search yourself."}""")
+        }
+        request(goal, false).use {
+            assertTrue(lastRequest.getString("lastResult").contains("search", ignoreCase = true))
+            it.reply("""{"blocked":true}""")
+        }
+        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_unverified))), 6_000))
+        assertFalse(device.hasObject(view("pip_answer_text")))
     }
 
     private val draftGoal = "Draft an email to Jo asking to move rehearsal to Friday at six"

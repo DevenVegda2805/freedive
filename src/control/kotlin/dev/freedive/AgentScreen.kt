@@ -48,9 +48,10 @@ internal data class AgentScreen(
         val last = visible.maxByOrNull { goal.lastIndexOf(it.label, ignoreCase = true) }
         if (last != null && !goal.equals(last.label, true) && !evidence(last.label) &&
             items.any { it.target.selected }) return null
-        val tab = visible.singleOrNull { it.target.selected && (it.label.equals(quote, true) || quote.none(Char::isLetter)) }
-        if (tab != null && changesState.containsMatchIn(goal)) return null
-        return tab?.label ?: quote
+        // A tab and its text can both be marked selected.
+        val tabs = visible.filter { it.target.selected && (it.label.equals(quote, true) || quote.none(Char::isLetter)) }
+        if (tabs.isNotEmpty() && changesState.containsMatchIn(goal)) return null
+        return tabs.map { it.label }.distinct().singleOrNull() ?: quote
     }
 
     // A final tab has to become selected in the same window. Other taps still need another turn.
@@ -170,6 +171,10 @@ internal fun AgentScreen.loadedMore(fresh: ControlScreen?, target: ControlTarget
     return fresh.forAgent(app).fingerprint() != fingerprint()
 }
 
+internal fun AgentScreen.canReplan(fresh: ControlScreen?, target: ControlTarget): Boolean =
+    loadedMore(fresh, target) || fresh != null && stableTarget(fresh, target) &&
+        fresh.forAgent(app).fingerprint() != fingerprint()
+
 internal fun AgentScreen.canShareImage(fresh: ControlScreen?) = source.visionSafe && source.stillMatches(fresh)
 
 private val resultName = Regex("""(?:no |empty )?(?:result|answer|output)|结果|答案""", RegexOption.IGNORE_CASE)
@@ -209,6 +214,8 @@ internal data class AgentItem(val id: Int, val label: String, val target: Contro
             add("tap")
             if (target.node.navigationRole()) add("select")
         }
+        if (target.longClickable && !target.editor) add("hold")
+        if (target.draggable && !target.editor) add("drag")
         if (target.editable) add("type")
         if (target.selected) add("selected")
         if (target.checked == true) add("on")
@@ -269,18 +276,22 @@ private val externalAction = Regex(
     RegexOption.IGNORE_CASE
 )
 
+internal fun String.riskyControl() =
+    privateControl(this) || consequentialControl(this) || externalAction.containsMatchIn(this)
+
 private val changesState = Regex(
     """\b(?:create|save|edit|add|new|start|stop|pause|resume|clear|enable|disable|change|record|""" +
         """update|set|dismiss|turn (?:on|off)|reset|move|mark|apply|finish|connect|cancel|switch)\b|新建|保存|启动|清除""",
     RegexOption.IGNORE_CASE
 )
 
-internal fun AgentItem.tapDecision(goal: String): Decision {
-    if (!target.clickable || !target.available || target.editor || target.label != label) return Decision.MISSING
+internal fun AgentItem.tapDecision(goal: String, hold: Boolean = false): Decision {
+    val available = if (hold) target.longClickable else target.clickable
+    if (!available || !target.available || target.editor || target.label != label) return Decision.MISSING
     val semanticId = target.node.viewId?.substringAfterLast('/')?.replace('_', ' ').orEmpty()
     val words = "$label $semanticId"
-    if (privateControl(words) || consequentialControl(words) || externalAction.containsMatchIn(words)) return Decision.MANUAL
-    if (target.checked != null) return Decision.REVIEW
+    if (words.riskyControl()) return Decision.MANUAL
+    if (hold || target.checked != null) return Decision.REVIEW
     if (changesState.containsMatchIn(words)) return Decision.REVIEW
     if (isSearchControl() && target.caption == null) return Decision.DIRECT
     if (target.caption != null && !goal.mentions(label)) return Decision.REVIEW
@@ -323,8 +334,8 @@ internal fun AgentItem.entryDecision(
     namedApps: List<String> = emptyList()
 ): Decision {
     if (!target.available || !target.editor || !target.editable || !text.isVisibleValue(MAX_ENTRY)) return Decision.MISSING
-    if (privateControl(text) || privateControl(label) || unsafeGoal.containsMatchIn(text) ||
-        consequentialControl(label) || externalAction.containsMatchIn(label) || !goal.supplies(text)) return Decision.MANUAL
+    if (privateControl(text) || label.riskyControl() || unsafeGoal.containsMatchIn(text) ||
+        !goal.supplies(text)) return Decision.MANUAL
     if (!isSearchControl()) return Decision.REVIEW
     val named = app.isNotBlank() && app != "Current app" && goal.supplies(app)
     if (!named && (!startedHere || namedApps.isNotEmpty() || localScope.containsMatchIn(goal))) return Decision.MANUAL
@@ -339,11 +350,19 @@ private val localScope = Regex(
 )
 
 // Check the actual outbound data and destination. The model selects the route.
-internal fun WebSearch.agentDecision(goal: String, continuing: Boolean = false): Decision {
+internal fun WebSearch.agentDecision(
+    goal: String, continuing: Boolean = false, previousGoal: String? = null
+): Decision {
     if (!query.isVisibleValue(MAX_ENTRY) || privateControl(query) || unsafeGoal.containsMatchIn(query) ||
-        localScope.containsMatchIn(goal) || !goal.supplies(query)) return Decision.MANUAL
+        localScope.containsMatchIn(goal)) return Decision.MANUAL
     val destinations = SearchSite.entries.filter { goal.supplies(it.label) }
     if (destinations.isNotEmpty() && site !in destinations) return Decision.MANUAL
+    if (!goal.supplies(query)) {
+        // A follow-up can name the destination. Only the user's own earlier words can supply the topic.
+        if (previousGoal == null || continuing || site !in destinations ||
+            wantsEmailDraft(previousGoal) || agentDecision(previousGoal) == Decision.MANUAL) return Decision.MANUAL
+        return Decision.REVIEW
+    }
     if (site in destinations) return Decision.DIRECT
     return if (continuing) Decision.MANUAL else Decision.REVIEW
 }

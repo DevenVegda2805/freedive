@@ -51,7 +51,7 @@ private fun Context.systemLaunch(goal: String, page: SettingsPage): AgentLaunch?
 }
 
 internal fun Context.agentLaunch(
-    goal: String, action: AgentAction, apps: List<LaunchableApp>, continuing: Boolean
+    goal: String, action: AgentAction, apps: List<LaunchableApp>, searchDecision: Decision?
 ): AgentLaunch? {
     val intent: Intent
     val decision: Decision
@@ -84,8 +84,7 @@ internal fun Context.agentLaunch(
             decision = Decision.DIRECT
         }
         is AgentAction.Search -> {
-            decision = action.request.agentDecision(goal, continuing)
-            if (decision == Decision.MANUAL) return null
+            decision = searchDecision?.takeIf { it == Decision.DIRECT || it == Decision.REVIEW } ?: return null
             label = action.request.site.label
             intent = if (action.browser) {
                 val handler = Intent(Intent.ACTION_VIEW, "https://".toUri()).addCategory(Intent.CATEGORY_BROWSABLE)

@@ -185,7 +185,7 @@ class ControlService : AccessibilityService() {
         false
     }
 
-    internal fun keyboardVisible(): Boolean = try {
+    internal fun keyboardVisible(onFailure: Boolean = true): Boolean = try {
         // The IME window can still cover controls during its exit animation.
         manager.currentWindowMetrics.windowInsets.isVisible(WindowInsets.Type.ime()) || withWindows { windows ->
             windows.any {
@@ -193,12 +193,11 @@ class ControlService : AccessibilityService() {
             }
         }
     } catch (_: RuntimeException) {
-        true
+        onFailure
     }
 
     internal fun fly(target: ControlTarget, step: ControlStep, drop: ControlTarget? = null, arrived: () -> Unit) {
         val bounds = area
-        val from = lastTip ?: PointF(anchorX + size / 2f, anchorY + size / 2f)
         val tip = PointF((target.left + target.right) / 2f, (target.top + target.bottom) / 2f)
         val above = target.top - bounds.top >= ui.dp(40)
         // Point just inside the edge so the cursor leaves the control's label readable.
@@ -221,6 +220,17 @@ class ControlService : AccessibilityService() {
                 ScrollDirection.LEFT -> PointF(dx, 0f)
             }.also { tip.offset(-it.x / 2, -it.y / 2) }
         } else null
+        flyTo(tip, swipe, step is ControlStep.Point, above, arrived)
+    }
+
+    internal fun flySwipe(start: PointF, end: PointF, arrived: () -> Unit) {
+        val tip = PointF(start.x - area.left, start.y - area.top)
+        flyTo(tip, PointF(end.x - start.x, end.y - start.y), false, true, arrived)
+    }
+
+    private fun flyTo(tip: PointF, swipe: PointF?, indicate: Boolean, above: Boolean, arrived: () -> Unit) {
+        val from = lastTip ?: PointF(anchorX + size / 2f, anchorY + size / 2f)
+        val bounds = area
         if (pointer.parent == null) {
             val params = layout(bounds.width()).apply {
                 height = bounds.height()
@@ -232,7 +242,7 @@ class ControlService : AccessibilityService() {
                 return collapse()
             }
         }
-        pointer.fly(from, tip, swipe, indicate = step is ControlStep.Point, above = above) {
+        pointer.fly(from, tip, swipe, indicate, above) {
             lastTip = PointF(tip.x + (swipe?.x ?: 0f), tip.y + (swipe?.y ?: 0f))
             arrived()
         }

@@ -244,13 +244,15 @@ class ControlVoiceTest {
     }
 
     @Test fun signedInPredictionSendsOnlyTheGoalAndWaitsForFinalSpeech() {
+        val destination = service.agentDirectory().entries().single { it.packageName == "dev.freedive" }
+        val goal = "Bring up ${destination.label}"
         val bodies = LinkedBlockingQueue<String>()
         val http = OkHttpClient.Builder().addInterceptor { chain ->
             val request = chain.request()
             val buffer = Buffer()
             request.body?.writeTo(buffer)
             bodies.add(buffer.readUtf8())
-            val text = JSONObject.quote("""{"open":"Clock"}""")
+            val text = JSONObject.quote(JSONObject().put("open", destination.label).put("only", true).toString())
             val output = """{"type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":$text}]}"""
             val event = """data: {"type":"response.completed","response":{"status":"completed","output":[$output]}}"""
             Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
@@ -277,18 +279,18 @@ class ControlVoiceTest {
             visible("screen_voice").click()
             visible("pill_message")
             assertTrue(bodies.isEmpty())
-            main { latest.partial("Open Clock") }
+            main { latest.partial(goal) }
             val request = JSONObject(checkNotNull(bodies.poll(5, TimeUnit.SECONDS)))
             val input = request.getJSONArray("input")
             assertEquals(1, input.length())
             val payload = JSONObject(input.getJSONObject(0).getString("content"))
             assertEquals(setOf("goal"), payload.keys().asSequence().toSet())
-            assertEquals("Open Clock", payload.getString("goal"))
+            assertEquals(goal, payload.getString("goal"))
             assertTrue(voice.isListening)
-            assertFalse(device.hasObject(By.pkg(clock)))
-            main { latest.result("Open Clock") }
-            assertTrue(device.wait(Until.hasObject(By.pkg(clock)), 8000))
-            val verified = view("screen_progress").text(context.getString(R.string.agent_evidence, "Clock"))
+            assertFalse(device.hasObject(By.pkg(destination.packageName)))
+            main { latest.result(goal) }
+            assertTrue(device.wait(Until.hasObject(By.pkg(destination.packageName)), 8000))
+            val verified = view("screen_progress").text(context.getString(R.string.agent_evidence, destination.label))
             assertTrue(device.wait(Until.hasObject(verified), 5000))
             assertTrue(bodies.isEmpty())
         } finally {
@@ -310,7 +312,7 @@ class ControlVoiceTest {
             val body = JSONObject(message.getString("text"))
             assertEquals(setOf("goal"), body.keys().asSequence().toSet())
             assertEquals("Open Clock", body.getString("goal"))
-            peer.done("""{"open":"Clock"}""")
+            peer.done("""{"open":"Clock","only":true}""")
             main { latest.partial("Open Clock") }
             assertTrue(voice.isListening)
             assertFalse(device.hasObject(By.pkg(clock)))

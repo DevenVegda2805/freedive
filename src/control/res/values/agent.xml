@@ -45,6 +45,8 @@
     <string name="agent_went_back">Went back</string>
     <string name="agent_panel_handoff">Check the system panel on your phone.</string>
     <string name="agent_back">Go back</string>
+    <string name="agent_hide_keyboard">Hide the keyboard</string>
+    <string name="agent_keyboard_hidden">The keyboard is closed</string>
     <string name="agent_tap">Tap “%1$s”</string>
     <string name="agent_type_search">Enter “%1$s” in %2$s and search</string>
     <string name="agent_submit">Search for the text in the focused field</string>
@@ -94,6 +96,14 @@
     <string name="page_cast">Cast</string>
     <string name="page_print">Print</string>
     <string name="page_about">About phone</string>
-    <string name="agent_apps">Share the names of %1$d launchable apps with %2$s for this request?</string>
+    <plurals name="agent_apps">
+        <item quantity="one">Share the name of %1$d launchable app with %2$s for this request?</item>
+        <item quantity="other">Share the names of %1$d launchable apps with %2$s for this request?</item>
+    </plurals>
     <string name="agent_settings_private">Pip can leave Android Settings or open a different app. Choose settings yourself.</string>
+    <string name="agent_swipe_up">Swipe up</string>
+    <string name="agent_swipe_down">Swipe down</string>
+    <string name="agent_swipe_left">Swipe left</string>
+    <string name="agent_swipe_right">Swipe right</string>
+    <string name="agent_swipe_area">%1$s inside “%2$s”</string>
 </resources>

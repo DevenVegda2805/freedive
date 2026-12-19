@@ -9,6 +9,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AgentProtocolTest {
+    @Test fun gesturesUseOneDirectionOrDistinctScreenTargets() {
+        assertEquals(AgentAction.Swipe(ScrollDirection.LEFT), reply("""{"swipe":"left"}""").action)
+        assertEquals(AgentAction.Swipe(ScrollDirection.UP, 5), reply("""{"swipe":"up","id":5}""").action)
+        assertEquals(AgentAction.Hold(3), reply("""{"hold":3}""").action)
+        assertEquals(AgentAction.Drag(1, 2), reply("""{"to":2,"drag":1}""").action)
+        for (invalid in listOf(
+            """{"swipe":"north"}""", """{"swipe":"up","id":-1}""", """{"swipe":"up","tap":2}""",
+            """{"hold":0}""", """{"hold":2,"ms":800}""", """{"drag":1}""", """{"drag":1,"to":1}""",
+            """{"drag":2,"to":[0,80]}""", """{"drag":1,"to":2,"to":3}"""
+        )) assertNull(invalid, reply(invalid).action)
+    }
+
     @Test fun navigationAndSubmitAreTypedOperations() {
         for (key in SystemNavigation.entries) {
             assertEquals(AgentAction.Navigate(key), reply("""{"${key.tool}":true}""").action)

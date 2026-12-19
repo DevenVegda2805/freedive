@@ -9,9 +9,22 @@ import androidx.test.uiautomator.Until
 import org.junit.Assume.assumeTrue
 
 // The typed variant provides a real editor in a different Android window.
+internal fun UiDevice.openTypedApp() {
+    executeShellCommand("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER " +
+        "-f 0x10200000 --activity-single-top -n dev.freedive/.MainActivity")
+}
+
+internal fun ControlService.awaitKeyboard(showing: Boolean) {
+    val until = SystemClock.uptimeMillis() + 4_000
+    while (keyboardVisible(onFailure = !showing) != showing) {
+        check(SystemClock.uptimeMillis() < until) { "The keyboard never reached visible=$showing" }
+        SystemClock.sleep(40)
+    }
+}
+
 internal fun UiDevice.withTypedEditor(service: ControlService, run: (UiObject2) -> Unit) {
     assumeTrue(executeShellCommand("pm path dev.freedive").startsWith("package:"))
-    executeShellCommand("am start -W -n dev.freedive/.MainActivity")
+    openTypedApp()
     val field = By.res("dev.freedive", "command")
     val editor = checkNotNull(wait(Until.findObject(field), 5_000))
     editor.click()
@@ -19,6 +32,7 @@ internal fun UiDevice.withTypedEditor(service: ControlService, run: (UiObject2) 
         editor.text = "cat"
         waitForIdle()
         if (service.keyboardVisible()) pressBack()
+        service.awaitKeyboard(false)
         waitForIdle()
         check(editor.text == "cat")
         run(editor)
@@ -29,6 +43,8 @@ internal fun UiDevice.withTypedEditor(service: ControlService, run: (UiObject2) 
 
 // Instrumentation can detach the service. Never replace another accessibility service.
 internal fun UiDevice.awaitControl(): ControlService {
+    // Android 12 shares cached nodes between UiAutomation and the service. Use the same view tree.
+    if (android.os.Build.VERSION.SDK_INT < 33) setCompressedLayoutHierarchy(true)
     val key = "secure enabled_accessibility_services"
     val component = "dev.freedive.control/dev.freedive.ControlService"
     val instrumentation = InstrumentationRegistry.getInstrumentation()

@@ -21,7 +21,7 @@ internal class AgentJournal {
         if (!progressed && applications.isNotEmpty() && applications.none { it.equals(screen.app, true) }) return
         val selected = screen.items.filter {
             it.target.selected && !it.target.editor && it.target.label == it.label && goal.mentions(it.label)
-        }.singleOrNull()?.label
+        }.map { it.label }.distinct().singleOrNull()
         val state = selected?.let { "Observed ${screen.app} with $it selected" }
         if (state != null && state != lastSelection) events.add(state)
         lastSelection = state

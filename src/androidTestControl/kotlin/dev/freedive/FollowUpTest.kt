@@ -59,7 +59,7 @@ class FollowUpTest {
         config.waitForIdleTimeout = delay
     }
 
-    private fun answer(goal: String, text: String, previous: Pair<String, String>? = null) {
+    private fun respond(goal: String, action: String, previous: Pair<String, String>?) {
         if (previous == null) inst.runOnMainSync { check(service.startGoal(goal)) }
         server.accept().use { socket ->
             socket.soTimeout = 5_000
@@ -76,10 +76,13 @@ class FollowUpTest {
                 assertEquals(previous.first, getString("goal"))
                 assertEquals(previous.second, getString("answer"))
             }
-            val action = JSONObject().put("answer", text).toString()
             val reply = """{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":${JSONObject.quote(action)}}}]}"""
             socket.getOutputStream().write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n$reply".toByteArray())
         }
+    }
+
+    private fun answer(goal: String, text: String, previous: Pair<String, String>? = null) {
+        respond(goal, JSONObject().put("answer", text).toString(), previous)
         assertTrue(device.wait(Until.hasObject(view("pip_answer_text").text(text)), 6_000))
         assertFalse(visible("pip_follow_up_send").isEnabled)
     }
@@ -103,6 +106,20 @@ class FollowUpTest {
         visible("pip_answer_close").click()
         visible("control_handle")
         answer("Hi", "Hello!")
+    }
+
+    @Test fun aClarifiedDestinationPreviewsThePreviousUserTopic() {
+        val first = "Search for puffins"
+        val reply = "Where would you like to look for them?"
+        answer(first, reply)
+        type("YouTube")
+        visible("pip_follow_up_send").click()
+        respond("YouTube", """{"search":"YOUTUBE","query":"puffins"}""", first to reply)
+        visible("screen_approve")
+        val preview = visible("screen_progress").text
+        assertTrue("puffins" in preview && "YouTube" in preview)
+        visible("screen_cancel").click()
+        assertEquals(device.launcherPackageName, device.currentPackageName)
     }
 
     @Test fun stopAndChangedModelsEndTheConversationLocally() {

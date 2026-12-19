@@ -53,6 +53,7 @@ internal class AgentRun(
     private var source: SelectionSource? = null
     private var startingApp: String? = null
     private var currentSearch: WebSearch? = null
+    private var unenteredSearch: AgentAction.AppSearch? = null
     private var availableApps: List<String> = emptyList()
     private var navigatedInApp = false
     private var screen: AgentScreen? = null
@@ -96,7 +97,8 @@ internal class AgentRun(
     }
 
     private fun outside(event: MotionEvent) {
-        val own = pendingClick && event.deviceId == 0 && event.getToolType(0) == MotionEvent.TOOL_TYPE_UNKNOWN
+        // Accessibility gestures can arrive from Android's virtual device (-1) or device 0.
+        val own = pendingClick && event.deviceId in -1..0 && event.getToolType(0) == MotionEvent.TOOL_TYPE_UNKNOWN
         if (!own && !ink.touching) service.showHandle()
     }
 
@@ -336,11 +338,12 @@ internal class AgentRun(
         if (!guard()) return
         if (!journal.nextTurn()) return fail(R.string.agent_limit)
         phase = Phase.PLANNING
-        feed?.follow(source?.windowId)
+        feed?.follow(source?.takeUnless(tree::isSettings)?.windowId)
         screen?.let { journal.rememberSelection(it, goal, namedApps) }
         val checkNumber = output?.let { screen?.source?.targets?.contains(it) } == true
         val turn = AgentTurn(goal, screen, journal.history, namedApps, journal.feedback, image,
-            checkNumber, journal.progressed, previous = previous, availableApps = availableApps)
+            checkNumber, journal.progressed, previous = previous, availableApps = availableApps,
+            keyboard = screen != null && service.keyboardVisible(onFailure = false), delegated = call != null)
         val early = prepared
         val status = if (image != null) R.string.agent_seeing else R.string.agent_thinking
         strip.update(PipMood.THINKING, heading, text(status), pauseButton, clicked = ::pause)
@@ -439,9 +442,16 @@ internal class AgentRun(
                 else -> R.string.agent_declined
             })
         }
+        // Launching an app without ACTION_SEARCH has not submitted the requested query.
+        if (unenteredSearch != null && (action is AgentAction.Done || action is AgentAction.Answer ||
+                action is AgentAction.Open && action.launchOnly)) {
+            return retry("The app was opened but no search was performed. Use its search field or report blocked.",
+                R.string.agent_unverified)
+        }
         val current = screen
         if (source?.let(tree::isSettings) == true && action !is AgentAction.Answer &&
-            action !is AgentAction.Open && action !is AgentAction.Settings &&
+            action !is AgentAction.Open && action !is AgentAction.Settings && action !is AgentAction.Search &&
+            action !is AgentAction.AppSearch && action !is AgentAction.Draft &&
             !(action is AgentAction.Navigate && action.key in setOf(SystemNavigation.HOME, SystemNavigation.BACK))) {
             return fail(R.string.agent_settings_private)
         }
@@ -471,6 +481,7 @@ internal class AgentRun(
                 when (action) {
                     is AgentAction.Done -> finishWithEvidence(action.evidence)
                     AgentAction.Submit -> submitFocusedSearch(current)
+                    is AgentAction.Swipe, is AgentAction.Drag -> gesture(action, current)
                     AgentAction.Wait -> {
                         if (!journal.begin(current, action)) return fail(R.string.agent_stuck)
                         strip.update(PipMood.THINKING, heading, text(R.string.agent_wait))
@@ -632,7 +643,8 @@ internal class AgentRun(
         if (availableApps.isNotEmpty()) return retry("Use the availableApps already supplied.")
         val labels = apps.map { it.label }.filter { apps.uniqueApp(it) != null }.take(200)
         if (labels.isEmpty()) return retry("No launchable apps were found.")
-        preview(AgentAction.Apps, text(R.string.agent_apps, labels.size, model.config.model), Decision.REVIEW) {
+        val label = service.resources.getQuantityString(R.plurals.agent_apps, labels.size, labels.size, model.config.model)
+        preview(AgentAction.Apps, label, Decision.REVIEW) {
             read({ tree.selectionSource() == source && service.agentDirectory().entries() == apps }) { unchanged ->
                 if (!guard() || !unchanged) return@read fail(R.string.agent_focus)
                 availableApps = labels
@@ -647,17 +659,18 @@ internal class AgentRun(
         }
         val continuing = launched != null || currentSearch != null || navigatedInApp
         val browser = action is AgentAction.Search && action.browser
+        val searchDecision = (action as? AgentAction.Search)?.request?.agentDecision(goal, continuing, previous?.goal)
         if (action is AgentAction.Search) {
             if (browser && action.request != currentSearch) return fail(R.string.agent_manual)
-            if (action.request.agentDecision(goal, continuing) == Decision.MANUAL) return fail(R.string.agent_manual)
+            if (searchDecision == Decision.MANUAL) return fail(R.string.agent_manual)
         }
         val origin = source ?: return fail(R.string.agent_focus)
-        if (sharing && !observing) {
+        if (sharing && !observing && !tree.isSettings(origin)) {
             observing = true
             service.watchContent(true)
         }
         // Opening a named app does not require reading the previous app's contents.
-        read({ service.agentLaunch(goal, action, apps, continuing) }) { launch ->
+        read({ service.agentLaunch(goal, action, apps, searchDecision) }) { launch ->
             if (!guard()) return@read
             if (browser && launch == null) return@read fail(R.string.agent_browser_missing)
             if (launch == null) {
@@ -736,6 +749,7 @@ internal class AgentRun(
         launched = launch.app
         navigatedInApp = false
         currentSearch = (action as? AgentAction.Search)?.request
+        if (action is AgentAction.AppSearch) unenteredSearch = action.takeUnless { launch.nativeSearch }
         if (!sharing) {
             finish(text(R.string.agent_opened, launch.label), PipMood.PAUSED)
             return
@@ -744,6 +758,8 @@ internal class AgentRun(
         if (action is AgentAction.Open && launch.app != null && action.launchOnly) {
             return finish(text(R.string.agent_evidence, launch.label), PipMood.DONE)
         }
+        observing = true
+        service.watchContent(true)
         val summary = when (action) {
             is AgentAction.Search -> "search ${action.request.site} for ${action.request.query}"
             is AgentAction.AppSearch -> if (launch.nativeSearch) "search ${launch.label} for ${action.query}"
@@ -764,48 +780,79 @@ internal class AgentRun(
     private fun navigate(action: AgentAction.Navigate) {
         if (!sharing) return fail(R.string.agent_needs_screen)
         val origin = source ?: return fail(R.string.agent_focus)
+        if (action.key == SystemNavigation.BACK && screen == null && !tree.isSettings(origin)) {
+            // Check for unsaved text locally before previewing Back.
+            return read({ tree.agentSnapshot(origin, ::valid) }) { before ->
+                if (guard()) navigateFrom(action, origin, before)
+            }
+        }
+        navigateFrom(action, origin, screen?.source)
+    }
+
+    private fun navigateFrom(action: AgentAction.Navigate, origin: SelectionSource, before: ControlScreen?) {
         val key = action.key
-        val before = screen
+        val back = key == SystemNavigation.BACK
+        val hide = key == SystemNavigation.HIDE_KEYBOARD
+        val panel = !back && !hide && key != SystemNavigation.HOME
+        val ime = (back || hide) && service.keyboardVisible(onFailure = false)
+        if (hide && !ime) return retry("The keyboard is not visible. Do not navigate away.", R.string.agent_unverified)
+        val review = when {
+            panel && (call != null || live) -> true
+            back && before == null -> true
+            back && !ime && before?.editorSizes?.any { it > 0 } == true -> true
+            else -> false
+        }
         val label = text(key.label)
-        preview(action, label, Decision.DIRECT) {
+        preview(action, label, if (review) Decision.REVIEW else Decision.DIRECT) {
             read({
                 val launcher = if (key == SystemNavigation.HOME) service.homePackage() else null
-                val baseline = if (before != null || key == SystemNavigation.BACK) tree.agentSnapshot(origin, ::valid) else null
-                val same = tree.sessionSource() == origin && (before == null || before.source.stillMatches(baseline))
+                val baseline = if (before != null) tree.agentSnapshot(origin, ::valid) else null
+                val same = tree.sessionSource() == origin && (before == null || before.stillMatches(baseline))
                 Triple(launcher, baseline, same)
             }) { (launcher, baseline, same) ->
                 if (!guard() || !same) return@read fail(R.string.agent_focus)
-                val keyboard = service.keyboardVisible()
+                if ((back || hide) && ime != service.keyboardVisible(onFailure = !ime)) return@read fail(R.string.agent_focus)
                 phase = Phase.CHECKING
                 feed?.follow(null)
                 if (!service.performGlobalAction(key.action)) return@read fail(R.string.agent_unverified)
-                if (key != SystemNavigation.HOME && key != SystemNavigation.BACK) {
+                if (panel) {
                     return@read finish(text(R.string.agent_panel_handoff), PipMood.PAUSED)
                 }
                 val until = elapsedRealtime() + SETTLE_MS
                 fun check(candidate: SelectionSource? = null): Unit = read(tree::sessionSource) settled@{ now ->
                     if (!valid() || !strip.visible) return@settled fail(R.string.agent_focus)
                     val home = key == SystemNavigation.HOME
-                    val changed = now != origin || keyboard && !service.keyboardVisible()
+                    val changed = now != origin || ime && !service.keyboardVisible()
+                    if (hide && now != null && now != origin) return@settled fail(R.string.agent_focus)
                     if (now == null || candidate != now || home && now.packageName != launcher) {
                         if (elapsedRealtime() >= until) return@settled fail(R.string.agent_unverified)
                         return@settled later(80) { check(now) }
                     }
                     fun arrived() {
                         source = now
-                        if (!action.follow || !home && now.packageName != origin.packageName || tree.isSettings(now)) {
-                            return finish(text(if (home) R.string.agent_at_home else R.string.agent_went_back), PipMood.DONE)
+                        if (!action.follow) {
+                            val status = when {
+                                home -> R.string.agent_at_home
+                                hide -> R.string.agent_keyboard_hidden
+                                else -> R.string.agent_went_back
+                            }
+                            return finish(text(status), PipMood.DONE)
                         }
                         currentSearch = null
                         launched = null
                         navigatedInApp = false
                         screen = null
-                        observing = true
                         journal.observed(label, "navigation verified")
-                        service.watchContent(true)
+                        // Back can reveal an unrelated app. Continue from the goal before sharing new rows.
+                        observing = !tree.isSettings(now) && (home || now.packageName == origin.packageName)
+                        service.watchContent(observing)
                         observe()
                     }
                     if (home || changed) return@settled arrived()
+                    if (hide) {
+                        if (elapsedRealtime() < until) later(80) { check(now) } else fail(R.string.agent_unverified)
+                        return@settled
+                    }
                     // Back can replace an app fragment without replacing its Android window.
                     read({ tree.agentSnapshot(now, ::valid) }) verified@{ after ->
                         if (!guard()) return@verified
@@ -821,9 +868,48 @@ internal class AgentRun(
         }
     }
 
+    private fun gesture(action: AgentAction, current: AgentScreen) {
+        val origin = source ?: return fail(R.string.agent_focus)
+        val observed = current.source
+        val area = (action as? AgentAction.Swipe)?.id?.let {
+            current.item(it) ?: return retry("The requested area is not visible. Use the current IDs.")
+        }
+        val from = (action as? AgentAction.Drag)?.let { current.item(it.from)?.target }
+        val to = (action as? AgentAction.Drag)?.let { current.item(it.to)?.target }
+        val label = when {
+            action is AgentAction.Swipe && observed.canAgentSwipe(area?.target) && !service.keyboardVisible() ->
+                text(when (action.direction) {
+                    ScrollDirection.UP -> R.string.agent_swipe_up
+                    ScrollDirection.DOWN -> R.string.agent_swipe_down
+                    ScrollDirection.LEFT -> R.string.agent_swipe_left
+                    ScrollDirection.RIGHT -> R.string.agent_swipe_right
+                }).let { if (area == null) it else text(R.string.agent_swipe_area, it, area.label) }
+            from != null && to != null && observed.canAgentDrag(from, to) -> text(R.string.step_drag, from.label, to.label)
+            else -> return retry("Gesture unavailable. Check for a keyboard, draggable source and visible destination.")
+        }
+        strip.reveal(area?.target ?: from)
+        preview(action, label, Decision.REVIEW) {
+            val token = generation
+            phase = Phase.CHECKING
+            pendingClick = true
+            fun running() = generation == token && valid()
+            fun complete(sent: Boolean) {
+                if (!active || generation != token) return
+                pendingClick = false
+                if (sent) outcome(current, label, tapped = true) else fail(R.string.agent_focus)
+            }
+            if (action is AgentAction.Swipe) {
+                service.agentSwipe(origin, observed, action.direction, { strip.bounds }, ::running, ::complete, target = area?.target)
+            } else {
+                service.agentDrag(origin, observed, checkNotNull(from), checkNotNull(to), { strip.bounds }, ::running, ::complete)
+            }
+        }
+    }
+
     private fun target(action: AgentAction, current: AgentScreen, fromLaunch: Boolean = false) {
         val item = when (action) {
             is AgentAction.Tap -> current.item(action.id)
+            is AgentAction.Hold -> current.item(action.id)
             is AgentAction.Type -> current.item(action.id)
             is AgentAction.Point -> current.item(action.id)
             is AgentAction.Scroll -> action.id?.let(current::item) ?: if (action.id != null) null
@@ -838,6 +924,11 @@ internal class AgentRun(
                 step = ControlStep.Tap(item.label)
                 label = text(R.string.agent_tap, item.label)
                 decision = item.tapDecision(goal)
+            }
+            is AgentAction.Hold -> {
+                step = ControlStep.Tap(item.label, hold = true)
+                label = text(R.string.step_hold, item.label)
+                decision = item.tapDecision(goal, hold = true)
             }
             is AgentAction.Type -> {
                 step = ControlStep.Type(item.label, action.text)
@@ -874,9 +965,9 @@ internal class AgentRun(
                     else -> null
                 }
                 fun changed(before: AgentScreen, after: ControlScreen?, target: ControlTarget) {
-                    if ((directTap || directPoint) && before.loadedMore(after, target)) {
+                    if ((directTap || directPoint) && before.canReplan(after, target)) {
                         service.clearCursor()
-                        retry("More rows loaded. No action was taken. Use the updated IDs for the next action.")
+                        retry("The screen changed. No action was taken. Use the updated IDs for the next action.")
                     } else fail(R.string.agent_focus)
                 }
                 val followTab = directTap && byLabel && item.target.node.navigationRole()
@@ -979,6 +1070,11 @@ internal class AgentRun(
                     return@read retry("Android accepted $summary. No labels changed. Filled fields are hidden. Do not repeat it.")
                 }
                 if (!guard()) return@read
+                if (entry != null && unenteredSearch?.let {
+                        it.app.equals(before.app, true) && it.query.equals(entry.text, true)
+                    } == true) {
+                    unenteredSearch = null
+                }
                 if (submit && entry != null) {
                     if (after.source.searchField == null && elapsedRealtime() - since < 450) {
                         return@read afterChange(55, ::check)

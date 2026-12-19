@@ -164,7 +164,7 @@ private class SecondPeer : Interceptor, PeerConnection.Observer, SdpObserver, Da
                 val goal = input.getString("goal")
                 requested.add(goal)
                 val action = JSONObject.quote(when (goal) {
-                    "Open Clock" -> """{"open":"Clock"}"""
+                    "Open Clock" -> """{"open":"Clock","only":true}"""
                     "Sketch a paper plane" -> """{"draw":[[0,3,9,31,89,9,58,85,43,57,9,31],[3,2,43,57,89,9]]}"""
                     "Open Contacts" -> {
                         release.await(12, SECONDS)
