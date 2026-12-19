@@ -163,6 +163,37 @@ class NamedTargetTest {
         }
     }
 
+    @Test fun aVerifiedTabCanMoveWithAnIdleSearchFieldDuringLaunch() {
+        val field = ControlTarget("Search", ControlNode("0.1", 9, "EditText", null, null),
+            0, 10, 480, 70, editor = true, editable = true)
+        val tabs = listOf(tab("Library", 1, selected = true), tab("Albums", 2))
+        val source = ControlScreen("example.gallery", 3, tabs + field,
+            editorSizes = listOf(0), tabRows = listOf(tabs.map { it.node }))
+        fun shifted(screen: ControlScreen) = screen.copy(targets = screen.targets.map {
+            it.copy(top = it.top + 20, bottom = it.bottom + 20)
+        })
+        fun follow(start: ControlScreen, end: ControlScreen): AgentScreen? {
+            val page = start.forAgent("Gallery")
+            return page.afterLayout(end, page.items.single { it.target.node == tabs.last().node })
+        }
+        assertEquals(shifted(source).forAgent("Gallery"), follow(source, shifted(source)))
+        val caption = ControlTarget("Albums", ControlNode("0.2.2.0", 7, "TextView", null, null), 104, 508, 192, 590)
+        val repeated = source.copy(targets = source.targets + caption)
+        assertEquals(shifted(repeated).forAgent("Gallery"), follow(repeated, shifted(repeated)))
+        val relabeled = source.copy(targets = listOf(tabs.first(), tabs.last().copy(clickAction = "Open"), field))
+        assertNull(follow(source, shifted(relabeled)))
+        for (unsafe in listOf(
+            source.copy(tabRows = emptyList()),
+            source.copy(editorSizes = listOf(3)),
+            source.copy(targets = source.targets + caption.copy(clickable = true)),
+            source.copy(targets = tabs + field.copy(editorFocused = true)),
+            source.copy(targets = tabs + field.copy(editable = false))
+        )) {
+            assertNull(follow(source, shifted(unsafe)))
+            assertNull(follow(unsafe, shifted(unsafe)))
+        }
+    }
+
     @Test fun aHeadingCannotReplaceASelectedTabOnTheSecondRead() {
         val goal = "Show me the Timer tab in Clock"
         val before = screen(timer, alarm, stopwatch)

@@ -27,7 +27,10 @@ internal data class ControlTarget(
     val selected: Boolean = false,
     val scrollActions: Map<ScrollDirection, Int> = emptyMap(),
     val caption: ControlNode? = null,
-    val draggable: Boolean = false
+    val draggable: Boolean = false,
+    val editorFocused: Boolean = false,
+    val clickAction: String? = null,
+    val holdAction: String? = null
 ) {
     val scrollable: Boolean get() = scrollActions.isNotEmpty()
     val actionable: Boolean get() = clickable || longClickable || editable || scrollable || draggable

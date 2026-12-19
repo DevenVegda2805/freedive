@@ -116,12 +116,14 @@ internal fun AgentScreen.afterLayout(fresh: ControlScreen?, row: AgentItem): Age
         source.copy(targets = fresh.targets) != fresh || source.targets.size != fresh.targets.size ||
         row != item(row.id) || row.target.editor || !row.target.clickable ||
         items.singleOrNull { it.target.clickable && it.label.equals(row.label, true) } != row) return null
+    // A verified tab can move with an untouched search field during launch.
+    val emptyFields = source.editorSizes.isNotEmpty() && source.editorSizes.all { it == 0 } &&
+        source.tabGroupContains(row.target, requireCollection = true)
     for (index in source.targets.indices) {
         val old = source.targets[index]
         val now = fresh.targets[index]
-        if (old.editor || old.copy(left = now.left, top = now.top, right = now.right, bottom = now.bottom) != now) {
-            return null
-        }
+        if (old.editor && (!emptyFields || !old.editable || old.editorFocused || !old.available)) return null
+        if (old.copy(left = now.left, top = now.top, right = now.right, bottom = now.bottom) != now) return null
     }
     return fresh.forAgent(app)
 }
@@ -289,6 +291,9 @@ private val changesState = Regex(
 
 // Some verbs are also nouns in a section title. Only interpret them this way in Android tab metadata.
 private val recordNoun = Regex("""\b(?:call|order|purchase|transfer)(?= (?:history|overview|details)$)""")
+
+internal fun String.safeActionLabel() =
+    isNotBlank() && !riskyControl() && !changesState.containsMatchIn(this) && !verificationCue(this)
 
 internal fun AgentItem.tapDecision(goal: String, hold: Boolean = false, screen: ControlScreen? = null): Decision {
     val available = if (hold) target.longClickable else target.clickable

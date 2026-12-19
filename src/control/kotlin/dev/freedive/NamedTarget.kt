@@ -1,13 +1,14 @@
 package dev.freedive
 
+private fun ControlTarget.matchesControl(name: String) =
+    label.equals(name, true) && (actionable || editor || selected && node.navigationRole())
+
 // The model specifies whether to point or select. Bind only one visible target.
 internal fun AgentScreen.namedTarget(goal: String, expected: String, point: Boolean = false): AgentAction? {
     if (source.requiresPerson() || !validAgentGoal(goal) || requestedLabel(expected) == null || app == "Current app") return null
     if (!goal.supplies(app) || !goal.supplies(expected)) return null
     // Count controls beyond the model's row limit too. A caption is not another button.
-    val target = source.targets.singleOrNull {
-        it.label.equals(expected, true) && (it.actionable || it.editor || it.selected && it.node.navigationRole())
-    } ?: return null
+    val target = source.targets.singleOrNull { it.matchesControl(expected) } ?: return null
     if (!target.available || target.editor || target.right <= target.left || target.bottom <= target.top ||
         !target.clickable && !target.selected) return null
     val row = items.singleOrNull { it.target == target && it.label == target.label } ?: return null
@@ -45,7 +46,7 @@ internal fun ControlScreen.tabGroupContains(target: ControlTarget, requireCollec
     if (requireCollection) {
         val group = tabRows.singleOrNull { target.node in it } ?: return false
         if (group.filter { it.className != null }.toSet() != tabs.map { it.node }.toSet() ||
-            targets.count { it.label.equals(target.label, true) } != 1) return false
+            targets.singleOrNull { it.matchesControl(target.label) } != target) return false
     }
     return target in tabs && tabs.size >= 2 && tabs.count { it.selected } == 1 && tabs.all {
         it.available && (it.clickable || it.selected) && !it.editor && it.checked == null &&

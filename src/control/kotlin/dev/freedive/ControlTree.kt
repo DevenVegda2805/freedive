@@ -299,11 +299,20 @@ internal class ControlScan(
     private var visibleNodes: Set<Node>? = null
     private val tabGroups = mutableMapOf<SelectionCollection, MutableList<SelectionEvidence?>>()
     private val maskedRows = mutableSetOf<SelectionCollection>()
+    private val maskedTabs = mutableListOf<Node>()
 
     fun screen(): ControlScreen {
-        val visible = targets.outsideRegions(opaqueRegions)
-        if (opaqueRegions.isNotEmpty()) {
-            // A visible control can reference a label inside an omitted subtree.
+        val uncovered = targets.outsideRegions(opaqueRegions)
+        val visible = if (maskedTabs.isEmpty()) uncovered else {
+            // Compare names locally. A hidden tab must not make a duplicate look unique.
+            val names = maskedTabs.flatMap { listOf(it.text, it.hintText, it.contentDescription) }
+                .mapNotNull(::controlLabel)
+            uncovered.map { row ->
+                if (names.any { it.equals(row.label, true) }) row.copy(available = false) else row
+            }
+        }
+        if (agent) {
+            // A clipped subtree can still be referenced by a visible control.
             val readable = visible.filter { it.available }.mapNotNullTo(mutableSetOf()) { byId[it.node] }
             require(readable.containsAll(linkedLabels))
             visibleNodes = readable
@@ -337,7 +346,10 @@ internal class ControlScan(
         if (opaque) visionSafe = false
         val bounds = Rect().also(node::getBoundsInScreen)
         val visible = Rect(bounds)
-        if (!visible.intersect(clip)) return
+        if (!visible.intersect(clip)) {
+            if (opaque && !widget) throw StaleRead()
+            return
+        }
         val active = enabled && node.isEnabled
         val available = active && clip.contains(bounds)
         val region = if (opaque) id.opaqueRegion(visible.left, visible.top, visible.right, visible.bottom) else null
@@ -345,11 +357,13 @@ internal class ControlScan(
             // Only the anonymous cell position of a masked tab counts toward the row.
             if (opaque && !widget) {
                 maskedRows.add(tabRow)
+                maskedTabs.add(node)
                 if (verificationCue(node.text) || verificationCue(node.hintText) ||
                     verificationCue(node.contentDescription)) needsUser = true
             }
-            val customClick = node.actionList.any { it.id == Node.ACTION_CLICK && !it.label.isNullOrBlank() }
-            val cell = if (!tab || customClick) null else selectionCell(node, region?.node ?: id, bounds, available, tabRow)
+            val cell = if (tab && node.actionLabel(Node.ACTION_CLICK)?.safeActionLabel() != false) {
+                selectionCell(node, region?.node ?: id, bounds, available, tabRow)
+            } else null
             tabGroups.getOrPut(tabRow) { mutableListOf() }.add(cell)
         }
         if (region != null) {
@@ -459,12 +473,19 @@ internal class ControlScan(
         }
         if (needsUser || editor && (!empty || label == null)) visionSafe = false
         if (agent && editor) editorSizes += if (empty) 0 else node.text?.length ?: 0
+        val click = node.actionLabel(Node.ACTION_CLICK)
+        val hold = node.actionLabel(Node.ACTION_LONG_CLICK)
+        val safeClick = click?.safeActionLabel() != false
+        val safeHold = hold?.safeActionLabel() != false
         return ControlTarget(
             label.orEmpty(), id, bounds.left, bounds.top, bounds.right, bounds.bottom,
-            available = available,
+            available = available && safeClick,
             clickable = !editor && node.isClickable && Node.ACTION_CLICK in actions,
-            longClickable = !editor && node.isLongClickable && Node.ACTION_LONG_CLICK in actions,
+            longClickable = !editor && node.isLongClickable && Node.ACTION_LONG_CLICK in actions && safeHold,
+            clickAction = click?.takeIf { safeClick },
+            holdAction = hold?.takeIf { safeHold },
             editor = editor,
+            editorFocused = editor && node.isFocused,
             editable = empty && node.isEditable && (node.isFocused || Node.ACTION_FOCUS in actions) &&
                 (Node.ACTION_SET_TEXT in actions || agent && Build.VERSION.SDK_INT >= 33),
             checked = node.isChecked.takeIf { node.isCheckable },
@@ -498,6 +519,7 @@ internal class ControlScan(
     }
 
     fun ready(target: ControlTarget, running: () -> Boolean): Node? {
+        if (!target.available) return null
         val node = refreshed(target.node)
         val bounds = Rect().also(node::getBoundsInScreen)
         val current = if (target.caption == null) {
@@ -613,6 +635,10 @@ private fun Node.key(path: String) = ControlNode(
 
 private fun Node.isEditor(actions: List<Int> = actionList.map { it.id }) =
     isControlEditor(isEditable, inputType, className?.toString(), actions)
+
+// Keep a missing action label distinct from a label rejected by the privacy filter.
+private fun Node.actionLabel(action: Int) = actionList.firstOrNull { it.id == action }?.label
+    ?.takeUnless { it.isBlank() }?.let { controlLabel(it).orEmpty() }
 
 internal fun isControlEditor(editable: Boolean, inputType: Int, className: String?, actions: List<Int>) =
     editable || inputType != 0 || className?.contains("EditText") == true || Node.ACTION_SET_TEXT in actions
