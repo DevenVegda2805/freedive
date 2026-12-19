@@ -428,6 +428,7 @@ class AgentSessionTest {
     }
 
     @Test fun recentsFromSettingsDoesNotGrantAccessToThePage() {
+        val launcher = checkNotNull(device.launcherPackageName)
         openSettings()
         try {
             request("Read the page").use {
@@ -441,7 +442,8 @@ class AgentSessionTest {
                 assertEquals(setOf("goal"), lastRequest.keys().asSequence().toSet())
                 it.reply("""{"recents":true}""")
             }
-            assertTrue(device.wait({ device.currentPackageName == device.launcherPackageName }, 6_000))
+            // Android 12 keeps Settings focused while the launcher shows Recents.
+            assertTrue(device.wait({ service.windows.any { it.root?.packageName == launcher } }, 6_000))
             assertWatching(false)
         } finally {
             device.pressHome()
