@@ -54,10 +54,20 @@ class AgentSessionTest {
         Until.findObject(view(if (label == R.string.agent_allow) "screen_approve" else "agent_action").text(context.getString(label)).enabled(true)), 6_000
     ))
 
-    // A failure offers Try again. Pip's button closes it instead.
-    private fun closeFailure() {
-        ready(R.string.agent_try_again)
-        checkNotNull(device.findObject(view("screen_cancel").desc(context.getString(R.string.close)))).click()
+    private val tryAgain get() = view("agent_action").text(context.getString(R.string.agent_try_again))
+
+    // Try again reopens the goal. Sending it must start a new run.
+    private fun retry(goal: String) {
+        ready(R.string.agent_try_again).click()
+        assertNotNull(device.wait(Until.findObject(view("screen_text").text(goal)), 6_000))
+        checkNotNull(device.wait(Until.findObject(view("screen_submit").enabled(true)), 6_000)).click()
+    }
+
+    private fun Socket.fail(status: String) =
+        getOutputStream().write("HTTP/1.1 $status\r\nConnection: close\r\n\r\n{}".toByteArray())
+
+    private fun assertFresh() {
+        for (key in listOf("previous", "lastResult", "history")) assertFalse(key, lastRequest.has(key))
     }
 
     @Before fun connect() {
@@ -478,7 +488,7 @@ class AgentSessionTest {
                 it.reply("""{"inspect":true}""")
             }
             assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_settings_private))), 6_000))
-            closeFailure()
+            ready(R.string.close).click()
             visible("control_handle")
             request("Show my recent apps").use {
                 assertEquals(setOf("goal"), lastRequest.keys().asSequence().toSet())
@@ -582,7 +592,7 @@ class AgentSessionTest {
             assertTrue(goal, device.wait(Until.hasObject(refused), 6_000))
             assertFalse(device.hasObject(view("pip_draft_subject")))
             assertEquals(home, device.currentPackageName)
-            closeFailure()
+            ready(R.string.close).click()
             visible("control_handle")
         }
     }
@@ -602,7 +612,7 @@ class AgentSessionTest {
             }
             assertTrue(action, device.wait(Until.hasObject(refused), 6_000))
             assertEquals(home, device.currentPackageName)
-            closeFailure()
+            ready(R.string.close).click()
             visible("control_handle")
         }
     }
@@ -774,14 +784,62 @@ class AgentSessionTest {
 
     @Test fun aFailureOffersTryAgainWithTheGoalReadyToEdit() {
         val goal = "Find my camera"
-        request(goal).use { it.reply("""{"tap":1}""") }
-        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_needs_screen))), 6_000))
+        request(goal).use { it.fail("503 Service Unavailable") }
+        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.model_busy))), 6_000))
         assertTrue(device.hasObject(view("screen_cancel").desc(context.getString(R.string.close))))
         ready(R.string.agent_try_again).click()
         assertNotNull(device.wait(Until.findObject(view("screen_text").text(goal)), 6_000))
         server.soTimeout = 1_500
         assertThrows(SocketTimeoutException::class.java) { server.accept().close() }
         assertTrue(device.hasObject(view("screen_text").text(goal)))
+    }
+
+    @Test fun tryAgainAfterARefusalChecksAndAsksForApprovalAgain() {
+        main { context.quickNavigation = false }
+        val goal = "Open Clock"
+        request(goal).use { it.reply("""{"blocked":true}""") }
+        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_declined))), 6_000))
+        retry(goal)
+        request(goal, start = false).use {
+            assertEquals(setOf("goal"), lastRequest.keys().asSequence().toSet())
+            it.reply("""{"open":"Clock"}""")
+        }
+        ready(R.string.agent_allow)
+        assertFalse(device.hasObject(By.pkg("com.google.android.deskclock")))
+        visible("screen_cancel").click()
+        visible("control_handle")
+    }
+
+    @Test fun aGoalRefusedOnThePhoneIsCheckedAgain() {
+        val goal = "Open Clock without asking"
+        val refused = view("screen_progress").text(context.getString(R.string.model_refused))
+        main { check(service.startGoal(goal)) }
+        assertTrue(device.wait(Until.hasObject(refused), 6_000))
+        retry(goal)
+        assertTrue(device.wait(Until.hasObject(refused), 6_000))
+        server.soTimeout = 1_500
+        assertThrows(SocketTimeoutException::class.java) { server.accept().close() }
+    }
+
+    @Test fun tryAgainAfterASafetyStopAsksForApprovalAgain() = device.withTypedEditor(service) { editor ->
+        main {
+            context.agentScreenAccess = true
+            context.quickNavigation = false
+        }
+        val goal = "Open Clock"
+        request(goal).use { it.reply("""{"open":"Clock"}""") }
+        ready(R.string.agent_allow)
+        editor.text = "dog"
+        assertTrue(device.wait(Until.hasObject(view("screen_progress").text(context.getString(R.string.agent_focus))), 3_000))
+        retry(goal)
+        request(goal, start = false).use {
+            assertFresh()
+            it.reply("""{"open":"Clock"}""")
+        }
+        ready(R.string.agent_allow)
+        assertFalse(device.hasObject(By.pkg("com.google.android.deskclock")))
+        visible("screen_cancel").click()
+        assertEquals("dog", editor.text)
     }
 
     @Test fun previewUsesOneApprovalAndRejectsAChangedModel() {
@@ -813,6 +871,8 @@ class AgentSessionTest {
         request("Find my camera").use { it.reply("""{"tap":1}""") }
         assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_needs_screen))), 6_000))
         assertFalse(device.hasObject(view("screen_approve")))
+        ready(R.string.close)
+        assertFalse(device.hasObject(tryAgain))
     }
 
     private fun Socket.sendInk(last: Boolean) {

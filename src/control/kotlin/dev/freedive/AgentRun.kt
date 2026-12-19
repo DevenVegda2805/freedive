@@ -13,6 +13,11 @@ private const val LAUNCH_MS = 12_000L
 private const val SEARCH_LOAD_MS = 2_400L
 private const val APPROVAL_MS = 25_000L
 
+// These hand the step to the person. Running the same goal again would stop at the same place.
+internal fun offersRetry(failure: Int) = failure !in setOf(
+    R.string.agent_manual, R.string.agent_challenge, R.string.agent_settings_private, R.string.agent_needs_screen
+)
+
 // One user goal per instance. No callback survives Stop or a new run.
 internal class AgentRun(
     private val service: ControlService,
@@ -1446,10 +1451,10 @@ internal class AgentRun(
         main.postDelayed({ dismiss() }, 90_000)
     }
 
-    private fun fail(id: Int) = finish(text(id), PipMood.ERROR)
+    private fun fail(id: Int) = finish(text(id), PipMood.ERROR, retry = offersRetry(id))
 
     private fun finish(
-        message: String, mood: PipMood, keepCursor: Boolean = false, verifiedLaunch: Boolean = false
+        message: String, mood: PipMood, keepCursor: Boolean = false, verifiedLaunch: Boolean = false, retry: Boolean = false
     ) {
         if (!active) return
         stop()
@@ -1464,7 +1469,6 @@ internal class AgentRun(
         val resuming = (mood == PipMood.DONE || verifiedLaunch) &&
             source?.let { service.queueVoiceFollowUp(this, it) } == true
         if (!resuming) service.endVoiceFollowUp()
-        val retry = mood == PipMood.ERROR
         strip.update(mood, text(if (resuming) R.string.pip_follow_up_soon else state), message, when {
             resuming -> R.string.stop
             retry -> R.string.agent_try_again
