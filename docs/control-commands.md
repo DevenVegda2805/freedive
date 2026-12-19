@@ -55,7 +55,7 @@ Read the draft on the card. You can drag it, scroll through it or close it. **Co
 
 ## Pause, review and stop
 
-- While a run has screen access, Android reports changes to the current window. Pip rechecks the target before acting and looks for the result before choosing another step. It also checks after a short wait if the app sends no event.
+- Android reports changes to the current window during a run with screen access. If a menu closes or the keyboard moves a list while the model is choosing, Pip can ask the model to choose again from the updated screen. It rechecks the target before acting.
 - **Quick navigation** is on initially. Opening a named app or a verified Android default, ordinary navigation and submitting your topic in an eligible empty search field can run after a short preview. Public searches can also run this way when you name the destination. Turn Quick navigation off in Settings to review steps individually.
 - **Allow once** applies to the step shown. Changes such as editing another empty field or drawing inside an app need review. A changed target invalidates approval. Pip leaves purchases, sending, deletion, login and permission decisions to you.
 - **Pause** interrupts planning or a quick preview and pauses screen updates. **Resume** checks the screen again. Tap the red square to stop the run, cancel the request and discard pending replies. Android can finish an action already dispatched. Stop cannot undo changes or recall data already sent.
@@ -89,7 +89,7 @@ For in-app search, the model can request Android’s search action in a named ap
 
 ## Drawing
 
-By default, Pip draws on a floating page over the current app. The app underneath stays unchanged. Pip’s cursor follows each curve and lifts between strokes. Its page supports eight colors. **Save** writes a finished PNG to **Pictures/Freedive** on the device.
+By default, Pip draws on a floating page over the current app. The app underneath stays unchanged. Pip’s cursor follows each curve and lifts between strokes. Its page supports eight colors. **Save** writes a finished PNG to **Pictures/Freedive** on the device. New filenames start with **Freedive drawing** and include the local date and time.
 
 With **Quick navigation** on and a streaming model, Pip can preview complete strokes on its own page while the model draws. Each stroke passes a separate check. Pip validates the full drawing and compares it with the preview before offering **Save**. Stopping the run or receiving an invalid drawing clears the preview.
 

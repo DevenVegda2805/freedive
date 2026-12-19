@@ -251,11 +251,44 @@ class AgentSessionTest {
         request(goal, false).use { it.reply("""{"swipe":"up"}""") }
     }
 
-    @Test fun aGestureNeedsItsOwnReviewAndAnObservedResult() {
-        fun row(label: String): JSONArray {
-            val rows = lastRequest.getJSONArray("screen")
-            return (0 until rows.length()).map(rows::getJSONArray).single { it.getString(1) == label }
+    private fun row(label: String): JSONArray {
+        val rows = lastRequest.getJSONArray("screen")
+        return (0 until rows.length()).map(rows::getJSONArray).single { it.getString(1) == label }
+    }
+
+    @Test fun replacingARowBeforeReviewReplansAndDuringReviewCancels() {
+        val goal = "Choose a color"
+        val fixture = "${inst.context.packageName}/dev.freedive.GestureTargetActivity"
+        fun replaceWith(label: String) {
+            device.executeShellCommand("am start -W --activity-single-top -n $fixture --es row $label")
+            assertTrue(device.wait(Until.hasObject(By.text(label)), 5_000))
         }
+        device.executeShellCommand("am start -W -S -n $fixture --es row Ochre")
+        device.awaitFixtureSource(service.tree)
+        main { context.agentScreenAccess = true }
+        request(goal).use { it.reply("""{"inspect":true}""") }
+        val old = request(goal, false).use {
+            val id = row("Ochre").getInt(0)
+            replaceWith("Indigo")
+            device.waitForIdle()
+            it.reply("""{"tap":$id}""")
+            id
+        }
+        request(goal, false).use {
+            assertTrue(lastRequest.has("lastResult"))
+            assertEquals(old, row("Indigo").getInt(0))
+            assertFalse(device.hasObject(view("screen_approve")))
+            it.reply("""{"tap":$old}""")
+        }
+        ready(R.string.agent_allow)
+        assertEquals(context.getString(R.string.agent_tap, "Indigo"), visible("screen_progress").text)
+        replaceWith("Ochre")
+        assertTrue(device.wait(Until.hasObject(view("screen_progress").text(context.getString(R.string.agent_focus))), 6_000))
+        assertFalse(device.hasObject(view("screen_approve")))
+        assertFalse(device.hasObject(By.text("Opened")))
+    }
+
+    @Test fun aGestureNeedsItsOwnReviewAndAnObservedResult() {
         fun allowAfter(label: String) {
             val review = ready(R.string.agent_allow)
             assertTrue(device.hasObject(By.text(label)))

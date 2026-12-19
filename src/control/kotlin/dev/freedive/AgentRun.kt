@@ -605,7 +605,6 @@ internal class AgentRun(
         }
         val review = decision == Decision.REVIEW || !quick
         reviewingLaunch = review && action is AgentAction.Open && goal.supplies(action.app)
-        phase = if (review) Phase.REVIEW else Phase.PREVIEW
         val token = generation
         fun proceed() {
             if (!active || token != generation || phase !in setOf(Phase.PREVIEW, Phase.REVIEW)) return
@@ -635,17 +634,41 @@ internal class AgentRun(
                 }
             } else run()
         }
-        if (review) {
+        fun show() {
+            if (!review) {
+                phase = Phase.PREVIEW
+                strip.update(PipMood.WORKING, heading, label, pauseButton, clicked = ::pause)
+                return strip.afterPreview(::proceed)
+            }
             feed?.follow(null)
+            phase = Phase.REVIEW
             strip.update(PipMood.PAUSED, text(R.string.agent_review), label, R.string.agent_allow, approve = true,
                 truncated = { fail(R.string.agent_too_long) }) {
                 proceed()
             }
             later(APPROVAL_MS) { if (phase == Phase.REVIEW) fail(R.string.preview_expired) }
-        } else {
-            strip.update(PipMood.WORKING, heading, label, pauseButton, clicked = ::pause)
-            strip.afterPreview(::proceed)
         }
+        // A list can replace a row or close a menu while the model is thinking.
+        val page = screen ?: return show()
+        val recheck = review || action is AgentAction.Point || action is AgentAction.Navigate || action is AgentAction.Type
+        if (launching || !recheck) return show()
+        val origin = source ?: return fail(R.string.agent_focus)
+        read({ tree.agentSnapshot(origin, ::valid) }) { fresh ->
+            if (!guard()) return@read
+            when {
+                fresh == null -> fail(R.string.agent_private)
+                fresh.requiresPerson() -> fail(R.string.agent_challenge)
+                page.source.stillMatches(fresh) -> show()
+                !page.source.canRefresh(fresh) -> fail(R.string.agent_focus)
+                !review && action is AgentAction.Point && !plannedWithImage &&
+                    page.item(action.id)?.let { page.beforePoint(fresh, it) } != null -> show()
+                else -> refreshPlan()
+            }
+        }
+    }
+
+    private fun refreshPlan() {
+        retry("The screen changed. No action was taken. Use the updated IDs for the next action.", R.string.agent_focus)
     }
 
     private fun shareApps() {
@@ -1189,7 +1212,7 @@ internal class AgentRun(
                 fun changed(before: AgentScreen, after: ControlScreen?, target: ControlTarget) {
                     if ((directTap || directPoint) && before.canReplan(after, target)) {
                         service.clearCursor()
-                        retry("The screen changed. No action was taken. Use the updated IDs for the next action.")
+                        refreshPlan()
                     } else fail(R.string.agent_focus)
                 }
                 val followTab = directTap && byLabel && item.target.node.navigationRole()
@@ -1273,19 +1296,23 @@ internal class AgentRun(
         tapped: Boolean = false, selection: ControlTarget? = null, submit: Boolean = false
     ) {
         val since = elapsedRealtime()
+        val old = before.items.map { it.label to it.flags() }.toSet()
+        val wasEditing = before.source.targets.any { it.editorFocused }
+        var candidate: ControlScreen? = null
         fun check(): Unit = read(tree::selectionSource) settled@{ now ->
             pendingClick = false
             val remaining = elapsedRealtime() - since < SETTLE_MS
             if (now == null && remaining) return@settled afterChange(95, ::check)
             if (now == null || now.packageName != before.source.packageName) return@settled fail(R.string.agent_handoff)
-            if (entry != null && now != source) return@settled fail(R.string.agent_focus)
+            if ((entry != null || candidate != null) && now != source) return@settled fail(R.string.agent_focus)
             source = now
             read({
                 if (entry != null && !tree.agentMatches(now, entry, ::valid)) null
                 else tree.agentSnapshot(now, ::valid)?.forAgent(before.app)
             }) { after ->
                 if (after?.source?.requiresPerson() == true) return@read fail(R.string.agent_challenge)
-                if (after == null || after.fingerprint() == before.fingerprint() && entry == null) {
+                val focusChanged = after != null && wasEditing != after.source.targets.any { it.editorFocused }
+                if (after == null || !focusChanged && entry == null && after.fingerprint() == before.fingerprint()) {
                     if (remaining) return@read afterChange(120, ::check)
                     if (entry != null || after == null) return@read fail(R.string.agent_unverified)
                     journal.accepted(summary)
@@ -1311,15 +1338,22 @@ internal class AgentRun(
                         }
                     }
                 }
+                val changed = after.items.filter { it.label to it.flags() !in old }
+                    .take(3).joinToString(", ") { it.label }
+                // A menu can lose rows before the destination appears. The IME can resize the whole page.
+                if (entry == null && selection == null && (tapped || wasEditing || focusChanged) &&
+                    elapsedRealtime() - since < 450 && (candidate != after.source || changed.isBlank() && !focusChanged)) {
+                    phase = Phase.OBSERVING
+                    val keyboardTransition = candidate == null && focusChanged
+                    candidate = after.source
+                    return@read later(if (keyboardTransition) 225 else 75, ::check)
+                }
                 if (tapped) {
                     navigatedInApp = true
                     // A setup page can change without showing results.
                     if (currentSearch?.verifiedOn(before) == true) currentSearch = null
                     output = after.newOutput(before, output)
                 }
-                val old = before.items.map { it.label to it.flags() }.toSet()
-                val changed = after.items.filter { it.label to it.flags() !in old }
-                    .take(3).joinToString(", ") { it.label }
                 journal.observed(summary, when {
                     entry != null -> "text verified"
                     output != null -> "a new private result is ready to check"

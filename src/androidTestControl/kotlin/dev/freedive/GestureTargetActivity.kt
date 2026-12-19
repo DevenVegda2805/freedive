@@ -2,6 +2,7 @@ package dev.freedive
 
 import android.app.Activity
 import android.content.ClipData
+import android.content.Intent
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
@@ -58,7 +59,10 @@ class GestureTargetActivity : Activity() {
                 true
             }
         }
-        if (intent.hasExtra("slowBack")) {
+        if (intent.hasExtra("row")) {
+            stateLabel.text = intent.getStringExtra("row")
+            stateLabel.setOnClickListener { source.text = "Opened" }
+        } else if (intent.hasExtra("slowBack")) {
             stateLabel.rows = ChangingList(stateLabel, true, this)
         } else if (intent.hasExtra("persistent")) {
             stateLabel.rows = ChangingList(stateLabel, intent.getBooleanExtra("persistent", false), null)
@@ -72,6 +76,12 @@ class GestureTargetActivity : Activity() {
             page.addView(row, LinearLayout.LayoutParams(0, (60 * resources.displayMetrics.density).toInt(), 1f))
         }
         setContentView(page)
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        if (intent == null) return
+        super.onNewIntent(intent)
+        if (intent.hasExtra("row")) status?.text = intent.getStringExtra("row")
     }
 
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")

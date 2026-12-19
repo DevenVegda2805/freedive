@@ -17,6 +17,7 @@ import android.widget.FrameLayout
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.ByteArrayOutputStream
 import java.io.StringReader
+import java.time.LocalDateTime
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
@@ -252,6 +253,8 @@ class PipInkTest {
     }
 
     @Test fun exportRedrawsOnlyTheCompletedInkOnAnOpaqueSquare() {
+        val name = drawingName(LocalDateTime.of(2026, 9, 30, 23, 59))
+        assertEquals(name, controlLabel(name))
         val drawing = requireNotNull(read("[[0,5,10,50,90,50],[6,4,50,20,50,20]]"))
         val output = ByteArrayOutputStream()
         assertTrue(drawing.writePng(output))
