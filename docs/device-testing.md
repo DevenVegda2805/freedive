@@ -17,10 +17,14 @@ These are individual trials on an Android 15 emulator with synthetic data. Freed
 | Files | Can you look inside Seeds and tell me what is in there | An earlier build mistook a folder for an app. After a change to the model instructions, GPT inspected the screen, opened the folder and reported the two visible filenames in 13.51 s. Pip discarded an early answer while the list was loading. |
 | Contacts | Open the Cloud Marbles app | The test app name did not exist. GPT asked for clarification. The retry included the goal and launch failure, with no screen, foreground app or installed-app list. |
 | Files | Open my contacts and see if I have any saved here | GPT requested the contacts app by purpose and checked “No contacts yet”. A separate request, “Actually go back to where I was”, returned to Downloads without an approval prompt. |
+| Contacts | Show me my queue in AntennaPod | On the first launch of AntennaPod 3.13.0, GPT chose the app and then selected Queue from its visible controls. Pip verified the tab in 8.44 s. |
+| Home | Show me my subscriptions in AntennaPod | The [uncut 24-second recording](https://github.com/LarryWg/freedive/releases/download/v0.6.0/Freedive-AntennaPod.mp4) includes typing, both model calls and the result. AntennaPod opened on Queue. Pip moved to Subscriptions and checked the new screen. |
 | Home | Point to my texting app | Pip pointed to Messages without opening it. |
 | Photos | Describe the first picture here including the background color | With screenshot sharing enabled, GPT identified the white character, cursor and purple background. The first attempt saw the backup prompt. The tester dismissed it. |
 
 On an Android 12 emulator we added 64 temporary launcher entries and asked *“Find the Maps icon for me”* from Contacts. Android scrolled through All Apps and Pip pointed to Maps in 7.18 s. We checked the visible icon separately after the action. The model received one request containing the goal.
+
+For the AntennaPod recording, the test tapped Pip on Home, entered the request and pressed Enter. All further actions came from the model. The recording build allowed capture of Pip’s overlays. The clip runs at original speed without audio.
 
 **Incomplete YouTube search.** Android asked about notifications on first launch. After the tester dismissed the prompt, the emulator’s YouTube app returned a server error and later required an update. GPT retried the same query in the browser. Chrome and Firefox each required setup. FOSS Browser redirected the search to Invidious, which showed glassblowing videos after Pip stopped checking. We could not verify a result in YouTube.
 
