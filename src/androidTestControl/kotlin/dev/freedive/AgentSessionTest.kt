@@ -202,15 +202,13 @@ class AgentSessionTest {
         assertTrue(device.wait(Until.hasObject(By.pkg("com.android.settings").depth(0)), 6_000))
     }
 
-    @Test fun backFromAnUnrelatedAppRequiresNoExtraTapInQuickMode() {
+    @Test fun backFromAnEmptyEditorRequiresNoExtraTapInQuickMode() {
         main { context.agentScreenAccess = true }
-        device.executeShellCommand("am start -W -a android.intent.action.MAIN -c android.intent.category.APP_CALENDAR")
-        val app = device.currentPackageName
-        if (app == device.launcherPackageName) {
-            assumeTrue(device.executeShellCommand("pm path dev.freedive").startsWith("package:"))
-            device.executeShellCommand("am start -W -n dev.freedive/.MainActivity")
-        }
+        // A first-run wizard in an installed app can consume Back before the app exits.
+        device.executeShellCommand("am start -W -S -n ${inst.context.packageName}/dev.freedive.EditorInputActivity")
+        assertTrue(device.wait(Until.hasObject(By.text("Idle")), 5_000))
         device.waitForIdle()
+        service.awaitKeyboard(false)
         val goal = "Return to the previous screen"
         request(goal).use { it.reply("""{"inspect":true}""") }
         request(goal, false).use { it.reply("""{"back":true}""") }
