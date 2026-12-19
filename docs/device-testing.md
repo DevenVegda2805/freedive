@@ -15,7 +15,32 @@ These runs used the signed Control APK on an Android 15 emulator with synthetic 
 
 The times above measure individual model replies. They exclude opening the page. The first build sometimes stopped when the Phone launch animation moved the empty search field. The update follows a verified tab when only its position or size changes and the field stays empty and unfocused.
 
-We upgraded all three APKs in place from 0.6.0 on Android 12 and 15 emulators. All six kept their original installation times and launched. A separate Android 12 test app exercised 19 navigation cases, including hidden labels, duplicate captions and buttons with conflicting action descriptions. Hands-free and Stop tests used controlled speech events on both versions. These checks did not use a physical microphone or the paid GPT-Live service.
+### Searching from another app
+
+On an Android 17 emulator we typed requests into the floating Pip on a signed Control candidate. GPT-6.2-Sol ran through the same connection as above. The tester had already dismissed YouTube’s notification prompt.
+
+| Starting screen | Request | What appeared on the phone |
+| --- | --- | --- |
+| Home | Look for MrBeast on YouTube | YouTube 21.18.164 showed the channel and recent videos. One model call. |
+| Contacts | Find aurora borealis time lapses on YouTube | The query and videos changed to the northern lights. One model call. |
+| YouTube | Find Harbor in Files | Files showed the synthetic file `Harbor-chart.txt`. The first request only opened Files. The model then chose Search and submitted the query. Three calls total. |
+| Files | Where can I pick a different keyboard | Android opened Keyboard apps without changing the selection. |
+
+We also timed individual development runs from submission to a checked result. A cold YouTube search from Home took 8.05 s. The next search for sea otters from Contacts took 5.85 s. Asking for the exact filename of a different test file took 16.68 s and four calls, including a final answer of `Bluebell-garden.txt`. These times include app startup and network delays.
+
+An Android 15 test app exposed an older query when it was reopened. Pip now gives each search its own request and checks what the receiving app actually shows. On Android 17 a separate test delayed the first screen by more than two seconds. Pip waited for the app to appear. When Android displayed a real camera permission prompt, Pip left the permission ungranted and sent no further model request.
+
+### Recents and drawing from Settings
+
+The earlier candidate blocked Recents from Keyboard apps. With the signed update, “Show me my recent apps” brought up the Android overview. From there, asking for Calendar reached Google’s sign-in screen on the empty test phone. Pip stopped and made no further request. The model received only the goal for each of these tasks.
+
+“Draw a little sailboat at sunset” streamed onto Pip’s paper above Settings. Tapping **Save** wrote a 2048 × 2048 PNG to Pictures/Freedive. Searching for the saved drawing in Files then missed it because Files was searching Downloads. A second attempt picked an old row while the Images filter was updating. No file was opened.
+
+### Compatibility and limits
+
+All three signed APKs upgraded from 0.6.0 on Android 12, 15 and 17 emulators. All nine retained their first install times and launched. On Android 15 and 17 we also turned on Accessibility before the upgrade and verified it stayed connected. Signing certificates and requested permissions were unchanged.
+
+A separate Android 12 test app exercised 19 navigation cases, including hidden labels, duplicate captions and buttons with conflicting action descriptions. Hands-free and Stop tests used controlled speech events on Android 12 and 15. These checks did not use a physical microphone or the paid GPT-Live service.
 
 ## Across apps in 0.6.0
 
