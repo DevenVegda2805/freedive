@@ -372,6 +372,7 @@ internal class AgentRun(
         if (!active || phase !in setOf(Phase.PLANNING, Phase.PREVIEW)) return
         if (call != null) return LiveCallService.stop()
         service.endVoiceFollowUp()
+        service.speaker.stop()
         advance()
         disconnect()
         client?.cancel()
@@ -531,7 +532,7 @@ internal class AgentRun(
                     ModelSession.current === model && service.agentScreenAccess == consent &&
                         (!vision || service.agentVision) && (!live || service.agentLive) &&
                         service.beginAgent(next, model, origin.windowId, previous = PreviousExchange(goal, action.text))
-                }
+                }.also { if (it) service.speaker.say(SpokenEvent.Answer(action.text)) }
             }
         }
         if (observed == null) {
@@ -631,6 +632,7 @@ internal class AgentRun(
                 truncated = { fail(R.string.agent_too_long) }) {
                 proceed()
             }
+            if (call == null) service.speaker.say(SpokenEvent.Review)
             later(APPROVAL_MS) { if (phase == Phase.REVIEW) fail(R.string.preview_expired) }
         } else {
             strip.update(PipMood.WORKING, heading, label, pauseButton, clicked = ::pause)
@@ -1393,10 +1395,10 @@ internal class AgentRun(
         main.postDelayed({ dismiss() }, 90_000)
     }
 
-    private fun fail(id: Int) = finish(text(id), PipMood.ERROR)
+    private fun fail(id: Int) = finish(text(id), PipMood.ERROR, reason = id)
 
     private fun finish(
-        message: String, mood: PipMood, keepCursor: Boolean = false, verifiedLaunch: Boolean = false
+        message: String, mood: PipMood, keepCursor: Boolean = false, verifiedLaunch: Boolean = false, reason: Int = 0
     ) {
         if (!active) return
         stop()
@@ -1415,6 +1417,7 @@ internal class AgentRun(
             if (resuming) R.string.stop else R.string.close, finished = true, keepStop = resuming) {
             service.showHandle()
         }
+        service.speaker.say(SpokenEvent.Ended(mood, reason))
         if (!resuming) main.postDelayed({ service.showHandle() }, 6_000L)
     }
 
