@@ -15,6 +15,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -146,11 +147,50 @@ class AgentSessionTest {
         }
     }
 
+    @Test fun leaveAnEditorWithTheKeyboardOpenAndVerifyHome() = device.withTypedEditor(service) { editor ->
+        main { context.agentScreenAccess = true }
+        editor.click()
+        device.waitForIdle()
+        assertTrue("The input method must be showing", service.keyboardVisible())
+        val goal = "Take me out to the launcher without changing the draft"
+        request(goal).use { it.reply("""{"home":true}""") }
+        assertTrue("Home did not reach the launcher", device.wait(
+            Until.hasObject(By.pkg(device.launcherPackageName).depth(0)), 6_000
+        ))
+        assertFalse(device.hasObject(view("agent_action").text(context.getString(R.string.agent_allow))))
+        device.executeShellCommand("am start -W -n dev.freedive/.MainActivity")
+        val restored = device.wait(Until.findObject(By.res("dev.freedive", "command")), 5_000)
+        assertEquals("cat", restored?.text)
+    }
+
+    @Test fun backFromAnUnrelatedAppRequiresNoExtraTapInQuickMode() {
+        main { context.agentScreenAccess = true }
+        device.executeShellCommand("am start -W -a android.intent.action.MAIN -c android.intent.category.APP_CALENDAR")
+        val app = device.currentPackageName
+        if (app == device.launcherPackageName) {
+            assumeTrue(device.executeShellCommand("pm path dev.freedive").startsWith("package:"))
+            device.executeShellCommand("am start -W -n dev.freedive/.MainActivity")
+        }
+        device.waitForIdle()
+        val goal = "Return to the previous screen"
+        request(goal).use { it.reply("""{"inspect":true}""") }
+        request(goal, false).use { it.reply("""{"back":true}""") }
+        assertTrue("Back should leave the app", device.wait(
+            Until.hasObject(By.pkg(device.launcherPackageName).depth(0)), 6_000
+        ))
+        assertFalse(device.hasObject(view("agent_action").text(context.getString(R.string.agent_allow))))
+    }
+
     @Test fun screenObservationStopsOnPauseAndOnAnswer() {
-        val question = "Why is the sky blue?"
+        val question = "Explain this screen"
         assertWatching(false)
         main { context.agentScreenAccess = true }
         request(question).use {
+            assertFalse(lastRequest.has("screen"))
+            assertWatching(false)
+            it.reply("""{"inspect":true}""")
+        }
+        request(question, start = false).use {
             assertTrue(lastRequest.has("screen"))
             assertWatching(true)
             ready(R.string.pause).click()
@@ -158,7 +198,7 @@ class AgentSessionTest {
             assertWatching(false)
         }
         ready(R.string.resume).click()
-        val reply = """{"answer":"Air scatters blue light."}"""
+        val reply = """{"answer":"This is your home screen."}"""
         request(question, start = false).use {
             assertWatching(true)
             it.reply(reply)
@@ -170,12 +210,99 @@ class AgentSessionTest {
         assertWatching(false)
     }
 
+    @Test fun anUnexpectedAppProposalCannotLaunchWithoutReview() {
+        val home = device.currentPackageName
+        main {
+            context.agentScreenAccess = true
+            context.agentVision = true
+        }
+        request("hi").use {
+            assertEquals(setOf("goal"), lastRequest.keys().asSequence().toSet())
+            assertWatching(false)
+            it.reply("""{"open":"Clock"}""")
+        }
+        assertTrue(device.wait(Until.hasObject(view("screen_approve").enabled(true)), 6_000))
+        assertEquals(home, device.currentPackageName)
+        main { service.hide() }
+        assertWatching(false)
+    }
+
+    @Test fun anImperativeCanBeAnsweredWithoutUsingThePhone() {
+        val goal = "Show me a haiku about rain"
+        val text = "Rain taps on the glass."
+        main { context.agentScreenAccess = true }
+        request(goal).use {
+            it.reply("""{"answer":"$text"}""")
+        }
+        assertEquals(text, visible("pip_answer_text").text)
+        assertEquals(setOf("goal"), lastRequest.keys().asSequence().toSet())
+        assertWatching(false)
+    }
+
+    @Test fun aFragmentCanBeAnsweredOrClarifiedWithoutScreenAccess() {
+        for ((goal, answer) in listOf(
+            "hi" to "Hey there!",
+            "three pints in cups" to "Six cups.",
+            "the other one" to "Which one do you mean?",
+            "Qué tal Pip" to "¡Todo bien!",
+            "What is a sketch?" to "A quick, rough drawing."
+        )) {
+            request(goal).use {
+                assertEquals(setOf("goal"), lastRequest.keys().asSequence().toSet())
+                it.reply("""{"answer":"$answer"}""")
+            }
+            assertEquals(answer, visible("pip_answer_text").text)
+            visible("pip_answer_close").click()
+            visible("control_handle")
+        }
+    }
+
+    @Test fun anInspectionCannotGrantItselfScreenAccess() {
+        val home = device.currentPackageName
+        request("the button at the top").use { it.reply("""{"inspect":true}""") }
+        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_needs_screen))), 6_000))
+        assertWatching(false)
+        assertEquals(home, device.currentPackageName)
+    }
+
+    @Test fun anUnfamiliarRequestCanAskForContextButCannotActWithoutReview() {
+        val home = device.currentPackageName
+        main { context.agentScreenAccess = true }
+        val goal = "Hey Pip, pull up Clock"
+        request(goal).use {
+            assertEquals(setOf("goal"), lastRequest.keys().asSequence().toSet())
+            it.reply("""{"inspect":true}""")
+        }
+        request(goal, start = false).use {
+            assertTrue(lastRequest.has("screen"))
+            it.reply("""{"open":"Clock"}""")
+        }
+        val approve = device.wait(Until.findObject(view("screen_approve").enabled(true)), 6_000)
+        assertNotNull("Expected review. Pip status ${device.findObject(view("screen_progress"))?.text}", approve)
+        assertEquals(home, device.currentPackageName)
+    }
+
     @Test fun aQuestionCannotLaunchAnUnrequestedSearch() {
         val goal = "Why do bees dance?"
         request(goal).use { it.reply("""{"search":"GOOGLE","query":"bees"}""") }
         request(goal, start = false).use { it.reply("""{"answer":"To share directions."}""") }
         assertEquals("To share directions.", visible("pip_answer_text").text)
         assertWatching(false)
+    }
+
+    @Test fun aCompleteSearchGetsACorrectionInsteadOfAConfirmationQuestion() {
+        val goal = "Look for kingfishers on YouTube"
+        val home = device.currentPackageName
+        request(goal).use { it.reply("""{"answer":"Which kingfisher video did you mean?"}""") }
+        request(goal, start = false).use {
+            assertTrue(lastRequest.has("lastResult"))
+            assertFalse(lastRequest.has("screen"))
+            assertFalse(device.hasObject(view("pip_answer")))
+            assertFalse(device.hasObject(view("screen_approve")))
+            visible("screen_cancel").click()
+        }
+        visible("control_handle")
+        assertEquals(home, device.currentPackageName)
     }
 
     private val draftGoal = "Draft an email to Jo asking to move rehearsal to Friday at six"
@@ -205,14 +332,14 @@ class AgentSessionTest {
         assertEquals(home, device.currentPackageName)
     }
 
-    @Test fun draftsAndScreenActionsCannotReplaceEachOther() {
+    @Test fun draftContentCannotAuthorizeAnAppOrScreenAction() {
         val home = device.currentPackageName
         main { context.agentScreenAccess = true }
         val refused = view("screen_progress").text(context.getString(R.string.agent_manual))
         for ((goal, action) in listOf(
             draftGoal to """{"open":"Clock"}""",
             draftGoal to """{"tap":1}""",
-            "Scroll down" to draft
+            draftGoal to """{"inspect":true}"""
         )) {
             request(goal).use { it.reply(action) }
             assertTrue(goal, device.wait(Until.hasObject(refused), 6_000))
@@ -247,11 +374,10 @@ class AgentSessionTest {
         val goal = "What does Clock do?"
         val before = device.currentPackageName
         main { context.agentScreenAccess = true }
-        request(goal).use { it.reply("""{"open":"Clock"}""") }
-        val originalApp = lastRequest.getString("app")
+        request(goal).use { it.reply("""{"inspect":true}""") }
         val reply = """{"answer":"It keeps time."}"""
         request(goal, start = false).use {
-            assertEquals(originalApp, lastRequest.getString("app"))
+            assertTrue(lastRequest.has("screen"))
             it.reply(reply)
         }
         answerCard(goal, reply)
@@ -338,7 +464,7 @@ class AgentSessionTest {
         main { context.agentScreenAccess = true }
         request(goal).use {
             assertFalse(lastRequest.has("screen"))
-            assertEquals("Clock", lastRequest.getJSONArray("namedApps").getString(0))
+            assertEquals(setOf("goal"), lastRequest.keys().asSequence().toSet())
             it.reply("""{"open":"Clock"}""")
         }
         request(goal, start = false).use {
@@ -408,7 +534,7 @@ class AgentSessionTest {
         }
         ready(R.string.resume).click()
         request(goal, start = false).use { it.reply("""{"blocked":true}""") }
-        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_needs_screen))), 6_000))
+        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_declined))), 6_000))
         assertFalse(device.hasObject(By.pkg("com.google.android.deskclock")))
     }
 

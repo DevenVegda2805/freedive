@@ -50,13 +50,41 @@ internal data class TokenRates(val input: BigDecimal, val output: BigDecimal) {
     }
 }
 
-internal class ModelSession(val config: PlannerConfig, val rates: TokenRates?) {
+internal class ModelSession(
+    val config: PlannerConfig,
+    val rates: TokenRates?,
+    private val transport: ModelTransport = ModelTransport()
+) {
     @Volatile var access = ScreenAccess.GOAL
+        set(value) {
+            if (field != value) LiveCallService.revoke(this)
+            field = value
+        }
     @Volatile var live = false
-    private val transport = ModelTransport()
     private var realtime: RealtimeChannel? = null
+    private var prediction: PlannerClient? = null
+
+    @Volatile var earlyPlanning = false
+        @Synchronized set(value) {
+            field = value && current === this && access != ScreenAccess.GOAL && config.supportsEarlyPlanning
+            if (!field) {
+                prediction?.cancel()
+                prediction = null
+            }
+        }
 
     fun newRequest() = PlannerClient(config, transport)
+
+    fun liveRequest(offer: String): okhttp3.Call {
+        check(current === this && access != ScreenAccess.GOAL)
+        return transport.call(config.liveOffer(offer), ModelProvider.OPENAI)
+    }
+
+    @Synchronized fun predictionClient(): PlannerClient? {
+        if (current !== this || !earlyPlanning || access == ScreenAccess.GOAL) return null
+        prediction?.cancel()
+        return newRequest().also { prediction = it }
+    }
 
     @Synchronized fun connectRealtime(): RealtimeChannel {
         check(current === this && config.isRealtime && config.isValid)
@@ -75,6 +103,8 @@ internal class ModelSession(val config: PlannerConfig, val rates: TokenRates?) {
                 val previous = field
                 if (previous === value) return
                 field = value
+                if (previous != null) LiveCallService.revoke(previous)
+                previous?.earlyPlanning = false
                 previous?.cancelRealtime()
                 previous?.transport?.close()
             }
@@ -148,6 +178,9 @@ class ModelSettings : Activity() {
         ControlService.connected?.hide()
         preparePipWindow()
         val previous = ModelSession.current
+        if (intent.action == LiveSettings.CHOOSE_PLANNER) {
+            return configure(ModelProvider.OPENAI, previous?.takeIf { it.config.provider == ModelProvider.OPENAI })
+        }
         val account = previous?.config?.account
         if (account != null) connected(account, previous.config.model)
         else if (previous == null) providers() else configure(previous.config.provider, previous)
@@ -306,6 +339,8 @@ class ModelSettings : Activity() {
                 val realtime = provider.isRealtime(name.text.toString().trim())
                 noThinking.isGone = realtime
                 liveHint.setText(when {
+                    provider == ModelProvider.OPENAI && intent.action == LiveSettings.CHOOSE_PLANNER ->
+                        R.string.live_planner_hint
                     realtime -> R.string.model_live_ready
                     custom -> R.string.model_live_server
                     else -> R.string.model_live_key
@@ -377,8 +412,15 @@ class ModelSettings : Activity() {
                     val config = configuration()
                     if (!validServer(config)) return@setOnClickListener
                     val rates = rates()
-                    if (!config.isValid || name.text.hasAmbiguousFormatting()) {
+                    if (!provider.acceptsPlanner(config.model)) {
+                        name.error = getString(R.string.live_planner_hint)
+                        name.requestFocus()
+                    } else if (!config.isValid || name.text.hasAmbiguousFormatting()) {
                         name.error = getString(R.string.model_bad_id)
+                        name.requestFocus()
+                    } else if (provider == ModelProvider.OPENAI && intent.action == LiveSettings.CHOOSE_PLANNER &&
+                        !config.supportsLiveVideo) {
+                        name.error = getString(R.string.live_planner_hint)
                         name.requestFocus()
                     } else if (!blank() && rates == null) {
                         note.setText(R.string.model_bad_rates)
@@ -438,7 +480,9 @@ class ModelSettings : Activity() {
         }
     }
 
-    private fun showModels(models: List<ListedModel>, select: (ListedModel) -> Unit) = with(ControlViews(this)) {
+    private fun showModels(
+        models: List<ListedModel>, onDismiss: () -> Unit = {}, select: (ListedModel) -> Unit
+    ) = with(ControlViews(this)) {
         val filter = field(R.string.model_filter, R.id.model_filter)
         val adapter = ArrayAdapter(this@ModelSettings, android.R.layout.simple_list_item_1, models.toMutableList())
         val list = ListView(this@ModelSettings).apply {
@@ -471,7 +515,10 @@ class ModelSettings : Activity() {
             .create().apply {
                 window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 window?.setBackgroundDrawable(shape(ink, 22))
-                setOnDismissListener { picker = null }
+                setOnDismissListener {
+                    picker = null
+                    onDismiss()
+                }
                 show()
             }
     }
@@ -571,24 +618,30 @@ class ModelSettings : Activity() {
                     cancelLookup()
                     return@setOnClickListener
                 }
-                val request = PlannerClient(config(""))
+                // Keep the authenticated catalog connection for the first turn on this account.
+                val transport = ModelTransport()
+                val request = PlannerClient(config(""), transport)
                 lookup = request
                 setText(R.string.model_list_stop)
                 worker.execute {
                     val catalog = request.listModels()
                     runOnUiThread {
-                        if (lookup !== request) return@runOnUiThread
+                        if (lookup !== request) return@runOnUiThread transport.close()
                         cancelLookup()
                         reconnect.isGone = catalog.error != PlannerError.SIGN_IN
                         if (catalog.models.isEmpty()) {
+                            transport.close()
                             status.setTextColor(rose)
                             status.setText(catalog.error?.messageId() ?: R.string.sign_in_no_models)
                             return@runOnUiThread
                         }
                         status.setTextColor(mint)
                         status.text = ready
-                        showModels(catalog.models) { selected ->
-                            ModelSession.current = ModelSession(config(selected.id, selected.effort), null)
+                        var pending: ModelTransport? = transport
+                        showModels(catalog.models, onDismiss = { pending?.close() }) { selected ->
+                            val connection = pending ?: return@showModels
+                            pending = null
+                            ModelSession.current = ModelSession(config(selected.id, selected.effort), null, connection)
                             finish()
                         }
                     }

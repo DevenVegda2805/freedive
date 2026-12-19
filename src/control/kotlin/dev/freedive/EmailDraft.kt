@@ -14,6 +14,7 @@ private val draftRequest = Regex(
     RegexOption.IGNORE_CASE
 )
 private val emailNoun = Regex("""\be-?mail\b""", RegexOption.IGNORE_CASE)
+private val emailTopic = Regex("""\be-?mails?\b""", RegexOption.IGNORE_CASE)
 private val deliveryRequest = Regex(
     """(?:[,.!?]|\b(?:and|then|also|next)\b)\s*(?:please\s+)?(?:send|post|deliver|forward|share|submit)\b|""" +
         """(?:并|然后|再|,|。)(?:发送|发给|转发)""", RegexOption.IGNORE_CASE
@@ -29,6 +30,13 @@ private val otherMailWriting = Regex("""(?:写|起草|拟).*邮件|邮件.*(?:�
 private fun String.mailCheckText() = Normalizer.normalize(this, Normalizer.Form.NFKC).replace('\u2010', '-')
 
 internal fun wantsEmailDraft(goal: String) = draftRequest.containsMatchIn(goal.mailCheckText())
+
+// An answer can mention email without disclosing an address.
+internal fun safeReplyText(line: String): Boolean {
+    val text = line.mailCheckText()
+    return !privateControl(emailTopic.replace(text, "draft")) &&
+        !privateAnswer.containsMatchIn(text) && !emailAddress.containsMatchIn(text)
+}
 
 internal fun safeAgentText(goal: String): Boolean {
     val text = goal.mailCheckText()
@@ -49,11 +57,8 @@ internal fun validDraftPart(value: String, subject: Boolean): Boolean {
     val text = value.mailCheckText()
     if (value.count { it == '\n' } > breaks || header.containsMatchIn(text)) return false
     val line = text.replace('\n', ' ')
-    return line.isVisibleValue(limit) && !privateControl(emailNoun.replace(line, "draft")) &&
-        !privateAnswer.containsMatchIn(line) && !emailAddress.containsMatchIn(line)
+    return line.isVisibleValue(limit) && safeReplyText(line)
 }
-
-internal const val DRAFT_RULES = """You are Pip. Write a short, polished unsent email in the user's language using only the facts in the goal. Return exactly {"subject":"brief subject","body":"greeting, message and sign-off"}. Plain text, no markdown, recipient fields, links, addresses, invented names or placeholders. Use \n for paragraph breaks. Subject under $DRAFT_SUBJECT_LIMIT characters, body under $DRAFT_BODY_LIMIT. If the goal needs private information or context you do not have, return {"blocked":true}. Never take actions or claim you sent anything."""
 
 internal fun AgentAction.Draft.clip(): ClipData = ClipData.newPlainText(null, "$subject\n\n$body").apply {
     description.extras = PersistableBundle().apply {

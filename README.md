@@ -30,7 +30,7 @@ Install [**Freedive Control**](https://github.com/LarryWg/freedive/releases/tag/
 
 [Watch GPT](https://larrywg.github.io/freedive/#run) · [Watch Qwen](https://larrywg.github.io/freedive/#qwen) · Both Android emulator recordings play at 1×.
 
-For a [live session](docs/custom-models.md#live-mode), choose a Realtime model and turn on **Live mode**. As you speak, Pip shares the changing screen and partial transcripts with that model. Tap Stop to disconnect.
+In a [source build](docs/ANDROID.md), open **Settings → [Live sessions](docs/custom-models.md#live-sessions)** to share your screen and mic with GPT-Live using an OpenAI API key, or open Joyride for Skydive. The [Realtime option](docs/custom-models.md#live-mode) shares partial transcripts and screen updates.
 
 Pip previews the next action and checks what changed. Quick navigation handles searches and ordinary taps. Edits need approval. If Pip loses the app or can’t verify a result, it tells you.
 

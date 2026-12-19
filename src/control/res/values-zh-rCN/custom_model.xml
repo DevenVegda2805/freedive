@@ -41,7 +41,6 @@
     <string name="model_input_limit">请求过大。请缩短指令或更换模型。</string>
     <string name="model_output_limit">回复超出长度限制。请简化任务或更换模型。</string>
     <string name="model_timeout">模型请求超时。未执行操作。</string>
-    <string name="model_other">如需操作屏幕，请在其他应用中打开 Pip。</string>
     <string name="model_refused">指令已保留在本机。请用明确的目标，避免敏感信息或互相矛盾的指令。</string>
     <string name="model_with_cost">%1$s\n%2$s</string>
     <string name="model_no_thinking">在支持此选项的服务器上关闭思考模式</string>

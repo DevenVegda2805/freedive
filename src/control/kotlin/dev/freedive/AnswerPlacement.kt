@@ -32,6 +32,9 @@ internal class AnswerPlacement(screen: AgentScreen?, anchorId: Int?) {
     private data class Region(val box: InkBox, val weight: Int)
     private fun ControlTarget.box() = InkBox(left, top, right, bottom)
     private val anchor = anchorId?.let { screen?.item(it)?.target?.box() }
+    private val images = screen?.source?.targets.orEmpty()
+        .filter { it.node.className == "android.widget.ImageView" }
+        .map { it.box() }
     private val regions = screen?.source?.targets.orEmpty().mapNotNull { target ->
         val box = target.box()
         if (box.width <= 0 || box.height <= 0 || box == anchor) return@mapNotNull null
@@ -44,21 +47,30 @@ internal class AnswerPlacement(screen: AgentScreen?, anchorId: Int?) {
         Region(box, weight)
     }
 
+    // Photo viewers often report the entire window as the picture, including letterboxing.
+    private fun focus(area: InkBox): InkBox? {
+        val photo = images.firstOrNull { it.overlap(area) >= 0.8 * area.width * area.height }
+        if (photo == null || anchor != null && anchor != photo) return anchor
+        return if (area.height > area.width) area.copy(top = area.top + area.height / 3, bottom = area.bottom - area.height / 3)
+        else area.copy(left = area.left + area.width / 3, right = area.right - area.width / 3)
+    }
+
     // Let a long reply scroll before covering the label being explained.
     fun maxWidth(area: InkBox, minimum: Int, minHeight: Int, gap: Int): Int {
-        val row = anchor ?: return area.width
+        val row = focus(area) ?: return area.width
         if (row.top - area.top >= minHeight + gap || area.bottom - row.bottom >= minHeight + gap) return area.width
         val side = max(row.left - area.left, area.right - row.right) - gap
         return if (side in minimum..area.width) side else area.width
     }
 
     fun maxHeight(area: InkBox, width: Int, minimum: Int, gap: Int): Int {
-        val row = anchor ?: return area.height
+        val row = focus(area) ?: return area.height
         if (row.left - area.left >= width + gap || area.right - row.right >= width + gap) return area.height
         return (max(row.top - area.top, area.bottom - row.bottom) - gap).coerceIn(minimum, area.height)
     }
 
     fun place(area: InkBox, width: Int, height: Int, gap: Int): InkBox {
+        val anchor = focus(area)
         inkPlacement(area, width, height, anchor, regions.map { it.box }, gap)?.let { return it }
 
         // On a dense screen prefer covering plain text over an input or selected control.

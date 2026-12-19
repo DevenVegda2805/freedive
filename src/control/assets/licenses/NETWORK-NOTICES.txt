@@ -20,3 +20,10 @@ https://publicsuffix.org/list/public_suffix_list.dat
 
 The source corresponding to this copy is available at
 https://github.com/square/okhttp/blob/parent-5.3.2/okhttp/src/jvmTest/resources/okhttp3/internal/publicsuffix/public_suffix_list.dat
+
+WebRTC Android SDK 150.7871.10
+https://github.com/webrtc-sdk/android
+https://webrtc.googlesource.com/src/
+
+The WebRTC library uses the BSD 3-Clause license in WebRTC.txt.
+The Android distribution project includes the MIT license in WebRTC-SDK.txt.

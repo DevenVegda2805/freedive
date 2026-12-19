@@ -6,7 +6,6 @@ internal fun AgentScreen.namedTarget(goal: String, expected: String): AgentActio
     val clauses = goal.requestClauses()
     val point = locationApp(goal).equals(app, true)
     if (!point) {
-        if (canAnswer(goal, progressed = true) || wantsDrawing(goal)) return null
         when (clauses.size) {
             1 -> if (!clauses.first().endsWith(" tab in $app", true) || firstLaunch(goal, "", listOf(app)) != app) return null
             2 -> if (!Regex("""(?:open|launch|go to|take me to|bring up) (?:the )?${Regex.escape(app)}""",

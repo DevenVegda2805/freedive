@@ -15,9 +15,9 @@ import androidx.core.view.doOnPreDraw
 
 internal class AgentStrip(
     private val service: ControlService,
-    private val manager: WindowManager,
-    private val outside: (MotionEvent) -> Unit
+    private val manager: WindowManager
 ) : AutoCloseable {
+    var outside: ((MotionEvent) -> Unit)? = null
     private val ui = ControlViews(service)
     private val anchor = service.area.top + ui.dp(9)
     private val params = service.layout(minOf(service.area.width() - ui.dp(16), ui.dp(380))).apply {
@@ -28,7 +28,7 @@ internal class AgentStrip(
     private val root = object : LinearLayout(service) {
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
             if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) {
-                outside(event)
+                outside?.invoke(event)
                 return true
             }
             return super.dispatchTouchEvent(event)

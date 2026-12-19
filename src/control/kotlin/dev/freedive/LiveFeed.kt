@@ -3,20 +3,42 @@ package dev.freedive
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock.elapsedRealtime
+import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONObject
 
-// Only the same finalized request can use the work done while speech was still arriving.
-internal class PreparedStep(private val turn: AgentTurn) {
+private const val STABLE_SPEECH_MS = 240L
+private const val FRAME_INTERVAL_MS = 600L
+
+// Request-based models can use the latest checked frame on their next turn.
+internal data class ScreenFrame(val source: ControlScreen, val image: String, val capturedAt: Long) {
+    fun forScreen(current: ControlScreen, now: Long): String? =
+        image.takeIf { now - capturedAt in 0..FRAME_INTERVAL_MS && source.visionSafe && source.stillMatches(current) }
+}
+
+// Prediction and submission run on the same serial executor.
+internal class PreparedStep(goal: String, private val client: PlannerClient? = null) {
+    val turn = AgentTurn(goal, null, emptyList(), emptyList())
     @Volatile var result: PlannerResult? = null
+    private val retired = AtomicBoolean()
 
     fun matches(goal: String) = goal == turn.goal
+    fun accepts(final: AgentTurn) = !retired.get() && final == turn
+    fun take(final: AgentTurn): PlannerResult? =
+        if (accepts(final) && retired.compareAndSet(false, true)) result else null
 
-    fun take(final: AgentTurn): PlannerResult? {
-        if (!matches(final.goal) || final.progressed || final.feedback != null) return null
-        val app = turn.requestedLaunch()
-        if (app != null && app == final.requestedLaunch() ||
-            turn.requestedSearch() != null && final.requestedSearch() == turn.requestedSearch()) return result
-        return null
+    fun cancel() {
+        retired.set(true)
+        client?.cancel()
+    }
+}
+
+internal class ListeningState(
+    val channel: RealtimeChannel?,
+    val prepared: PreparedStep? = null
+) {
+    fun cancel() {
+        prepared?.cancel()
+        channel?.close()
     }
 }
 
@@ -24,8 +46,9 @@ internal class PreparedStep(private val turn: AgentTurn) {
 internal class LiveFeed(
     private val service: ControlService,
     private val model: ModelSession,
-    val channel: RealtimeChannel,
-    private val lost: () -> Unit
+    val channel: RealtimeChannel?,
+    private val lost: () -> Unit,
+    private val task: Boolean = false
 ) : AutoCloseable {
     private val main = Handler(Looper.getMainLooper())
     private val images = service.agentVision
@@ -36,70 +59,77 @@ internal class LiveFeed(
     private var lastFrame = 0L
     private var lastRead = 0L
     private var lastText: String? = null
-    private var lastImage: String? = null
-    private var transcript: String? = null
-    private var latest: AgentScreen? = null
-    var directory: List<LaunchableApp>? = null
-        private set
-    var prepared: PreparedStep? = null
-        private set
+    private var frame: ScreenFrame? = null
+    private var partial: String? = null
+    private var prepared: PreparedStep? = null
     private var editors: List<Int>? = null
     private val capture = Runnable { capture() }
-    private var prepare: Runnable? = null
+    private val prepare = Runnable { prepareStep() }
 
     private fun valid(token: Int) = generation == token && ModelSession.current === model &&
-        service.agentLive && service.agentVision == images
+        service.agentVision == images && service.agentScreenAccess && when {
+            channel != null -> service.agentLive
+            task -> images
+            else -> service.earlyPlanning
+        }
+
+    fun imageFor(view: AgentScreen): String? {
+        if (!valid(generation) || window != view.source.windowId) return null
+        return frame?.forScreen(view.source, elapsedRealtime())
+    }
+
+    fun placementFor(source: SelectionSource): AgentScreen? {
+        val current = frame?.source ?: return null
+        if (!valid(generation) || window != source.windowId || current.windowId != source.windowId ||
+            current.packageName != source.packageName) return null
+        return current.forAgent(service.appLabel(source.packageName))
+    }
 
     fun follow(id: Int?) {
         if (id == window) return
         generation++
         main.removeCallbacks(capture)
+        main.removeCallbacks(prepare)
         window = id
         lastText = null
-        latest = null
-        lastImage = null
+        partial = null
+        frame = null
+        lastFrame = 0L
         editors = null
         dirty = false
         reading = false
         if (id != null) main.post(capture)
     }
 
-    fun listen(id: Int) {
-        follow(id)
-        val token = generation
-        service.requests.execute {
-            val apps = runCatching { AppDirectory(service).entries() }.getOrNull()
-            main.post { if (valid(token)) directory = apps }
-        }
-    }
+    fun listen(id: Int) = follow(id)
 
     fun speech(text: String) {
-        prepare?.let(main::removeCallbacks)
-        transcript = null
+        if (text == partial) return
+        main.removeCallbacks(prepare)
+        partial = null
         if (window == null || !valid(generation) || !validAgentGoal(text) ||
             privateAnswer.containsMatchIn(text) || wantsEmailDraft(text)) return
-        if (lastText == null) transcript = text else channel.speech(text)
-        if (prepared != null || !service.quickNavigation) return
+        partial = text
+        if (editors != null) channel?.speech(text)
+        if (prepared == null && service.quickNavigation) main.postDelayed(prepare, STABLE_SPEECH_MS)
+    }
+
+    private fun prepareStep() {
+        val text = partial ?: return
         val token = generation
-        val job = Runnable {
-            val screen = latest ?: return@Runnable
-            if (!valid(token) || service.tree.activeWindowId() != window) return@Runnable
-            val names = directory.orEmpty().namedApps(service, text)
-            val turn = AgentTurn(text, screen, emptyList(), names)
-            if (turn.requestedLaunch() == null && turn.requestedSearch() == null) return@Runnable
-            val step = PreparedStep(turn)
-            prepared = step
-            service.requests.execute {
-                if (valid(token)) step.result = channel.next(turn)
-            }
+        if (!valid(token) || !service.quickNavigation || service.tree.activeWindowId() != window) return
+        val client = if (channel == null) model.predictionClient() ?: return else null
+        val step = PreparedStep(text, client)
+        prepared = step
+        service.requests.execute {
+            if (!valid(token)) return@execute
+            step.result = channel?.next(step.turn) ?: client?.next(step.turn)
         }
-        prepare = job
-        // Trailing words often change a bare launch into a navigation request.
-        main.postDelayed(job, if (text.requestClauses().size == 1) 720 else 450)
     }
 
     fun changed(id: Int) {
         if (window != id) return
+        frame = null
         if (reading) dirty = true else schedule(90)
     }
 
@@ -120,23 +150,27 @@ internal class LiveFeed(
             val source = service.tree.selectionSource()?.takeIf { it.windowId == id }
             val screen = source?.let { service.tree.agentSnapshot(it) { valid(token) } }
             val view = screen?.takeUnless { it.requiresPerson() }?.forAgent(service.appLabel(screen.packageName))
-            val text = view?.let { JSONObject().put("app", it.app).put("screen", it.rows()).toString() }
+            val text = if (channel == null) null else view?.let {
+                JSONObject().put("app", it.app).put("screen", it.rows()).toString()
+            }
             main.post {
                 if (generation != token) return@post
-                if (source == null || view == null || text == null || !valid(token) ||
-                    service.tree.activeWindowId() != id || editors?.let { it != view.source.editorSizes } == true) {
+                if (source == null || !valid(token) || service.tree.activeWindowId() != id) return@post lost()
+                // The first snapshot can be late. No screen data leaves until it passes the checks.
+                if (screen == null && editors == null) return@post ready()
+                if (view == null || editors?.let { it != view.source.editorSizes } == true) {
                     return@post lost()
                 }
+                if (editors == null) partial?.let { channel?.speech(it) }
                 editors = view.source.editorSizes
-                latest = view
-                if (lastText != text) {
+                if (channel != null && text != null && lastText != text) {
                     channel.screen(text, null)
                     lastText = text
-                    lastImage = null
+                    frame = null
                 }
-                transcript?.let(channel::speech)
-                transcript = null
-                if (images && view.source.visionSafe && elapsedRealtime() - lastFrame >= 600) {
+                if (!view.source.visionSafe) frame = null
+                if (images && (task || channel != null) && view.source.visionSafe &&
+                    elapsedRealtime() - lastFrame >= FRAME_INTERVAL_MS) {
                     lastFrame = elapsedRealtime()
                     picture(token, source, view, text)
                 } else ready()
@@ -144,20 +178,23 @@ internal class LiveFeed(
         }
     }
 
-    private fun picture(token: Int, source: SelectionSource, view: AgentScreen, text: String) {
+    private fun picture(token: Int, source: SelectionSource, view: AgentScreen, text: String?) {
         service.agentImage(source) { image ->
             if (token != generation) return@agentImage
-            if (image == null || lastImage == image) return@agentImage ready()
+            if (image == null || !valid(token)) {
+                frame = null
+                return@agentImage ready()
+            }
             service.reads.execute {
                 val after = service.tree.agentSnapshot(source) { valid(token) }
                 main.post {
                     if (token != generation) return@post
                     if (after == null || after.requiresPerson() || !valid(token) ||
                         service.tree.activeWindowId() != source.windowId) return@post lost()
-                    if (view.canShareImage(after)) {
-                        channel.screen(text, image)
-                        lastImage = image
-                    }
+                    frame = if (!dirty && view.canShareImage(after)) {
+                        if (text != null) channel?.screen(text, image)
+                        ScreenFrame(after, image, lastFrame)
+                    } else null
                     ready()
                 }
             }
@@ -166,13 +203,27 @@ internal class LiveFeed(
 
     private fun ready() {
         reading = false
-        schedule(if (dirty) 90 else 650)
+        schedule(if (dirty) 90 else FRAME_INTERVAL_MS)
     }
 
     override fun close() {
         follow(null)
-        transcript = null
         main.removeCallbacksAndMessages(null)
+    }
+
+    fun finish(goal: String?): ListeningState? {
+        val step = prepared
+        val next = when {
+            goal == null || !valid(generation) -> null
+            step == null || step.matches(goal) -> ListeningState(channel, step)
+            // A completed turn has no pending events. Only reuse the connection.
+            step.result != null && channel?.available == true -> ListeningState(channel)
+            else -> null
+        }
+        close()
+        if (step !== next?.prepared) step?.cancel()
+        if (next == null) channel?.close()
+        return next
     }
 }
 

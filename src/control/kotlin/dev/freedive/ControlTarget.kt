@@ -42,7 +42,8 @@ internal data class ControlScreen(
     val targets: List<ControlTarget>,
     val visionSafe: Boolean = false,
     val editorSizes: List<Int> = emptyList(),
-    val needsUser: Boolean = false
+    val needsUser: Boolean = false,
+    val searchField: SearchField? = null
 ) {
     val numberedTargets get() = targets.filter { it.visibleName }
 

@@ -7,6 +7,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AgentPolicyTest {
+    @Test fun aNamedSearchKeepsTheWholeTopicAndSite() {
+        val goal = "Could you look for kingfishers on YouTube?"
+        val action = WebSearch(SearchSite.YOUTUBE, "kingfishers")
+        assertEquals(action, firstSiteSearch(goal, only = true))
+        assertEquals(Decision.DIRECT, action.agentDecision(goal))
+        assertEquals(Decision.MANUAL, action.copy(site = SearchSite.GOOGLE).agentDecision(goal))
+        assertEquals(Decision.MANUAL, action.agentDecision("Look for kingfishers in my photos"))
+        assertEquals(Decision.MANUAL, action.agentDecision("Look for kingfishers diving on YouTube"))
+    }
+
     private fun target(label: String, key: Int = 1) = ControlTarget(
         label, ControlNode("0.$key", key, "View", null, null), 5, 10, 600, 720
     )
@@ -157,6 +167,8 @@ class AgentPolicyTest {
         assertEquals(Decision.MANUAL, search.entryDecision("Find azaleas", "azalea"))
         assertEquals(Decision.MANUAL, search.entryDecision("Point to azaleas", "azaleas"))
         assertEquals(Decision.REVIEW, field("Title").entryDecision("Type azaleas", "azaleas"))
+        assertEquals(Decision.REVIEW, field("Title").entryDecision("My title is azaleas", "azaleas"))
+        assertEquals(Decision.MANUAL, field("Title").entryDecision("My title is azaleas", "roses"))
         assertEquals(Decision.MANUAL, field("Password").entryDecision("Type azaleas", "azaleas"))
         assertEquals(Decision.MISSING, tap("Search").entryDecision("Find azaleas", "azaleas"))
     }
@@ -283,8 +295,6 @@ class AgentPolicyTest {
         assertFalse(journal.begin(one, tap))
         assertTrue(journal.begin(two, tap))
         assertFalse(journal.begin(two, tap))
-        assertFalse(canEnterText("What is 44 times 3 in Calculator?"))
-        assertTrue(canEnterText("Find orchids in Files"))
     }
 
     @Test fun verifyingEntryAllowsHorizontalSpaceForASearchClearButtonOnly() {
@@ -299,6 +309,18 @@ class AgentPolicyTest {
         assertFalse(field.matchesAfterEntry(filled.copy(node = field.node.copy(path = "other"))))
         assertFalse(field.matchesAfterEntry(filled.copy(label = "Title")))
         assertFalse(field.copy(label = "Name").matchesAfterEntry(filled.copy(label = "Name")))
+    }
+
+    @Test fun onlyANamedLaunchReviewCanSurviveAnUnrelatedRowChange() {
+        val original = screen(target("Monday"), target("Calendar", 2)).source
+        val fresh = screen(target("Tuesday"), target("Calendar", 2)).source
+        assertTrue(original.matchesReview(fresh, namedLaunch = true))
+        assertFalse(original.matchesReview(fresh, namedLaunch = false))
+        for (change in listOf(
+            fresh.copy(windowId = 9), fresh.copy(packageName = "other.app"),
+            fresh.copy(needsUser = true), fresh.copy(editorSizes = listOf(1)),
+            fresh.copy(targets = listOf(target("Text").copy(editor = true)))
+        )) assertFalse(original.matchesReview(change, namedLaunch = true))
     }
 
     @Test fun approvedActionsAndScreenshotsDoNotSurviveChangedContext() {
@@ -364,13 +386,10 @@ class AgentPolicyTest {
         val names = listOf("Weather", "Sketch Pad")
         for (goal in listOf("Where’s the forecast in Weather?", "Where is the forecast in Weather",
             "Point to the forecast in Weather", "Could you locate Forecast in Weather?")) {
-            assertFalse(readOnlyQuestion(goal, canLocateApp = true))
             assertEquals("Weather", firstLaunch(goal, "Home", names))
             assertNull(firstLaunch(goal, "Weather", names))
             assertNull(firstLaunch(goal, "Home", names + "WEATHER"))
         }
-        assertFalse(wantsDrawing("Point to the pen in Sketch Pad"))
-        assertFalse(wantsDrawing("Where’s the pen in Sketch Pad?"))
         assertNull(locationApp("Where is battery saver in Settings?"))
         assertNull(firstLaunch("Where is the forecast in Weather Pro?", "Home", names))
         assertNull(firstLaunch("What does the forecast mean in Weather?", "Home", names))
@@ -383,7 +402,6 @@ class AgentPolicyTest {
         assertEquals(search, firstSiteSearch(first, only = true))
         for (goal in listOf("Can you Google glass frogs?", "Google glass frogs?")) {
             assertEquals(WebSearch(SearchSite.GOOGLE, "glass frogs"), firstSiteSearch(goal))
-            assertFalse(readOnlyQuestion(goal, canLocateApp = true))
         }
         assertEquals(search, firstSiteSearch("$first and play the first video"))
         assertNull(firstSiteSearch("$first and play the first video", only = true))
@@ -522,21 +540,6 @@ class AgentPolicyTest {
         assertTrue(screen(canvas, overlay.copy(top = 720, bottom = 900)).source.clearCanvas(canvas))
         assertFalse(screen(overlay.copy(label = "Canvas")).item(1)!!.canvas)
         assertFalse(screen(target("Picture")).item(1)!!.canvas)
-    }
-
-    @Test fun drawingRequestsCanBeConversationalAndSpecifyTheirDestination() {
-        val task = "I want to see pine trees drawn on the canvas in Slate"
-        assertTrue(wantsDrawing(task))
-        assertTrue(wantsCanvas(task))
-        assertEquals("Slate", drawingApp(task, listOf("Maps", "Slate")))
-        assertEquals("Slate", drawingApp("Open Slate and sketch two whales", listOf("Slate")))
-        assertTrue(wantsDrawing("Could I get a drawing of a cat?"))
-        assertTrue(wantsDrawing("Make a line art portrait of a dog"))
-        assertFalse(wantsDrawing("How to draw a dog"))
-        assertFalse(wantsDrawing("Search Google for drawing classes"))
-        assertFalse(wantsDrawing("Draw a conclusion from this"))
-        assertFalse(wantsCanvas("Draw a boat on a lake"))
-        assertNull(drawingApp("Draw a paper plane", listOf("Plane")))
     }
 
     @Test fun onlyANativeServerFailureCanOfferTheSameVideoSearchInABrowser() {

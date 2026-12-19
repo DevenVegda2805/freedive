@@ -41,7 +41,6 @@
     <string name="model_input_limit">This request is too large. Shorten the goal or choose another model.</string>
     <string name="model_output_limit">The reply was cut short. Try a simpler task or another model.</string>
     <string name="model_timeout">The model timed out. No action taken.</string>
-    <string name="model_other">To work on the screen, open Pip over another app.</string>
     <item type="id" name="model_url" />
     <item type="id" name="model_id" />
     <item type="id" name="model_token" />

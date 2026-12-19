@@ -15,6 +15,17 @@ class ControlTreeTest {
     private val field = song.copy(label = "Search", clickable = false, editor = true, editable = true)
     private fun screen(vararg rows: ControlTarget) = ControlScreen("example.player", 3, rows.toList())
 
+    @Test fun framesExpireAndCannotFollowAChangedOrPrivateWindow() {
+        val visible = screen(song).copy(visionSafe = true)
+        val frame = ScreenFrame(visible, "test frame", 100)
+        assertEquals("test frame", frame.forScreen(visible, 130))
+        assertNull(frame.forScreen(visible, 99))
+        assertNull(frame.forScreen(visible, 800))
+        assertNull(frame.forScreen(visible.copy(windowId = 4), 140))
+        assertNull(frame.forScreen(visible.copy(visionSafe = false), 140))
+        assertNull(frame.forScreen(visible.copy(targets = listOf(field)), 140))
+    }
+
     @Test fun matchWholeVisibleLabelsOnly() {
         val text = song.copy(label = "Café", clickable = false)
         val list = screen(song, text)
@@ -159,6 +170,46 @@ class ControlTreeTest {
             assertThrows(IllegalArgumentException::class.java) { search(null, other) }
         }
         assertNull(controlName(null, null, "Private content", null, editor = true))
+    }
+
+    @Test fun recognizeAndroidAndPixelWidgetHostsWithoutSkippingOrdinaryContainers() {
+        assertTrue(isWidgetHost("android.appwidget.AppWidgetHostView"))
+        assertTrue(isWidgetHost(StringBuilder("com.android.launcher3.widget.LauncherAppWidgetHostView")))
+        assertFalse(isWidgetHost("example.other.LauncherAppWidgetHostView"))
+        assertFalse(isWidgetHost("android.widget.FrameLayout"))
+        assertFalse(isWidgetHost(null))
+    }
+
+    @Test fun embeddedViewsFromAnotherPackageAreIsolatedOnlyOnTheDefaultHomeScreen() {
+        val launcher = "example.home"
+        val foreign = "example.forecast"
+        val host = "android.appwidget.AppWidgetHostView"
+        val view = "android.widget.FrameLayout"
+        assertTrue(isAgentWidget(launcher, launcher, host) { false })
+        assertFalse(isAgentWidget(launcher, launcher, view) { true })
+        assertTrue(isAgentWidget(launcher, foreign, host) { true })
+        assertTrue(isAgentWidget(launcher, foreign, view) { true })
+        assertFalse(isAgentWidget(launcher, foreign, view) { false })
+        assertFalse(isAgentWidget(launcher, foreign, host) { false })
+        assertFalse(isAgentWidget(launcher, null, view) { true })
+        assertFalse(isAgentWidget(launcher, "", view) { true })
+    }
+
+    @Test fun homeWidgetsDoNotHideNearbyShortcutsOrPermitCoveredControls() {
+        val widget = ControlNode("0.1", 1, null, null, null).opaqueWidget(0, 20, 300, 180)
+        val covered = song.copy(label = "Covered")
+        val camera = song.copy(label = "Camera", node = node.copy(path = "0.3", source = 13), top = 180, bottom = 300)
+        val home = screen(*listOf(widget, covered, camera).outsideWidgets(listOf(widget)).toTypedArray())
+        val page = home.forAgent("Home")
+        assertEquals(listOf("Camera"), page.items.map { it.label })
+        assertEquals(camera, home.resolve(ControlStep.Point("Camera")))
+        assertNull(home.resolve(ControlStep.Tap("Covered")))
+        val point = checkNotNull(page.item(1))
+        assertEquals(page, page.beforePoint(home, point))
+        val moved = widget.copy(bottom = 181)
+        val changed = screen(*listOf(moved, covered, camera).outsideWidgets(listOf(moved)).toTypedArray())
+        assertNull(page.beforePoint(changed, point))
+        assertFalse(page.stableTarget(changed, camera))
     }
 
     @Test fun opaqueWidgetsBlockAmbiguousCaptionsAndOverlappingInkWithoutBecomingTargets() {

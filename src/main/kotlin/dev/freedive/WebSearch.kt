@@ -12,7 +12,7 @@ private val namedSearch = Regex(
     RegexOption.IGNORE_CASE
 )
 private val siteSuffix = Regex(
-    """(?:search(?: for)?|look up|find|show me) +(.+?) +on +(google|youtube)""", RegexOption.IGNORE_CASE
+    """(?:search(?: for)?|look (?:up|for)|find|show me) +(.+?) +on +(google|youtube)""", RegexOption.IGNORE_CASE
 )
 private val googleSearch = Regex(
     """(?:google|search(?: the web)?(?: for)?|look up) +(.+)""", RegexOption.IGNORE_CASE

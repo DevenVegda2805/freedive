@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.content.ClipboardManager
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.graphics.text.LineBreaker
 import android.view.Display
 import android.view.Gravity
@@ -18,6 +19,9 @@ import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityWindowInfo
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -32,17 +36,20 @@ internal class AnswerOverlay(
 ) : AutoCloseable {
     private var card: Card? = null
 
-    fun show(answer: AgentAction.Answer, screen: AgentScreen?): Boolean {
+    fun show(answer: AgentAction.Answer, screen: AgentScreen?, onFollowUp: (String) -> Boolean): Boolean {
         if (!isValidAnswer(answer, screen)) return false
-        return display(answer.text, AnswerPlacement(screen, answer.anchor))
+        return display(answer.text, AnswerPlacement(screen, answer.anchor), onFollowUp = onFollowUp)
     }
 
     fun show(draft: AgentAction.Draft) = display(draft.body, AnswerPlacement(null, null), draft)
 
-    private fun display(text: String, placement: AnswerPlacement, draft: AgentAction.Draft? = null): Boolean {
+    private fun display(
+        text: String, placement: AnswerPlacement, draft: AgentAction.Draft? = null,
+        onFollowUp: ((String) -> Boolean)? = null
+    ): Boolean {
         if (card != null) return false
         return try {
-            val view = Card(text, placement, draft)
+            val view = Card(text, placement, draft, onFollowUp)
             if (!view.measure()) return false
             card = view
             view.attach()
@@ -60,7 +67,8 @@ internal class AnswerOverlay(
     }
 
     private inner class Card(
-        reply: String, private val placement: AnswerPlacement, private val draft: AgentAction.Draft?
+        reply: String, private val placement: AnswerPlacement, private val draft: AgentAction.Draft?,
+        private val onFollowUp: ((String) -> Boolean)?
     ) {
         private val ui = ControlViews(service)
         private val titleId = if (draft == null) R.string.pip_answer_title else R.string.pip_draft_title
@@ -80,6 +88,19 @@ internal class AnswerOverlay(
         }
         private var viewport: InkBox? = null
         private var moved = false
+        private var editing = false
+        private val input = if (onFollowUp == null) null else ui.field(R.string.pip_follow_up, R.id.pip_follow_up).apply {
+            background = null
+            minHeight = ui.dp(48)
+            setPaddingRelative(ui.dp(14), 0, 0, 0)
+            setTextColor(ui.ink)
+            setHintTextColor(service.getColor(R.color.pip_subtle))
+            imeOptions = (imeOptions and EditorInfo.IME_MASK_ACTION.inv()) or EditorInfo.IME_ACTION_SEND or
+                EditorInfo.IME_FLAG_NO_FULLSCREEN
+            setOnFocusChangeListener { _, focused -> if (focused) edit() }
+            setOnClickListener { edit() }
+            onEditorSubmit(EditorInfo.IME_ACTION_SEND) { submit() }
+        }
         private val body = ui.label(size = 19, color = ui.ink).apply {
             id = R.id.pip_answer_text
             if (draft != null) textSize = 16f
@@ -92,19 +113,25 @@ internal class AnswerOverlay(
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         private val root = object : FrameLayout(service) {
+            override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+                super.onWindowFocusChanged(hasWindowFocus)
+                if (hasWindowFocus && editing) input?.windowInsetsController?.show(WindowInsets.Type.ime())
+            }
+
             override fun dispatchTouchEvent(event: MotionEvent): Boolean {
                 when (event.actionMasked) {
                     MotionEvent.ACTION_OUTSIDE -> {
-                        dismiss.run()
+                        if (!editing || !service.keyboardVisible()) dismiss.run()
                         return true
                     }
                     MotionEvent.ACTION_DOWN -> removeCallbacks(dismiss)
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> postDelayed(dismiss, timeout)
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> resetTimeout()
                 }
                 return super.dispatchTouchEvent(event)
             }
         }.apply {
             id = R.id.pip_answer
+            isFocusableInTouchMode = true
             accessibilityPaneTitle = service.getString(titleId)
             importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
@@ -113,8 +140,8 @@ internal class AnswerOverlay(
             val margin = ui.dp(8)
             setPadding(margin, margin, margin, margin)
             val paper = ui.column().apply {
-                minimumWidth = ui.dp(204)
-                setPadding(0, 0, 0, ui.dp(15))
+                minimumWidth = ui.dp(if (input == null) 204 else 266)
+                setPadding(0, 0, 0, ui.dp(if (input == null) 15 else 10))
                 background = ui.shape(service.getColor(R.color.pip_paper), 23).apply {
                     orientation = GradientDrawable.Orientation.TL_BR
                     colors = intArrayOf(0xFFF1ECFF.toInt(), 0xFFFFFEFD.toInt(), 0xFFFFF6EE.toInt())
@@ -130,12 +157,77 @@ internal class AnswerOverlay(
                     isVerticalFadingEdgeEnabled = true
                     setFadingEdgeLength(ui.dp(8))
                     addView(if (draft == null) body else draftContent(draft), MATCH_PARENT, WRAP_CONTENT)
-                }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1f).apply {
                     marginStart = ui.dp(8)
                     marginEnd = ui.dp(8)
                 })
+                if (input != null) addView(composer(input), LinearLayout.LayoutParams(MATCH_PARENT, ui.dp(48)).apply {
+                    marginStart = ui.dp(10)
+                    marginEnd = ui.dp(10)
+                    topMargin = ui.dp(10)
+                })
             }
             addView(paper, MATCH_PARENT, WRAP_CONTENT)
+        }
+
+        private fun composer(field: EditText) = LinearLayout(service).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            isBaselineAligned = false
+            background = ui.shape(0xEFFFFFFF.toInt(), 24).apply {
+                setStroke(ui.dp(1), service.getColor(R.color.pip_stroke))
+            }
+            addView(field, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
+            val iris = service.getColor(R.color.pip_iris)
+            val send = ui.iconButton(R.drawable.pip_send, R.string.pip_follow_up_send, iris,
+                service.getColor(R.color.pip_paper)).apply {
+                id = R.id.pip_follow_up_send
+                background = InsetDrawable(background, ui.dp(6))
+                isEnabled = false
+                alpha = 0.45f
+                setOnClickListener { submit() }
+            }
+            addView(send, ui.dp(48), MATCH_PARENT)
+            field.onEdit {
+                send.isEnabled = !field.text.isNullOrBlank()
+                send.alpha = if (send.isEnabled) 1f else 0.45f
+                resetTimeout()
+            }
+        }
+
+        private fun resetTimeout() {
+            root.removeCallbacks(dismiss)
+            root.postDelayed(dismiss, if (editing) maxOf(timeout, 120_000L) else timeout)
+        }
+
+        private fun edit() {
+            if (card !== this || input == null) return
+            if (!editing) {
+                editing = true
+                params.flags = params.flags and LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+                try {
+                    manager.updateViewLayout(root, params)
+                } catch (_: RuntimeException) {
+                    return dismiss.run()
+                }
+                input.requestFocus()
+                resetTimeout()
+            }
+            if (input.hasWindowFocus()) input.windowInsetsController?.show(WindowInsets.Type.ime())
+        }
+
+        private fun submit() {
+            if (card !== this || input == null || onFollowUp == null) return
+            val goal = input.text.toString().trim()
+            if (goal.isBlank()) return
+            if (parseCommand(goal) == Command.Stop) return dismiss.run()
+            if (input.text.hasAmbiguousFormatting() || !validAgentGoal(goal)) {
+                Toast.makeText(service, R.string.model_refused, Toast.LENGTH_SHORT).show()
+                return
+            }
+            if (!onFollowUp(goal)) {
+                dismiss.run()
+                Toast.makeText(service, R.string.pip_follow_up_expired, Toast.LENGTH_SHORT).show()
+            }
         }
 
         private fun draftContent(note: AgentAction.Draft) = with(ui) {
@@ -240,13 +332,13 @@ internal class AnswerOverlay(
 
         fun measure(): Boolean {
             val minWidth = ui.dp(160)
-            val minimum = ui.dp(81) + body.lineHeight
+            val minimum = ui.dp(if (input == null) 81 else 134) + body.lineHeight
             val area = safeArea(minWidth, minimum) ?: return false
             if (area == viewport) return true
             val gap = ui.dp(4)
             val available = placement.maxWidth(area, minWidth, minimum, gap)
             val width = MeasureSpec.makeMeasureSpec(minOf(available, ui.dp(350)), MeasureSpec.AT_MOST)
-            val preferred = if (draft == null) minOf(ui.dp(282), area.height / 2)
+            val preferred = if (draft == null) minOf(ui.dp(335), area.height / 2)
                 else minOf(ui.dp(540), area.height * 4 / 5)
             val limit = maxOf(minimum, preferred)
             root.measure(width, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST))
@@ -292,6 +384,10 @@ internal class AnswerOverlay(
             root.removeCallbacks(dismiss)
             root.removeCallbacks(refresh)
             root.animate().cancel()
+            if (editing && input != null) {
+                editing = false
+                service.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(input.windowToken, 0)
+            }
             if (root.parent != null) manager.removeViewImmediate(root)
         }
 

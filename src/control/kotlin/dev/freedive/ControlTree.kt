@@ -3,15 +3,18 @@ package dev.freedive
 import android.accessibilityservice.AccessibilityService
 import android.app.KeyguardManager
 import android.appwidget.AppWidgetHostView
+import android.content.Intent
 import android.graphics.Rect
 import android.os.Build
-import android.os.Bundle
 import android.os.PowerManager
 import android.os.SystemClock
+import android.text.Spanned
 import android.view.Display
 import android.view.accessibility.AccessibilityNodeInfo as Node
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction as Action
 import android.view.accessibility.AccessibilityWindowInfo as Window
+import java.text.DateFormatSymbols
+import java.util.Locale
 
 internal inline fun <T> AccessibilityService.withWindows(read: (List<Window>) -> T): T {
     val current = windows
@@ -56,6 +59,21 @@ internal class ControlTree(private val service: AccessibilityService) {
     fun agentMatches(source: SelectionSource, entry: VerifiedEntry, running: () -> Boolean): Boolean =
         inspect(expectedSource = source, agent = true, running = running) { screen, scan ->
             !screen.requiresPerson() && scan.matches(entry.target, entry.text)
+        } == true
+
+    fun agentSubmitSearch(source: SelectionSource, entry: VerifiedEntry, running: () -> Boolean): Boolean =
+        inspect(expectedSource = source, agent = true, running = running) { screen, scan ->
+            val field = screen.searchField ?: return@inspect false
+            !screen.requiresPerson() && field.node == entry.target.node && scan.matches(entry.target, entry.text) &&
+                scan.submit(field) { running() && selectionSource() == source && running() }
+        } == true
+
+    fun agentSubmitFocusedSearch(source: SelectionSource, observed: ControlScreen, running: () -> Boolean): Boolean =
+        inspect(expectedSource = source, agent = true, running = running) { screen, scan ->
+            val field = observed.searchField ?: return@inspect false
+            observed.stillMatches(screen) && scan.submit(field) {
+                running() && selectionSource() == source && running()
+            }
         } == true
 
     fun selectedState(source: SelectionSource, label: String, running: () -> Boolean): Boolean? {
@@ -108,7 +126,7 @@ internal class ControlTree(private val service: AccessibilityService) {
     }
 
     private fun drag(
-        screen: ControlScreen, scan: Scan, source: ControlTarget, step: ControlStep.Drag, running: () -> Boolean
+        screen: ControlScreen, scan: ControlScan, source: ControlTarget, step: ControlStep.Drag, running: () -> Boolean
     ): Boolean {
         if (Build.VERSION.SDK_INT < 32 || screen.decision(step, false, false) != Decision.REVIEW) return false
         val target = screen.resolve(ControlStep.Point(step.destination)) ?: return false
@@ -151,7 +169,7 @@ internal class ControlTree(private val service: AccessibilityService) {
 
     private fun <T> inspect(
         expectedSource: SelectionSource? = null, selection: SelectionProbe? = null,
-        agent: Boolean = false, running: () -> Boolean = { true }, read: (ControlScreen, Scan) -> T
+        agent: Boolean = false, running: () -> Boolean = { true }, read: (ControlScreen, ControlScan) -> T
     ): T? {
         if (!running()) return null
         val nodes = mutableListOf<Node>()
@@ -165,7 +183,10 @@ internal class ControlTree(private val service: AccessibilityService) {
                 if (!controlApp(pkg, service.packageName) ||
                     expectedSource != null && pkg != expectedSource.packageName) return@active null
                 val bounds = Rect().also(window::getBoundsInScreen)
-                Scan(pkg, window.id, nodes, fresh, selection, running, agent).apply { visit(root, "0", bounds, true) }
+                ControlScan(pkg, window.id, nodes, fresh, selection, running, agent, service) {
+                    Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                        .resolveActivity(service.packageManager)?.packageName == pkg
+                }.apply { visit(root, "0", bounds, true) }
             } ?: return null
             val screen = scan.screen()
             if (Build.VERSION.SDK_INT >= 33) service.clearCache()
@@ -198,15 +219,19 @@ internal class ControlTree(private val service: AccessibilityService) {
 }
 
 // Native nodes live only for the duration of one read.
-private class Scan(
+internal class ControlScan(
     private val pkg: String,
     private val windowId: Int,
     private val nodes: MutableList<Node>,
     private val fresh: Boolean,
     private val selection: SelectionProbe? = null,
     private val running: () -> Boolean = { true },
-    private val agent: Boolean = false
+    private val agent: Boolean = false,
+    private val service: AccessibilityService? = null,
+    isHome: () -> Boolean
 ) {
+    private val home by lazy(LazyThreadSafetyMode.NONE, isHome)
+    private val widgets = mutableListOf<ControlTarget>()
     private var visionSafe = agent
     private var needsUser = false
     private val editorSizes = mutableListOf<Int>()
@@ -214,7 +239,14 @@ private class Scan(
     private val targets = mutableListOf<ControlTarget>()
     private val byId = mutableMapOf<ControlNode, Node>()
 
-    fun screen() = ControlScreen(pkg, windowId, targets.toList(), visionSafe, editorSizes.toList(), needsUser)
+    fun screen(): ControlScreen {
+        val visible = targets.outsideWidgets(widgets)
+        val search = if (agent && !needsUser && service != null && Build.VERSION.SDK_INT >= 33) {
+            visible.singleOrNull { it.editor && it.available && !it.editable && byId[it.node]?.isFocused == true }
+                ?.let { target -> service.searchField(byId.getValue(target.node), target.node) }
+        } else null
+        return ControlScreen(pkg, windowId, visible, visionSafe, editorSizes.toList(), needsUser, search)
+    }
 
     fun visit(node: Node, path: String, clip: Rect, enabled: Boolean, collection: SelectionCollection? = null) {
         // A truncated tree could hide another match.
@@ -222,18 +254,21 @@ private class Scan(
         // Android 16 can mark a visible row hidden even after clearing the cache.
         if (!fresh || !node.isVisibleToUser) require(node.refresh())
         if (!node.isVisibleToUser) return
-        checkReadable(node)
-        val widget = agent && node.className == AppWidgetHostView::class.java.name
+        val widget = agent && isAgentWidget(pkg, node.packageName?.toString(), node.className) { home }
+        checkReadable(node, widget)
         if (widget) visionSafe = false
         val bounds = Rect().also(node::getBoundsInScreen)
         val visible = Rect(bounds)
         if (!visible.intersect(clip)) return
-        val id = node.key(path)
         if (widget) {
             require(targets.size < 160)
-            targets.add(id.opaqueWidget(visible.left, visible.top, visible.right, visible.bottom))
+            val id = ControlNode(path, node.hashCode(), null, null, null)
+            val region = id.opaqueWidget(visible.left, visible.top, visible.right, visible.bottom)
+            widgets.add(region)
+            targets.add(region)
             return
         }
+        val id = node.key(path)
         val active = enabled && node.isEnabled
         val available = active && clip.contains(bounds)
         if (selection != null) {
@@ -298,8 +333,8 @@ private class Scan(
             collection, evidence)
     }
 
-    private fun checkReadable(node: Node) {
-        require(node.windowId == windowId && node.packageName?.toString() == pkg)
+    private fun checkReadable(node: Node, widget: Boolean = false) {
+        require(node.windowId == windowId && (widget || node.packageName?.toString() == pkg))
         require(!node.isPassword && !privateInput(node.inputType) &&
             !privateControl(node.viewIdResourceName?.substringAfterLast('/')) &&
             !privateControl(node.className?.toString()))
@@ -323,7 +358,7 @@ private class Scan(
                 .filter { it.isNotBlank() }
             val safe = names.map(::controlLabel)
             // Keep ambiguous controls out of the action list, without losing the whole screen.
-            if (safe.any { it == null }) visionSafe = false
+            if (safe.any { it == null } && !node.hasOnlyImageTimestamp(names)) visionSafe = false
             safe.firstOrNull()?.takeIf { first -> safe.all { first.equals(it, true) } }
         }
         if (needsUser || editor && (!empty || label == null)) visionSafe = false
@@ -334,7 +369,8 @@ private class Scan(
             clickable = !editor && node.isClickable && Node.ACTION_CLICK in actions,
             longClickable = !editor && node.isLongClickable && Node.ACTION_LONG_CLICK in actions,
             editor = editor,
-            editable = empty && node.isEditable && Node.ACTION_SET_TEXT in actions,
+            editable = empty && node.isEditable && (Node.ACTION_SET_TEXT in actions ||
+                agent && Build.VERSION.SDK_INT >= 33 && (node.isFocused || Node.ACTION_FOCUS in actions)),
             checked = node.isChecked.takeIf { node.isCheckable },
             selected = node.isSelected,
             draggable = Build.VERSION.SDK_INT >= 32 && !editor &&
@@ -348,7 +384,7 @@ private class Scan(
         nodes.add(label)
         require(label.refresh())
         checkReadable(label)
-        require(!agent || label.className != AppWidgetHostView::class.java.name)
+        require(!agent || !isWidgetHost(label.className))
         require(label.isVisibleToUser && !label.isEditor())
         return requireNotNull(controlName(label.text, label.hintText, label.contentDescription, null))
     }
@@ -368,7 +404,7 @@ private class Scan(
             describe(node, target.node, bounds, true)
         } else {
             // A newly added sibling can make the previous caption ambiguous.
-            val subtree = Scan(pkg, windowId, nodes, fresh = false, agent = agent, running = running)
+            val subtree = ControlScan(pkg, windowId, nodes, fresh = false, agent = agent, running = running) { home }
             subtree.visit(node, target.node.path, bounds, true)
             subtree.targets.firstOrNull()
         }
@@ -384,25 +420,83 @@ private class Scan(
             is ControlStep.Tap -> node.performAction(if (step.hold) Node.ACTION_LONG_CLICK else Node.ACTION_CLICK)
             is ControlStep.TapAt -> node.performAction(Node.ACTION_CLICK)
             is ControlStep.Numbered -> !step.point && node.performAction(Node.ACTION_CLICK)
-            is ControlStep.Type -> {
-                if (node.maxTextLength >= 0 && step.text.length > node.maxTextLength) return false
-                node.performAction(Node.ACTION_SET_TEXT, Bundle().apply {
-                    putCharSequence(Node.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, step.text)
-                })
-            }
+            is ControlStep.Type -> enter(node, target, step.text, focused)
             is ControlStep.Scroll -> node.performAction(target.scrollActions.getValue(step.direction))
             else -> false
         }
     }
 
+    private fun enter(node: Node, target: ControlTarget, text: String, focused: () -> Boolean): Boolean {
+        if (!target.editable || !text.isVisibleValue(MAX_ENTRY) || privateControl(text)) return false
+        if (node.maxTextLength >= 0 && text.length > node.maxTextLength) return false
+        if (!agent || service == null) return node.setEntry(text)
+        return service.enterText(node, text, focused) {
+            val current = refreshed(target.node)
+            if (current.hintText?.isNotBlank() == true && controlLabel(current.hintText) != target.label) return@enterText false
+            val associated = associatedLabel(current)
+            current.isEditable && current.controlName(true, true, associated).orEmpty() == target.label &&
+                !needsUser && running()
+        }
+    }
+
+    fun submit(field: SearchField, focused: () -> Boolean): Boolean {
+        if (service == null || Build.VERSION.SDK_INT < 33 || !focused()) return false
+        val node = refreshed(field.node)
+        checkEditorLabels(node.hintText, node.contentDescription, associatedLabel(node))
+        return service.submitSearch(node, field, focused)
+    }
+
     fun matches(target: ControlTarget, expected: String): Boolean {
         val current = targets.singleOrNull { it.node == target.node } ?: return false
-        if (!target.matchesAfterEntry(current)) return false
+        if (!target.matchesAfterEntry(current) && !(target.editor && current.editor && current.available &&
+                agent && service != null && Build.VERSION.SDK_INT >= 33 &&
+                service.searchField(byId.getValue(current.node), current.node) != null)) return false
         val node = refreshed(target.node)
         val bounds = Rect().also(node::getBoundsInScreen)
         if (bounds != Rect(current.left, current.top, current.right, current.bottom)) return false
         if (node.hintText?.isNotBlank() == true && controlLabel(node.hintText) != target.label) return false
         return node.isEditable && !node.isShowingHintText && node.text?.toString() == expected
+    }
+}
+
+// Some photo viewers expose the capture date in a description, outside the pixels.
+private val imageTimestamp = Regex(
+    """\b(?:\p{L}{3,12} [0-3]?\d,?|[0-3]?\d \p{L}{3,12}) (?:19|20)\d{2},? (?:[01]?\d|2[0-3]):[0-5]\d:[0-5]\d(?: [AP]M)?$""",
+    RegexOption.IGNORE_CASE
+)
+
+internal fun Node.hasOnlyImageTimestamp(names: List<CharSequence>): Boolean {
+    if (className?.toString() != "android.widget.ImageView" || names.size != 1 || !text.isNullOrBlank()) return false
+    val description = contentDescription ?: return false
+    if (description is Spanned && description.hasAmbiguousFormatting()) return false
+    if (privateControl(description.toString())) return false
+    val date = imageTimestamp.find(description) ?: return false
+    val month = date.value.dropWhile { !it.isLetter() }.takeWhile(Char::isLetter)
+    if (listOf(Locale.getDefault(), Locale.ENGLISH).none { locale ->
+            val symbols = DateFormatSymbols.getInstance(locale)
+            (symbols.months + symbols.shortMonths).any { it.equals(month, true) }
+        }) return false
+    // Omit the description from the model. Every other part still passes normal filtering.
+    return controlLabel(description.substring(0, date.range.first) + "image") != null
+}
+
+// Pixel Launcher reports its own host class above another app's widget content.
+internal fun isWidgetHost(className: CharSequence?) = when (className?.toString()) {
+    AppWidgetHostView::class.java.name, "com.android.launcher3.widget.LauncherAppWidgetHostView" -> true
+    else -> false
+}
+
+// Some launchers expose a widget provider's first child without the host view.
+internal inline fun isAgentWidget(pkg: String, owner: String?, className: CharSequence?, home: () -> Boolean) =
+    if (owner == pkg) isWidgetHost(className) else !owner.isNullOrBlank() && home()
+
+internal fun List<ControlTarget>.outsideWidgets(widgets: List<ControlTarget>): List<ControlTarget> {
+    if (widgets.isEmpty()) return toList()
+    return map { row ->
+        val covered = row.available && widgets.any {
+            it.left < row.right && it.right > row.left && it.top < row.bottom && it.bottom > row.top
+        }
+        if (covered) row.copy(available = false) else row
     }
 }
 

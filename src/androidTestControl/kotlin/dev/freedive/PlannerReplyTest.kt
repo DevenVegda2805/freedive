@@ -44,13 +44,14 @@ class PlannerReplyTest {
         assertEquals(listOf("models/demo"), parseModelIds(ids.toByteArray(), ModelProvider.OPENROUTER))
     }
 
-    @Test fun agentBudgetsMatchTheTaskAndTheAvailablePhoneContext() {
+    @Test fun outputBudgetDependsOnToolsAndContextRatherThanWording() {
         val turn = AgentTurn("Open Calendar", null, emptyList(), emptyList())
         val drawing = turn.copy(goal = "Draw a sunflower")
         fun body(provider: ModelProvider, request: AgentTurn) = JSONObject(
             plannerBody("chosen", request.goal, emptyList(), provider = provider, turn = request).decodeToString()
         )
-        assertEquals(1024, body(ModelProvider.OPENAI, turn).getInt("max_completion_tokens"))
+        assertEquals(1024, body(ModelProvider.OPENAI, turn.copy(standalone = true)).getInt("max_completion_tokens"))
+        assertEquals(4096, body(ModelProvider.OPENAI, turn).getInt("max_completion_tokens"))
         assertEquals(4096, body(ModelProvider.OPENAI, drawing).getInt("max_completion_tokens"))
         assertEquals(4096, body(ModelProvider.OPENROUTER, drawing).getInt("max_tokens"))
         val chat = body(ModelProvider.CHATGPT, drawing)
@@ -58,7 +59,7 @@ class PlannerReplyTest {
             assertFalse(chat.has(key))
         }
         assertEquals(512, phoneOutputBudget(4000, 1000, null))
-        assertEquals(1024, phoneOutputBudget(4000, 1000, turn))
+        assertEquals(1536, phoneOutputBudget(4000, 1000, turn))
         assertEquals(1536, phoneOutputBudget(4000, 1000, drawing))
         assertEquals(820, phoneOutputBudget(4000, 3180, drawing))
         val failure = assertThrows(ProviderFailure::class.java) { phoneOutputBudget(4000, 3990, drawing) }

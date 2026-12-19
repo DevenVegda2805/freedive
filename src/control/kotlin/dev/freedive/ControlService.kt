@@ -89,6 +89,7 @@ class ControlService : AccessibilityService() {
     }
 
     internal fun showHandle(): Boolean {
+        LiveCallService.stop()
         collapse()
         if (connected !== this || getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
             hide()
@@ -136,13 +137,17 @@ class ControlService : AccessibilityService() {
     }
 
     internal fun beginAgent(
-        text: String, model: ModelSession, originWindow: Int?, listening: LiveFeed? = null
+        text: String, model: ModelSession, originWindow: Int?, listening: ListeningState? = null,
+        previous: PreviousExchange? = null, call: LiveConversation? = null
     ): Boolean {
         if (connected !== this || handle == null || model !== ModelSession.current) return false
+        if ((previous != null || call != null) && (originWindow == null || !sameWindow(originWindow))) return false
+        if (call == null && LiveCallService.active) return false
+        val strip = panel?.agentStrip
         collapse()
         return try {
             handle?.visibility = View.GONE
-            val run = AgentRun(this, manager, model, text.trim(), originWindow, listening)
+            val run = AgentRun(this, manager, model, text.trim(), originWindow, listening, strip, previous, call)
             agent = run
             run.start()
             true
@@ -163,6 +168,21 @@ class ControlService : AccessibilityService() {
         } catch (_: RuntimeException) {
             hide()
         }
+    }
+
+    // Pip and the keyboard can temporarily hold focus above the same app.
+    internal fun sameWindow(id: Int): Boolean = try {
+        withWindows { windows ->
+            windows.any { it.id == id && it.displayId == Display.DEFAULT_DISPLAY &&
+                it.type == AccessibilityWindowInfo.TYPE_APPLICATION && !it.isInPictureInPictureMode } &&
+                windows.none {
+                    it.id != id && (it.isActive || it.isFocused) &&
+                        it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
+                        it.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD
+                }
+        }
+    } catch (_: RuntimeException) {
+        false
     }
 
     internal fun keyboardVisible(): Boolean = try {
@@ -223,7 +243,14 @@ class ControlService : AccessibilityService() {
         if (pointer.parent != null) manager.removeViewImmediate(pointer)
     }
 
-    private fun collapse() {
+    internal fun liveStrip(): AgentStrip {
+        collapse()
+        check(connected === this && handle != null)
+        handle?.visibility = View.GONE
+        return AgentStrip(this, manager).apply { show() }
+    }
+
+    internal fun collapse() {
         val run = agent
         agent = null
         run?.close()
@@ -234,6 +261,7 @@ class ControlService : AccessibilityService() {
     }
 
     internal fun hide() {
+        LiveCallService.stop()
         collapse()
         handle?.let { if (it.parent != null) manager.removeViewImmediate(it) }
         handle = null

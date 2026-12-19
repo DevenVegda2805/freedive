@@ -7,6 +7,7 @@ import android.view.WindowManager
 import android.widget.EditText
 import android.widget.Switch
 import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -97,6 +98,69 @@ class PipHomeTest {
         }
         ModelSession.current = model
         assertFalse(context.agentScreenAccess || context.agentVision)
+    }
+
+    @Test fun planningWhileListeningNeedsSeparateConsentAndStopsWhenAccessChanges() {
+        val grant = JSONObject().put("scope", "resource.invoke chatgpt.tokens.use.direct")
+            .put("access_token", "example").put("token_type", "Bearer").put("expires_in", 3600)
+        val chat = ModelProvider.CHATGPT
+        val config = PlannerConfig(chat.url, "demo", provider = chat, account = ProviderAccount.chatGpt("test", grant))
+        val session = ModelSession(config, null)
+        val previousQuick = context.quickNavigation
+        try {
+            ModelSession.current = session
+            context.quickNavigation = true
+            context.earlyPlanning = true
+            assertFalse(context.earlyPlanning)
+            assertNull(session.predictionClient())
+            open(Intent(context, PipSettings::class.java)) {
+                val agent = findViewById<Switch>(R.id.agent_screen_access)
+                val early = findViewById<Switch>(R.id.agent_early_planning)
+                val quick = findViewById<Switch>(R.id.screen_quick)
+                assertFalse(findViewById<Switch>(R.id.agent_live).isShown)
+                assertTrue(early.isShown && !early.isEnabled)
+                agent.performClick()
+                assertTrue(early.isEnabled && !early.isChecked)
+                agentLive = true
+                assertFalse(agentLive)
+                for (switch in listOf(early, quick, agent)) {
+                    early.performClick()
+                    assertTrue(earlyPlanning)
+                    val client = requireNotNull(session.predictionClient())
+                    switch.performClick()
+                    assertFalse(earlyPlanning || early.isChecked)
+                    assertNull(session.predictionClient())
+                    // An empty goal never reaches a provider, even if cancellation fails.
+                    assertEquals(PlannerError.CANCELLED, client.plan("").error)
+                    if (switch !== early) switch.performClick()
+                    assertFalse(earlyPlanning)
+                }
+                early.performClick()
+                val client = requireNotNull(session.predictionClient())
+                ModelSession.current = ModelSession(config, null)
+                agentScreenAccess = true
+                assertFalse(earlyPlanning)
+                assertNull(session.predictionClient())
+                assertEquals(PlannerError.CANCELLED, client.plan("").error)
+            }
+        } finally {
+            context.quickNavigation = previousQuick
+        }
+    }
+
+    @Test fun realtimeConsentDoesNotEnableChatGptPredictions() {
+        val session = ModelSession(PlannerConfig("http://127.0.0.1:1234/v1", "realtime/demo"), null)
+        ModelSession.current = session
+        context.agentScreenAccess = true
+        context.agentLive = true
+        context.earlyPlanning = true
+        assertTrue(context.agentLive)
+        assertFalse(context.earlyPlanning)
+        assertNull(session.predictionClient())
+        open(Intent(context, PipSettings::class.java)) {
+            assertTrue(findViewById<Switch>(R.id.agent_live).isChecked)
+            assertFalse(findViewById<Switch>(R.id.agent_early_planning).isShown)
+        }
     }
 
     @Test fun differentAccountOnTheSameModelStartsWithGoalOnly() {

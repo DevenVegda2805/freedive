@@ -42,6 +42,8 @@ Ask `Why do we have leap years?` with screen access off. Pip displays the answer
 
 Tap the microphone and grant microphone access when Android asks. Speak after the listening indicator appears. The final transcript starts a request. Partial words cannot authorize a step. Recognition depends on the language and speech service available on the phone. If listening fails, check **Settings → Microphone** or type the request.
 
+For continuous screen video and microphone audio in a source build, open **Settings → [Live sessions](custom-models.md#live-sessions)**. GPT-Live uses its own voice connection and requires a separately billed OpenAI API key. Skydive opens in Joyride with a separate sign-in.
+
 ### Drawing
 
 Ask `Draw a curious little otter holding a flower`. With Quick navigation on, Pip can show strokes on a temporary page while the model streams. Tap **Save** after the drawing passes its final check to put the PNG in **Pictures/Freedive**. Closing it without saving discards it.
@@ -60,7 +62,7 @@ If you want the Android assistant gesture, select Freedive Assist or Control as 
 
 Use Python 3.10+ for the smoke tests. [Device tests](device-testing.md) cover the real model and physical-phone checks. The [Android workflow](../.github/workflows/android.yml) includes permission checks, smoke tests and the device matrix.
 
-Control includes OkHttp and Okio for [model sessions](custom-models.md#sessions-and-streaming). Their [notices](../src/control/assets/licenses/NETWORK-NOTICES.txt) and [Apache 2.0 license](../src/control/assets/licenses/Apache-2.0.txt) ship in the APK under `assets/licenses`.
+Control includes OkHttp and Okio for [model sessions](custom-models.md#sessions-and-streaming) and the [WebRTC Android SDK](https://github.com/webrtc-sdk/android) for live calls. Their [notices and licenses](../src/control/assets/licenses/NETWORK-NOTICES.txt) ship in the APK under `assets/licenses`.
 
 ```sh
 python3 -m unittest discover -q

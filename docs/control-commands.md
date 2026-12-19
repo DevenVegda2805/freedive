@@ -6,6 +6,7 @@
 
 | Ask | Watch for |
 | --- | --- |
+| “Three pints in cups” | Pip can answer a fragment without reading your screen. |
 | “Why do leaves change color?” | A short answer appears over the current app. |
 | “Draft a short email asking Jo to move rehearsal to Friday.” | A card shows a subject and an unsent message. |
 | “Search for axolotl.” | A brief preview of the query, then a Google search. |
@@ -22,17 +23,25 @@ These requests show the kind of goal you can give a model. Results depend on the
 
 **Goal only** is the default after choosing a model. Pip can answer general questions, draft an email, open a named app, submit a public search or draw on its own page. Check the destination yourself after a handoff.
 
-**Agent mode** shares the goal, the foreground app’s name, visible labels and controls, relevant app names and recent progress with [your selected model](custom-models.md). At each step the model can propose one action. Pip checks it against what Android currently exposes. Controls, images and model replies can contain misleading instructions. Only the request you supplied sets the goal.
+Pip sends your request to [your selected model](custom-models.md). The model can reply, ask for clarification, propose a drawing or draft, open an app, search, or request the screen. With **Agent mode** on, Pip can share visible labels, available controls, app names and recent progress when needed. Screen content is data. Only your request gives instructions.
 
-**[Live mode](custom-models.md#live-mode)** sends changes to the screen and partial voice transcripts to a compatible Realtime session. It starts on mic tap or typed submission. Android checks the final words and a fresh screen before acting. A launch reply can name a tab to select or a control to point to. Pip still previews and checks each action separately.
+**[Plan while listening](custom-models.md#plan-while-listening)** lets ChatGPT prepare a reply or a phone action from one stable partial transcript. The prediction includes just your words. A correction discards the earlier prediction.
 
-**Share screenshots** adds an image of the active app window on supported Android 14+ devices. It starts off. Pip can still use labels without an image. Keep private information off screen when testing.
+**[Live mode](custom-models.md#live-mode)** connects when you open the panel. While you speak, it can share changing screen content and partial transcripts. It can also follow the screen during a task.
+
+Pip waits for both the final transcript and the model’s proposal before acting. With **Quick navigation**, Android can verify a named app and a requested tab from the same reply. It checks the actual controls before tapping.
+
+**Share screenshots** lets Pip sample the active app window during a task on supported Android 14+ devices. It starts off. With a request-based model, Pip keeps the latest checked frame on the phone and can include it when a decision needs the screen. With **Live mode**, changed frames can stream to the provider. Pause or stop to end capture. Keep private information off screen when testing.
+
+**[Live sessions](custom-models.md#live-sessions)** has separate consent for continuous video and microphone audio. During a GPT-Live call, Pip uses recent speech and the model’s request to start a task. You can stop the entire call with Pip or in Settings. Video sharing continues during tasks even with **Share screenshots** off.
 
 ## Answers over apps
 
 Ask a general question, or enable **Agent mode** and ask `What does this screen mean?` Pip shows up to 480 characters of plain text. With screen access, it looks for space near the relevant label and tries to keep that label, controls and the keyboard visible.
 
-Drag the header to move the card or tap it to switch between the top and bottom. Scroll inside the card to read more. Use the close button to dismiss it. A tap outside also reaches the app beneath it. Treat the reply as the model’s explanation and check important details yourself.
+Type in **Ask a follow-up** and tap Send or press Enter. Pip includes the preceding question and answer as context for this reply. Closing the card or leaving the app ends the conversation. A new task starts fresh.
+
+Drag the header to move the card or tap it to switch between the top and bottom. Scroll inside the card to read more. A tap outside also reaches the app beneath it. Treat the reply as the model’s explanation and check important details yourself.
 
 ## Draft an email
 
@@ -58,7 +67,7 @@ For a local search, name the app and the topic. Pip checks the app and the full 
 
 ## Drawing
 
-Pip’s cursor follows each curve and lifts between strokes. Its own page supports eight colors. **Save** writes a finished PNG to **Pictures/Freedive** on the device.
+By default, Pip draws on a floating page over the current app. The app underneath stays unchanged. Pip’s cursor follows each curve and lifts between strokes. Its page supports eight colors. **Save** writes a finished PNG to **Pictures/Freedive** on the device.
 
 With **Quick navigation** on and a streaming model, Pip can preview complete strokes on its own page while the model draws. Each stroke passes a separate check. Pip validates the full drawing and compares it with the preview before offering **Save**. Stopping the run or receiving an invalid drawing clears the preview.
 

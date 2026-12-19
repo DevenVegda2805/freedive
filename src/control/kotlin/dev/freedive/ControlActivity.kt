@@ -36,7 +36,7 @@ class ControlActivity : Activity() {
     private lateinit var review: Button
     private lateinit var stop: ImageButton
     private val worker = Executors.newSingleThreadExecutor()
-    private var pending: PlannerClient? = null
+    private var pending: (() -> Unit)? = null
     private var pendingLaunch: (() -> Unit)? = null
     private var listenWhenFocused = false
     private val narrowLandscape get() = resources.configuration.run {
@@ -288,7 +288,10 @@ class ControlActivity : Activity() {
             else -> R.string.pip_agent_off
         }
         val live = when {
-            service == null || !agentLive -> null
+            service == null -> null
+            earlyPlanning && agentVision -> R.string.pip_early_vision_mode
+            earlyPlanning -> R.string.pip_early_text_mode
+            !agentLive -> null
             agentVision -> R.string.pip_live_vision_mode
             else -> R.string.pip_live_text_mode
         }
@@ -373,7 +376,7 @@ class ControlActivity : Activity() {
     }
 
     private fun cancel(reason: Int?) {
-        pending?.cancel()
+        pending?.invoke()
         pending = null
         pendingLaunch = null
         status.removeCallbacks(launch)
@@ -397,57 +400,99 @@ class ControlActivity : Activity() {
         if (!hasWindowFocus() || goal.text.hasAmbiguousFormatting()) return cancel(R.string.model_invalid)
         val text = goal.text.toString()
         if (parseCommand(text) == Command.Stop) return cancel(R.string.stopped)
-        plannerInputError(text, emptyList())?.let {
-            return cancel(if (it == PlannerError.REFUSED) R.string.model_refused else R.string.model_invalid)
+        if (!text.isVisibleValue(MAX_GOAL)) return cancel(R.string.model_invalid)
+        if (!standaloneMessage(text)) return cancel(R.string.model_refused)
+        val turn = AgentTurn(text, null, emptyList(), emptyList(), standalone = true)
+        val stopRequest: () -> Unit
+        val request: () -> PlannerResult
+        if (session.config.isRealtime) {
+            if (!session.config.isValid) return cancel(R.string.model_invalid)
+            val channel = session.connectRealtime()
+            stopRequest = channel::close
+            request = { channel.use { it.next(turn) } }
+        } else {
+            val client = session.newRequest()
+            stopRequest = client::cancel
+            request = { client.next(turn) }
         }
-        val client = session.newRequest()
-        pending = client
+        pending = stopRequest
         updateActions()
         status.text = getString(R.string.model_pending, session.config.model)
         worker.execute {
-            if (ModelSession.current !== session) client.cancel()
-            val result = client.plan(text)
+            if (ModelSession.current !== session) stopRequest()
+            val result = request()
             runOnUiThread {
-                if (client !== pending) return@runOnUiThread
+                if (stopRequest !== pending) return@runOnUiThread
                 pending = null
                 if (!hasWindowFocus() || ModelSession.current !== session || goal.text.toString() != text) {
                     return@runOnUiThread cancel(R.string.model_cancelled)
                 }
-                val destination = (result.steps.singleOrNull() as? ControlStep.Open)?.destination
-                val cost = session.usage(this, result.usage)
-                if (result.error != null || destination == null) {
-                    updateActions()
-                    status.text = getString(R.string.model_with_cost, getString(result.problem() ?: R.string.model_other), cost)
-                    return@runOnUiThread
-                }
-                val name = destination.displayName(this)
-                val preview = if (destination is WebSearch) getString(R.string.web_search, name, destination.query)
-                    else getString(R.string.handoff_question, name)
-                status.text = getString(R.string.model_with_cost, preview, cost)
-                val shown = SystemClock.elapsedRealtime()
-                pendingLaunch = {
-                    if (hasWindowFocus() && ModelSession.current === session && text == goal.text.toString() &&
-                        !goal.text.hasAmbiguousFormatting() &&
-                        SystemClock.elapsedRealtime() - shown in 0 until Session.LIFETIME_MS) {
-                        try {
-                            startActivity(destination.intent(this))
-                            status.setText(R.string.handoff_result)
-                        } catch (_: ActivityNotFoundException) {
-                            status.text = getString(R.string.handoff_unavailable, name)
-                        } catch (_: SecurityException) {
-                            status.setText(R.string.handoff_blocked)
-                        }
-                    } else cancel(R.string.preview_expired)
-                }
-                updateActions()
-                if (destination is WebSearch && quickNavigation) {
-                    status.postDelayed(launch, SEARCH_PREVIEW_MS)
-                } else {
-                    review.text = getString(R.string.model_open, name)
-                    review.visibility = View.VISIBLE
-                    status.postDelayed(expire, Session.LIFETIME_MS)
-                }
+                showReply(text, session, result)
             }
+        }
+    }
+
+    // Only a named, built-in destination can be offered without screen controls.
+    private fun AgentAction.Open.destination(text: String): Destination? {
+        if (target != null) return null
+        return Destination.entries.singleOrNull { page ->
+            val labels = listOf(page.title, page.chineseName) + page.aliases
+            (page.name.equals(app, true) || labels.any { it.equals(app, true) }) &&
+                (labels.any(text::mentions) || text.contains(page.chineseName))
+        }
+    }
+
+    private fun showReply(text: String, session: ModelSession, result: PlannerResult) {
+        updateActions()
+        val action = result.action
+        val problem = result.problem()
+        val cost = session.usage(this, result.usage)
+        if (problem != null) {
+            status.text = getString(R.string.model_with_cost, getString(problem), cost)
+            return
+        }
+        val search = (action as? AgentAction.Search)?.request
+        val permission = search?.agentDecision(text)
+        val destination = when (action) {
+            is AgentAction.Open -> action.destination(text)
+            is AgentAction.Search -> search.takeIf { permission == Decision.DIRECT || permission == Decision.REVIEW }
+            else -> null
+        }
+        if (destination == null) {
+            status.text = when {
+                action is AgentAction.Answer && isValidAnswer(action, null) -> action.text
+                action == AgentAction.Inspect -> getString(R.string.agent_needs_screen)
+                action == AgentAction.Blocked -> getString(R.string.agent_declined)
+                else -> getString(R.string.model_with_cost, getString(R.string.model_format), cost)
+            }
+            return
+        }
+        val name = destination.displayName(this)
+        val preview = if (destination is WebSearch) getString(R.string.web_search, name, destination.query)
+            else getString(R.string.handoff_question, name)
+        status.text = getString(R.string.model_with_cost, preview, cost)
+        val shown = SystemClock.elapsedRealtime()
+        pendingLaunch = {
+            if (hasWindowFocus() && ModelSession.current === session && text == goal.text.toString() &&
+                !goal.text.hasAmbiguousFormatting() &&
+                SystemClock.elapsedRealtime() - shown in 0 until Session.LIFETIME_MS) {
+                try {
+                    startActivity(destination.intent(this))
+                    status.setText(R.string.handoff_result)
+                } catch (_: ActivityNotFoundException) {
+                    status.text = getString(R.string.handoff_unavailable, name)
+                } catch (_: SecurityException) {
+                    status.setText(R.string.handoff_blocked)
+                }
+            } else cancel(R.string.preview_expired)
+        }
+        updateActions()
+        if (permission == Decision.DIRECT && quickNavigation) {
+            status.postDelayed(launch, SEARCH_PREVIEW_MS)
+        } else {
+            review.text = getString(R.string.model_open, name)
+            review.visibility = View.VISIBLE
+            status.postDelayed(expire, Session.LIFETIME_MS)
         }
     }
 }

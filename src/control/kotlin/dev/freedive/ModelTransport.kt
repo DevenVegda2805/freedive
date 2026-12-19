@@ -12,8 +12,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 // A selection owns its warm connections and all requests that can still use them.
-internal class ModelTransport : AutoCloseable {
-    private var client: OkHttpClient? = null
+internal class ModelTransport(private var client: OkHttpClient? = null) : AutoCloseable {
     private var phone: GenerativeModel? = null
     private val active = mutableSetOf<PlannerClient>()
     private var closed = false

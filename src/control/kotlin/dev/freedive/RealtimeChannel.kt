@@ -18,6 +18,10 @@ import org.json.JSONObject
 
 private const val MAX_EVENT = 768 * 1024
 private const val MAX_QUEUED = 2L * 1024 * 1024
+private val realtimeReasoning = Regex("""gpt-realtime-2(?:\.1)?(?:-\d{4}-\d{2}-\d{2})?""")
+
+internal fun minimalRealtimeReasoning(provider: ModelProvider, model: String) =
+    provider == ModelProvider.OPENAI && realtimeReasoning.matches(model)
 
 private fun textOnly() = JSONArray().put("text")
 
@@ -39,6 +43,7 @@ internal class RealtimeChannel(private val config: PlannerConfig) : WebSocketLis
     private var serial = 0
     private val sent = mutableSetOf<String>()
     @Volatile private var stopped: PlannerError? = null
+    val available get() = stopped == null
     @Volatile private var current: Exchange? = null
 
     init {
@@ -102,7 +107,7 @@ internal class RealtimeChannel(private val config: PlannerConfig) : WebSocketLis
             }
         }
         return try {
-            val result = exchange.result.get(if (wantsDrawing(turn.goal)) 120L else 30L, TimeUnit.SECONDS)
+            val result = exchange.result.get(120L, TimeUnit.SECONDS)
             stopped?.let { PlannerResult(error = it) } ?: result
         } catch (_: TimeoutException) {
             stop(PlannerError.TIMEOUT)
@@ -240,16 +245,25 @@ internal class RealtimeChannel(private val config: PlannerConfig) : WebSocketLis
             val payload = JSONObject(body)
             if (frame != null && payload.has("screen") && frame.image == image) {
                 val snapshot = JSONObject().put("app", payload.get("app")).put("screen", payload.get("screen"))
-                if (frame.text == snapshot.toString()) reference(frame)
+                if (frame.text == snapshot.toString()) {
+                    reference(frame)
+                    // The referenced observation already contains this exact list.
+                    payload.remove("screen")
+                    payload.remove("app")
+                }
             }
-            if (partial != null && partial.text == turn.goal && !turn.progressed && !wantsEmailDraft(turn.goal)) {
+            if (turn.screen != null && partial != null && partial.text == turn.goal && !turn.progressed && !wantsEmailDraft(turn.goal)) {
                 reference(partial)
             }
-            input.put(userMessage(body, image?.takeUnless { frame?.id in references }))
+            input.put(userMessage(payload.toString(), image?.takeUnless { frame?.id in references }))
             val instructions = messages.getJSONObject(0).getString("content")
-            return JSONObject().put("conversation", "none").put("output_modalities", textOnly())
+            val response = JSONObject().put("conversation", "none").put("output_modalities", textOnly())
                 .put("metadata", JSONObject().put("turn", id)).put("max_output_tokens", outputBudget(turn))
                 .put("instructions", instructions).put("input", input)
+            if (minimalRealtimeReasoning(config.provider, config.model)) {
+                response.put("reasoning", JSONObject().put("effort", "minimal"))
+            }
+            return response
         }
 
         fun receive(event: JSONObject) {

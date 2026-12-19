@@ -11,11 +11,16 @@ import java.util.concurrent.RejectedExecutionException
 import kotlin.math.roundToInt
 
 // Window capture excludes notifications, the keyboard and Pip's own overlay.
-internal fun ControlService.agentImage(source: SelectionSource, ready: (String?) -> Unit) {
+internal fun ControlService.agentImage(
+    source: SelectionSource, onBusy: (() -> Unit)? = null, ready: (String?) -> Unit
+) {
     if (Build.VERSION.SDK_INT < 34 || !agentVision || tree.activeWindowId() != source.windowId) return ready(null)
     try {
         takeScreenshotOfWindow(source.windowId, mainExecutor, object : AccessibilityService.TakeScreenshotCallback {
-            override fun onFailure(errorCode: Int) = ready(null)
+            override fun onFailure(errorCode: Int) {
+                if (errorCode == AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT && onBusy != null) onBusy()
+                else ready(null)
+            }
 
             override fun onSuccess(screenshot: ScreenshotResult) {
                 if (!agentVision || tree.activeWindowId() != source.windowId) {

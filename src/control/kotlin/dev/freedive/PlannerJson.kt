@@ -379,7 +379,7 @@ internal fun parseModelIds(bytes: ByteArray, provider: ModelProvider): List<Stri
                         if (key == "id") {
                             val raw = stringValue()
                             val id = if (provider == ModelProvider.GEMINI) raw.removePrefix("models/") else raw
-                            if (id.validModelId()) ids.add(id)
+                            if (id.validModelId() && provider.acceptsPlanner(id)) ids.add(id)
                             require(ids.size <= 4096)
                         } else skipValue()
                     }

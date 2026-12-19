@@ -1,5 +1,66 @@
 # How fast does Pip finish?
 
+The timings below describe earlier builds. Current builds wait for a model decision and matching final speech before launching an app. The previous launch timings do not measure this behavior.
+
+## Opening an app while GPT chooses the tab
+
+**The median wait from the last word to the Clock launch request fell from 1,592 ms to 592 ms** on the same Android 15 emulator. In a separate run with graphics acceleration, the median was 388 ms. Pip finished on the correct tab in all 15 trials.
+
+We played *“Open Clock then show me the stopwatch”* from Home. The experimental parallel build could start opening Clock before GPT returned a tab. Android checked the requested control before selecting Stopwatch. The current [voice flow](custom-models.md#plan-while-listening) removed that shortcut.
+
+| Median from the last word | Before | Parallel launch | Parallel launch with host graphics |
+| --- | ---: | ---: | ---: |
+| Final transcript | 365 ms | 362 ms | 339 ms |
+| First preview | 1,546 ms | 381 ms | 350 ms |
+| Launch requested | 1,592 ms | 592 ms | 388 ms |
+| Pip verified the task | 3,035 ms | 1,590 ms | 1,659 ms |
+| Launch requested within 500 ms | 0/5 | 2/5 | 4/5 |
+
+Launch marks the call to Android’s `startActivity`. It precedes the first visible frame. Android returned the final transcript a median of 49 ms before launch in the accelerated batch. GPT took a median of **1,223 ms** to finish replying in that batch, measured from the generation request. The app and the model worked in parallel.
+
+Each column covers five trials with the same short recording, animations on, screenshots off and Google Clock force-stopped between trials. The first two batches used software rendering. The third used the Apple M5 GPU. We supplied audio to Android’s recognizer and used a prewarmed, Clock-only test adapter with a signed-in Codex session running GPT-6.2-Sol Ultrafast at low reasoning. The adapter restricted the requests and passed through real model responses. UI Automator independently checked the foreground app and selected tab after each trial. We did not measure a physical microphone, direct ChatGPT sign-in or other tasks here.
+
+[All 15 trials in milliseconds](voice-launch.csv) include the retries. Before the change, trial 4 cancelled one prediction and took 5,014 ms to launch. In the accelerated batch, trial 2 took 3,301 ms after the adapter rejected an early request and Pip reconnected. Each trial had one completed model reply. Model timings cover the successful request only.
+
+The CSV batches are `parallelBefore`, `confirmed` and `accelerated` in table order. The first four timing fields start at the estimated end of speech, 2,324 ms into the recording. `final_to_launch` starts at the final transcript. `first_text` and `reply` start at the adapter’s generation request. `verified` records the independent check.
+
+## Voice navigation
+
+Before parallel launch, prewarming and earlier planning reduced the median wait from the last spoken word to the first action preview from about 3.28 to 1.50 seconds in the short recording test. On an Android 15 emulator we asked *“Open Clock then show me the stopwatch”* from Home. UI Automator independently verified Google Clock and the selected Stopwatch tab in all 25 trials.
+
+### Timing the same request with less silence
+
+The original 4.05-second audio ends with about 1.7 seconds of silence. Removing 1.4 seconds from the end left about 0.33 seconds of silence. This mattered because Android finalized the transcript only after the recording ended. Pip could start planning earlier if Android had already recognized the words.
+
+| Median from end of speech, shorter clip | Original | Updated app and prewarmed adapter |
+| --- | ---: | ---: |
+| Android final transcript | 345 ms | 377 ms |
+| First action preview | 3,281 ms | 1,504 ms |
+| Launch dispatched | 3,320 ms | 1,637 ms |
+| Verified task finished | 4,244 ms | 3,047 ms |
+
+We estimate the end of speech at 2.324 seconds from playback start, the last sample above -50 dBFS. Each median uses five individual elapsed times. The preview timestamp measures the first action update in the app. Display latency is outside this measurement.
+
+### How much time did the model take?
+
+The first two timing columns start at the adapter's generation request, including any remaining conversation setup. The last three start when Android returns the final transcript. These intervals overlap.
+
+| Clip and setup | First model text | Complete reply | Preview | Launch | Finish |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Short, original | 2,609 ms | 2,722 ms | 2,945 ms | 2,979 ms | 3,898 ms |
+| Short, updated and prewarmed | 999 ms | 1,035 ms | 1,118 ms | 1,251 ms | 2,664 ms |
+| Long, original | 2,768 ms | 2,839 ms | 2,012 ms | Unmeasured | 3,179 ms |
+| Long, updated Android app alone | 2,754 ms | 2,758 ms | 1,476 ms | 1,634 ms | 2,581 ms |
+| Long, updated and prewarmed | 1,032 ms | 1,074 ms | 106 ms | 195 ms | 1,143 ms |
+
+On the longer clip, all five prewarmed previews and four launches occurred within 300 ms of Android's final callback. The slowest launch took 587 ms. **The 106 ms preview figure excludes the long silence and speech recognition time.** The same setup took about 1.84 seconds from the last word to the preview.
+
+[All 25 trials](voice-latency.csv) appear in execution order. The long batches are `before`, `overlap` and `appOnly`. The short batches are `short` (both changes) and `shortCold` (original). Each batch used five runs with animations on, screenshots off and Clock force-stopped between requests. The [original app](https://github.com/LarryWg/freedive/tree/d1e666ce5cb746664aa96237515988d796b8e671) and updated builds included timing logs. The test supplied PCM audio to Android's recognizer. It supplied no transcript, model answer or tap coordinates.
+
+Live mode connected to a local WebSocket adapter that accepted only synthetic Clock requests. It made one generation per run using GPT-6.2-Sol Ultrafast via Codex with low reasoning and tools disabled. The prewarmed adapter started a conversation when Pip connected. Generation waited for a request from Android. The adapter is separate from the APK. We haven't measured direct Android ChatGPT sign-in, hosted OpenAI Realtime, a phone microphone or other tasks in this test.
+
+## Earlier typed navigation test
+
 **On one Android 15 emulator, the median time to open Clock and show the requested tab fell from 5.47 to 3.24 seconds.** That’s 41% less time on this task. The first action preview took about the same time in both versions. This narrow task does not predict cloud latency, drawing speed or performance relative to Skydive.
 
 | Control build | Correct tab | Median first action preview | Median finish | 95th percentile finish | Model requests |
@@ -13,7 +74,7 @@ Timings cover successful trials, including the first of each batch. The 95th per
 
 ## What changed
 
-Pip reuses a model connection. Android looks up installed apps as the keyboard closes and listens for the next screen while the model works. An explicit launch can omit the previous app’s labels and screenshot. When the model selects the last tab the user requested, Android can confirm the selection locally. A tab alone cannot prove that an activity started.
+Pip reuses a model connection. The model can propose an app and a final tab together. Android verifies the app and matches the tab against the live screen. A tab alone cannot prove that an activity started.
 
 ## What we measured
 

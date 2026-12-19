@@ -58,7 +58,7 @@ class AgentProtocolTest {
     @Test fun draftingAlwaysKeepsTheOriginalGoalAndDropsScreenData() {
         val screen = ControlScreen("demo.home", 12, emptyList()).forAgent("Home")
         val turn = AgentTurn("Write an e‑mail to Jo", screen, listOf("Home"), listOf("Notes"),
-            image = "data:image/jpeg;base64,AAAA")
+            image = "data:image/jpeg;base64,AAAA", previous = PreviousExchange("Earlier question", "Private reply"))
         for (provider in listOf(ModelProvider.CHATGPT, ModelProvider.CUSTOM, ModelProvider.PHONE)) {
             val input = JSONObject(turn.messages(provider).getJSONObject(1).getString("content"))
             assertEquals(setOf("goal"), input.keys().asSequence().toSet())
@@ -123,87 +123,51 @@ class AgentProtocolTest {
         assertEquals(photo, parts.getJSONObject(1).getString("image_url"))
     }
 
-    @Test fun anExplicitFirstLaunchOnlyOffersTheNamedAppAndNeverSendsTheLauncher() {
-        val screen = ControlScreen("demo.home", 12, emptyList()).forAgent("Home")
-        val turn = AgentTurn("Open Sketch Pad then open Notes", screen, listOf("Observed Home with Notes selected"),
-            listOf("Notes", "Sketch Pad"),
-            image = "data:image/jpeg;base64,AAAA")
-        for (provider in listOf(ModelProvider.CHATGPT, ModelProvider.CUSTOM, ModelProvider.PHONE)) {
-            val messages = turn.messages(provider)
-            val prompt = messages.getJSONObject(0).getString("content")
-            val input = JSONObject(messages.getJSONObject(1).getString("content"))
-            assertTrue(prompt.contains("\"open\""))
-            assertFalse(prompt.contains("\"done\""))
-            assertFalse(input.has("app") || input.has("screen") || input.has("history"))
-            assertEquals(1, input.getJSONArray("namedApps").length())
-            assertEquals("Sketch Pad", input.getJSONArray("namedApps").getString(0))
-            assertEquals(turn.goal, input.getString("goal"))
-
-            val tab = turn.copy(goal = "Show me the Saved tab in Sketch Pad")
-            val data = JSONObject(tab.messages(provider).getJSONObject(1).getString("content"))
-            assertEquals(setOf("goal", "namedApps"), data.keys().asSequence().toSet())
-            assertEquals(tab.goal, data.getString("goal"))
-            assertEquals("Sketch Pad", data.getJSONArray("namedApps").getString(0))
-        }
-        assertNull(turn.copy(progressed = true).requestedLaunch())
-    }
-
-    @Test fun siteSearchAndPointingOnlyOfferTheRequestedAction() {
-        val screen = ControlScreen("demo.home", 12, emptyList()).forAgent("Home")
-        val turn = AgentTurn("Find meteor showers on YouTube", screen, listOf("Old selection"),
-            listOf("YouTube"), image = "data:image/jpeg;base64,AAAA")
-        for (provider in listOf(ModelProvider.CHATGPT, ModelProvider.CUSTOM, ModelProvider.PHONE)) {
-            val request = turn.messages(provider)
-            val rules = request.getJSONObject(0).getString("content")
-            assertTrue(rules.contains("\"search\""))
-            assertFalse(rules.contains("\"tap\""))
-            val input = JSONObject(request.getJSONObject(1).getString("content"))
-            assertEquals(setOf("goal"), input.keys().asSequence().toSet())
-            assertEquals(turn.goal, input.getString("goal"))
-            val where = turn.copy(goal = "Could you locate the pen in Sketch Pad?", applications = listOf("Sketch Pad"))
-            assertEquals("Sketch Pad", where.requestedLaunch())
-            assertFalse(where.unresolvedLocation())
-            for (apps in listOf(emptyList(), listOf("Sketch Pad", "SKETCH PAD"))) {
-                val missing = where.copy(applications = apps)
-                assertTrue(missing.unresolvedLocation())
-                val body = JSONObject(missing.messages(provider).getJSONObject(1).getString("content"))
+    @Test fun modelGetsTheSameToolsForEveryFirstMessageWithoutAnyPhoneData() {
+        val goals = listOf(
+            "hi", "三杯水有多少毫升", "Show me a haiku", "What does Clock do?", "Open Clock",
+            "Where is the timer in Clock?", "Can you pull up Clock?", "Sketch Pad please",
+            "What is a sketch?", "A drawing of a cat", "Draw a boat", "Find a fox on YouTube",
+            "Open Notes then explain the page", "Write an email to Jo", "A poem about photos"
+        )
+        for (provider in ModelProvider.entries) {
+            val first = AgentTurn(goals.first(), null, emptyList(), emptyList())
+            val rules = first.messages(provider).getJSONObject(0).getString("content")
+            for (key in listOf("answer", "inspect", "search", "open", "subject", "draw", "blocked")) {
+                assertTrue(key, rules.contains("\"$key\""))
+            }
+            for (key in listOf("point", "tap", "done", "type")) assertFalse(rules.contains("\"$key\""))
+            for (goal in goals) {
+                val turn = first.copy(goal = goal, applications = listOf("Clock"))
+                val messages = turn.messages(provider)
+                assertEquals(goal, rules, messages.getJSONObject(0).getString("content"))
+                val body = JSONObject(messages.getJSONObject(1).getString("content"))
                 assertEquals(setOf("goal"), body.keys().asSequence().toSet())
-            }
-            val inside = where.copy(screen = screen.source.forAgent("Sketch Pad"), progressed = true)
-            val point = inside.messages(provider).getJSONObject(0).getString("content")
-            assertTrue(point.contains("\"point\""))
-            assertFalse(point.contains("\"tap\"") || point.contains("\"answer\"") || point.contains("\"draw\""))
-        }
-        assertNull(turn.copy(progressed = true).requestedSearch())
-    }
-
-    @Test fun questionsOfferRepliesWithoutWebOrNavigationTools() {
-        val question = AgentTurn("Why do bees dance?", null, emptyList(), emptyList())
-        for (provider in listOf(ModelProvider.PHONE, ModelProvider.CUSTOM, ModelProvider.CHATGPT)) {
-            val rules = question.messages(provider).getJSONObject(0).getString("content")
-            assertTrue(rules.contains("\"answer\""))
-            for (key in listOf("open", "search", "tap", "point", "done")) {
-                assertFalse(rules.contains("\"$key\""))
+                assertEquals(goal, body.getString("goal"))
             }
         }
-        assertFalse(question.copy(goal = "Search for bees").readOnlyQuestion())
-        val named = question.copy(applications = listOf("Clock"))
-        assertTrue(named.copy(goal = "What does Clock do?").readOnlyQuestion())
-        assertTrue(named.copy(goal = "Explain the buttons in Clock").readOnlyQuestion())
-        assertTrue(named.copy(goal = "How do I switch to Timer?").readOnlyQuestion())
-        assertFalse(named.copy(goal = "Could you switch to Timer?").readOnlyQuestion())
-        assertFalse(named.copy(goal = "Would you select Alarm?").readOnlyQuestion())
-        assertFalse(named.copy(goal = "Where is the timer in Clock?").readOnlyQuestion())
-        assertFalse(question.copy(goal = "Where are my display settings?").readOnlyQuestion())
-        assertFalse(named.copy(goal = "Open Clock then explain the buttons").readOnlyQuestion())
     }
 
-    @Test fun goalOnlyModeDoesNotContainScreenOrInventory() {
-        val turn = AgentTurn("Open Maps", null, emptyList(), emptyList())
-        val request = turn.messages(ModelProvider.OPENAI)
-        val input = JSONObject(request.getJSONObject(1).getString("content"))
-        assertEquals(1, input.length())
-        assertEquals("Open Maps", input.getString("goal"))
-        assertFalse(request.getJSONObject(0).getString("content").contains("tap a tappable row"))
+    @Test fun inspectionMakesTheSamePhoneToolsAvailableForEveryPhrasing() {
+        val row = ControlTarget("Title", ControlNode("0", 1, "Text", null, null), 0, 1, 160, 72,
+            editor = true, editable = true)
+        val page = ControlScreen("demo", 1, listOf(row, row.copy(label = "Filled", editable = false))).forAgent("Notes")
+        val prompts = listOf("take a look", "Which button?", "Open Clock", "Title is Lilies").map { goal ->
+            val messages = AgentTurn(goal, page, emptyList(), emptyList()).messages(ModelProvider.OPENAI)
+            val body = JSONObject(messages.getJSONObject(1).getString("content"))
+            assertEquals(1, body.getJSONArray("screen").length())
+            assertFalse(body.toString().contains("Filled"))
+            messages.getJSONObject(0).getString("content")
+        }
+        val rules = prompts.distinct().single()
+        for (key in listOf("answer", "point", "tap", "type", "draw", "done")) assertTrue(rules.contains("\"$key\""))
+        assertFalse(rules.contains("\"inspect\""))
+    }
+
+    @Test fun inspectingAndActingCannotBeCombined() {
+        assertEquals(AgentAction.Inspect, parseAgentAction("""{"inspect":true}"""))
+        for (bad in listOf("""{"inspect":false}""", """{"inspect":true,"id":1}""", """{"inspect":true,"tap":1}""")) {
+            assertTrue(runCatching { parseAgentAction(bad) }.isFailure)
+        }
     }
 }

@@ -10,14 +10,42 @@ Open **Freedive → Choose a model**. Tap the current model name to change it. E
 | A provider API key | **Use an API key**. Choose OpenAI, Anthropic, Gemini, OpenRouter or DeepSeek. |
 | Your own model server | **Connect a server**. Choose Ollama, LM Studio or a custom OpenAI-compatible address. |
 
+## Plan while listening
+
+With ChatGPT sign-in, enable **Agent mode** and **Quick navigation**, then switch on **Plan while listening** in Settings. It starts off. Turning off either prerequisite or choosing a new model resets it.
+
+After a partial transcript stays unchanged for 240 ms, Pip can send it to ChatGPT to prepare one response. This can happen for any kind of request. The prediction includes no audio, screen content or app inventory. It can count toward usage even if you change your mind.
+
+Pip waits for the final transcript, checks the destination and rechecks the active screen before acting. A correction discards the prepared action. You can also leave this setting off and speak normally.
+
+For “Open Clock then show me the stopwatch”, the model can propose Clock and Stopwatch together. Pip checks the final words, previews the launch and checks the destination. It then verifies the visible control before using it. A late prediction cannot start a launch by itself.
+
+## Live sessions
+
+In the Control source build, go to **Settings → Live sessions**. Choose the connection that matches your account.
+
+**GPT-Live 1.2 in Pip**
+
+1. Choose a regular OpenAI chat model with your own OpenAI API key. That model plans phone actions. The same key needs access to [GPT-Live 1.2](https://developers.openai.com/api/docs/models/gpt-live-1.2). OpenAI bills the call and the action model separately.
+2. Enable Freedive Control in Accessibility and turn on **Agent mode**. Return to **Live sessions**, tap **Share screen and mic**, grant microphone access and choose what Android shares. Keep sensitive apps and notifications out of view.
+3. Ask a question about the screen or tell Pip to do something. For example, ask it to point to a visible control. Tap **Stop** on Pip to end the call. You can also end it in Settings or from the notification if visible.
+
+The [WebRTC connection](https://developers.openai.com/api/docs/guides/voice-webrtc/) sends continuous microphone audio and screen video to OpenAI, including while Pip acts. Android protects secure surfaces. Video can contain private details even when **Share screenshots** is off. That switch separately controls still images for the action planner. Single-app video sharing does not restrict Android Accessibility to that app.
+
+GPT-Live speaks directly. For [delegated tasks](https://developers.openai.com/api/docs/guides/live-delegation/), Pip matches recent speech to the active window and asks the selected chat model for actions using the normal review and target checks. Speech transcripts can be incomplete or wrong. New speech interrupts an active task. Pip ends sharing after ten minutes, when the screen locks, when permissions or the model change, or when handing over a drawing or draft. Each new call requires fresh screen consent.
+
+**Skydive via Joyride**
+
+This opens [Joyride](https://github.com/fundotinc/joyride), an experimental third-party Android app, or its GitHub page if missing. Sign in there with an account that has Skydive access. Joyride manages its own accessibility permissions, media sharing and Stop control. Freedive passes no account, key, prompt or screen data to Joyride. [ChatGPT plan sign-in](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations) in Freedive supports text and images only for these tasks.
+
 ## Live mode
 
 1. Choose **Use an API key → OpenAI** and select a supported `gpt-realtime` model. For your own [Realtime WebSocket server](https://developers.openai.com/api/docs/guides/realtime-websocket/), choose **Connect a server → Custom** and enter `realtime/<model ID>`. The server must implement [Realtime conversation events](https://developers.openai.com/api/docs/guides/realtime-conversations/). An ordinary Chat Completions endpoint alone cannot accept this connection.
 2. With Accessibility connected, enable **Settings → Agent mode → Live mode**. Enable **Share screenshots** separately if you want to include images. Live mode starts off for every new model selection. ChatGPT sign-in uses a different connection and does not enable this switch.
-3. Tap Pip’s mic over an app. Android recognizes speech on the phone. Pip sends changing transcripts and visible screen text to the same session while you speak. A typed request starts sharing when you submit. With images enabled, Pip also samples the eligible active window and sends changed thumbnails. It skips private windows and excludes its own overlay.
+3. Opening Pip connects to the provider. Sharing begins when you tap the mic or submit typed text. Android recognizes speech on the phone. Pip sends changing transcripts and visible screen text to the same session while you speak. With images enabled, Pip also samples the eligible active window and sends changed thumbnails. It skips private windows and excludes its own overlay.
 4. Pause or tap Stop to disconnect. Resume starts a new connection and checks the screen again. Closing the panel, replacing the model or finishing the task also ends the stream.
 
-With Quick navigation, Pip can prepare a named app launch or public search during a pause in speech. It uses a prepared result only if the final words and destination match. The model can name a tab or a pointing target in its launch reply. Pip verifies the app, matches the user’s words to one live control, previews the next action and checks the result. Other tasks can require further model decisions.
+With Quick navigation, Pip can prepare a model response during a pause in speech. The final transcript must match the prepared request exactly. Live screen updates remain separate from this first prediction.
 
 Partial transcripts, screen updates and discarded predictions can incur provider charges. Use a test screen without private information.
 
@@ -48,14 +76,15 @@ Pip connects directly to the selected provider. A [session](../src/control/kotli
 
 Standard server connections request a stream from `POST /chat/completions`. A compatible server can return server-sent events (`text/event-stream`) or one complete JSON response to the same request. ChatGPT sign-in uses a Responses stream at `POST /responses`. A connection failure never switches providers.
 
-Pip checks the complete action before touching another app. Only a [drawing preview](control-commands.md#drawing) can appear while text is arriving. **Stop** cancels the active request and discards late replies. It cannot recall data already sent.
+Pip validates a complete model action before using it. While the reply streams, Pip can show a [drawing preview](control-commands.md#drawing) or [open an app you explicitly named](#plan-while-listening). **Stop** cancels the active request and discards late replies. It cannot recall data already sent.
 
 ## Reasoning
 
 | Connection | What Pip requests for agent turns |
 | --- | --- |
 | ChatGPT sign-in | Pip prefers `none`, then `minimal`, then `low` among the levels listed by the model. |
-| OpenAI API key | `none`, `minimal` or `low` based on the [model ID](../src/control/kotlin/dev/freedive/PlannerJson.kt). |
+| OpenAI Chat Completions | `none`, `minimal` or `low` based on the [model ID](../src/control/kotlin/dev/freedive/PlannerJson.kt). |
+| OpenAI Realtime | Pip requests minimal reasoning on [supported models](../src/control/kotlin/dev/freedive/RealtimeChannel.kt) for every turn. |
 | [Gemini API](https://ai.google.dev/gemini-api/docs/openai) | `none` for 2.5 Flash, `minimal` or `low` on other supported models. |
 | [DeepSeek](https://api-docs.deepseek.com/guides/thinking_mode) | Thinking disabled for Flash and V4 Pro. |
 | Gemini Nano | Thinking disabled through ML Kit. |
@@ -65,22 +94,28 @@ Other connections and unrecognized model IDs use provider defaults. Models can i
 
 ## What your model receives
 
-- For [email drafts](control-commands.md#draft-an-email), the drafting request contains only your goal and drafting instructions. See [Live mode](#live-mode) for what may already have been shared while listening. The model cannot choose a recipient or send the email. Copying or opening the draft in a mail app takes a separate tap.
+- [GPT-Live sessions](#live-sessions) send screen video and microphone audio throughout the call. The following settings describe individual model requests.
+
+- For [email drafts](control-commands.md#draft-an-email), the drafting request contains only your goal and drafting instructions. See [Plan while listening](#plan-while-listening) and [Live mode](#live-mode) for what may already have been shared while listening. The model cannot choose a recipient or send the email. Copying or opening the draft in a mail app takes a separate tap.
 - With **Agent mode** off, Pip can answer a general question, draw, search publicly or open a destination using your goal alone. The receiving app still gets its own search or launch request.
-- With **Agent mode** on, each turn can include visible labels and their action types, the current app name, apps mentioned in the goal and recent results. Filled editor values are omitted from the text list. Visible text elsewhere can still contain private information.
+- Pip normally sends your words first. The model can respond directly, propose an action or ask to inspect the screen. **Live mode** can include the current screen with the first decision and stream updates while you speak or Pip works.
+- A follow-up from an answer card includes only the previous exchange as conversation context. It cannot grant permission for another action. Closing the card, changing models or leaving the app clears this context. Private draft requests exclude it.
+- With **Agent mode** on, a screen request can include visible labels and their action types, the current app name, apps mentioned in the goal and recent results. Filled editor values are omitted from the text list. Visible text elsewhere can still contain private information.
 - For an explicit launch or a tab in a named app, such as *“Show me the Saved tab in Sketch Pad”*, Pip can request the launch without sending rows, images or history from the previous app. The model still chooses whether to open the named app. Pip checks the new screen before taking another step.
-- **Share screenshots** adds an optional image of the active app on Android 14+. Android can deny capture. Pip omits the image when its checks fail. Text filtering cannot remove every private detail from an image.
+- **Share screenshots** samples the active app on Android 14+ during a task. A request-based model receives a checked image with a screen observation. A Realtime session with **Live mode** enabled can receive changing frames as the task runs. Android can deny capture. Pip omits the image when its checks fail. Text filtering cannot remove every private detail from an image.
 - Credentials stay in memory for the session. Use **Forget model** for a manual connection or **Sign out** for an account. A provider can retain requests according to its own terms.
 
 ## Cost and limits
 
 A single task can make several requests. Check your provider’s usage page for charges. Optional input and output rates use US dollars per million tokens. At $0.50 for input and $2 for output, 1,000 input tokens and 250 output tokens cost about $0.001. Blank rates mean the price is unknown.
 
-For Chat Completions, Pip requests up to 512 output tokens for a one-time plan, 1,024 for an agent step and 4,096 for a drawing task. ChatGPT sign-in uses provider limits. The phone model uses at most 1,536 output tokens for drawings and can lower the limit to fit its context. Pip discards truncated actions.
+For Chat Completions, Pip allows 512 output tokens for a one-time plan, 1,024 for the standalone prompt and 4,096 for an agent turn with drawing available. The model can finish earlier. ChatGPT sign-in uses provider limits. The phone model limits a drawing-capable response to 1,536 tokens or less to fit its context. Pip discards truncated actions.
 
 ## Implementation
 
 Each agent turn returns one [action object](../src/control/kotlin/dev/freedive/AgentAction.kt). For example, `{"answer":"This setting silences notifications.","anchor":3}` asks Pip to show an answer near row 3. The optional anchor must identify a visible row on the current screen. Android chooses the card position locally.
+
+When the model needs phone context, it can return `{"inspect":true}` on a message-only turn. This requires Agent mode. Pip checks the foreground window and sends a fresh observation in a separate request. A reply cannot authorize a tap or mark a task complete.
 
 For actions in another app, Android rechecks the target and observes the outcome before the next request. A model can return `{"select":4}` to tap a final tab. If the request ends at that tab, Android can finish locally after verifying that the same control became selected. A request to do something on that tab still needs evidence of the action.
 

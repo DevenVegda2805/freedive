@@ -33,6 +33,16 @@ A separate Android test app recreated its controls and inserted a weather row du
 
 The 0.4.0 Pixel recordings predate the final menu fix. The same goal passed on the Android 15 emulator with the fix. The Calculator clip uses the earlier physical walkthrough, trimmed between inputs.
 
+## GPT-Live transport in the source build
+
+On Android 12 and 15 ARM64 emulators, two WebRTC peers in the same test process exchanged H.264 screen video, audio packets and control events. The test received decoded frames, opened Clock and stopped a second request before Contacts opened. Android’s screen share dialog was real. The test supplied transcripts, delegation events and planner replies. It used no API key, no live speech and no external inference. This measures neither GPT-Live response speed nor Skydive performance.
+
+To repeat, use an empty emulator with networking on and the Control debug and test APKs installed. Enable Freedive Control in Accessibility and grant the app microphone access. Run the following command, then choose **Entire screen** in the emulator’s share dialog.
+
+```sh
+adb shell am instrument -w -e liveLoopback true -e class dev.freedive.LiveLoopbackTest dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner
+```
+
 ## Live sessions in 0.5.0
 
 The [GPT](https://larrywg.github.io/freedive/#run) and [Qwen](https://larrywg.github.io/freedive/#qwen) recordings show the Android 15 emulator at normal speed. The recording build enabled capture and timing logs. The harness supplied Caramel-2 audio to Android speech recognition, entered the other goals and checked the results. It did not choose the model’s actions. In these comparisons a new male voice repeats the words from the original synthetic sample. We kept every frame and timestamp. These recordings do not test a phone microphone.
@@ -52,6 +62,8 @@ The spoken request started on Home. Android heard *“Open Clock, then show me t
 Most of the gap came before the first response. From the start of the model request, the adapter saw the first text after 2.561 seconds in the third GPT run and 0.380 seconds in the Qwen run. The complete replies took 2.641 and 0.730 seconds respectively. These clocks can start before the final transcript, which explains why a preview in the table can appear sooner.
 
 The Codex process stayed open, but each request started a fresh conversation and reached the hosted model. Qwen ran on a Mac with reasoning off and could start work on partial input. The comparison includes those setup differences. It cannot isolate model speed.
+
+The [voice benchmark](performance.md#voice-navigation) separates the effect of preparing the GPT conversation early from the changes in Android. A [second test](performance.md#opening-an-app-while-gpt-chooses-the-tab) measures how quickly Pip can open a named app while GPT works on the next step.
 
 The uncut Live GPT recording shows the third run. Nine goals passed. The YouTube results were visible but Pip could not verify the video rows from Chrome’s accessibility data. It stopped and asked for help. The [separate search clip](https://larrywg.github.io/freedive/#youtube) comes from the [standard GPT run](https://github.com/LarryWg/freedive/releases/download/v0.5.0/Freedive-GPT-Standard.mp4) with Live mode off. All ten goals passed there. Both recordings include the pause and stop checks. A search checks the results page without playing a video. The email demo copies an unsent draft.
 

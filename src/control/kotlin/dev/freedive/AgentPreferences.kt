@@ -9,6 +9,12 @@ internal val PlannerConfig.supportsVision: Boolean
 internal val PlannerConfig.isRealtime: Boolean
     get() = account == null && provider.isRealtime(model)
 
+internal val PlannerConfig.supportsLiveVideo: Boolean
+    get() = provider == ModelProvider.OPENAI && account == null && isValid && !isRealtime
+
+internal val PlannerConfig.supportsEarlyPlanning: Boolean
+    get() = provider == ModelProvider.CHATGPT && account != null && isValid
+
 internal fun ModelProvider.isRealtime(model: String) = when (this) {
     ModelProvider.OPENAI -> model.startsWith("gpt-realtime")
     ModelProvider.CUSTOM -> model.startsWith("gpt-realtime") ||
@@ -23,11 +29,18 @@ internal var Context.agentScreenAccess: Boolean
     get() = (ModelSession.current?.access ?: ScreenAccess.GOAL) != ScreenAccess.GOAL
     set(value) {
         val session = ModelSession.current ?: return
+        session.access = if (value) ScreenAccess.CONTROLS else ScreenAccess.GOAL
         if (!value) {
+            session.earlyPlanning = false
             session.live = false
             session.cancelRealtime()
         }
-        session.access = if (value) ScreenAccess.CONTROLS else ScreenAccess.GOAL
+    }
+
+internal var Context.earlyPlanning: Boolean
+    get() = ModelSession.current?.earlyPlanning == true && quickNavigation
+    set(value) {
+        ModelSession.current?.earlyPlanning = value && quickNavigation
     }
 
 internal var Context.agentLive: Boolean

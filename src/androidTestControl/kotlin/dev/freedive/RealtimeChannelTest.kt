@@ -58,7 +58,7 @@ class RealtimeChannelTest {
             output.write(bytes).flush()
         }
 
-        fun read(type: String): JSONObject {
+        private fun event(): JSONObject {
             assertEquals(129, input.readByte().toInt() and 255)
             val flags = input.readByte().toInt() and 255
             assertTrue(flags and 128 != 0)
@@ -66,15 +66,22 @@ class RealtimeChannelTest {
             val mask = input.readByteArray(4)
             val bytes = input.readByteArray(size.toLong())
             for (i in bytes.indices) bytes[i] = (bytes[i].toInt() xor mask[i % 4].toInt()).toByte()
-            return JSONObject(bytes.decodeToString()).also { assertEquals(type, it.get("type")) }
+            return JSONObject(bytes.decodeToString())
         }
+
+        fun read(type: String) = event().also { assertEquals(type, it.get("type")) }
 
         fun item() = read("conversation.item.create").getJSONObject("item")
         fun disconnected() = input.exhausted()
         fun deleted() = read("conversation.item.delete").getString("item_id")
 
-        fun begin(): JSONArray {
-            val request = read("response.create").getJSONObject("response")
+        fun begin(whileListening: Boolean = false): JSONArray {
+            var frame = event()
+            while (whileListening && frame.getString("type") in setOf("conversation.item.create", "conversation.item.delete")) {
+                frame = event()
+            }
+            assertEquals("response.create", frame.getString("type"))
+            val request = frame.getJSONObject("response")
             assertEquals("none", request.getString("conversation"))
             assertEquals("""["text"]""", request.getJSONArray("output_modalities").toString())
             assertTrue(request.getString("instructions").isNotBlank())
@@ -143,6 +150,8 @@ class RealtimeChannelTest {
         assertEquals(view.get("id"), input.getJSONObject(0).get("id"))
         assertEquals(speech.get("id"), input.getJSONObject(1).get("id"))
         assertEquals(turn.goal, input.getJSONObject(2).payload().get("goal"))
+        assertFalse(input.getJSONObject(2).payload().has("screen"))
+        assertFalse(input.getJSONObject(2).payload().has("app"))
         channel.screen("""{"app":"Notes","screen":[]}""", null)
         item()
         part("stale", id = "previous")
@@ -156,9 +165,28 @@ class RealtimeChannelTest {
         assertEquals(setOf(view.get("id"), speech.get("id")), setOf(deleted(), deleted()))
 
         val question = next(turn.copy(goal = "What are tides?"), null)
-        assertEquals(1, begin().length())
+        val fallback = begin()
+        assertEquals(1, fallback.length())
+        assertEquals("Home", fallback.getJSONObject(0).payload().get("app"))
+        assertTrue(fallback.getJSONObject(0).payload().has("screen"))
         done("""{"answer":"Changes in sea level."}""")
         assertEquals(AgentAction.Answer("Changes in sea level."), question.await().action)
+    }
+
+    @Test fun aPreparedTurnDoesNotUseTheLiveScreenOrDuplicateTheTranscript() = withChannel { channel, next ->
+        val goal = "a snack for a long train ride"
+        channel.screen(frame, null)
+        assertEquals(frame, item().payload().getString("untrusted_screen"))
+        channel.speech(goal)
+        assertEquals(goal, item().payload().getString("partial_speech"))
+        val result = next(AgentTurn(goal, null, emptyList(), emptyList()), null)
+        val input = begin()
+        assertEquals(1, input.length())
+        val payload = input.getJSONObject(0).payload()
+        assertEquals(setOf("goal"), payload.keys().asSequence().toSet())
+        assertEquals(goal, payload.getString("goal"))
+        done("""{"answer":"Trail mix."}""")
+        assertEquals(AgentAction.Answer("Trail mix."), result.await().action)
     }
 
     @Test fun onlyAnExactImageMatchCanReplaceTheFinalImage() = withChannel { channel, next ->
@@ -186,6 +214,7 @@ class RealtimeChannelTest {
         val changed = next(turn.copy(image = "data:image/jpeg;base64,BBBB"), null)
         val fresh = begin()
         assertEquals(1, fresh.length())
+        assertTrue(fresh.getJSONObject(0).payload().has("screen"))
         assertFalse(fresh.toString().contains("AAAA"))
         assertTrue(fresh.toString().contains("BBBB"))
         done(drawing)

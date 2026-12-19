@@ -10,6 +10,13 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -19,12 +26,13 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 
-// Only the recognizer is synthetic. Observe the real launcher and Clock.
+// Synthetic speech and model replies drive the real launcher and Clock.
 class ControlVoiceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private val config = Configurator.getInstance()
     private val previous = config.uiAutomationFlags
+    private val idleTimeout = config.waitForIdleTimeout
     private lateinit var device: UiDevice
     private lateinit var service: ControlService
     private lateinit var latest: VoiceInput.Listener
@@ -47,13 +55,14 @@ class ControlVoiceTest {
 
     private fun view(id: String) = By.res(context.packageName, id)
     private fun visible(id: String) = checkNotNull(device.wait(Until.findObject(view(id)), 5000)) {
-        "Missing $id"
+        "Missing $id. Pip status ${device.findObject(view("screen_progress"))?.text}"
     }
     private fun main(action: () -> Unit) = instrumentation.runOnMainSync(action)
 
     @Before fun open() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("controlVoice") == "true")
         config.uiAutomationFlags = previous or UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES
+        config.waitForIdleTimeout = 140
         device = UiDevice.getInstance(instrumentation)
         check(device.executeShellCommand("getprop ro.boot.qemu").trim() == "1")
         check(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
@@ -76,6 +85,7 @@ class ControlVoiceTest {
         if (::service.isInitialized) main { service.hide() }
         if (::device.isInitialized) device.setCompressedLayoutHierarchy(false)
         config.uiAutomationFlags = previous
+        config.waitForIdleTimeout = idleTimeout
     }
 
     @Test fun microphoneOpensOnlyOnTapAndStopIgnoresLateSpeech() {
@@ -166,8 +176,9 @@ class ControlVoiceTest {
         assertFalse(device.hasObject(By.pkg(clock)))
     }
 
-    private fun withLiveVoice(run: (ServerSocket) -> Unit) {
+    private fun withLiveVoice(startMic: Boolean = true, run: (ServerSocket) -> Unit) {
         val original = ModelSession.current
+        val quick = context.quickNavigation
         ServerSocket(0, 2, InetAddress.getByName("127.0.0.1")).use { server ->
             server.soTimeout = 6000
             try {
@@ -175,21 +186,208 @@ class ControlVoiceTest {
                     service.hide()
                     val config = PlannerConfig("http://127.0.0.1:${server.localPort}/v1", "realtime/demo")
                     ModelSession.current = ModelSession(config, null)
+                    context.quickNavigation = true
                     context.agentScreenAccess = true
                     context.agentLive = true
                     check(service.showHandle())
                     service.open(voice)
                 }
                 check(device.wait(Until.hasObject(view("screen_voice").enabled(true)), 6000))
-                visible("screen_voice").click()
+                if (startMic) {
+                    visible("screen_voice").click()
+                    visible("pill_message")
+                }
                 run(server)
             } finally {
                 main {
                     service.hide()
+                    context.quickNavigation = quick
                     ModelSession.current = original
                 }
             }
         }
+    }
+
+    @Test fun warmingThePanelSharesNothingBeforeTheMicAndCloseDisconnects() = withLiveVoice(startMic = false) { server ->
+        server.accept().use { socket ->
+            val peer = RealtimeChannelTest.Peer(socket)
+            assertFalse(voice.isListening)
+            main { service.hide() }
+            assertTrue(peer.disconnected())
+        }
+    }
+
+    @Test fun signedInPredictionSendsOnlyTheGoalAndWaitsForFinalSpeech() {
+        val bodies = LinkedBlockingQueue<String>()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val buffer = Buffer()
+            request.body?.writeTo(buffer)
+            bodies.add(buffer.readUtf8())
+            val text = JSONObject.quote("""{"open":"Clock"}""")
+            val output = """{"type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":$text}]}"""
+            val event = """data: {"type":"response.completed","response":{"status":"completed","output":[$output]}}"""
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body((event + "\n\n").toResponseBody()).build()
+        }.build()
+        val grant = JSONObject().put("scope", "resource.invoke chatgpt.tokens.use.direct")
+            .put("access_token", "synthetic").put("token_type", "Bearer").put("expires_in", 3600)
+        val chat = ModelProvider.CHATGPT
+        val account = ProviderAccount.chatGpt("test", grant)
+        val model = PlannerConfig(chat.url, "demo", provider = chat, account = account)
+        val quick = context.quickNavigation
+        val original = ModelSession.current
+        try {
+            main {
+                service.hide()
+                ModelSession.current = ModelSession(model, null, ModelTransport(http))
+                context.quickNavigation = true
+                context.agentScreenAccess = true
+                context.earlyPlanning = true
+                check(service.showHandle())
+                service.open(voice)
+            }
+            check(device.wait(Until.hasObject(view("screen_voice").enabled(true)), 6000))
+            visible("screen_voice").click()
+            visible("pill_message")
+            assertTrue(bodies.isEmpty())
+            main { latest.partial("Open Clock") }
+            val request = JSONObject(checkNotNull(bodies.poll(5, TimeUnit.SECONDS)))
+            val input = request.getJSONArray("input")
+            assertEquals(1, input.length())
+            val payload = JSONObject(input.getJSONObject(0).getString("content"))
+            assertEquals(setOf("goal"), payload.keys().asSequence().toSet())
+            assertEquals("Open Clock", payload.getString("goal"))
+            assertTrue(voice.isListening)
+            assertFalse(device.hasObject(By.pkg(clock)))
+            main { latest.result("Open Clock") }
+            assertTrue(device.wait(Until.hasObject(By.pkg(clock)), 8000))
+            val verified = view("screen_progress").text(context.getString(R.string.agent_evidence, "Clock"))
+            assertTrue(device.wait(Until.hasObject(verified), 5000))
+            assertTrue(bodies.isEmpty())
+        } finally {
+            main {
+                service.hide()
+                context.quickNavigation = quick
+                ModelSession.current = original
+            }
+        }
+    }
+
+    @Test fun onlyTheMatchingFinalSpeechCanUseThePreparedLaunch() = withLiveVoice { server ->
+        server.accept().use { socket ->
+            val peer = RealtimeChannelTest.Peer(socket)
+            peer.item()
+            main { latest.partial("Open Clock") }
+            val input = peer.begin(whileListening = true)
+            val message = input.getJSONObject(input.length() - 1).getJSONArray("content").getJSONObject(0)
+            val body = JSONObject(message.getString("text"))
+            assertEquals(setOf("goal"), body.keys().asSequence().toSet())
+            assertEquals("Open Clock", body.getString("goal"))
+            peer.done("""{"open":"Clock"}""")
+            main { latest.partial("Open Clock") }
+            assertTrue(voice.isListening)
+            assertFalse(device.hasObject(By.pkg(clock)))
+            main { latest.result("Open Clock") }
+            assertTrue(device.wait(Until.hasObject(By.pkg(clock)), 8000))
+        }
+    }
+
+    @Test fun unfamiliarSpeechCanPrepareAReplyButOnlyShowItAfterFinalSpeech() = withLiveVoice { server ->
+        val goal = "a rhyme for persimmon"
+        server.accept().use { socket ->
+            val peer = RealtimeChannelTest.Peer(socket)
+            main { latest.partial(goal) }
+            val input = peer.begin(whileListening = true)
+            assertEquals(1, input.length())
+            val content = input.getJSONObject(0).getJSONArray("content").getJSONObject(0)
+            val body = JSONObject(content.getString("text"))
+            assertEquals(setOf("goal"), body.keys().asSequence().toSet())
+            assertEquals(goal, body.getString("goal"))
+            peer.done("""{"answer":"A near rhyme is cinnamon."}""")
+            service.requests.submit {}.get(5, TimeUnit.SECONDS)
+            assertTrue(voice.isListening)
+            assertFalse(device.hasObject(view("pip_answer_text")))
+            main { latest.result(goal) }
+            assertEquals("A near rhyme is cinnamon.", visible("pip_answer_text").text)
+        }
+    }
+
+    private fun answerCorrection(peer: RealtimeChannelTest.Peer) {
+        val request = peer.begin(whileListening = true)
+        // The live screen can be referenced or inline. The old transcript must be absent.
+        val referenced = request.length() == 2
+        if (referenced) {
+            val frame = request.getJSONObject(0)
+            assertEquals("item_reference", frame.getString("type"))
+            assertTrue(frame.getString("id").startsWith("screen_"))
+        } else assertEquals(1, request.length())
+        val content = request.getJSONObject(request.length() - 1).getJSONArray("content").getJSONObject(0)
+        val body = JSONObject(content.getString("text"))
+        val keys = if (referenced) setOf("goal") else setOf("goal", "screen", "app")
+        assertEquals(keys, body.keys().asSequence().toSet())
+        assertEquals("What is a lap time?", body.getString("goal"))
+        peer.done("""{"answer":"Time for one lap."}""")
+        assertEquals("Time for one lap.", visible("pip_answer_text").text)
+        assertFalse(device.hasObject(By.pkg(clock)))
+    }
+
+    @Test fun aDifferentFinalGoalDiscardsThePreparedLaunch() = withLiveVoice { server ->
+        server.accept().use { socket ->
+            val peer = RealtimeChannelTest.Peer(socket)
+            peer.item()
+            main { latest.partial("Open Clock") }
+            peer.begin(whileListening = true)
+            peer.done("""{"open":"Clock"}""")
+            service.requests.submit {}.get(5, TimeUnit.SECONDS)
+            main { latest.result("What is a lap time?") }
+            answerCorrection(peer)
+        }
+    }
+
+    @Test fun correctingAnUnfinishedPredictionCancelsItImmediately() = withLiveVoice { server ->
+        server.accept().use { socket ->
+            val peer = RealtimeChannelTest.Peer(socket)
+            peer.item()
+            main { latest.partial("Open Clock then show me the Timer") }
+            peer.begin(whileListening = true)
+            main { latest.result("What is a lap time?") }
+        }
+        server.accept().use { socket ->
+            answerCorrection(RealtimeChannelTest.Peer(socket))
+        }
+    }
+
+    private fun withPendingTab(run: (RealtimeChannelTest.Peer) -> Unit) = withLiveVoice { server ->
+        val goal = "Open Clock then show me the Timer"
+        server.accept().use { socket ->
+            val peer = RealtimeChannelTest.Peer(socket)
+            peer.item()
+            main { latest.partial(goal) }
+            peer.begin(whileListening = true)
+            assertTrue(voice.isListening)
+            assertFalse(device.hasObject(By.pkg(clock)))
+            main { latest.result(goal) }
+            visible("screen_cancel")
+            assertFalse("A transcript alone cannot open an app",
+                device.wait(Until.hasObject(By.pkg(clock)), 1000))
+            run(peer)
+        }
+    }
+
+    @Test fun aDelayedRefusalNeverOpensTheNamedApp() = withPendingTab { peer ->
+        peer.done("""{"blocked":true}""")
+        val close = view("agent_action").text(context.getString(R.string.close))
+        assertTrue(device.wait(Until.hasObject(close), 6000))
+        assertFalse(device.hasObject(By.pkg(clock)))
+    }
+
+    @Test fun stopDuringPredictionPreventsTheLaunch() = withPendingTab {
+        visible("screen_cancel").click()
+        visible("control_handle")
+        service.requests.submit {}.get(5, TimeUnit.SECONDS)
+        assertFalse(device.hasObject(view("agent_panel")))
+        assertFalse(device.hasObject(By.pkg(clock)))
     }
 
     @Test fun spokenDraftDisconnectsLiveWhileRecognitionContinues() = withLiveVoice { server ->

@@ -27,7 +27,7 @@ internal const val DRAW_MAX_TOKENS = 4096
 internal const val PHONE_DRAW_MAX_TOKENS = 1536
 internal fun outputBudget(turn: AgentTurn?, phone: Boolean = false): Int = when {
     turn == null -> PLANNER_MAX_TOKENS
-    !wantsDrawing(turn.goal) -> AGENT_MAX_TOKENS
+    turn.standalone -> AGENT_MAX_TOKENS
     phone -> PHONE_DRAW_MAX_TOKENS
     else -> DRAW_MAX_TOKENS
 }
@@ -66,7 +66,7 @@ internal class PlannerConfig(
     val phone get() = provider == ModelProvider.PHONE
     private val base = validatedBase()
     val modelsEndpoint = base?.let { URL("$it/models") }
-    val endpoint = base?.takeIf { model.validModelId() }?.let {
+    val endpoint = base?.takeIf { model.validModelId() && provider.acceptsPlanner(model) }?.let {
         URL(if (provider == ModelProvider.CHATGPT) "$it/responses" else "$it/chat/completions")
     }
     val isValid get() = if (phone) baseUrl.isEmpty() && token.isEmpty() && account == null && model == PHONE_MODEL else endpoint != null
@@ -99,6 +99,10 @@ internal class PlannerConfig(
 }
 
 internal fun String.validModelId() = isVisibleValue(200) && trim() == this
+
+// A Live session uses a separate chat model to plan actions.
+internal fun ModelProvider.acceptsPlanner(id: String) =
+    this != ModelProvider.OPENAI || !id.startsWith("gpt-live", ignoreCase = true)
 
 internal enum class PlannerError {
     INVALID_INPUT, REFUSED, CANCELLED, TIMEOUT, NETWORK, HTTP, INVALID_REPLY, PHONE_UNAVAILABLE,
@@ -277,7 +281,7 @@ internal class PlannerClient(
     private fun complete(
         goal: String, shared: List<String>, turn: AgentTurn?, delta: ((String) -> Unit)? = null
     ): PlannerResult {
-        val budget = if (turn != null && wantsDrawing(goal)) DRAW_TIMEOUT_MS else TIMEOUT_MS
+        val budget = if (turn != null && !turn.standalone) DRAW_TIMEOUT_MS else TIMEOUT_MS
         return execute(budget, { PlannerResult(error = it) }) {
             if (phoneJob != null) phonePlan(transport, phoneJob, goal, shared, turn, delta)
             else request(requireNotNull(config.endpoint), goal, shared, turn, delta)

@@ -30,7 +30,7 @@
 
 [观看 GPT](https://larrywg.github.io/freedive/#run) · [观看 Qwen](https://larrywg.github.io/freedive/#qwen) · 两段 Android 模拟器录屏均以原速播放。
 
-选择支持 Realtime 的模型，开启[实时模式](docs/custom-models.md#live-mode)。说话时，Pip 会把屏幕变化和实时转写发送给所选模型。轻点停止即可断开连接。
+在[从源码构建的版本](docs/ANDROID.md)中，打开**设置 → [实时会话](docs/custom-models.md#live-sessions)**，使用 OpenAI API 密钥与 GPT-Live 共享屏幕和麦克风，或打开 Joyride 使用 Skydive。原有的[实时模式](docs/custom-models.md#live-mode)会发送语音转写和屏幕更新。
 
 Pip 会观察当前画面，预览下一步并在执行后检查结果。快速导航可以自动搜索和点按普通控件，修改内容前会请你确认。如果应用失去焦点或操作结果无法核实，Pip 会提醒你。
 

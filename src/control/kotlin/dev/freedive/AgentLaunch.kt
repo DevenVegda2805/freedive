@@ -74,7 +74,7 @@ internal fun Context.agentLaunch(
             app = resolveApp(action.app, apps) ?: return null
             label = app.label
             intent = Intent.makeMainActivity(ComponentName(app.packageName, app.className))
-            decision = if (goal.mentions(label)) Decision.DIRECT else Decision.REVIEW
+            decision = if (firstLaunch(goal, "", listOf(label)) != null) Decision.DIRECT else Decision.REVIEW
         }
         is AgentAction.Search -> {
             decision = action.request.agentDecision(goal, continuing)

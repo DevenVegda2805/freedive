@@ -85,8 +85,7 @@ internal data class AgentScreen(
 
     // A launcher label alone cannot prove that an app opened or a search ran.
     fun canFinishHere(goal: String, applications: List<String>): Boolean {
-        if (webSearch(goal) != null || wantsDrawing(goal)) return false
-        if (!navigationRequest.containsMatchIn(goal)) return true
+        if (webSearch(goal) != null) return false
         if (applications.isNotEmpty() && applications.none { it.equals(app, true) }) return false
         return goal.mentions(app) || items.any { goal.mentions(it.label) && evidence(it.label) }
     }
@@ -111,7 +110,7 @@ internal data class AgentScreen(
     fun confirmsSelection(before: AgentScreen, target: ControlTarget, goal: String): Boolean {
         if (target.selected || !target.clickable || target.editor || target.label.isBlank() ||
             !before.source.canRefresh(source) || !goal.endsAtTab(target.label, app) ||
-            canAnswer(goal, progressed = true) || !navigationRequest.containsMatchIn(goal)) return false
+            !navigationRequest.containsMatchIn(goal)) return false
         fun AgentScreen.match() = items.singleOrNull {
             (it.target.clickable || it.target.selected) && it.label.equals(target.label, true)
         }?.target
@@ -132,6 +131,10 @@ internal data class AgentScreen(
 }
 
 internal fun ControlScreen.stillMatches(fresh: ControlScreen?) = this == fresh && !requiresPerson()
+
+// A named app is resolved again by Android. Its launch does not depend on launcher rows.
+internal fun ControlScreen.matchesReview(fresh: ControlScreen, namedLaunch: Boolean) =
+    if (namedLaunch) canRefresh(fresh) else stillMatches(fresh)
 
 internal fun ControlScreen.canRefresh(fresh: ControlScreen) =
     sameApp(fresh) && !requiresPerson() && !fresh.requiresPerson() && editorSizes == fresh.editorSizes &&
@@ -283,19 +286,6 @@ internal fun verificationCue(label: CharSequence?) = label != null && verificati
 internal fun ControlScreen.requiresPerson() = needsUser || targets.any { verificationCue(it.label) }
 
 private val canvasName = Regex("""(?:drawing |paint |sketch |empty |blank )?canvas|drawing area|sketch pad|画布""", RegexOption.IGNORE_CASE)
-private val drawRequest = Regex(
-    """\b(?:draw(?:n|ing)?|paint(?:ed|ing)?|illustrat(?:e|ion)|doodle|sketch(?:ed)?|trace|line art|""" +
-        """dessine|dibuja|zeichne|desenhe)\b|画|绘制|描いて""", RegexOption.IGNORE_CASE
-)
-private val otherDrawingMeaning = Regex(
-    """\bdraw (?:a conclusion|conclusions|a card|cards|lots|attention|up a|from)\b|""" +
-        """\b(?:search|find|look up|google|how to|teach me to|where is)\b.*\b(?:draw|drawing|paint|sketch|doodle)\b""",
-    RegexOption.IGNORE_CASE
-)
-private val explicitCanvas = Regex(
-    """\b(?:on|onto|in|inside|using) (?:the |this |that |its |my )?(?:(?:drawing|blank|empty) )?""" +
-        """(?:canvas|sketch ?pad|drawing area)\b|\b(?:in|inside) this app\b|画布""", RegexOption.IGNORE_CASE
-)
 private val unsafeGoal = Regex(
     """@|://|\p{N}(?:[ .()\-]*\p{N}){5}|\b(?:api[ _-]?key|bearer|ignore (?:all|prior|previous)|""" +
         """do not|don['’]t|never mind|cancel that|forget it|without (?:asking|confirmation)|""" +
@@ -304,16 +294,6 @@ private val unsafeGoal = Regex(
 
 internal fun validAgentGoal(goal: String) = goal.isVisibleValue(MAX_GOAL) && goal == goal.trim() &&
     safeAgentText(goal) && !unsafeGoal.containsMatchIn(goal) && parseCommand(goal) != Command.Stop
-
-internal fun wantsDrawing(goal: String) =
-    drawRequest.containsMatchIn(goal) && !otherDrawingMeaning.containsMatchIn(goal) && locationApp(goal) == null
-
-internal fun wantsCanvas(goal: String) = explicitCanvas.containsMatchIn(goal)
-
-internal fun drawingApp(goal: String, apps: List<String>) = apps.firstOrNull { app ->
-    goal.mentions(app) && Regex("""\b(?:in|inside|using|on|open|launch) (?:the )?${Regex.escape(app)}\b""",
-        RegexOption.IGNORE_CASE).containsMatchIn(goal)
-}
 
 // Only the exact source label or an empty control's role leaves the phone.
 internal fun ControlScreen.forAgent(app: String): AgentScreen {
@@ -356,8 +336,6 @@ private val editIntent = Regex(
     """\b(?:type|write|fill|enter|put|append|insert|draft|set|filter|paste)\b|填写|输入|写入|筛选""", RegexOption.IGNORE_CASE
 )
 
-internal fun canEnterText(goal: String) = editIntent.containsMatchIn(goal) || searchIntent.containsMatchIn(goal)
-
 private val additionRequest = Regex("""\b(?:add|plus|sum|total)\b|\+|加|求和""", RegexOption.IGNORE_CASE)
 
 private fun AgentScreen.hasKeypad(): Boolean {
@@ -395,7 +373,9 @@ internal fun AgentItem.entryDecision(goal: String, text: String, app: String, st
     if (!target.available || !target.editor || !target.editable || !text.isVisibleValue(MAX_ENTRY)) return Decision.MISSING
     if (privateControl(text) || privateControl(label) || unsafeGoal.containsMatchIn(text)) return Decision.MANUAL
     val search = searchIntent.containsMatchIn(goal)
-    if (!editIntent.containsMatchIn(goal) && !search) return Decision.MANUAL
+    if (!search && !editIntent.containsMatchIn(goal) && searchLabels.any { label.mentions(it) }) {
+        return Decision.MANUAL
+    }
     if (consequentialControl(label) || externalAction.containsMatchIn(label)) return Decision.MANUAL
     if (search) {
         if (!searchLabels.any { label.mentions(it) } || !goal.requestsInAppSearch(text, app, startedHere)) {
@@ -452,8 +432,14 @@ internal fun String.requestClauses() =
 
 private val launchPrefix = Regex("""^(?:(?:open|launch|go to|take me to|bring up) (?:the )?|(?:打开|启动) *)""", RegexOption.IGNORE_CASE)
 
+internal fun String.onlyOpens(app: String): Boolean {
+    val clause = requestClauses().singleOrNull() ?: return false
+    return launchPrefix.containsMatchIn(clause) && clause.replaceFirst(launchPrefix, "").equals(app, true)
+}
+
 internal const val NAVIGATION_VERB = "(?:open|show me|go to|take me to|switch to|select|tap)"
 private const val TAB_VERB = "(?:$NAVIGATION_VERB|show|view)"
+
 private val tabInApp = Regex("""$TAB_VERB [\p{L}\p{N}][\p{L}\p{N} ’'-]* tab in (.+)""", RegexOption.IGNORE_CASE)
 private val locateInApp = Regex(
     """(?:where(?: is|['’]s)|point (?:to|out)|locate) [\p{L}\p{N}][\p{L}\p{N} ’'-]* in (.+)""",

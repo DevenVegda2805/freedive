@@ -18,6 +18,16 @@ import android.widget.CompoundButton
 import android.widget.Switch
 import android.widget.Toast
 
+internal fun Activity.microphoneSettings() {
+    try {
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(this, R.string.pip_mic_off, Toast.LENGTH_LONG).show()
+    } catch (_: SecurityException) {
+        Toast.makeText(this, R.string.pip_mic_off, Toast.LENGTH_LONG).show()
+    }
+}
+
 internal fun Activity.accessSettings() {
     fun open() {
         try {
@@ -58,6 +68,7 @@ class PipSettings : Activity() {
     private lateinit var mic: Button
     private lateinit var agent: CompoundButton
     private lateinit var live: CompoundButton
+    private lateinit var early: CompoundButton
     private lateinit var vision: CompoundButton
     private lateinit var quick: CompoundButton
     private var refreshing = false
@@ -79,19 +90,11 @@ class PipSettings : Activity() {
             }
             mic = option(R.string.pip_microphone, R.string.pip_mic_hint, R.drawable.pip_mic,
                 R.drawable.model_external, R.id.pip_mic).apply {
-                setOnClickListener {
-                    try {
-                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.fromParts("package", packageName, null)))
-                    } catch (_: ActivityNotFoundException) {
-                        Toast.makeText(context, R.string.pip_mic_off, Toast.LENGTH_LONG).show()
-                    } catch (_: SecurityException) {
-                        Toast.makeText(context, R.string.pip_mic_off, Toast.LENGTH_LONG).show()
-                    }
-                }
+                setOnClickListener { microphoneSettings() }
             }
             agent = preference(R.id.agent_screen_access) { agentScreenAccess = it }
             live = preference(R.id.agent_live) { agentLive = it }
+            early = preference(R.id.agent_early_planning) { earlyPlanning = it }
             vision = preference(R.id.agent_vision) { agentVision = it }
             quick = preference(R.id.screen_quick) { quickNavigation = it }.apply {
                 text = itemText(R.string.screen_quick, getString(R.string.pip_quick_detail))
@@ -102,7 +105,12 @@ class PipSettings : Activity() {
                 line(model, 10)
                 line(agent)
                 line(live)
+                line(early)
                 line(vision)
+                line(option(R.string.live_sessions, R.string.live_sessions_detail, R.drawable.model_device,
+                    R.drawable.model_next, R.id.live_sessions).apply {
+                    setOnClickListener { startActivity(Intent(context, LiveSettings::class.java)) }
+                })
                 section(R.string.pip_assistant)
                 line(access, 10)
                 line(mic)
@@ -167,6 +175,7 @@ class PipSettings : Activity() {
         refreshing = true
         agent.isChecked = agentScreenAccess
         live.isChecked = agentLive
+        early.isChecked = earlyPlanning
         vision.isChecked = agentVision
         quick.isChecked = quickNavigation
         refreshing = false
@@ -181,6 +190,11 @@ class PipSettings : Activity() {
             agentVision -> R.string.pip_live_images
             else -> R.string.pip_live_detail
         }))
+        early.visibility = if (config?.supportsEarlyPlanning == true) View.VISIBLE else View.GONE
+        early.isEnabled = config?.supportsEarlyPlanning == true && agentScreenAccess && quickNavigation
+        early.text = itemText(R.string.pip_early, getString(
+            if (early.isEnabled) R.string.pip_early_detail else R.string.pip_early_enable
+        ))
         vision.isEnabled = agentScreenAccess && config?.supportsVision == true
         vision.text = itemText(R.string.pip_vision, getString(when {
             config != null && !config.supportsVision -> R.string.pip_vision_off

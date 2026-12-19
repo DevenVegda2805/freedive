@@ -156,12 +156,19 @@ private fun ControlStep.localOnly() = this is Open && destination !is Destinatio
     this is WaitFor || this is ReadRow || this is ReadSelection || this is Search ||
     this is ScrollUntil || this is Numbered || this is Drag || this is Type && label == null
 
+private fun privateReference(normalized: String) =
+    privateData.containsMatchIn(normalized) || mentionsNumberedTarget(normalized)
+
+// Standalone input has no screen context. All safe messages use the same agent turn.
+internal fun standaloneMessage(goal: String): Boolean {
+    val normalized = normalizedGoal(goal)
+    return validAgentGoal(goal) && !privateReference(normalized) && !mixedWord.containsMatchIn(normalized)
+}
+
 internal fun ParsedRequest.canShare(labels: List<String>): Boolean {
     val withLabels = labels.isNotEmpty()
     val normalized = normalizedGoal(text)
-    if (privateControl(normalized) || privateData.containsMatchIn(normalized) || mentionsNumberedTarget(normalized)) {
-        return false
-    }
+    if (privateControl(normalized) || privateReference(normalized)) return false
     // Only quotes recognized in the original goal delimit literal data.
     val instruction = if (withLabels) normalizedGoal(controlLiteral.replace(text, " ")) else normalized
     if (instruction.none(Char::isLetter) || mixedWord.containsMatchIn(instruction)) return false

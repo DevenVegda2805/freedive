@@ -111,18 +111,27 @@ class PlannerTransportTest {
         assertEquals(PlannerError.INVALID_REPLY, propose(request, "tap", "Find").error)
     }
 
-    @Test fun turnsShareOneConnectionAndRetiringTheSessionCancelsOnlyItsOwnWork() {
+    @Test fun catalogAndTurnsShareOneConnectionAndRetiringTheSessionCancelsOnlyItsOwnWork() {
         ServerSocket(0, 2, InetAddress.getByName("127.0.0.1")).use { server ->
             server.soTimeout = 5_000
-            val config = PlannerConfig("http://127.0.0.1:${server.localPort}/v1", "tiny")
+            val url = "http://127.0.0.1:${server.localPort}/v1"
             val transport = ModelTransport()
             val turn = AgentTurn("Open Calendar", null, emptyList(), emptyList())
-            fun send() = FutureTask { PlannerClient(config, transport).next(turn) }.also { Thread(it).start() }
             try {
-                val first = send()
+                val catalog = FutureTask { PlannerClient(PlannerConfig(url, ""), transport).listModels() }
+                Thread(catalog).start()
                 server.accept().use { socket ->
                     socket.soTimeout = 5_000
                     val input = socket.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+                    assertEquals("GET /v1/models HTTP/1.1", input.readLine())
+                    val catalogHeaders = generateSequence { input.readLine() }.takeWhile { it.isNotEmpty() }
+                    assertFalse(catalogHeaders.any { it.startsWith("Authorization:", ignoreCase = true) })
+                    val models = """{"data":[{"id":"tiny"}]}"""
+                    val ok = "HTTP/1.1 200 OK\r\nContent-Length: ${models.length}\r\n\r\n"
+                    socket.getOutputStream().write((ok + models).toByteArray())
+                    val selected = catalog.get(5, TimeUnit.SECONDS).models.single()
+                    val session = ModelSession(PlannerConfig(url, selected.id), null, transport)
+                    fun send() = FutureTask { session.newRequest().next(turn) }.also { Thread(it).start() }
                     fun readRequest() {
                         assertEquals("POST /v1/chat/completions HTTP/1.1", input.readLine())
                         val headers = generateSequence { input.readLine() }.takeWhile { it.isNotEmpty() }
@@ -131,6 +140,7 @@ class PlannerTransportTest {
                         val bytes = ByteArray(length) { input.read().toByte() }
                         assertTrue(JSONObject(bytes.decodeToString()).getBoolean("stream"))
                     }
+                    val first = send()
                     readRequest()
                     val content = JSONObject.quote("""{"open":"Calendar"}""")
                     val chunk = """{"choices":[{"delta":{"content":$content},"finish_reason":"stop"}]}"""
@@ -145,7 +155,7 @@ class PlannerTransportTest {
                     val cancelled = second.get(5, TimeUnit.SECONDS)
                     assertEquals(PlannerError.CANCELLED, cancelled.error)
                     assertNull(cancelled.action)
-                    assertEquals(PlannerError.CANCELLED, PlannerClient(config, transport).next(turn).error)
+                    assertEquals(PlannerError.CANCELLED, session.newRequest().next(turn).error)
                 }
             } finally {
                 transport.close()

@@ -18,26 +18,66 @@ class NamedTargetTest {
     private val alarm = tab("Alarm", 2)
     private val stopwatch = tab("Stopwatch", 3)
 
-    @Test fun aChangedTranscriptOrDestinationCannotUseTheEarlierReply() {
-        val turn = AgentTurn("Open Weather then show me Forecast", screen(timer), emptyList(), listOf("Weather"))
-        val result = PlannerResult(action = AgentAction.Open("Weather", "Forecast"))
-        val step = PreparedStep(turn).apply { this.result = result }
-        assertEquals(result, step.take(turn))
-        assertNull(step.take(turn.copy(goal = "Open Weather then show me Forecast tomorrow")))
-        assertNull(step.take(turn.copy(applications = emptyList())))
-        assertNull(step.take(turn.copy(feedback = "Retry")))
-        assertNull(step.take(turn.copy(progressed = true)))
-        assertNull(step.take(turn.copy(screen = null)))
+    @Test fun aForegroundPackageProvesOnlyAnExplicitLaunch() {
+        assertTrue("Open Weather".onlyOpens("Weather"))
+        assertTrue("Launch the Maps".onlyOpens("Maps"))
+        assertTrue("打开相机".onlyOpens("相机"))
+        assertFalse("Open Weather then show the forecast".onlyOpens("Weather"))
+        assertFalse("Open Weather Radar".onlyOpens("Weather"))
+        assertFalse("Show me the Timer tab in Clock".onlyOpens("Clock"))
+        assertFalse("Where is the timer in Clock?".onlyOpens("Clock"))
     }
 
-    @Test fun onlyExplicitPublicSearchesCanUsePreparedSearches() {
-        val turn = AgentTurn("Search YouTube for leaves", screen(timer), emptyList(), emptyList())
-        val result = PlannerResult(action = AgentAction.Search(WebSearch(SearchSite.YOUTUBE, "leaves")))
-        val step = PreparedStep(turn).apply { this.result = result }
-        assertEquals(result, step.take(turn))
-        assertNull(step.take(turn.copy(goal = "Search YouTube for leaves changing color")))
-        val question = turn.copy(goal = "What does the selected tab do?")
-        assertNull(PreparedStep(question).apply { this.result = result }.take(question))
+    @Test fun minimalRealtimeReasoningDependsOnlyOnProviderAndModel() {
+        val provider = ModelProvider.OPENAI
+        assertTrue(minimalRealtimeReasoning(provider, "gpt-realtime-2"))
+        assertTrue(minimalRealtimeReasoning(provider, "gpt-realtime-2.1"))
+        assertTrue(minimalRealtimeReasoning(provider, "gpt-realtime-2-2026-01-09"))
+        assertFalse(minimalRealtimeReasoning(provider, "gpt-realtime"))
+        assertFalse(minimalRealtimeReasoning(ModelProvider.CUSTOM, "gpt-realtime-2"))
+    }
+
+    @Test fun preparedRepliesAreOnlyForTheOriginalGoalWithoutScreenContext() {
+        val step = PreparedStep("Blue Sky then the forecast")
+        val turn = AgentTurn("Blue Sky then the forecast", null, emptyList(), emptyList())
+        assertEquals(turn, step.turn)
+        val modelReply = PlannerResult(action = AgentAction.Open("Blue Sky", "Forecast"))
+        step.result = modelReply
+        for (other in listOf(
+            turn.copy(goal = "Blue Sky then the forecast tomorrow"),
+            turn.copy(goal = turn.goal.lowercase()),
+            turn.copy(screen = screen(timer)),
+            turn.copy(image = "an image"),
+            turn.copy(applications = listOf("Blue Sky")),
+            turn.copy(history = listOf("Opened Blue Sky")),
+            turn.copy(feedback = "Retry"),
+            turn.copy(checkNumber = true),
+            turn.copy(progressed = true),
+            turn.copy(standalone = true)
+        )) assertNull(step.take(other))
+        assertEquals(modelReply, step.take(turn))
+        assertNull(step.take(turn))
+    }
+
+    @Test fun aPreparedTurnCanReturnAnyModelDecisionWithoutLocallyPredictingAnAction() {
+        for ((goal, action) in listOf(
+            "an analogy for gravity" to AgentAction.Answer("Imagine a curved path."),
+            "那是什么" to AgentAction.Inspect,
+            "Open Clock then show me the timer" to AgentAction.Blocked
+        )) {
+            val step = PreparedStep(goal)
+            assertNull(step.result)
+            step.result = PlannerResult(action = action)
+            assertEquals(action, step.take(AgentTurn(goal, null, emptyList(), emptyList()))?.action)
+        }
+    }
+
+    @Test fun cancellingSpeechDiscardsEvenALateReply() {
+        val step = PreparedStep("Open Clock then show me the timer")
+        val state = ListeningState(null, prepared = step)
+        state.cancel()
+        step.result = PlannerResult(action = AgentAction.Open("Clock", "timer"))
+        assertNull(step.take(step.turn))
     }
 
     @Test fun onlyResolvesAnExplicitFinalTabOfThisApp() {

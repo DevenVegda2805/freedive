@@ -53,13 +53,17 @@ class ModelReviewTest {
         }
     }
 
-    private fun request(goal: String = "Open calendar"): Socket {
+    private fun submit(goal: String) {
         instrumentation.runOnMainSync {
             prompt.setText(goal)
             assertTrue(ask.performClick())
             assertFalse(ask.isEnabled)
             assertFalse(review.isShown)
         }
+    }
+
+    private fun request(goal: String = "Open calendar"): Socket {
+        submit(goal)
         val socket = server.accept()
         socket.soTimeout = 5_000
         val reader = socket.getInputStream().bufferedReader(Charsets.ISO_8859_1)
@@ -70,17 +74,21 @@ class ModelReviewTest {
         assertEquals(ModelSession.current?.config?.model, body.getString("model"))
         val sent = JSONObject(body.getJSONArray("messages").getJSONObject(1).getString("content"))
         assertEquals(goal, sent.getString("goal"))
-        assertEquals(0, sent.getJSONArray("labels").length())
+        assertEquals(setOf("goal"), sent.keys().asSequence().toSet())
         return socket
     }
 
-    private fun reply(id: String) = respond("Open calendar", """[{"open":"$id"}]""")
+    private fun reply(id: String) = respond("Open calendar", """{"open":"$id"}""")
 
     private fun respond(goal: String, content: String) {
         request(goal).use { socket ->
             val body = """{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":${JSONObject.quote(content)}}}],"usage":{"prompt_tokens":1000,"completion_tokens":250}}"""
             socket.getOutputStream().write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n$body".toByteArray())
         }
+        waitForReply()
+    }
+
+    private fun waitForReply() {
         val deadline = SystemClock.uptimeMillis() + 5_000
         while (SystemClock.uptimeMillis() < deadline) {
             var returned = false
@@ -89,6 +97,39 @@ class ModelReviewTest {
             SystemClock.sleep(25)
         }
         error("No response from the model screen")
+    }
+
+    @Test fun standaloneRealtimeSendsOnlyTheGoalAndStopsOnEdit() {
+        val config = PlannerConfig("http://127.0.0.1:${server.localPort}/v1", "realtime/demo")
+        instrumentation.runOnMainSync { ModelSession.current = ModelSession(config, null) }
+        val goal = "three pints in cups"
+        submit(goal)
+        server.accept().use { socket ->
+            val peer = RealtimeChannelTest.Peer(socket)
+            val messages = peer.begin()
+            assertEquals(1, messages.length())
+            val content = messages.getJSONObject(0).getJSONArray("content")
+            assertEquals(1, content.length())
+            val payload = JSONObject(content.getJSONObject(0).getString("text"))
+            assertEquals(setOf("goal"), payload.keys().asSequence().toSet())
+            assertEquals(goal, payload.getString("goal"))
+            peer.done("""{"answer":"Six cups."}""")
+            waitForReply()
+            instrumentation.runOnMainSync { assertEquals("Six cups.", status) }
+            assertTrue(peer.disconnected())
+        }
+        submit("Open calendar")
+        server.accept().use { socket ->
+            val peer = RealtimeChannelTest.Peer(socket)
+            peer.begin()
+            instrumentation.runOnMainSync { prompt.setText("Different goal") }
+            assertTrue(peer.disconnected())
+            instrumentation.runOnMainSync {
+                assertTrue(ask.isEnabled)
+                assertFalse(review.isShown)
+                assertTrue(status.isEmpty())
+            }
+        }
     }
 
     @Test fun onlyQuickSearchesLaunchWithoutConfirmationAndStopCancelsThePreview() {
@@ -100,7 +141,7 @@ class ModelReviewTest {
             }
         }
         val previousQuick = context.quickNavigation
-        fun search() = respond("Where can I learn about puffins?", """[{"search":"GOOGLE","query":"puffins"}]""")
+        fun search() = respond("Search Google for puffins", """{"search":"GOOGLE","query":"puffins"}""")
         instrumentation.addMonitor(monitor)
         try {
             context.quickNavigation = false
@@ -171,6 +212,58 @@ class ModelReviewTest {
         instrumentation.runOnMainSync {
             assertTrue(status.contains(host.getString(R.string.model_format)))
             assertTrue(status.contains("USD 0.001"))
+            assertFalse(review.isShown)
+        }
+    }
+
+    @Test fun modelCanClarifyACommandOrSuggestAHandoffWithoutSpecialWording() {
+        respond("Open calendar", """{"answer":"Which calendar do you mean?"}""")
+        instrumentation.runOnMainSync {
+            assertEquals("Which calendar do you mean?", status)
+            assertFalse(review.isShown)
+        }
+        respond("Calendar would be handy right now", """{"open":"Calendar"}""")
+        instrumentation.runOnMainSync {
+            assertTrue(review.isShown)
+            assertEquals(host.getString(R.string.model_open, Destination.CALENDAR.displayName(host)), review.text)
+        }
+    }
+
+    @Test fun standaloneMessagesCanGetRepliesButCannotStartActions() {
+        respond("three pints in cups", """{"answer":"Six cups."}""")
+        instrumentation.runOnMainSync {
+            assertEquals("Six cups.", status)
+            assertFalse(review.isShown)
+        }
+        respond("hi", """{"open":"Calendar"}""")
+        instrumentation.runOnMainSync {
+            assertTrue(status.contains(host.getString(R.string.model_format)))
+            assertFalse(review.isShown)
+        }
+        respond("what is on this screen", """{"inspect":true}""")
+        instrumentation.runOnMainSync {
+            assertEquals(host.getString(R.string.agent_needs_screen), status)
+            assertFalse(review.isShown)
+        }
+    }
+
+    @Test fun aQuestionCannotTriggerAnUnreviewedSearch() {
+        val previousQuick = context.quickNavigation
+        try {
+            context.quickNavigation = true
+            respond("Where can I learn about puffins?", """{"search":"GOOGLE","query":"puffins"}""")
+            instrumentation.runOnMainSync {
+                assertTrue(review.isShown || status.contains(host.getString(R.string.model_format)))
+            }
+        } finally {
+            context.quickNavigation = previousQuick
+        }
+    }
+
+    @Test fun multiActionProposalsCannotLaunchEvenWhenTheFirstTargetMatches() {
+        respond("Open calendar", """[{"open":"Calendar"},{"open":"Camera"}]""")
+        instrumentation.runOnMainSync {
+            assertTrue(status.contains(host.getString(R.string.model_format)))
             assertFalse(review.isShown)
         }
     }
