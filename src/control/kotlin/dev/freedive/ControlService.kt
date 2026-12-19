@@ -40,6 +40,7 @@ class ControlService : AccessibilityService() {
     private var vertical = 0.66f
     private var lastTip: PointF? = null
     private val pointer by lazy { PipCursor(this) }
+    private var livePointWindow: Int? = null
     internal var area = Rect()
         private set
 
@@ -254,21 +255,26 @@ class ControlService : AccessibilityService() {
     }
 
     internal fun clearCursor() {
+        livePointWindow = null
         pointer.clear()
         if (pointer.parent != null) manager.removeViewImmediate(pointer)
     }
 
-    internal fun liveStrip(): AgentStrip {
-        collapse()
+    internal fun liveStrip(pointWindow: Int? = null): AgentStrip {
+        collapse(pointWindow)
         check(connected === this && handle != null)
         handle?.visibility = View.GONE
         return AgentStrip(this, manager).apply { show() }
     }
 
-    internal fun collapse() {
+    internal fun collapse(pointWindow: Int? = null) {
         val run = agent
         agent = null
         run?.close()
+        // A verified point can outlive its task while the call listens again.
+        if (pointWindow != null && pointer.isShown && sameWindow(pointWindow)) {
+            livePointWindow = pointWindow
+        } else clearCursor()
         val active = panel
         panel = null
         active?.close()
@@ -299,6 +305,7 @@ class ControlService : AccessibilityService() {
         val window = event == null || event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
             event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         if (window) {
+            livePointWindow?.let { if (!pointer.isShown || !sameWindow(it)) clearCursor() }
             panel?.checkWindow()
             agent?.checkWindow()
         }

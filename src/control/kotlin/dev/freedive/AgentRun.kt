@@ -1334,7 +1334,7 @@ internal class AgentRun(
         stop()
         if (!keepCursor) service.clearCursor()
         ink.clear()
-        if (call != null) return call.finished(message, mood)
+        if (call != null) return call.finished(message, mood, if (keepCursor) source?.windowId else null)
         val state = when (mood) {
             PipMood.DONE -> R.string.agent_done
             PipMood.PAUSED -> R.string.agent_handed_off
@@ -1365,7 +1365,6 @@ internal class AgentRun(
         source = null
         answer.close()
         ink.close()
-        service.clearCursor()
         strip.close()
     }
 }
