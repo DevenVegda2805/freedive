@@ -70,6 +70,12 @@ The strip shows the step number and the explanation, for example *Step 2: Tap Ti
 
 Tap **Skip** for a different step, or the red square to stop. Teach mode needs **Agent mode**. Screen text is still data. Pip won’t point to controls that sign in, pay, send, delete or grant access. Those steps stay with you. Time spent waiting for you doesn’t count toward the run limit. After two minutes without a change, Pip ends with *Still here when you’re ready*.
 
+## Task history
+
+In Pip **Settings**, open **Task history** and turn on **Keep task history**. It starts off. Pip then keeps your last 50 goals on this phone with the time, duration, model, result and the steps it took, such as *Tap “Alarm”*. Typed text, answers, drafts, screen rows and screenshots are never saved. A typed step appears as *Entered text in a field*. Tasks started during a [Live session](custom-models.md#live-sessions) call are not saved.
+
+Tap a task to see its steps. **Run again** starts a new task with the same goal. Nothing is replayed: Pip reads the screen again, previews each step and asks for approval as usual. **Clear history** or turning the setting off deletes the saved tasks. History is excluded from Android backups and device transfers.
+
 ## Across apps
 
 Open Pip from the floating button, the **Ask Pip** Quick Settings tile or the launcher shortcut. You can also select Freedive as your Android assistant. If the app changes as the prompt opens, tap the handle again over the app you want.
