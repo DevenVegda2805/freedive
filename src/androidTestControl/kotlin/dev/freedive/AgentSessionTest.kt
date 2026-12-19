@@ -5,6 +5,9 @@ import android.os.SystemClock
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.inspector.WindowInspector
+import android.widget.TextView
+import androidx.core.view.doOnPreDraw
+import androidx.core.widget.doAfterTextChanged
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Configurator
@@ -314,6 +317,33 @@ class AgentSessionTest {
             assertWatching(false)
             it.reply("""{"blocked":true}""")
         }
+    }
+
+    @Test fun pausingALaunchPreviewDoesNotShareThePreviousAppOnResume() {
+        val app = context.agentDirectory().entries().single { it.packageName == "dev.freedive" }
+        val goal = "Open ${app.label}"
+        main { context.agentScreenAccess = true }
+        request(goal).use {
+            // Pause on the preview's first frame, before Android dispatches the launch.
+            main {
+                val panel = WindowInspector.getGlobalWindowViews().single { it.id == R.id.agent_panel }
+                val progress = panel.findViewById<TextView>(R.id.screen_progress)
+                progress.doAfterTextChanged { text ->
+                    if (text.toString() == context.getString(R.string.agent_open, app.label)) {
+                        panel.doOnPreDraw { panel.findViewById<TextView>(R.id.agent_action).performClick() }
+                    }
+                }
+            }
+            it.reply("""{"open":"${app.label}","only":true}""")
+        }
+        ready(R.string.resume).click()
+        request(goal, start = false).use {
+            assertFalse(lastRequest.has("screen"))
+            assertFalse(lastRequest.has("app"))
+            assertWatching(false)
+            it.reply("""{"blocked":true}""")
+        }
+        assertFalse(device.hasObject(By.pkg(app.packageName)))
     }
 
     @Test fun anUnexpectedAppProposalCannotLaunchWithoutReview() {

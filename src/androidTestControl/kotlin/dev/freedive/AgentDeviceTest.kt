@@ -70,7 +70,10 @@ class AgentDeviceTest {
         if (start == null) device.pressHome()
         else {
             require(start.matches(Regex("[A-Za-z0-9_.]+")))
-            device.executeShellCommand("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p $start")
+            val launch = requireNotNull(context.packageManager.getLaunchIntentForPackage(start)) {
+                "No launchable app for $start"
+            }
+            context.startActivity(launch)
             visible(By.pkg(start))
         }
         device.waitForIdle()

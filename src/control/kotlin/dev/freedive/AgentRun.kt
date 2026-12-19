@@ -57,6 +57,9 @@ internal class AgentRun(
     private var availableApps: List<String> = emptyList()
     private var navigatedInApp = false
     private var screen: AgentScreen? = null
+    // A local approval check never grants the model access to the previous app.
+    private var launchReview: ControlScreen? = null
+    private val checkedScreen get() = screen?.source ?: launchReview
     private var plannedWithImage = false
     private var output: ControlTarget? = null
     private var phase = Phase.STARTING
@@ -199,8 +202,8 @@ internal class AgentRun(
     fun screenChanged(windowId: Int, window: Boolean, edited: Boolean = false) {
         if (!active || phase == Phase.PAUSED) return
         if (edited && phase == Phase.STARTING && windowId == originWindow) return fail(R.string.agent_focus)
-        if (!observing) {
-            if (edited && windowId == source?.windowId && phase != Phase.CHECKING) return fail(R.string.agent_focus)
+        if (!observing && launchReview == null && phase != Phase.CHECKING) {
+            if (edited && windowId == source?.windowId) return fail(R.string.agent_focus)
             feed?.changed(windowId)
             return
         }
@@ -221,16 +224,16 @@ internal class AgentRun(
 
     private val refresh: Runnable = Runnable {
         val origin = source ?: return@Runnable
-        val previous = screen ?: return@Runnable
+        val previous = checkedScreen ?: return@Runnable
         if (!active || phase != Phase.PLANNING && phase != Phase.PREVIEW && phase != Phase.REVIEW) return@Runnable
         refreshing = true
         read({ tree.agentSnapshot(origin, ::valid) }) { fresh ->
             refreshing = false
-            if (source != origin || screen !== previous) return@read
+            if (source != origin || checkedScreen !== previous) return@read
             if (phase != Phase.PLANNING && phase != Phase.PREVIEW && phase != Phase.REVIEW) return@read
             if (fresh?.requiresPerson() == true) return@read fail(R.string.agent_challenge)
-            if (fresh != null && (previous.source.editorSizes != fresh.editorSizes ||
-                    phase == Phase.REVIEW && !previous.source.matchesReview(fresh, reviewingLaunch))) return@read fail(R.string.agent_focus)
+            if (fresh != null && (previous.editorSizes != fresh.editorSizes ||
+                    phase == Phase.REVIEW && !previous.matchesReview(fresh, reviewingLaunch))) return@read fail(R.string.agent_focus)
             if (changedAgain) {
                 changedAgain = false
                 screenChanged(origin.windowId, false)
@@ -384,6 +387,7 @@ internal class AgentRun(
 
     private fun advance() {
         generation++
+        launchReview = null
         main.removeCallbacks(refresh)
         changeWait?.let(main::removeCallbacks)
         changeWait = null
@@ -394,6 +398,7 @@ internal class AgentRun(
     private fun retry(issue: String, failure: Int = R.string.agent_stuck) {
         lastIssue = failure
         if (!journal.retry(issue)) return fail(failure)
+        if (!observing) service.watchContent(false)
         ink.clear()
         phase = Phase.OBSERVING
         strip.update(PipMood.THINKING, heading, text(R.string.agent_retry))
@@ -568,12 +573,12 @@ internal class AgentRun(
         fun proceed() {
             if (!active || token != generation || phase !in setOf(Phase.PREVIEW, Phase.REVIEW)) return
             if (!guard()) return
+            val observed = checkedScreen
             advance()
             if (!launching && !journal.begin(screen, action)) return retry("Already tried on this screen. Do something different.")
             if (action !is AgentAction.Tap) output = null
             phase = Phase.ACTING
             strip.update(PipMood.WORKING, heading, label)
-            val observed = screen
             val origin = source
             if ((review || launching) && observed != null && origin != null) {
                 read({ tree.agentSnapshot(origin, ::valid) }) { current ->
@@ -581,8 +586,8 @@ internal class AgentRun(
                     when {
                         current == null -> fail(R.string.agent_private)
                         current.requiresPerson() -> fail(R.string.agent_challenge)
-                        current.editorSizes != observed.source.editorSizes -> fail(R.string.agent_focus)
-                        (review || requireSameScreen) && !observed.source.matchesReview(current, reviewingLaunch) ->
+                        current.editorSizes != observed.editorSizes -> fail(R.string.agent_focus)
+                        (review || requireSameScreen) && !observed.matchesReview(current, reviewingLaunch) ->
                             fail(R.string.agent_focus)
                         else -> run()
                     }
@@ -646,17 +651,14 @@ internal class AgentRun(
                 }
                 return@read retry(issue, R.string.agent_missing)
             }
-            if (sharing && !observing && !tree.isSettings(origin)) {
-                observing = true
-                service.watchContent(true)
-            }
+            if (sharing && !observing && !tree.isSettings(origin)) service.watchContent(true)
             if (!action.launchOnly && sharing && !tree.isSettings(origin) && screen == null &&
-                (!quick || launch.decision == Decision.REVIEW)) {
+                (!quick || launch.decision == Decision.REVIEW || changedDestination)) {
                 return@read read({ tree.agentObservation(origin, ::valid)?.screen }) checked@{ before ->
                     if (!guard()) return@checked
                     if (before == null) return@checked fail(R.string.agent_private)
                     if (before.requiresPerson()) return@checked fail(R.string.agent_challenge)
-                    screen = before.forAgent(appName(origin.packageName))
+                    launchReview = before
                     previewLaunch(action, launch, browser)
                 }
             }
@@ -682,10 +684,6 @@ internal class AgentRun(
                     namedApps = emptyList()
                     availableApps = emptyList()
                     changedDestination = true
-                    if (screen == null) {
-                        observing = false
-                        service.watchContent(false)
-                    }
                     return@dispatch retry("The destination changed before launch. Select it again.", R.string.agent_missing)
                 }
                 if (!journal.begin(screen, action)) return@dispatch retry("This app was already opened. Try another action.")
