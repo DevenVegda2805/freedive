@@ -113,6 +113,10 @@ class PipSettings : Activity() {
                 })
                 section(R.string.pip_assistant)
                 line(access, 10)
+                line(option(R.string.pip_entries, R.string.pip_entries_detail, R.drawable.pip_entries,
+                    R.drawable.model_next, R.id.pip_entries).apply {
+                    setOnClickListener { startActivity(Intent(context, PipEntrySettings::class.java)) }
+                })
                 line(mic)
                 line(quick)
                 line(option(R.string.pip_tools, R.string.pip_tools_detail, R.drawable.pip_tools,

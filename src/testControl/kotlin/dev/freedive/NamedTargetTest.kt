@@ -18,14 +18,11 @@ class NamedTargetTest {
     private val alarm = tab("Alarm", 2)
     private val stopwatch = tab("Stopwatch", 3)
 
-    @Test fun aForegroundPackageProvesOnlyAnExplicitLaunch() {
-        assertTrue("Open Weather".onlyOpens("Weather"))
-        assertTrue("Launch the Maps".onlyOpens("Maps"))
-        assertTrue("打开相机".onlyOpens("相机"))
-        assertFalse("Open Weather then show the forecast".onlyOpens("Weather"))
-        assertFalse("Open Weather Radar".onlyOpens("Weather"))
-        assertFalse("Show me the Timer tab in Clock".onlyOpens("Clock"))
-        assertFalse("Where is the timer in Clock?".onlyOpens("Clock"))
+    @Test fun appResolutionAcceptsActualLauncherLabelsAndRefusesAmbiguity() {
+        val app = LaunchableApp("Été+", "example.reader", "Start", 2, 8, 45)
+        assertEquals(app, listOf(app).uniqueApp("été+"))
+        assertNull(listOf(app).uniqueApp("Été"))
+        assertNull(listOf(app, app.copy(packageName = "another.reader")).uniqueApp("Été+"))
     }
 
     @Test fun minimalRealtimeReasoningDependsOnlyOnProviderAndModel() {
@@ -80,33 +77,22 @@ class NamedTargetTest {
         assertNull(step.take(step.turn))
     }
 
-    @Test fun onlyResolvesAnExplicitFinalTabOfThisApp() {
-        val ui = screen(timer, alarm, stopwatch)
-        assertEquals(AgentAction.Tap(3, true), ui.namedTarget("Open clock then show me the stopwatch", "stopwatch"))
-        assertEquals(AgentAction.Tap(2, true), ui.namedTarget("Show me the Alarm tab in Clock", "Alarm"))
-        assertEquals(AgentAction.Tap(1, true), ui.namedTarget("Could you switch to the Timer tab in Clock?", "Timer"))
+    @Test fun theModelSuppliesTheOperationAndBothLabelsMustMatch() {
         val other = screen(timer, tab("Daily Forecast", 2)).source.forAgent("Blue Sky")
-        assertEquals(AgentAction.Tap(2, true), other.namedTarget("Please launch Blue Sky, then select Daily Forecast.", "Daily Forecast"))
-        assertNull(ui.namedTarget("Open Clock then show me the Stopwatch", "Alarm"))
-        assertNull(ui.namedTarget("Where is Alarm in Clock", "Timer"))
-        assertNull(ui.namedTarget("Show me Alarm", "Alarm"))
-        assertNull(ui.namedTarget("Show me the Alarm tab in World Clock", "Alarm"))
-        assertNull(ui.namedTarget("Open Clock then show the stopwatch then open Timer", "Timer"))
-        assertNull(ui.namedTarget("Show me the Timer tab in Clock then open Alarm", "Timer"))
-        assertNull(ui.namedTarget("Open Clock then show Alarm and explain it", "Alarm"))
-        assertNull(ui.namedTarget("Open Clock then show Alarm or Timer", "Timer"))
+        val goal = "En Blue Sky, Daily Forecast por favor"
+        assertEquals(AgentAction.Tap(2, true), other.namedTarget(goal, "Daily Forecast"))
+        assertEquals(AgentAction.Point(2), other.namedTarget(goal, "Daily Forecast", point = true))
+        assertNull(other.namedTarget(goal, "Timer"))
+        assertNull(other.namedTarget("Open Daily Forecast", "Daily Forecast"))
     }
 
     @Test fun pointingPrefersAControlOverItsCaptionAndNeverTaps() {
         val caption = timer.copy(node = timer.node.copy(className = "android.widget.TextView", viewId = null))
         val ui = screen(caption, timer, alarm)
-        assertEquals(AgentAction.Point(2), ui.namedTarget("Where is the timer in Clock", "Timer"))
-        assertEquals(AgentAction.Point(3), ui.namedTarget("Where’s the alarm tab in Clock?", "Alarm"))
-        val button = alarm.copy(node = alarm.node.copy(className = "android.widget.Button", viewId = null))
-        assertEquals(AgentAction.Point(1), screen(button).namedTarget("Point to the Alarm button in Clock", "Alarm"))
-        assertNull(screen(caption).namedTarget("Locate Timer in Clock", "Timer"))
-        assertNull(ui.namedTarget("Locate Timer in Clocks", "Timer"))
-        assertNull(ui.namedTarget("Point to Timer in Clock then open Alarm", "Timer"))
+        val goal = "Where is the timer in Clock"
+        assertEquals(AgentAction.Point(2), ui.namedTarget(goal, "Timer", point = true))
+        assertNull(screen(caption).namedTarget(goal, "Timer", point = true))
+        assertNull(ui.namedTarget(goal, "Alarm", point = true))
     }
 
     @Test fun anUnfinishedTabBarCannotAuthorizeATap() {

@@ -46,7 +46,8 @@ class AgentDeviceTest {
         visible(view("control_model")).click()
         visible(view("model_servers")).click()
         field("model_custom").click()
-        visible(view("model_url")).text = "http://127.0.0.1:$port/v1"
+        val prefix = args.getString("agentBase")?.also { require(it.matches(Regex("[a-zA-Z0-9_-]{1,64}"))) }
+        visible(view("model_url")).text = "http://127.0.0.1:$port" + (prefix?.let { "/$it" } ?: "") + "/v1"
         field("model_list").click()
         visible(By.text(model)).click()
         field("model_apply").click()
@@ -65,33 +66,16 @@ class AgentDeviceTest {
     }
 
     private fun enterGoal(request: String) {
-        device.pressHome()
+        val start = args.getString("agentStart")
+        if (start == null) device.pressHome()
+        else {
+            require(start.matches(Regex("[A-Za-z0-9_.]+")))
+            device.executeShellCommand("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p $start")
+            visible(By.pkg(start))
+        }
         device.waitForIdle()
         visible(view("control_handle")).click()
         visible(view("screen_text").enabled(true)).text = request
-    }
-
-    private fun fromHome(request: String): String {
-        enterGoal(request)
-        visible(view("screen_submit").enabled(true)).click()
-        val end = SystemClock.elapsedRealtime() + 150_000
-        var last = ""
-        while (SystemClock.elapsedRealtime() < end) {
-            val answer = device.findObject(view("pip_answer_text"))?.text
-            if (!answer.isNullOrBlank()) return answer
-            val status = device.findObject(view("agent_state"))?.text
-            val detail = device.findObject(view("screen_progress"))?.text
-            val message = "$status / $detail"
-            if (message != last) Log.i("AgentDeviceTest", message)
-            last = message
-            check(!device.hasObject(view("screen_approve"))) { "Unexpected confirmation for $request" }
-            if (status == context.getString(R.string.agent_done) && !detail.isNullOrBlank()) return detail
-            if (status == context.getString(R.string.agent_stopped) || status == context.getString(R.string.agent_handed_off)) {
-                error(message)
-            }
-            SystemClock.sleep(180)
-        }
-        error("No completion. Last status $last")
     }
 
     // Measure the actual submit handler through completion without UI Automator idle waits.
@@ -127,6 +111,7 @@ class AgentDeviceTest {
                 passed = status == done && detail.contains(expected, ignoreCase = true) ||
                     reply?.contains(expected, ignoreCase = true) == true
                 if (status != null && detail.isNotEmpty() && last != detail) {
+                    Log.i("AgentDeviceTest", "$status / $detail")
                     last = detail
                     if (first == 0L && !ended && detail !in waiting) first = elapsed
                 }
@@ -150,7 +135,7 @@ class AgentDeviceTest {
         return passed
     }
 
-    @Test fun followARequestFromTheLauncher() {
+    @Test fun followARequestOnDevice() {
         assumeTrue(args.getString("agentPort") != null)
         val config = Configurator.getInstance()
         val flags = config.uiAutomationFlags
@@ -170,15 +155,13 @@ class AgentDeviceTest {
                 assertTrue("Verified ${results.count { it }}/${results.size}", results.all { it })
                 return
             }
-            val request = args.getString("agentGoal")?.replace('_', ' ') ?: "Take me to the stopwatch in Clock"
-            val detail = fromHome(request)
-            if (args.getString("agentGoal") == null) {
-                visible(By.pkg("com.google.android.deskclock").textContains("Stopwatch"))
-                visible(By.pkg("com.google.android.deskclock").descContains("Start"))
-            } else {
-                args.getString("agentExpected")?.let { expected ->
-                    assertTrue(detail, detail.contains(expected.replace('_', ' '), true))
-                }
+            val request = requireNotNull(args.getString("agentGoal")).replace('_', ' ')
+            val expectedText = args.getString("agentExpected")?.replace('_', ' ').orEmpty()
+            assertTrue("Check the final screen and Pip status", timedRequest(1, request, expectedText))
+            args.getString("agentDestination")?.let { expected ->
+                val label = args.getString("agentVisible")?.replace("%20", " ")
+                val app = By.pkg(expected)
+                visible(if (label == null) app else app.textContains(label))
             }
         } finally {
             instrumentation.runOnMainSync { ControlService.connected?.hide() }

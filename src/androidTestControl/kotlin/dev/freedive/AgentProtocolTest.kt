@@ -9,11 +9,40 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AgentProtocolTest {
+    @Test fun navigationAndSubmitAreTypedOperations() {
+        for (key in SystemNavigation.entries) {
+            assertEquals(AgentAction.Navigate(key), reply("""{"${key.tool}":true}""").action)
+        }
+        assertEquals(AgentAction.Navigate(SystemNavigation.HOME, true), reply("""{"continue":true,"home":true}""").action)
+        assertEquals(AgentAction.Submit, reply("""{"submit":true}""").action)
+        assertEquals(AgentAction.Type(2, "météo", true), reply("""{"submit":true,"type":2,"text":"météo"}""").action)
+        for (invalid in listOf(
+            """{"home":false}""", """{"recents":true,"continue":true}""", """{"back":true,"home":true}""",
+            """{"tap":3,"submit":true}""", """{"submit":false}""", """{"submit":true,"submit":true}""",
+            """{"type":2,"text":"query","submit":true,"tap":3}""", """{"submit":"send"}""", """{"enter":true}"""
+        )) assertNull(invalid, reply(invalid).action)
+    }
+
     private fun reply(content: String, finish: String = "stop"): PlannerResult {
         val message = JSONObject().put("role", "assistant").put("content", content)
         val choice = JSONObject().put("message", message).put("finish_reason", finish)
         val bytes = JSONObject().put("choices", JSONArray().put(choice)).toString().toByteArray()
         return parsePlannerReply(bytes, bytes.size, "test", emptyList(), agent = true)
+    }
+
+    @Test fun discoveryAndIntentProposalsUseOnlyTheDeclaredArguments() {
+        assertEquals(AgentAction.Apps, reply("""{"apps":true}""").action)
+        assertEquals(AgentAction.Settings(SettingsPage.KEYBOARD), reply("""{"settings":"keyboard"}""").action)
+        assertEquals(AgentAction.AppSearch("Atlas", "Ontario"), reply("""{"appSearch":"Atlas","query":"Ontario"}""").action)
+        assertEquals(AgentAction.Open("Atlas", launchOnly = true), reply("""{"only":true,"open":"Atlas"}""").action)
+        assertEquals(AgentAction.Open("Atlas", "Layers", pointOnly = true),
+            reply("""{"open":"Atlas","pointAt":"Layers"}""").action)
+        for (invalid in listOf(
+            """{"settings":"permission"}""", """{"settings":"android.settings.SETTINGS"}""",
+            """{"apps":true,"open":"Atlas"}""", """{"appSearch":"Atlas","uri":"data"}""",
+            """{"open":"Atlas","only":true,"target":"Layers"}""", """{"open":"Atlas","browser":true}""",
+            """{"open":"Atlas","pointAt":"Layers","target":"Layers"}"""
+        )) assertNull(invalid, reply(invalid).action)
     }
 
     @Test fun oneActionAndOnlyItsArguments() {

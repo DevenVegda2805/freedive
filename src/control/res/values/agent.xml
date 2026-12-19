@@ -32,7 +32,7 @@
     <string name="agent_missing">Could not find a unique app to open.</string>
     <string name="agent_search">Search %1$s for “%2$s”</string>
     <string name="agent_browser_retry">%1$s couldn’t load. Trying “%2$s” in your browser.</string>
-    <string name="agent_browser_missing">YouTube couldn’t load. Check the app or open the search in a browser.</string>
+    <string name="agent_browser_missing">No browser is available to try that search.</string>
     <string name="agent_open">Open %1$s</string>
     <string name="agent_handoff">Another app took over. Check the result there.</string>
     <string name="agent_system_handoff">Continue in %1$s. Pip can’t read Android settings.</string>
@@ -46,6 +46,8 @@
     <string name="agent_panel_handoff">Check the system panel on your phone.</string>
     <string name="agent_back">Go back</string>
     <string name="agent_tap">Tap “%1$s”</string>
+    <string name="agent_type_search">Enter “%1$s” in %2$s and search</string>
+    <string name="agent_submit">Search for the text in the focused field</string>
     <string name="agent_type">Enter “%1$s” in %2$s</string>
     <string name="agent_scroll">Scroll %1$s</string>
     <string name="agent_point">Here is %1$s</string>
@@ -73,4 +75,25 @@
     <string name="agent_saved">Saved to Pictures / Freedive</string>
     <string name="agent_save_error">Could not save. Check your storage.</string>
     <string name="agent_too_long">The full step won’t fit. Try a shorter request.</string>
+    <string name="page_general">Settings</string>
+    <string name="page_wifi">Wi-Fi</string>
+    <string name="page_network">Network</string>
+    <string name="page_bluetooth">Bluetooth</string>
+    <string name="page_display">Display</string>
+    <string name="page_sound">Sound</string>
+    <string name="page_battery">Battery Saver</string>
+    <string name="page_storage">Storage</string>
+    <string name="page_apps">Apps</string>
+    <string name="page_notifications">Notifications</string>
+    <string name="page_location">Location</string>
+    <string name="page_date_time">Date and time</string>
+    <string name="page_language">Language</string>
+    <string name="page_keyboard">Keyboard</string>
+    <string name="page_accessibility">Accessibility</string>
+    <string name="page_nfc">NFC</string>
+    <string name="page_cast">Cast</string>
+    <string name="page_print">Print</string>
+    <string name="page_about">About phone</string>
+    <string name="agent_apps">Share the names of %1$d launchable apps with %2$s for this request?</string>
+    <string name="agent_settings_private">Pip can leave Android Settings or open a different app. Choose settings yourself.</string>
 </resources>

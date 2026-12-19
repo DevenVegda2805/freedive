@@ -18,7 +18,7 @@ internal class AgentJournal {
 
     // An app can open on a requested tab without needing a tap.
     fun rememberSelection(screen: AgentScreen, goal: String, applications: List<String> = emptyList()) {
-        if (!progressed && firstLaunch(goal, screen.app, applications) != null) return
+        if (!progressed && applications.isNotEmpty() && applications.none { it.equals(screen.app, true) }) return
         val selected = screen.items.filter {
             it.target.selected && !it.target.editor && it.target.label == it.label && goal.mentions(it.label)
         }.singleOrNull()?.label

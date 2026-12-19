@@ -6,7 +6,9 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
@@ -175,7 +177,10 @@ class LiveSettings : Activity() {
         if (pending?.valid() != true) return cancel(R.string.live_cannot_start)
         try {
             val manager = getSystemService(MediaProjectionManager::class.java)
-            startActivityForResult(manager.createScreenCaptureIntent(), SCREEN)
+            val consent = if (Build.VERSION.SDK_INT >= 34) {
+                manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
+            } else manager.createScreenCaptureIntent()
+            startActivityForResult(consent, SCREEN)
         } catch (_: ActivityNotFoundException) {
             cancel(R.string.live_cannot_start)
         } catch (_: SecurityException) {

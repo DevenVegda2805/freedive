@@ -116,16 +116,18 @@ Use a disposable Android 12+ phone with synthetic data, USB debugging and an Eng
 adb reverse tcp:8080 tcp:8080
 ```
 
-Enable **Freedive Control** in the phone’s Accessibility settings. Leave Quick navigation enabled and the floating panel closed. The test selects the server through the model picker and enables sharing of visible text. The default test expects Google Clock in English and verifies the Stopwatch page independently.
+Enable **Freedive Control** in the phone’s Accessibility settings. Leave Quick navigation enabled and the floating panel closed. The test selects the server through the model picker and enables sharing of visible text. Supply a goal and an expected result. Use a dedicated phone with synthetic data. This example starts in Contacts and checks that Android Files is visible at the end. Substitute the launcher package names on your test device.
 
 ```sh
 adb shell am instrument -w \
   -e class dev.freedive.AgentDeviceTest \
   -e agentPort 8080 -e agentModel my-model \
+  -e agentStart com.google.android.contacts -e agentGoal Open_Files \
+  -e agentDestination com.google.android.documentsui \
   dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-For a different goal, add `-e agentGoal Search_for_wombats -e agentExpected wombat` before the runner. Underscores become spaces. This checks Pip’s reported evidence. Inspect the receiving app too. Use `-e agentVision true` only on a supported test phone with an image-capable model and synthetic screens.
+Omit `agentStart` to begin on Home. For a file search, put a synthetic `Arizona.txt` in a subfolder and try `-e agentGoal Busca_Arizona_en_la_app_Files -e agentVisible Arizona.txt`. Underscores become spaces in the goal and `agentExpected` (Pip’s displayed evidence). Use `%20` for spaces in `agentVisible`, which checks a visible label inside `agentDestination`. Use `-e agentVision true` only on a supported test phone with an image-capable model and synthetic screens.
 
 Remove the USB mapping when finished, disconnect the test model and restore the Accessibility setting.
 

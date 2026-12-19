@@ -138,7 +138,7 @@ class ControlService : AccessibilityService() {
 
     internal fun beginAgent(
         text: String, model: ModelSession, originWindow: Int?, listening: ListeningState? = null,
-        previous: PreviousExchange? = null, call: LiveConversation? = null
+        previous: PreviousExchange? = null, call: LiveConversation.Delegation? = null
     ): Boolean {
         if (connected !== this || handle == null || model !== ModelSession.current) return false
         if ((previous != null || call != null) && (originWindow == null || !sameWindow(originWindow))) return false
@@ -301,10 +301,22 @@ class ControlService : AccessibilityService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (showing) {
-            hide()
-            showHandle()
+        if (!showing) return
+        if (LiveCallService.active) {
+            val bounds = safeArea()
+            if (bounds == area) return
+            area = bounds
+            lastTip = null
+            try {
+                handle?.let { manager.updateViewLayout(it, handlePosition()) }
+                LiveCallService.displayChanged()
+            } catch (_: RuntimeException) {
+                hide()
+            }
+            return
         }
+        hide()
+        showHandle()
     }
 
     override fun onUnbind(intent: Intent?): Boolean {

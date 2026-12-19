@@ -7,7 +7,7 @@
     <string name="live_sessions">Live sessions</string>
     <string name="live_sessions_detail">GPT-Live in Pip or Skydive via Joyride</string>
     <string name="live_native">GPT-Live 1.2</string>
-    <string name="live_disclosure">Pip streams your mic and screen to OpenAI for up to 10 minutes. Video can show private details even with Share screenshots off.</string>
+    <string name="live_disclosure">With your approval, Pip shares your entire screen and mic with OpenAI for up to 10 minutes. This includes other apps and notifications, even with Share screenshots off.</string>
     <string name="live_billing">OpenAI bills calls and actions separately from ChatGPT. Tap Stop on Pip to end sharing.</string>
     <string name="live_planner_hint">Choose an OpenAI chat model for actions. You’ll need an API key with GPT-Live access.</string>
     <string name="live_choose_planner">Choose an OpenAI model</string>
@@ -17,7 +17,7 @@
     <string name="live_running">Live session in progress</string>
     <string name="live_needs_mic">Allow microphone access to start a session.</string>
     <string name="live_open_settings">Open app info</string>
-    <string name="live_start">Share screen and mic</string>
+    <string name="live_start">Share entire screen and mic</string>
     <string name="live_end">End live session</string>
     <string name="live_cancelled">Screen sharing cancelled. No session started.</string>
     <string name="live_cannot_start">Couldn’t start sharing. Check your model and permissions, then try again.</string>

@@ -28,7 +28,7 @@
     <string name="agent_missing">未能找到唯一匹配的应用。</string>
     <string name="agent_search">在 %1$s 搜索“%2$s”</string>
     <string name="agent_browser_retry">%1$s 无法加载。正在浏览器中重试“%2$s”。</string>
-    <string name="agent_browser_missing">YouTube 无法加载。请检查应用或在浏览器中搜索。</string>
+    <string name="agent_browser_missing">没有可用于这次搜索的浏览器。</string>
     <string name="agent_open">打开 %1$s</string>
     <string name="agent_handoff">已转到其他应用，请在其中确认结果。</string>
     <string name="agent_opened">已打开 %1$s。屏幕访问已关闭，请自行查看结果。</string>
@@ -41,6 +41,8 @@
     <string name="agent_panel_handoff">请在手机上查看系统面板。</string>
     <string name="agent_back">返回</string>
     <string name="agent_tap">点按“%1$s”</string>
+    <string name="agent_type_search">在 %2$s 中输入“%1$s”并搜索</string>
+    <string name="agent_submit">搜索当前输入框中的内容</string>
     <string name="agent_type">在 %2$s 中输入“%1$s”</string>
     <string name="agent_scroll">滚动 · %1$s</string>
     <string name="agent_point">%1$s 在这里</string>
@@ -65,4 +67,25 @@
     <string name="agent_saved">已保存到「图片 / Freedive」</string>
     <string name="agent_save_error">保存失败，请检查存储空间。</string>
     <string name="agent_too_long">无法完整显示这一步，请缩短请求。</string>
+    <string name="page_general">设置</string>
+    <string name="page_wifi">无线网络</string>
+    <string name="page_network">网络</string>
+    <string name="page_bluetooth">蓝牙</string>
+    <string name="page_display">显示</string>
+    <string name="page_sound">声音</string>
+    <string name="page_battery">省电模式</string>
+    <string name="page_storage">存储空间</string>
+    <string name="page_apps">应用</string>
+    <string name="page_notifications">通知</string>
+    <string name="page_location">位置信息</string>
+    <string name="page_date_time">日期和时间</string>
+    <string name="page_language">语言</string>
+    <string name="page_keyboard">键盘</string>
+    <string name="page_accessibility">无障碍</string>
+    <string name="page_nfc">NFC</string>
+    <string name="page_cast">投屏</string>
+    <string name="page_print">打印</string>
+    <string name="page_about">关于手机</string>
+    <string name="agent_apps">仅本次请求，向 %2$s 分享 %1$d 个可启动应用的名称？</string>
+    <string name="agent_settings_private">Pip 可以退出安卓设置或打开其他应用。请自行选择设置。</string>
 </resources>

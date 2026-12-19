@@ -1,19 +1,9 @@
 package dev.freedive
 
-// Resolve only the last step of an explicit, single-app request.
-internal fun AgentScreen.namedTarget(goal: String, expected: String): AgentAction? {
+// The model specifies whether to point or select. Bind only one visible target.
+internal fun AgentScreen.namedTarget(goal: String, expected: String, point: Boolean = false): AgentAction? {
     if (source.requiresPerson() || !validAgentGoal(goal) || requestedLabel(expected) == null || app == "Current app") return null
-    val clauses = goal.requestClauses()
-    val point = locationApp(goal).equals(app, true)
-    if (!point) {
-        when (clauses.size) {
-            1 -> if (!clauses.first().endsWith(" tab in $app", true) || firstLaunch(goal, "", listOf(app)) != app) return null
-            2 -> if (!Regex("""(?:open|launch|go to|take me to|bring up) (?:the )?${Regex.escape(app)}""",
-                    RegexOption.IGNORE_CASE).matches(clauses.first())) return null
-            else -> return null
-        }
-    }
-    if (point && !clauses.single().pointsAt(expected, app) || !point && !goal.endsAtTab(expected, app)) return null
+    if (!goal.supplies(app) || !goal.supplies(expected)) return null
     // Count controls beyond the model's row limit too. A caption is not another button.
     val target = source.targets.singleOrNull {
         it.label.equals(expected, true) && (it.actionable || it.editor || it.selected && it.node.navigationRole())
@@ -23,7 +13,7 @@ internal fun AgentScreen.namedTarget(goal: String, expected: String): AgentActio
     val row = items.singleOrNull { it.target == target && it.label == target.label } ?: return null
     if (point) return AgentAction.Point(row.id)
     if (!source.tabGroupContains(target)) return null
-    if (target.clickable && row.tapDecision(goal, this) != Decision.DIRECT) return null
+    if (target.clickable && row.tapDecision(goal) != Decision.DIRECT) return null
     return AgentAction.Tap(row.id, finishOnSelection = true)
 }
 
@@ -41,11 +31,6 @@ internal fun AgentScreen.sameNamedSelection(before: AgentScreen, goal: String, n
     val selected = before.selectedTab() ?: return false
     return selectedTab()?.node == selected.node
 }
-
-private fun String.pointsAt(label: String, app: String) = Regex(
-    """(?:where(?: is|['’]s)|point (?:to|out)|locate) (?:the )?${Regex.escape(label)}(?: tab| button)? in ${Regex.escape(app)}""",
-    RegexOption.IGNORE_CASE
-).matches(this)
 
 // A resource name alone cannot turn an ordinary button into a tab.
 private fun ControlScreen.tabGroupContains(target: ControlTarget): Boolean {

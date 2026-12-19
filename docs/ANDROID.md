@@ -56,7 +56,11 @@ Open **Settings → Phone tools** in Control. Try `18 × 4`, `5 miles to km` or 
 
 ## Optional assistant
 
-If you want the Android assistant gesture, select Freedive Assist or Control as the device’s default digital assistant. Invoke the gesture over a test app. When Android supplies context, open **Labels** to find a visible item and point to it. The guide works with the snapshot Android provides. Reopen it after the screen changes. If the app withholds context, use the typed command screen.
+In **Control**, open **Settings → Open Pip anywhere**. If your phone supports changing the default digital assistant, tap **Choose assistant** and select **Freedive**. Use your phone’s assistant gesture while another app is open. Pip opens over that app once you’ve enabled Accessibility. Tap the mic to speak or type your request. The gesture leaves microphone and screen sharing settings unchanged.
+
+You can also use the [Ask Pip tile or Home screen shortcuts](phone-tools.md#launch-shortcuts) without changing your default assistant.
+
+In **Assist**, select **Freedive Assist** as the default digital assistant. Invoke the gesture over a test app. When Android supplies context, open **Labels** to find a visible item and point to it. The guide works with the snapshot Android provides. Reopen it after the screen changes. If the app withholds context, use the typed command screen.
 
 ## Tests and packaging
 

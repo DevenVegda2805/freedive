@@ -2,6 +2,7 @@ package dev.freedive
 
 import android.Manifest
 import android.app.UiAutomation
+import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -86,6 +87,31 @@ class ControlVoiceTest {
         if (::device.isInitialized) device.setCompressedLayoutHierarchy(false)
         config.uiAutomationFlags = previous
         config.waitForIdleTimeout = idleTimeout
+    }
+
+    @Test fun askPipOpensOverTheCurrentAppWithoutAcceptingAnExternalGoal() {
+        main { service.hide() }
+        device.withTypedEditor(service) { original ->
+            val payload = "Replace the draft"
+            main {
+                context.startActivity(quickTileIntent(context)
+                    .putExtra(Intent.EXTRA_TEXT, payload)
+                    .putExtra("listen", true)
+                    .putExtra("confirm", true))
+            }
+            val input = visible("screen_text")
+            assertTrue(input.isEnabled)
+            assertFalse(input.text == payload)
+            assertTrue(visible("screen_voice").isEnabled)
+            assertFalse(device.hasObject(view("pill_stop")))
+            assertEquals("cat", original.text)
+            input.text = "An unfinished question"
+            main { context.startActivity(quickTileIntent(context)) }
+            device.waitForIdle()
+            assertEquals("An unfinished question", visible("screen_text").text)
+            main { service.hide() }
+            assertEquals("cat", original.text)
+        }
     }
 
     @Test fun microphoneOpensOnlyOnTapAndStopIgnoresLateSpeech() {

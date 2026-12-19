@@ -75,6 +75,17 @@ class LiveLoopbackTest {
             server.send("""{"type":"session.started","session":{"id":"live_test"}}""")
             assertTrue("No decoded screen video", server.video.await(10, SECONDS))
             assertTrue("No audio packets", server.heardAudio())
+            // Launchers can stay locked in portrait.
+            device.executeShellCommand("am start -W -a android.settings.SETTINGS")
+            device.setOrientationLeft()
+            assertTrue(device.displayWidth > device.displayHeight)
+            assertTrue("Rotation ended the live session", LiveCallService.active)
+            assertTrue("Missing landscape video after rotation", server.landscape.await(10, SECONDS))
+            device.setOrientationNatural()
+            assertTrue("Missing portrait video after rotation", server.portrait.await(10, SECONDS))
+            assertTrue(LiveCallService.active)
+            device.pressHome()
+            device.waitForIdle()
             server.send("""{"type":"session.output_transcript.delta","delta":"Open Contacts","start_ms":0,"end_ms":100}""")
             server.send("""{"type":"session.delegation.created","offset_ms":200,"delegation":{"id":"no_input","type":"delegation","target":"client"}}""")
             val refused = JSONObject(checkNotNull(server.replies.poll(3, SECONDS)))
@@ -86,6 +97,14 @@ class LiveLoopbackTest {
             val result = JSONObject(checkNotNull(server.replies.poll(10, SECONDS)))
             assertEquals("one", result.getString("delegation_id"))
             assertEquals("session.commentary.append", result.getString("type"))
+            server.request("draw", "Sketch a paper plane", 3000)
+            assertEquals("Sketch a paper plane", server.requested.poll(8, SECONDS))
+            val drawing = JSONObject(checkNotNull(server.replies.poll(10, SECONDS)))
+            assertEquals("draw", drawing.getString("delegation_id"))
+            assertEquals(context.resources.getQuantityString(R.plurals.agent_drew, 2, 2), drawing.getString("content"))
+            assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_save))), 4000))
+            assertTrue(device.hasObject(By.desc(context.getString(R.string.stop))))
+            assertTrue(LiveCallService.active)
             server.request("two", "Open Contacts", 5000)
             assertEquals("Open Contacts", server.requested.poll(8, SECONDS))
             checkNotNull(device.wait(Until.findObject(By.res(context.packageName, "screen_cancel")), 4000)).click()
@@ -94,6 +113,7 @@ class LiveLoopbackTest {
             assertFalse(LiveCallService.active)
             assertFalse(device.wait(Until.hasObject(By.pkg(contacts.packageName)), 1000))
         } finally {
+            device.unfreezeRotation()
             server.release.countDown()
             inst.runOnMainSync {
                 controls.hide()
@@ -109,6 +129,8 @@ class LiveLoopbackTest {
 private class SecondPeer : Interceptor, PeerConnection.Observer, SdpObserver, DataChannel.Observer {
     val connected = CountDownLatch(1)
     val video = CountDownLatch(2)
+    val landscape = CountDownLatch(1)
+    val portrait = CountDownLatch(1)
     val stopped = CountDownLatch(1)
     val requested = LinkedBlockingQueue<String>()
     val replies = LinkedBlockingQueue<String>()
@@ -141,9 +163,15 @@ private class SecondPeer : Interceptor, PeerConnection.Observer, SdpObserver, Da
                 val input = JSONObject(body.getJSONArray("messages").getJSONObject(1).getString("content"))
                 val goal = input.getString("goal")
                 requested.add(goal)
-                val label = if (goal == "Open Clock") "Clock" else "Contacts"
-                if (label == "Contacts") release.await(12, SECONDS)
-                val action = JSONObject.quote(JSONObject().put("open", label).toString())
+                val action = JSONObject.quote(when (goal) {
+                    "Open Clock" -> """{"open":"Clock"}"""
+                    "Sketch a paper plane" -> """{"draw":[[0,3,9,31,89,9,58,85,43,57,9,31],[3,2,43,57,89,9]]}"""
+                    "Open Contacts" -> {
+                        release.await(12, SECONDS)
+                        """{"open":"Contacts"}"""
+                    }
+                    else -> throw IOException("Unexpected voice goal")
+                })
                 JSONObject("""{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":$action}}]}""")
             }
             else -> throw IOException("Unexpected endpoint")
@@ -187,7 +215,11 @@ private class SecondPeer : Interceptor, PeerConnection.Observer, SdpObserver, Da
         if (JSONObject(message).getString("type") == "session.close") stopped.countDown() else replies.add(message)
     }
     override fun onTrack(transceiver: RtpTransceiver) {
-        (transceiver.receiver.track() as? VideoTrack)?.addSink { video.countDown() }
+        (transceiver.receiver.track() as? VideoTrack)?.addSink { frame ->
+            video.countDown()
+            if (frame.rotatedWidth > frame.rotatedHeight) landscape.countDown()
+            else if (landscape.count == 0L) portrait.countDown()
+        }
     }
 
     override fun onCreateSuccess(answer: SessionDescription) = peer.setLocalDescription(this, answer)

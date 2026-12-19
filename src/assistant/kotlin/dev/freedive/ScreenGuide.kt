@@ -36,12 +36,31 @@ import dev.freedive.GuidePanel.Mode
 class DiveService : VoiceInteractionService() {
     override fun onReady() {
         super.onReady()
-        setDisabledShowContext(VoiceInteractionSession.SHOW_WITH_SCREENSHOT)
+        // Pip uses its own screen controls and never requests Android's assist data.
+        val assist = if (BuildConfig.FLAVOR == "control") VoiceInteractionSession.SHOW_WITH_ASSIST else 0
+        setDisabledShowContext(VoiceInteractionSession.SHOW_WITH_SCREENSHOT or assist)
     }
 }
 
 class DiveSessions : VoiceInteractionSessionService() {
-    override fun onNewSession(args: Bundle?): VoiceInteractionSession = ScreenGuide(this)
+    override fun onNewSession(args: Bundle?): VoiceInteractionSession =
+        if (BuildConfig.FLAVOR == "control") PromptGesture(this) else ScreenGuide(this)
+}
+
+private class PromptGesture(ctx: Context) : VoiceInteractionSession(ctx) {
+    override fun onPrepareShow(args: Bundle?, flags: Int) {
+        super.onPrepareShow(args, flags)
+        setUiEnabled(false)
+    }
+
+    override fun onShow(args: Bundle?, flags: Int) {
+        super.onShow(args, flags)
+        try {
+            if (context.promptUnlocked()) startAssistantActivity(quickTileIntent(context))
+        } finally {
+            hide()
+        }
+    }
 }
 
 // A one-use, same-process handoff. The intent contains no labels.

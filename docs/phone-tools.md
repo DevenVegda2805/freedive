@@ -4,11 +4,17 @@ In Control, open **Settings → Phone tools**. Typed and Assist open the command
 
 ## Launch shortcuts
 
-Long-press the Freedive or Freedive Assist icon and choose the timer, command catalog or place search. For a blank command, edit Android’s Quick Settings tiles and add **New command**. Unlock the phone when asked.
+In **Control**, long-press the Freedive icon and choose **Ask Pip** or **Settings**. To ask from another app, add **Ask Pip** to Android’s Quick Settings. On Android 13 and later, open **Settings → Open Pip anywhere → Add Ask Pip**. On Android 12, swipe down twice, tap Edit and drag **Ask Pip** into your tiles. Unlock the phone when asked.
+
+**Ask Pip** opens a prompt over your app or takes you to setup if Accessibility is off. Opening it never starts recording or submits a request. If you switch apps while the shade closes and only the Pip button remains, tap it to ask in the new app.
+
+After upgrading Control, replace any disabled timer, catalog or place shortcuts with the widget below.
+
+In **Typed** or **Assist**, long-press the app icon and choose the timer, command catalog or place search. For a blank command, edit Android’s Quick Settings tiles and add **New command**.
 
 For all four shortcuts together, long-press an empty spot on your home screen, open **Widgets** and add **Freedive shortcuts**. Each button opens its tool with no command submitted. The widget shows no command history and needs no periodic updates.
 
-Each shortcut opens a screen. It clears any previous approval, ignores supplied command text and leaves confirmation to you.
+Each phone tool shortcut clears any previous approval, ignores supplied command text and leaves confirmation to you.
 
 ## Open an installed app
 

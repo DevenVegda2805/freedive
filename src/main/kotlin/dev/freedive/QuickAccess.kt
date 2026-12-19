@@ -1,9 +1,11 @@
 package dev.freedive
 
+import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.PowerManager
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 
@@ -27,6 +29,20 @@ internal fun quickComposeIntent(context: Context) = Intent(context, MainActivity
     .setAction(QuickEntry.COMPOSE.action)
     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
+internal const val ASK_PIP = "dev.freedive.quick.ASK_PIP"
+
+internal fun Context.promptUnlocked(): Boolean {
+    val lock = getSystemService(KeyguardManager::class.java)
+    return getSystemService(PowerManager::class.java).isInteractive &&
+        !lock.isKeyguardLocked && !lock.isDeviceLocked
+}
+
+internal fun quickTileIntent(context: Context) = if (BuildConfig.FLAVOR == "control") {
+    Intent(ASK_PIP)
+        .setClassName(context, "dev.freedive.PipEntry")
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+} else quickComposeIntent(context)
+
 class CommandTile : TileService() {
     override fun onStartListening() {
         super.onStartListening()
@@ -46,7 +62,7 @@ class CommandTile : TileService() {
 
     private fun openComposer() {
         if (isLocked) return
-        val intent = quickComposeIntent(this)
+        val intent = quickTileIntent(this)
         if (Build.VERSION.SDK_INT >= 34) {
             startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE))
         } else {

@@ -23,6 +23,25 @@ class QuickAccessTest {
 
     @Test fun launcherShortcutsOpenOnlyThisVariantsScreens() {
         val manager = context.getSystemService(ShortcutManager::class.java)
+        val tile = quickTileIntent(context)
+        if (BuildConfig.FLAVOR == "control") {
+            assertEquals(ASK_PIP, tile.action)
+            assertEquals(ComponentName(context, "dev.freedive.PipEntry"), tile.component)
+            val shortcuts = manager.manifestShortcuts.associate { shortcut ->
+                val intent = requireNotNull(shortcut.intent)
+                assertTrue(shortcut.isEnabled)
+                assertEquals(tile.component, intent.component)
+                assertNull(intent.data)
+                assertNull(quickEntry(intent))
+                shortcut.id to intent.action
+            }
+            assertEquals(mapOf(
+                "ask_pip" to ASK_PIP,
+                "pip_settings" to "dev.freedive.quick.PIP_SETTINGS"
+            ), shortcuts)
+            return
+        }
+        assertEquals(QuickEntry.COMPOSE, quickEntry(tile))
         val entries = manager.manifestShortcuts.associate { shortcut ->
             val intent = requireNotNull(shortcut.intent)
             assertTrue(shortcut.isEnabled)

@@ -7,16 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AgentPolicyTest {
-    @Test fun aNamedSearchKeepsTheWholeTopicAndSite() {
-        val goal = "Could you look for kingfishers on YouTube?"
-        val action = WebSearch(SearchSite.YOUTUBE, "kingfishers")
-        assertEquals(action, firstSiteSearch(goal, only = true))
-        assertEquals(Decision.DIRECT, action.agentDecision(goal))
-        assertEquals(Decision.MANUAL, action.copy(site = SearchSite.GOOGLE).agentDecision(goal))
-        assertEquals(Decision.MANUAL, action.agentDecision("Look for kingfishers in my photos"))
-        assertEquals(Decision.MANUAL, action.agentDecision("Look for kingfishers diving on YouTube"))
-    }
-
     private fun target(label: String, key: Int = 1) = ControlTarget(
         label, ControlNode("0.$key", key, "View", null, null), 5, 10, 600, 720
     )
@@ -29,44 +19,18 @@ class AgentPolicyTest {
         return AgentItem(1, label, row.copy(node = row.node.copy(viewId = id), clickable = true))
     }
 
-    @Test fun onlyNamedSearchTextCanLeaveForTheRequestedSite() {
-        val query = WebSearch(SearchSite.GOOGLE, "quetzal")
-        assertEquals(Decision.DIRECT, query.agentDecision("Search for quetzal"))
-        assertEquals(Decision.DIRECT, query.agentDecision("Can you look up quetzal for me?"))
-        assertEquals(Decision.MANUAL, query.agentDecision("Search for quetzal habitat"))
-        assertEquals(Decision.MANUAL, query.agentDecision("Search for quetzals"))
-        assertEquals(Decision.MANUAL, query.agentDecision("Find quetzal on YouTube"))
-        assertEquals(Decision.MANUAL, query.agentDecision("Point to quetzal"))
-        assertEquals(Decision.MANUAL, query.copy(query = "habitat").agentDecision("Search for quetzal"))
-        assertEquals(Decision.MANUAL, query.copy(site = SearchSite.YOUTUBE).agentDecision("Search for quetzal"))
-        for (local in listOf("Search my files for quetzal", "Search for quetzal in Contacts",
-                "Find quetzal in this app", "Search my notes for quetzal", "Open Files and search quetzal")) {
-            assertEquals(local, Decision.MANUAL, query.agentDecision(local))
-        }
-        assertEquals(Decision.DIRECT, query.agentDecision("Look up quetzal and then open Images"))
-        assertEquals(Decision.DIRECT, WebSearch(SearchSite.GOOGLE, "红熊猫").agentDecision("搜索红熊猫"))
-    }
-
-    @Test fun aLaterPublicSearchNeedsPriorNavigationAndItsOwnExplicitDestination() {
-        val topic = WebSearch(SearchSite.GOOGLE, "sea hare")
-        val goal = "Show the calendar then search Google for sea hare"
-        assertEquals(Decision.MANUAL, topic.agentDecision(goal))
-        assertEquals(Decision.DIRECT, topic.agentDecision(goal, continuing = true))
-        assertEquals(Decision.DIRECT, topic.agentDecision("Open Clock and search Google for Sea Hare", true))
-        assertEquals(Decision.DIRECT, topic.agentDecision("Show Timer, then look up sea hare on Google", true))
-        val video = topic.copy(site = SearchSite.YOUTUBE)
-        assertEquals(Decision.DIRECT, video.agentDecision("Open Clock then find sea hare on YouTube", true))
-        assertEquals(Decision.MANUAL, video.agentDecision(goal, true))
-        assertEquals(Decision.MANUAL, topic.copy(query = "hare").agentDecision(goal, true))
-        for (other in listOf(
-            "Open Clock then search sea hare",
-            "Open Files then search for sea hare",
-            "Open Files then search Google for sea hare in Contacts",
-            "Open Clock then search Google for sea hare habitat",
-            "Show me my notes then Google sea hare",
-            "Type open Clock then search Google for sea hare",
-            "Open Clock then search YouTube for sea hare"
-        )) assertEquals(other, Decision.MANUAL, topic.agentDecision(other, true))
+    @Test fun publicSearchNeedsTheUserTopicAndCannotChangeAnExplicitDestination() {
+        val request = WebSearch(SearchSite.YOUTUBE, "kingfishers")
+        val goal = "Me buscas kingfishers en YouTube"
+        assertEquals(Decision.DIRECT, request.agentDecision(goal))
+        assertEquals(Decision.DIRECT, request.agentDecision(goal, continuing = true))
+        assertEquals(Decision.MANUAL, request.copy(site = SearchSite.GOOGLE).agentDecision(goal))
+        assertEquals(Decision.MANUAL, request.copy(query = "king").agentDecision(goal))
+        assertEquals(Decision.MANUAL, request.agentDecision("Search my files for kingfishers"))
+        assertEquals(Decision.MANUAL, request.agentDecision("Look at this screen"))
+        assertEquals(Decision.REVIEW, request.agentDecision("I like kingfishers"))
+        assertEquals(Decision.MANUAL, request.agentDecision("Find kingfishers", continuing = true))
+        assertEquals(Decision.MANUAL, request.copy(query = "123456").agentDecision("YouTube 123456"))
     }
 
     @Test fun unsafeTextIsRefusedBeforeContactingAModel() {
@@ -77,37 +41,6 @@ class AgentPolicyTest {
         for (goal in listOf("Show me my gallery", "Draw a sleepy robin", "Open the stopwatch in Clock")) {
             assertTrue(goal, validAgentGoal(goal))
         }
-    }
-
-    @Test fun publicReadingAndVideoRequestsKeepTheWholeTopicAndDestination() {
-        val topic = WebSearch(SearchSite.GOOGLE, "lunar eclipses")
-        assertEquals(Decision.DIRECT, topic.agentDecision("I want to read about lunar eclipses"))
-        assertEquals(Decision.MANUAL, topic.agentDecision("Find information about lunar eclipses and tides"))
-        assertEquals(Decision.MANUAL, topic.agentDecision("Find information about lunar eclipses on YouTube"))
-        assertEquals(Decision.MANUAL, topic.agentDecision("Show me lunar eclipses in my photos"))
-        val video = WebSearch(SearchSite.YOUTUBE, "puffins")
-        assertEquals(Decision.DIRECT, video.agentDecision("Show me videos of puffins on YouTube"))
-        assertEquals(Decision.DIRECT, video.agentDecision("I want to watch a video about puffins"))
-        assertEquals(Decision.DIRECT, video.copy(query = "videos of puffins")
-            .agentDecision("I want to watch videos of puffins on YouTube"))
-        assertEquals(Decision.MANUAL, video.agentDecision("Find videos of puffins dancing"))
-        assertEquals(Decision.MANUAL, video.agentDecision("Find videos of puffins from my library"))
-        assertEquals(Decision.MANUAL, video.agentDecision("Find videos of puffins on Google"))
-        assertEquals(Decision.MANUAL, video.agentDecision("Show me puffins"))
-    }
-
-    @Test fun onlyAnUnambiguousNamedPageCanOpenProtectedSettings() {
-        assertEquals(Destination.BATTERY, requestedSettingsPage("Show me where battery saver is in Settings"))
-        assertEquals(Destination.DISPLAY, requestedSettingsPage("Where are my display settings?"))
-        assertEquals(Destination.WIFI, requestedSettingsPage("Open Wi-Fi settings"))
-        assertEquals(Destination.SETTINGS, requestedSettingsPage("Open Android settings"))
-        assertNull(requestedSettingsPage("Show me music"))
-        assertNull(requestedSettingsPage("Where is my battery?"))
-        assertNull(requestedSettingsPage("Find Display and Bluetooth in settings"))
-        assertNull(requestedSettingsPage("Change Wi-Fi settings"))
-        assertNull(requestedSettingsPage("Show Wi-Fi Settings and enable Wi-Fi"))
-        assertNull(requestedSettingsPage("Search Google for display settings"))
-        assertFalse(controlApp("com.android.settings", "dev.freedive.control"))
     }
 
     @Test fun staleIdsEditorsAndPrivateValuesStayOutOfModelInput() {
@@ -141,31 +74,22 @@ class AgentPolicyTest {
         assertEquals(Decision.MISSING, checkbox.copy(label = "Next").tapDecision("Next"))
     }
 
-    @Test fun plusOperatorNeedsBothAnArithmeticRequestAndAKeypad() {
-        val plus = tap("plus", "dev.example:id/op_add")
-        val rows = ((0..9).map(Int::toString) + listOf("equals", "divide")).mapIndexed { index, key ->
-            target(key, index + 2).copy(clickable = true)
-        }
-        fun keypad(button: AgentItem) = screen(button.target, *rows.toTypedArray())
-        val goal = "What is 11 plus 11?"
-        assertEquals(Decision.DIRECT, plus.tapDecision(goal, keypad(plus)))
-        assertEquals(Decision.REVIEW, plus.tapDecision(goal, screen(plus.target)))
-        assertEquals(Decision.REVIEW, plus.tapDecision("Show the history", keypad(plus)))
-        val cart = tap("plus", "dev.example:id/add_item")
-        assertEquals(Decision.REVIEW, cart.tapDecision(goal, keypad(cart)))
-        val toggle = plus.copy(target = plus.target.copy(checked = false))
-        assertEquals(Decision.REVIEW, toggle.tapDecision(goal, keypad(toggle)))
-        val order = tap("plus", "dev.example:id/add_order")
-        assertEquals(Decision.MANUAL, order.tapDecision(goal, keypad(order)))
+    @Test fun controlsAreJudgedByRoleAndRiskAcrossApps() {
+        assertEquals(Decision.DIRECT, tap("Search through albums").tapDecision("Anything"))
+        assertEquals(Decision.DIRECT, tap("Look around", "example:id/action_search").tapDecision("Show me rain"))
+        assertEquals(Decision.REVIEW, tap("plus", "example:id/add_item").tapDecision("plus"))
+        assertEquals(Decision.MANUAL, tap("Search", "example:id/send").tapDecision("Search"))
     }
 
     @Test fun fieldTextMustComeFromTheGoalAndFitThePurpose() {
         fun field(label: String) = AgentItem(1, label, target(label).copy(editor = true, editable = true))
-        fun AgentItem.entryDecision(goal: String, text: String) = entryDecision(goal, text, "Notes", true)
+        fun AgentItem.entryDecision(goal: String, text: String) = entryDecision(goal, text, "Notes", true, submit = true)
         val search = field("Search")
         assertEquals(Decision.DIRECT, search.entryDecision("Find azaleas", "azaleas"))
         assertEquals(Decision.MANUAL, search.entryDecision("Find azaleas", "azalea"))
-        assertEquals(Decision.MANUAL, search.entryDecision("Point to azaleas", "azaleas"))
+        assertEquals(Decision.REVIEW, search.entryDecision("Point to azaleas", "azaleas", "Notes", true))
+        assertEquals(Decision.DIRECT, search.entryDecision("Busca en esta pantalla Mr Beast", "MrBeast"))
+        assertEquals(Decision.DIRECT, search.entryDecision("Run a search here for Yarrow", "Yarrow"))
         assertEquals(Decision.REVIEW, field("Title").entryDecision("Type azaleas", "azaleas"))
         assertEquals(Decision.REVIEW, field("Title").entryDecision("My title is azaleas", "azaleas"))
         assertEquals(Decision.MANUAL, field("Title").entryDecision("My title is azaleas", "roses"))
@@ -178,13 +102,13 @@ class AgentPolicyTest {
         val contact = "Find Andrea in my contacts"
         assertEquals(Decision.MANUAL, field.entryDecision(contact, "Andrea", "Browser", true))
         assertEquals(Decision.MANUAL, field.entryDecision(contact, "Andrea in my contacts", "Browser", true))
-        assertEquals(Decision.DIRECT, field.entryDecision(contact, "Andrea", "Contacts", false))
+        assertEquals(Decision.DIRECT, field.entryDecision(contact, "Andrea", "Contacts", false, submit = true))
         assertEquals(Decision.MANUAL, field.entryDecision("Find Andrea", "Andrea", "Browser", false))
-        assertEquals(Decision.MANUAL, field.entryDecision("Find Andrea Nguyen", "Andrea", "Contacts", true))
+        assertEquals(Decision.REVIEW, field.entryDecision("Find Andrea Nguyen", "Andrea", "Contacts", true))
         val request = "Open Files and search for orchids"
-        assertEquals(Decision.DIRECT, field.entryDecision(request, "orchids", "Files", false))
+        assertEquals(Decision.DIRECT, field.entryDecision(request, "orchids", "Files", false, submit = true))
         assertEquals(Decision.MANUAL, field.entryDecision(request, "orchids", "Browser", false))
-        assertEquals(Decision.DIRECT, field.entryDecision("在文件中查找兰花", "兰花", "文件", false))
+        assertEquals(Decision.DIRECT, field.entryDecision("在文件中查找兰花", "兰花", "文件", false, submit = true))
     }
 
     @Test fun aSearchCardLinkCannotStandInForItsReadableTitle() {
@@ -211,7 +135,7 @@ class AgentPolicyTest {
         journal.observed("open Notes", "opened Notes")
         assertTrue(journal.progressed)
         val goal = "Search for sea ice and explain the results"
-        assertEquals(Decision.DIRECT, WebSearch(SearchSite.GOOGLE, "sea ice").agentDecision(goal))
+        assertEquals(Decision.REVIEW, WebSearch(SearchSite.GOOGLE, "sea ice").agentDecision(goal))
     }
 
     @Test fun onlyObservedContentCanSupportCompletion() {
@@ -234,8 +158,6 @@ class AgentPolicyTest {
         assertFalse(screen(target("No results found for rain")).hasSearchResult(topic))
         assertFalse(screen(target("Search results for sunny days")).hasSearchResult(topic))
         assertTrue(screen(target("Search results for “Sunny”")).hasSearchResult(topic))
-        assertEquals(listOf(topic), requiredSearches("Please search for sunny and explain the results"))
-        assertTrue(requiredSearches("Search my files for sunny").isEmpty())
         assertTrue(screen(target("Verify you are human")).source.requiresPerson())
         assertTrue(screen(target("Unusual traffic")).source.requiresPerson())
         assertFalse(ui.source.requiresPerson())
@@ -246,7 +168,7 @@ class AgentPolicyTest {
         val alarm = target("Alarm", 3).copy(selected = true)
         val empty = target("No alarms")
         assertNull(screen(empty, timer, alarm).result("Go to the Timer tab", "No alarms"))
-        assertNull(screen(empty, timer).result("Open Timer", "No alarms"))
+        assertNull(screen(empty, timer).result("Open Timer", "Timer"))
         assertNull(screen(empty, timer, target("TIMER", 4)).result("Open Timer", "TIMER"))
         assertNull(screen(empty, timer, alarm).result("Open Alarm and then Timer", "Alarm"))
         val ready = screen(timer.copy(selected = true), alarm.copy(clickable = true, selected = false))
@@ -338,20 +260,6 @@ class AgentPolicyTest {
         assertFalse(challenge.stillMatches(challenge))
     }
 
-    @Test fun completionRequiresEveryExplicitSearchAtTheNamedDestination() {
-        val first = WebSearch(SearchSite.GOOGLE, "leaf sheep")
-        val next = WebSearch(SearchSite.YOUTUBE, "videos of glass frogs")
-        val goal = "Open Clock, then search Google for leaf sheep, then search YouTube for videos of glass frogs"
-        assertEquals(listOf(first, next), requiredSearches(goal))
-        assertTrue(first.copy(query = "Leaf Sheep").satisfies(first))
-        assertFalse(first.copy(query = "leaf").satisfies(first))
-        assertFalse(first.copy(site = SearchSite.YOUTUBE).satisfies(first))
-        assertTrue(next.copy(query = "glass frogs").satisfies(next))
-        assertFalse(next.copy(query = "frogs").satisfies(next))
-        assertTrue(requiredSearches("Open Files then search for receipts").isEmpty())
-        assertTrue(requiredSearches("Search my photos then search Google for receipts").isEmpty())
-    }
-
     @Test fun aCardCanFollowLayoutChangesButNeedsCurrentTextAndUneditedFields() {
         val button = target("Forecast").copy(clickable = true)
         val ui = screen(button)
@@ -365,67 +273,6 @@ class AgentPolicyTest {
         assertFalse(ui.source.canRefresh(fresh.source.copy(windowId = 99)))
         assertFalse(ui.source.canRefresh(fresh.source.copy(editorSizes = listOf(3))))
         assertFalse(ui.source.canRefresh(screen(button.copy(editor = true)).source))
-    }
-
-    @Test fun anExplicitFirstLaunchOnlyUsesAnExactAppMatch() {
-        val names = listOf("Sketch Pad", "Weather")
-        val goal = "Open sketch pad then show Weather"
-        assertEquals("Sketch Pad", firstLaunch(goal, "Home", names))
-        assertNull(firstLaunch(goal, "Sketch Pad", names))
-        assertNull(firstLaunch("Open a sketch pad", "Home", names))
-        assertNull(firstLaunch("What does Weather do?", "Home", names))
-        assertNull(firstLaunch("Search for clouds then open Weather", "Home", names))
-        assertNull(firstLaunch("Open Weather", "Home", emptyList()))
-        assertNull(firstLaunch("Open Weather", "Home", listOf("Weather", "WEATHER")))
-        val journal = AgentJournal()
-        journal.rememberSelection(screen(target("Weather").copy(selected = true)), goal, names)
-        assertTrue(journal.history.isEmpty())
-    }
-
-    @Test fun locateOneControlInsideOneNamedApp() {
-        val names = listOf("Weather", "Sketch Pad")
-        for (goal in listOf("Where’s the forecast in Weather?", "Where is the forecast in Weather",
-            "Point to the forecast in Weather", "Could you locate Forecast in Weather?")) {
-            assertEquals("Weather", firstLaunch(goal, "Home", names))
-            assertNull(firstLaunch(goal, "Weather", names))
-            assertNull(firstLaunch(goal, "Home", names + "WEATHER"))
-        }
-        assertNull(locationApp("Where is battery saver in Settings?"))
-        assertNull(firstLaunch("Where is the forecast in Weather Pro?", "Home", names))
-        assertNull(firstLaunch("What does the forecast mean in Weather?", "Home", names))
-        assertNull(firstLaunch("Where is the forecast in Weather then open Sketch Pad", "Home", names))
-    }
-
-    @Test fun aFirstSiteSearchDoesNotNeedTheLauncherOrItsWidgets() {
-        val first = "Find meteor showers on YouTube"
-        val search = WebSearch(SearchSite.YOUTUBE, "meteor showers")
-        assertEquals(search, firstSiteSearch(first, only = true))
-        for (goal in listOf("Can you Google glass frogs?", "Google glass frogs?")) {
-            assertEquals(WebSearch(SearchSite.GOOGLE, "glass frogs"), firstSiteSearch(goal))
-        }
-        assertEquals(search, firstSiteSearch("$first and play the first video"))
-        assertNull(firstSiteSearch("$first and play the first video", only = true))
-        assertNull(firstSiteSearch("Open Maps then search YouTube for meteor showers"))
-        assertNull(firstSiteSearch("Search for meteor showers"))
-        assertNull(firstSiteSearch("Find my photos on Google"))
-        assertNull(firstSiteSearch("Show the saved tab in Maps"))
-    }
-
-    @Test fun aTabInsideANamedAppStartsWithThatApp() {
-        val names = listOf("Sketch Pad", "Weather")
-        val goal = "Show me the Saved tab in Sketch Pad"
-        assertEquals("Sketch Pad", firstLaunch(goal, "Home", names))
-        assertEquals("Weather", firstLaunch("Please go to the Local Alerts tab in WEATHER.", "Home", names))
-        assertEquals("Weather", firstLaunch("Open the Forecast tab in Weather then open Sketch Pad", "Home", names))
-        assertNull(firstLaunch(goal, "Sketch Pad", names))
-        assertNull(firstLaunch(goal, "Home", names + "SKETCH PAD"))
-        assertNull(firstLaunch("Explain the Forecast tab in Weather", "Home", names))
-        assertNull(firstLaunch("Search for the Forecast tab in Weather", "Home", names))
-        assertNull(firstLaunch("Show me the Forecast tab in Weather Pro", "Home", names))
-        assertNull(firstLaunch("Show me the Forecast tab in Weather without opening it", "Home", names))
-        val journal = AgentJournal()
-        journal.rememberSelection(screen(target("Saved").copy(selected = true)), goal, names)
-        assertTrue(journal.history.isEmpty())
     }
 
     @Test fun onlyAnUnambiguousUnmovedPointerCanSurviveOtherRowsLoading() {
@@ -542,104 +389,18 @@ class AgentPolicyTest {
         assertFalse(screen(target("Picture")).item(1)!!.canvas)
     }
 
-    @Test fun onlyANativeServerFailureCanOfferTheSameVideoSearchInABrowser() {
-        val video = WebSearch(SearchSite.YOUTUBE, "red kites")
-        val old = target("puffins", 1).copy(clickable = true)
-        val error = target("There was a problem with the server [400]", 2)
-        val button = target("Retry", 3).copy(clickable = true)
-        val ui = screen(old, error, button)
-        val youtube = ui.copy(source = ui.source.copy(packageName = "com.google.android.youtube"))
-        assertTrue(youtube.failedVideoSearch(video))
-        assertFalse(youtube.failedVideoSearch(video.copy(site = SearchSite.GOOGLE)))
-        assertFalse(ui.failedVideoSearch(video))
-        assertFalse(youtube.copy(source = youtube.source.copy(needsUser = true)).failedVideoSearch(video))
-        assertFalse(youtube.copy(items = youtube.items.dropLast(1)).failedVideoSearch(video))
-    }
-
-    @Test fun aMandatoryVideoAppUpgradeCanOnlyRetryTheOriginalSite() {
-        val topic = WebSearch(SearchSite.YOUTUBE, "sand cats")
-        val title = target("Update your app")
-        val button = tap("UPDATE", "$YOUTUBE_PACKAGE:id/install_button").target
-        fun wall(vararg targets: ControlTarget) = ControlScreen(YOUTUBE_PACKAGE, 4, targets.toList()).forAgent("Videos")
-        val page = wall(title, button)
-        assertTrue(page.failedVideoSearch(topic))
-        assertFalse(page.failedVideoSearch(topic.copy(site = SearchSite.GOOGLE)))
-        assertFalse(screen(title, button).failedVideoSearch(topic))
-        assertFalse(wall(title, tap("UPDATE").target).failedVideoSearch(topic))
-        assertFalse(wall(title, button.copy(available = false)).failedVideoSearch(topic))
-        assertFalse(wall(title, button, tap("Not now").target).failedVideoSearch(topic))
-        assertFalse(wall(title, button, target("Search results for sand cats")).failedVideoSearch(topic))
-        assertFalse(page.copy(source = page.source.copy(needsUser = true)).failedVideoSearch(topic))
-    }
-
-    @Test fun onlyACompleteSingleSearchCanFinishOnAnExactStaticHeading() {
-        val goal = "Search for sand cats"
-        val topic = WebSearch(SearchSite.GOOGLE, "sand cats")
-        val title = target("Search results")
-        val label = target("Sand cats", 2)
-        val combined = target("Search results for sand cats")
-        val page = screen(title, label)
-        assertEquals(label.label, page.searchHeading(goal, topic))
-        assertEquals(combined.label, screen(combined).searchHeading(goal, topic))
-        assertNull(screen(label).searchHeading(goal, topic))
-        assertNull(screen(title, label.copy(clickable = true)).searchHeading(goal, topic))
-        assertNull(screen(title, label.copy(editor = true)).searchHeading(goal, topic))
-        assertNull(screen(target("Search results for sand cats in zoos"), label).searchHeading(goal, topic))
-        assertNull(screen(target("An article about sand cats")).searchHeading(goal, topic))
-        assertNull(page.searchHeading("Search for sand cats then open the first result", topic))
-        assertNull(page.searchHeading("Find sand cats on YouTube", topic))
-        assertNull(page.copy(source = page.source.copy(needsUser = true)).searchHeading(goal, topic))
-        for (query in listOf("results", "search results", "search")) {
-            val generic = WebSearch(SearchSite.GOOGLE, query)
-            assertFalse(screen(title).hasSearchResult(generic))
-            assertNull(screen(title).searchHeading("Search for $query", generic))
+    @Test fun aWebTitleAndQueryWithoutLoadedContentCannotProveResults() {
+        val search = WebSearch(SearchSite.GOOGLE, "tundra")
+        val top = target("tundra - Search").let {
+            it.copy(node = it.node.copy(className = "android.webkit.WebView"))
         }
-    }
-
-    @Test fun aClippedWebPageNeedsTheSameVideoQueryAndLoadedResultsInsideIt() {
-        val topic = WebSearch(SearchSite.YOUTUBE, "sand cats")
-        val goal = "Find sand cats on YouTube"
-        val page = target("Sand cats - YouTube").copy(
-            node = ControlNode("0.1", 1, "android.webkit.WebView", null, null), available = false
-        )
-        val query = target("sand cats").copy(
-            node = ControlNode("0.1.2", 2, "android.widget.Button", null, null), clickable = true, bottom = 70,
-            available = false
-        )
-        val video = target("How desert cats hunt").copy(
-            node = ControlNode("0.1.3", 3, "android.view.View", null, null), clickable = true, top = 80
-        )
-        val caption = video.copy(node = video.node.copy(path = "0.1.3.0", className = "android.widget.TextView"),
-            clickable = false)
-        fun loaded(vararg rows: ControlTarget) = ControlScreen("browser", 8, rows.toList()).forAgent("Browser")
-        val result = loaded(page, query, video, caption)
-        assertEquals(page.label, result.searchHeading(goal, topic))
-        assertEquals(listOf(video, caption), result.items.map { it.target })
-        assertTrue(result.hasSearchResult(topic))
-        val longTitle = caption.copy(label = "", node = caption.node.copy(className = "android.view.View"))
-        val menu = query.copy(label = "Action menu", node = query.node.copy(path = "0.1.4"))
-        assertEquals(page.label, loaded(page, query, video.copy(label = ""), longTitle, menu).searchHeading(goal, topic))
-        assertFalse(loaded(page, query, video, longTitle, menu.copy(node = menu.node.copy(path = "0.2.4")))
-            .hasSearchResult(topic))
-        for (suffix in listOf(" then play the first video", " and play the first video")) {
-            assertEquals(listOf(topic), requiredSearches(goal + suffix))
-            assertNull(result.searchHeading(goal + suffix, topic))
+        val action = target("Filter", 2).let {
+            it.copy(node = it.node.copy(path = "0.1.1"), clickable = true)
         }
-        for (invalid in listOf(
-            loaded(page.copy(available = true), query),
-            loaded(page, query, video),
-            loaded(page, query, video, caption.copy(available = false)),
-            loaded(page, query, video, caption.copy(node = caption.node.copy(path = "0.1.30.0"))),
-            loaded(page, query.copy(editor = true), video, caption),
-            loaded(page, query.copy(label = "sand cats in zoos"), video, caption),
-            loaded(page.copy(label = "sand cats in zoos - YouTube"), query, video, caption),
-            loaded(page.copy(node = page.node.copy(path = "0.10")), query, video, caption),
-            loaded(page, page, query, video, caption),
-            loaded(page, query, video, caption, target("Verify you are human"))
-        )) {
-            assertFalse(invalid.hasSearchResult(topic))
-            assertNull(invalid.searchHeading(goal, topic))
-        }
+        val row = target("An arctic biome", 3).let { it.copy(node = it.node.copy(path = "0.1.2")) }
+        assertFalse(screen(top, action).hasSearchResult(search))
+        assertFalse(screen(top, action, target("Other app", 5)).hasSearchResult(search))
+        assertTrue(screen(top, action, row).hasSearchResult(search))
     }
 
     @Test fun aTabSelectedOnArrivalRemainsInHistoryAfterNavigatingAway() {
@@ -683,8 +444,6 @@ class AgentPolicyTest {
         assertTrue(after.confirmsSelection(before, tab, goal))
         assertFalse(before.confirmsSelection(before, tab, goal))
         assertFalse(after.confirmsSelection(after, selected, goal))
-        assertFalse(after.confirmsSelection(before, tab, "$goal then open Notes"))
-        assertFalse(after.confirmsSelection(before, tab, "$goal and explain what you see"))
         assertFalse(after.confirmsSelection(before, tab, "Show me Trails"))
         assertTrue(after.confirmsSelection(before, tab, "Go to the Explore tab in Tests"))
         assertTrue(after.confirmsSelection(before, tab, "Open Trails and then Explore"))

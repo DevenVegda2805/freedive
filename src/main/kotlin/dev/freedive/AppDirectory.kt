@@ -10,7 +10,7 @@ import android.os.Build
 import android.os.Process
 import android.os.UserHandle
 
-internal class AppDirectory(context: Context) {
+internal class AppDirectory(context: Context, private val accepts: (String, String) -> Boolean = ::eligibleApp) {
     private val manager = context.packageManager
     private val self = context.packageName
 
@@ -45,7 +45,7 @@ internal class AppDirectory(context: Context) {
             UserHandle.getUserHandleForUid(app.uid) != Process.myUserHandle()) return null
 
         val label = activity.loadLabel(manager).toString()
-        if (!eligibleApp(label, activity.packageName)) return null
+        if (!accepts(label, activity.packageName)) return null
         val info = manager.getPackageInfo(activity.packageName, 0)
         if (info.applicationInfo?.uid != app.uid || info.packageName != activity.packageName) return null
         val version = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
@@ -54,7 +54,7 @@ internal class AppDirectory(context: Context) {
 
     @Suppress("DEPRECATION")
     fun checkedIntent(target: LaunchableApp): Intent? {
-        if (!target.isCurrent(entries())) return null
+        if (entries().singleOrNull { it.label.equals(target.label, ignoreCase = true) } != target) return null
         val component = ComponentName(target.packageName, target.className)
         return try {
             if (snapshot(manager.getActivityInfo(component, 0)) != target) return null

@@ -46,7 +46,7 @@ class AgentSessionTest {
         "Missing $id. Pip status ${device.findObject(view("screen_progress"))?.text}"
     }
     private fun ready(label: Int) = checkNotNull(device.wait(
-        Until.findObject(view("agent_action").text(context.getString(label)).enabled(true)), 6_000
+        Until.findObject(view(if (label == R.string.agent_allow) "screen_approve" else "agent_action").text(context.getString(label)).enabled(true)), 6_000
     ))
 
     @Before fun connect() {
@@ -265,43 +265,29 @@ class AgentSessionTest {
         assertEquals(home, device.currentPackageName)
     }
 
-    @Test fun anUnfamiliarRequestCanAskForContextButCannotActWithoutReview() {
+    @Test fun listingInstalledAppsRequiresOneApprovalAndCannotActOnItsOwn() {
+        val goal = "Which editors could I use here?"
         val home = device.currentPackageName
         main { context.agentScreenAccess = true }
-        val goal = "Hey Pip, pull up Clock"
         request(goal).use {
-            assertEquals(setOf("goal"), lastRequest.keys().asSequence().toSet())
-            it.reply("""{"inspect":true}""")
+            assertFalse(lastRequest.has("availableApps"))
+            it.reply("""{"apps":true}""")
         }
+        ready(R.string.agent_allow).click()
         request(goal, start = false).use {
-            assertTrue(lastRequest.has("screen"))
-            it.reply("""{"open":"Clock"}""")
+            val labels = lastRequest.getJSONArray("availableApps")
+            assertTrue(labels.length() > 0)
+            assertFalse(lastRequest.has("screen"))
+            it.reply("""{"answer":"Choose an editor to continue."}""")
         }
-        val approve = device.wait(Until.findObject(view("screen_approve").enabled(true)), 6_000)
-        assertNotNull("Expected review. Pip status ${device.findObject(view("screen_progress"))?.text}", approve)
+        visible("pip_answer_text")
         assertEquals(home, device.currentPackageName)
     }
 
     @Test fun aQuestionCannotLaunchAnUnrequestedSearch() {
-        val goal = "Why do bees dance?"
-        request(goal).use { it.reply("""{"search":"GOOGLE","query":"bees"}""") }
-        request(goal, start = false).use { it.reply("""{"answer":"To share directions."}""") }
-        assertEquals("To share directions.", visible("pip_answer_text").text)
-        assertWatching(false)
-    }
-
-    @Test fun aCompleteSearchGetsACorrectionInsteadOfAConfirmationQuestion() {
-        val goal = "Look for kingfishers on YouTube"
         val home = device.currentPackageName
-        request(goal).use { it.reply("""{"answer":"Which kingfisher video did you mean?"}""") }
-        request(goal, start = false).use {
-            assertTrue(lastRequest.has("lastResult"))
-            assertFalse(lastRequest.has("screen"))
-            assertFalse(device.hasObject(view("pip_answer")))
-            assertFalse(device.hasObject(view("screen_approve")))
-            visible("screen_cancel").click()
-        }
-        visible("control_handle")
+        request("Why do bees dance?").use { it.reply("""{"search":"GOOGLE","query":"bees"}""") }
+        ready(R.string.agent_allow)
         assertEquals(home, device.currentPackageName)
     }
 
@@ -427,16 +413,15 @@ class AgentSessionTest {
     }
 
     @Test fun aTargetFromTheWrongRequestIsNotTapped() {
-        val goal = "Where is the stopwatch in Clock?"
-        val clock = checkNotNull(resolveApp("Clock", AppDirectory(context).entries()))
+        val goal = "Where is the calendar in my gallery?"
+        val home = device.currentPackageName
         main { context.agentScreenAccess = true }
-        request(goal).use { it.reply("""{"open":"Clock","target":"Alarm"}""") }
+        request(goal).use { it.reply("""{"open":"Gallery","pointAt":"Share"}""") }
         request(goal, start = false).use {
-            assertEquals("Clock", lastRequest.getString("app"))
-            it.reply("""{"tap":1}""")
+            assertTrue(lastRequest.has("lastResult"))
+            it.reply("""{"blocked":true}""")
         }
-        assertTrue(device.wait(Until.hasObject(view("screen_progress").text(context.getString(R.string.agent_manual))), 6_000))
-        assertEquals(clock.packageName, device.currentPackageName)
+        assertEquals(home, device.currentPackageName)
     }
 
     @Test fun liveModeNeedsFreshConsentAfterRevocationOrModelChange() {
@@ -459,23 +444,16 @@ class AgentSessionTest {
         }
     }
 
-    @Test fun openingAnAppAloneCannotCompleteALaterSearch() {
-        val goal = "Open Clock, then search Google for leaf sheep"
+    @Test fun anUnverifiedScreenQuoteDoesNotFinishAfterARealAppSwitch() {
+        val goal = "Could you bring up Files and locate my imaginary archive?"
         main { context.agentScreenAccess = true }
-        request(goal).use {
-            assertFalse(lastRequest.has("screen"))
-            assertEquals(setOf("goal"), lastRequest.keys().asSequence().toSet())
-            it.reply("""{"open":"Clock"}""")
+        request(goal).use { it.reply("""{"open":"Files"}""") }
+        request(goal, start = false).use {
+            assertEquals("Files", lastRequest.getString("app"))
+            it.reply("""{"done":"UnseenArchive.bin"}""")
         }
         request(goal, start = false).use {
-            val rows = lastRequest.getJSONArray("screen")
-            val item = (0 until rows.length()).map(rows::getJSONArray).first { row ->
-                "selected" in row.getString(2) || row.getString(2) == "read"
-            }
-            it.reply(JSONObject().put("done", item.getString(1)).toString())
-        }
-        request(goal, start = false).use {
-            assertTrue(lastRequest.optString("lastResult").contains("search"))
+            assertTrue(lastRequest.has("lastResult"))
             it.reply("""{"blocked":true}""")
         }
         assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_unverified))), 6_000))

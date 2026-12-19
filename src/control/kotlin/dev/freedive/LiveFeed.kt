@@ -147,7 +147,7 @@ internal class LiveFeed(
         dirty = false
         service.reads.execute {
             if (!valid(token)) return@execute
-            val source = service.tree.selectionSource()?.takeIf { it.windowId == id }
+            val source = service.tree.sessionSource()?.takeIf { it.windowId == id }
             val screen = source?.let { service.tree.agentSnapshot(it) { valid(token) } }
             val view = screen?.takeUnless { it.requiresPerson() }?.forAgent(service.appLabel(screen.packageName))
             val text = if (channel == null) null else view?.let {
@@ -233,5 +233,5 @@ internal fun ControlService.appLabel(pkg: String) = runCatching {
 }.getOrDefault("Current app")
 
 internal fun List<LaunchableApp>.namedApps(service: ControlService, goal: String) =
-    asSequence().filter { goal.mentions(it.label) && controlApp(it.packageName, service.packageName) }
+    asSequence().filter { goal.supplies(it.label) && controlApp(it.packageName, service.packageName) }
         .map { it.label }.distinct().take(12).toList()

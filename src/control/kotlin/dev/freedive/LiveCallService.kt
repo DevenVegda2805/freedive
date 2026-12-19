@@ -70,6 +70,11 @@ class LiveCallService : Service() {
             else Handler(Looper.getMainLooper()).post { if (grant === selected) stop() }
         }
 
+        fun displayChanged() {
+            val service = running ?: return
+            service.conversation?.displayChanged(service.started)
+        }
+
         fun stop() {
             if (grant == null) return
             val service = running

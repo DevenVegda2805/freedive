@@ -8,6 +8,7 @@ import android.graphics.Rect
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.text.Spanned
 import android.view.Display
 import android.view.accessibility.AccessibilityNodeInfo as Node
@@ -58,13 +59,13 @@ internal class ControlTree(private val service: AccessibilityService) {
 
     fun agentMatches(source: SelectionSource, entry: VerifiedEntry, running: () -> Boolean): Boolean =
         inspect(expectedSource = source, agent = true, running = running) { screen, scan ->
-            !screen.requiresPerson() && scan.matches(entry.target, entry.text)
+            !screen.requiresPerson() && scan.matches(entry.target, entry.text, screen.searchField)
         } == true
 
     fun agentSubmitSearch(source: SelectionSource, entry: VerifiedEntry, running: () -> Boolean): Boolean =
         inspect(expectedSource = source, agent = true, running = running) { screen, scan ->
             val field = screen.searchField ?: return@inspect false
-            !screen.requiresPerson() && field.node == entry.target.node && scan.matches(entry.target, entry.text) &&
+            !screen.requiresPerson() && field.node == entry.target.node && scan.matches(entry.target, entry.text, field) &&
                 scan.submit(field) { running() && selectionSource() == source && running() }
         } == true
 
@@ -87,12 +88,26 @@ internal class ControlTree(private val service: AccessibilityService) {
         return first.takeIf { running() && it == observe() }?.target?.selected
     }
 
-    fun selectionSource(): SelectionSource? = try {
+    private val settingsPackage by lazy {
+        val flags = android.content.pm.PackageManager.MATCH_SYSTEM_ONLY or android.content.pm.PackageManager.MATCH_DEFAULT_ONLY
+        service.packageManager.resolveActivity(Intent(Settings.ACTION_SETTINGS), flags)
+            ?.activityInfo?.packageName?.takeUnless { it == "android" }
+    }
+
+    fun isSettings(source: SelectionSource) = source.packageName == settingsPackage
+
+    fun selectionSource() = source(allowSettings = false)
+
+    // A user can leave Android Settings without granting any access to its controls.
+    fun sessionSource() = source(allowSettings = true)
+
+    private fun source(allowSettings: Boolean): SelectionSource? = try {
         active { window ->
             val root = window.root ?: return@active null
             try {
                 val pkg = root.packageName?.toString() ?: return@active null
-                if (controlApp(pkg, service.packageName)) SelectionSource(window.id, pkg) else null
+                val allowed = if (pkg == settingsPackage) allowSettings else controlApp(pkg, service.packageName)
+                if (allowed) SelectionSource(window.id, pkg) else null
             } finally {
                 @Suppress("DEPRECATION")
                 if (Build.VERSION.SDK_INT < 33) root.recycle()
@@ -180,7 +195,7 @@ internal class ControlTree(private val service: AccessibilityService) {
                 val root = window.root ?: return@active null
                 nodes.add(root)
                 val pkg = root.packageName?.toString() ?: return@active null
-                if (!controlApp(pkg, service.packageName) ||
+                if (pkg == settingsPackage || !controlApp(pkg, service.packageName) ||
                     expectedSource != null && pkg != expectedSource.packageName) return@active null
                 val bounds = Rect().also(window::getBoundsInScreen)
                 ControlScan(pkg, window.id, nodes, fresh, selection, running, agent, service) {
@@ -369,8 +384,8 @@ internal class ControlScan(
             clickable = !editor && node.isClickable && Node.ACTION_CLICK in actions,
             longClickable = !editor && node.isLongClickable && Node.ACTION_LONG_CLICK in actions,
             editor = editor,
-            editable = empty && node.isEditable && (Node.ACTION_SET_TEXT in actions ||
-                agent && Build.VERSION.SDK_INT >= 33 && (node.isFocused || Node.ACTION_FOCUS in actions)),
+            editable = empty && node.isEditable && (node.isFocused || Node.ACTION_FOCUS in actions) &&
+                (Node.ACTION_SET_TEXT in actions || agent && Build.VERSION.SDK_INT >= 33),
             checked = node.isChecked.takeIf { node.isCheckable },
             selected = node.isSelected,
             draggable = Build.VERSION.SDK_INT >= 32 && !editor &&
@@ -429,28 +444,30 @@ internal class ControlScan(
     private fun enter(node: Node, target: ControlTarget, text: String, focused: () -> Boolean): Boolean {
         if (!target.editable || !text.isVisibleValue(MAX_ENTRY) || privateControl(text)) return false
         if (node.maxTextLength >= 0 && text.length > node.maxTextLength) return false
-        if (!agent || service == null) return node.setEntry(text)
-        return service.enterText(node, text, focused) {
+        if (service == null) return false
+        return service.enterText(node, text, agent, focused) {
             val current = refreshed(target.node)
-            if (current.hintText?.isNotBlank() == true && controlLabel(current.hintText) != target.label) return@enterText false
-            val associated = associatedLabel(current)
-            current.isEditable && current.controlName(true, true, associated).orEmpty() == target.label &&
+            val empty = emptyEditor(current.text, current.hintText, current.isShowingHintText)
+            val name = current.controlName(true, empty, associatedLabel(current))
+            if ((empty || name != null) && name.orEmpty() != target.label) return@enterText false
+            if (!current.hintText.isNullOrBlank() && name == null) return@enterText false
+            current.isEditable && (current.maxTextLength < 0 || text.length <= current.maxTextLength) &&
                 !needsUser && running()
         }
     }
 
     fun submit(field: SearchField, focused: () -> Boolean): Boolean {
         if (service == null || Build.VERSION.SDK_INT < 33 || !focused()) return false
-        val node = refreshed(field.node)
-        checkEditorLabels(node.hintText, node.contentDescription, associatedLabel(node))
-        return service.submitSearch(node, field, focused)
+        return service.submitSearch(byId.getValue(field.node), field, focused) {
+            val node = refreshed(field.node)
+            checkEditorLabels(node.hintText, node.contentDescription, associatedLabel(node))
+        }
     }
 
-    fun matches(target: ControlTarget, expected: String): Boolean {
+    fun matches(target: ControlTarget, expected: String, search: SearchField? = null): Boolean {
         val current = targets.singleOrNull { it.node == target.node } ?: return false
-        if (!target.matchesAfterEntry(current) && !(target.editor && current.editor && current.available &&
-                agent && service != null && Build.VERSION.SDK_INT >= 33 &&
-                service.searchField(byId.getValue(current.node), current.node) != null)) return false
+        val focusedSearch = target.editor && current.editor && current.available && search?.node == target.node
+        if (!focusedSearch && !target.matchesAfterEntry(current)) return false
         val node = refreshed(target.node)
         val bounds = Rect().also(node::getBoundsInScreen)
         if (bounds != Rect(current.left, current.top, current.right, current.bottom)) return false
