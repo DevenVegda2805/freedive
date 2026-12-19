@@ -1,6 +1,7 @@
-<p align="center">
-  <a href="https://larrywg.github.io/freedive/#film"><img src="docs/media/freedive.webp" width="100%" alt="Pip and a pearl cursor next to a Pixel 9 drawing a whale."></a>
-</p>
+<h1 align="center">
+  <img src="docs/media/logo.png" width="112" height="112" alt="Pip and the pearl cursor"><br>
+  Freedive
+</h1>
 
 <p align="center">
   <strong>Tell Pip what you want to do on your phone.</strong><br>
@@ -8,11 +9,14 @@
 </p>
 
 <p align="center">
-  <a href="https://larrywg.github.io/freedive/#film"><strong>Watch the film · 1:00</strong></a> ·
   <a href="https://larrywg.github.io/freedive/">Website</a> ·
   <a href="https://github.com/LarryWg/freedive/releases/download/v0.5.0/Freedive-Control.apk">Download APK</a> ·
   <a href="docs/custom-models.md">Choose a model</a> ·
-  <a href="README.zh-CN.md">简体中文</a>
+  <a href="README.zh-CN.md" title="简体中文">中文</a>
+</p>
+
+<p align="center">
+  <img src="docs/media/freedive.webp" width="100%" alt="Pip and a pearl cursor next to a Pixel 9 drawing a whale.">
 </p>
 
 ## Quick start
@@ -32,10 +36,10 @@ Pip previews the next action and checks what changed. Quick navigation handles s
 
 Ask *“What’s a lap time?”* for a [movable answer card](https://larrywg.github.io/freedive/#answer). Drag it out of the way or tap its handle to switch sides.
 
-[![Pip draws a kitten and a whale on two Pixel 9 recordings, stroke by stroke.](docs/media/ink.gif)](https://larrywg.github.io/freedive/#film)
+![Pip draws a kitten and a whale on two Pixel 9 recordings, stroke by stroke.](docs/media/ink.gif)
 
 With streaming enabled, Pip can sketch as the first strokes arrive. Tap **Save** to keep the picture, or [watch Pip draw in Slate](https://larrywg.github.io/freedive/#cabin).
 
-The [film](https://larrywg.github.io/freedive/#film) pairs Pixel 9 footage with a spoken request on an Android emulator. We used synthetic speech and trimmed waits. [Device results](docs/device-testing.md) · [Speed tests](docs/performance.md)
+[Device results](docs/device-testing.md) · [Speed tests](docs/performance.md)
 
 [Android guide](docs/ANDROID.md) · [Screen controls](docs/control-commands.md) · [Website](website/) · [Pip in Blender](art/pip/) · [Contribute](.github/CONTRIBUTING.md) · [Security](.github/SECURITY.md) · [MIT](LICENSE)

@@ -2,7 +2,7 @@
 
 [![Pip with the Android app](assets/product.webp)](https://larrywg.github.io/freedive/#film)
 
-The [launch film](https://larrywg.github.io/freedive/#film) runs for one minute. It combines physical Pixel 9 footage with a new spoken request on an Android emulator. The [drawing short](https://larrywg.github.io/freedive/#cabin) shows 26 strokes in Slate on the emulator. The site serves the videos, captions, fonts and [Pip renders](../art/pip/) locally.
+The [36-second launch film](https://larrywg.github.io/freedive/#film) follows Pip from a voice request to a 22-stroke whale. It combines Pixel 9 and emulator recordings with Blender animation, music and sound effects. The separate [drawing short](https://larrywg.github.io/freedive/#cabin) shows 26 strokes in Slate on the emulator. The site serves the videos, captions, fonts and [Pip renders](../art/pip/) locally.
 
 ## Watch in real time
 
@@ -27,7 +27,7 @@ To host the site elsewhere, serve this directory as static files with WebVTT ser
 
 ## Publishing recordings
 
-The film player selects the wide or portrait edit when it opens, keeps it on rotation and falls back to the wide film if the portrait edit fails. Keep both cuts aligned with `assets/freedive.vtt`.
+All screens play the same widescreen film. Keep `assets/freedive.mp4`, its English captions in `assets/freedive.vtt` and the still in `assets/film-poster.webp` together. Export an H.264 MP4 with AAC audio and the metadata at the start of the file for progressive playback.
 
 Keep each real-time recording in `assets/` with its captions and chapters. For example, the GPT player loads `run.mp4`, `run.vtt` and `run-chapters.vtt`. The Qwen player uses the same filenames with `qwen` in place of `run`. Each chapter cue supplies a button title and start time.
 

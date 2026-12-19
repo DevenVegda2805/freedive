@@ -6,7 +6,7 @@ const film = $('#film')
 const math = $('#math')
 const cabin = $('#cabin')
 const sources = $('#how').dataset
-const mediaVersion = '?v=0.5.0-film2'
+const mediaVersion = '?v=0.5.0-film3'
 const devices = {pixel: 'Physical Pixel 9', emulator: 'Android emulator'}
 const players = [film, math, cabin]
 const watching = () => players.some(dialog => dialog.open)
@@ -122,14 +122,6 @@ watch($('.hero'), .05, shown => {
 document.addEventListener('visibilitychange', updateMotion)
 setStage()
 
-function filmCut(video, tall) {
-  film.classList.toggle('tall', tall)
-  const src = tall ? video.dataset.tall : video.dataset.wide
-  if (video.getAttribute('src') === src) return
-  video.poster = tall ? 'assets/hero-portrait.webp' : 'assets/hero-loop-poster.webp'
-  video.src = src
-}
-
 function chapterButtons(dialog, video, track) {
   const list = dialog.querySelector('.chapters')
   const cues = Array.from(track.cues || [])
@@ -177,10 +169,7 @@ function showVideo(dialog) {
   demo.pause()
   const video = dialog.querySelector('video')
   dialog.querySelector('.video-error')?.remove()
-  if (dialog === film) {
-    // Pick once per viewing so rotating the phone never interrupts playback.
-    filmCut(video, !!video.dataset.tall && matchMedia('(orientation: portrait)').matches)
-  } else if (dialog.classList.contains('take') && !video.src) loadTake(dialog, video)
+  if (dialog.classList.contains('take') && !video.src) loadTake(dialog, video)
   if (video.error) video.load()
   dialog.showModal()
   updateMotion()
@@ -213,12 +202,6 @@ for (const dialog of players) {
   const video = dialog.querySelector('video')
   video.addEventListener('error', () => {
     if (!dialog.open) return
-    if (dialog === film && film.classList.contains('tall')) {
-      const playing = !video.paused
-      filmCut(video, false)
-      if (playing) video.play().catch(() => {})
-      return
-    }
     const message = document.createElement('p')
     message.className = 'video-error'
     message.setAttribute('role', 'alert')

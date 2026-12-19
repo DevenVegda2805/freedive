@@ -7,6 +7,7 @@ Run from the repository root. Use a separate output directory for masters.
 Append the flags below for each shot or use --help to see every pose and camera.
 
     Cutout   --pose idle
+    Logo     --shot logo --size 512 --samples 128
     Valley   --shot hero --size 2304 --samples 108
     Hills    --shot hills --size 1536 --samples 72
     Plate    --shot hero-right --plate --size 2304 --samples 108
@@ -58,7 +59,7 @@ def arguments():
     parser.add_argument('--mcp', type=Path, help='Path to Blender MCP addon.py for in-process scene checks')
     parser.add_argument('--pose', choices=POSES, default='idle')
     parser.add_argument('--shot', default='cutout',
-                        choices=('cutout', 'hero', 'hero-right', 'hero-portrait', 'hero-close', 'portrait',
+                        choices=('cutout', 'logo', 'hero', 'hero-right', 'hero-portrait', 'hero-close', 'portrait',
                                  'hills', *sorted(PRODUCT)))
     parser.add_argument('--screen', type=Path, help='Android screenshot for a product shot')
     parser.add_argument('--plate', action='store_true', help='Keep the landscape and Pip’s contact shadow')
@@ -73,7 +74,7 @@ def arguments():
     parser.add_argument('--no-denoise', action='store_true', help='Inspect raw Cycles samples')
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     options = parser.parse_args(argv)
-    if options.plate and (options.motion or options.shot in {'cutout', 'hills'}):
+    if options.plate and (options.motion or options.shot in {'cutout', 'logo', 'hills'}):
         parser.error('A plate needs a still scene with Pip in the landscape.')
     if options.shot in PRODUCT and (not options.screen or not options.screen.is_file()):
         parser.error('Product shots need an Android screenshot passed with --screen.')
@@ -639,6 +640,60 @@ def shell(group, parent, name, center, size, corner, bevel, shader):
     return obj
 
 
+def logo():
+    studio()
+    camera((0, -9, 0), (0, 0, 0), 3.04)
+    pose.location = (-.135, 0, .015)
+    pose.rotation_euler = tuple(map(radians, (3, -6, 6)))
+    pose.scale *= 1.065
+
+    group = collection('Freedive / logo')
+    tile = material('Violet enamel', rgb('9e94ff'), .42, .3)
+    tree = tile.node_tree
+    coords = tree.nodes.new('ShaderNodeTexCoord')
+    split = tree.nodes.new('ShaderNodeSeparateXYZ')
+    shades = tree.nodes.new('ShaderNodeValToRGB')
+    shades.color_ramp.elements[0].color = rgba(rgb('5738ca'))
+    shades.color_ramp.elements[1].color = rgba(rgb('778af8'))
+    tree.links.new(coords.outputs['Generated'], split.inputs[0])
+    tree.links.new(split.outputs['Z'], shades.inputs[0])
+    tree.links.new(shades.outputs['Color'], tree.nodes['Principled BSDF'].inputs['Base Color'])
+    shell(group, None, 'Enamel tile', (0, 1.215, 0), (3, .26, 3), .68, .084, tile)
+
+    star = material('Sunlight', rgb('ffba22'), .30, .30)
+    for x, z, radius in [(1.03, .903, .14), (.787, 1.119, .068)]:
+        surface = bpy.data.curves.new('Sparkle', 'CURVE')
+        surface.dimensions = '2D'
+        surface.fill_mode = 'BOTH'
+        surface.bevel_depth = radius * .035
+        surface.bevel_resolution = 5
+        path = surface.splines.new('POLY')
+        path.points.add(63)
+        path.use_cyclic_u = True
+        for i, point in enumerate(path.points):
+            t = i * pi / 32
+            point.co = (.76 * radius * cos(t)**3, radius * sin(t)**3, 0, 1)
+        obj = link('Sparkle', surface, group)
+        obj.location = (x, .732, z)
+        obj.rotation_euler.x = pi / 2
+        obj.data.materials.append(star)
+
+    # Turn the original cursor toward the portrait camera.
+    spec = importlib.util.spec_from_file_location('pearl', Path(__file__).with_name('cursor.py'))
+    pearl = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pearl)
+    pointer = link('Pearl pointer', None, group)
+    existing = set(scene.objects)
+    contour = pearl.outline()
+    pearl.rim(contour, False, .019)
+    pearl.face(pearl.shell(contour, False, 0), 0)
+    for part in set(scene.objects) - existing:
+        part.parent = pointer
+    pointer.location = (.826, -1.16, -.747)
+    pointer.scale = (.306,) * 3
+    pointer.rotation_euler.x = pi / 2
+
+
 def phone(screen):
     group = collection('Phone / studio model')
     phone = link('Phone / mount', None, group)
@@ -919,6 +974,9 @@ if args.shot == 'cutout':
     studio()
     camera((0, -8.5, .89), (0, 0, 0))
     render(args.pose)
+elif args.shot == 'logo':
+    logo()
+    render('logo')
 else:
     if args.pose == 'idle':
         tilt = {'portrait': 7, 'hero-right': -5, 'hero-close': -6}.get(args.shot, 4)

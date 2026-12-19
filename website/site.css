@@ -450,7 +450,7 @@ footer .icon { margin-left: 0; }
 dialog { padding: 0; max-width: min(94vw,160svh,114rem); width: 100%; background: #131426; border: 0; border-radius: min(3vw, 2.25rem); overflow: hidden; }
 #film video { width: 100%; aspect-ratio: 16/9; object-fit: contain; }
 dialog::backdrop { background: #131526d6; backdrop-filter: blur(14px); }
-#math,.take,#cabin,#film.tall { width: min(42svh, 94vw); background: transparent; overflow: visible; }
+#math,.take,#cabin { width: min(42svh, 94vw); background: transparent; overflow: visible; }
 #math video,.take video,#cabin video { aspect-ratio: 540 / 1212; width: 100%; border-radius: 9% / 4%; background: #131426; }
 .take {
   --screen: max(5rem,44svh - 4.5rem);
@@ -521,14 +521,12 @@ dialog::backdrop { background: #131526d6; backdrop-filter: blur(14px); }
   .chapters span { min-width: 3.7ch; }
 }
 #cabin { width: min(51svh, 93vw) }
-#cabin video,#film.tall video { aspect-ratio: 9 / 16 }
-#film.tall { width: min(93vw, 56.25svh - 4.75rem) }
-#film.tall video { border-radius: min(4vw, 1.75rem) }
+#cabin video { aspect-ratio: 9 / 16 }
 .dismiss { position: absolute; top: .95rem; right: .95rem; z-index: 2; width: 2.9rem; height: 2.9rem; font-size: 1.8rem; padding-bottom: .13em; }
-#film.tall .dismiss { inset: -3.55rem 0 auto auto }
-@media (orientation: landscape) {
-  #film.tall { width: 51svh }
-  #film.tall .dismiss { inset: 0 -3.7rem auto auto }
+@media (orientation: portrait) {
+  #film { background: transparent; overflow: visible; }
+  #film video { border-radius: inherit; }
+  #film .dismiss { inset: -3.55rem 0 auto auto; }
 }
 html:has(dialog[open]) { overflow: hidden; }
 #math .dismiss,#cabin .dismiss { top: 0; right: min(-.25rem, max(-4rem, 50% - 48vw)); }

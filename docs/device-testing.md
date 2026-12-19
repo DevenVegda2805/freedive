@@ -1,6 +1,6 @@
 # What ran on a phone
 
-The [launch film](https://larrywg.github.io/freedive/#film) combines physical Pixel 9 recordings from Firebase Test Lab with the spoken Clock request from an Android 15 emulator. The edit trims setup and waiting, adds narration and music, and shows two separate drawings side by side at recording speed. For timing, see the [separate, instrumented comparison](performance.md).
+The [36-second launch film](https://larrywg.github.io/freedive/#film) shows model selection and stopping on a physical Pixel 9 in Firebase Test Lab. Clock, the answer card, the email draft and the 22-stroke whale ran on an Android 15 emulator. The edit trims setup and waiting, preserves the drawing speed and replaces device audio with music and sound effects. For timing, see the [separate, instrumented comparison](performance.md).
 
 ## What the model did
 
@@ -12,16 +12,16 @@ The test entered the prompts and operated the controls a person would use to set
 | [What is a lap time?](https://larrywg.github.io/freedive/#answer) | A short definition appeared over Clock. The test dragged the card and verified its new position. |
 | [Search for glass frogs](https://larrywg.github.io/freedive/#search) | From Home, Pip launched a Google search. Android verified the result heading and the recording shows the images. |
 | Why do bees dance? | Pip answered on Home and the card could be moved and dismissed. |
-| Draw a sleepy kitten hugging a pink heart | The film shows 26 distinct strokes from a live model response. Pip saved the image. |
+| Draw a sleepy kitten hugging a pink heart | Pip drew 26 distinct strokes from a live model response and saved the image. |
 | [Where is the timer in Clock?](https://larrywg.github.io/freedive/#point) | The pearl cursor moved to Timer and left the tab untouched. |
-| Draw a whale among the stars | The film shows all 23 strokes followed by the finished page. The phone confirmed a save. |
+| Draw a whale among the stars | In a separate Pixel 9 run, Pip drew 23 strokes and the phone confirmed a save. |
 | [Pause and stop](https://larrywg.github.io/freedive/#stop) | The harness paused a request for a rocket, checked the Resume control, stopped it and verified the return to Home. |
 
 ### How the recording differs from a normal install
 
 The recording builds allowed the test phone to capture Pip’s windows. The published APKs keep screen capture protection enabled. The recording used an empty test phone with screen text enabled and app screenshots disabled.
 
-We used [Caramel-2 by Cloudy](https://github.com/naklecha/caramel-2) for narration and a synthetic speech sample. [Android speech recognition](https://developer.android.com/reference/android/speech/RecognizerIntent#EXTRA_AUDIO_SOURCE) received the sample as audio, without a typed transcript. The film mixes that same sample back into the silent screen recording. This checks recognition and the resulting command. It doesn't test the phone’s microphone.
+We used [Caramel-2 by Cloudy](https://github.com/naklecha/caramel-2) for the synthetic Clock request. [Android speech recognition](https://developer.android.com/reference/android/speech/RecognizerIntent#EXTRA_AUDIO_SOURCE) received the sample as audio, without a typed transcript. You can hear it in the [voice demo](https://larrywg.github.io/freedive/#voice). This checks recognition and the resulting command. It doesn't test the phone’s microphone.
 
 The voice scene uses GPT-6.2-Sol Ultrafast through a signed-in Codex session. During the 0.4.0 tests the harness selected Qwen3.5-4B with reasoning off for Clock navigation, the lap time question and search. It selected GPT-6.2-sol with low reasoning for the second question, pointing and ink. A temporary test endpoint streamed requests to a running llama.cpp server or a persistent [Codex app server](https://developers.openai.com/codex/app-server/) with tools disabled. It accepted only synthetic test prompts. The models ran off the phone. The regular app uses your selected model directly, never depends on the recording server and does not switch providers on its own.
 

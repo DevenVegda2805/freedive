@@ -25,8 +25,8 @@
   <title>Freedive · Meet Pip</title>
   <link rel="icon" type="image/png" href="assets/pip.png">
   <link rel="stylesheet" href="assets/font.css">
-  <link rel="stylesheet" href="site.css?v=0.5.0-film2">
-  <script src="site.js?v=0.5.0-film2" defer></script>
+  <link rel="stylesheet" href="site.css?v=0.5.0-film3">
+  <script src="site.js?v=0.5.0-film3" defer></script>
   <script src="ink.js" defer></script>
 </head>
 <body id="top">
@@ -105,7 +105,7 @@
     </div>
     <div class="stage">
       <figure class="phone">
-        <video id="demo" playsinline muted preload="none" poster="assets/home.webp?v=0.5.0-film2" aria-label="Android demonstration" aria-describedby="source-note"></video>
+        <video id="demo" playsinline muted preload="none" poster="assets/home.webp?v=0.5.0-film3" aria-label="Android demonstration" aria-describedby="source-note"></video>
         <p class="video-error aside" role="status" hidden>Couldn’t load this clip. Tap to retry.</p>
       </figure>
       <button type="button" id="replay-scene" class="round" aria-label="Play recording">
@@ -193,15 +193,15 @@
         <span>Open Calculator</span>
       </button>
       <button data-start="9.2" aria-haspopup="dialog">
-        <img src="assets/math-2.webp?v=0.5.0-film2" alt="" loading="lazy" width="456" height="1024">
+        <img src="assets/math-2.webp?v=0.5.0-film3" alt="" loading="lazy" width="456" height="1024">
         <span>Tap 7</span>
       </button>
       <button data-start="10.6" aria-haspopup="dialog">
-        <img src="assets/math-3.webp?v=0.5.0-film2" alt="" loading="lazy" width="456" height="1024">
+        <img src="assets/math-3.webp?v=0.5.0-film3" alt="" loading="lazy" width="456" height="1024">
         <span>Tap multiply</span>
       </button>
       <button data-start="12.4" aria-haspopup="dialog">
-        <img src="assets/math-4.webp?v=0.5.0-film2" alt="" loading="lazy" width="456" height="1024">
+        <img src="assets/math-4.webp?v=0.5.0-film3" alt="" loading="lazy" width="456" height="1024">
         <span>Tap 9</span>
       </button>
       <button data-start="13.0" aria-haspopup="dialog">
@@ -215,7 +215,7 @@
     <h2 class="ts-title" id="faq-title">Good to know.</h2>
     <div class="questions">
       <details><summary>What do I need?</summary><p>An Android phone running Android 12 or later. Choose a model and enable Freedive in Android Accessibility so Pip can navigate. Turn on agent mode for tasks that take more than one step.</p></details>
-      <details id="run-info" hidden><summary>How were the demos recorded?</summary><p>The one-minute film uses Pixel 9 footage and an Android emulator for the spoken request. We trimmed waits and kept the drawings at their original speed. The Slate sketch also ran on the emulator. Android recognized synthetic speech. The two 1× comparisons keep every wait and replay the same words in a new voice. We used signed-in Codex for GPT and llama.cpp on a Mac for Qwen. <a href="https://github.com/LarryWg/freedive/blob/main/docs/device-testing.md"><u>See the setup</u></a>.</p></details>
+      <details id="run-info" hidden><summary>How were the demos recorded?</summary><p>The 36-second film shows model selection and stopping on a Pixel 9. The other scenes and the separate Slate sketch use an Android emulator. We trimmed waits and kept the drawing at its original speed. The two 1× comparisons keep every wait and replay the same spoken command in a new voice. We used signed-in Codex for GPT and llama.cpp on a Mac for Qwen. <a href="https://github.com/LarryWg/freedive/blob/main/docs/device-testing.md"><u>See the setup</u></a>.</p></details>
       <details><summary>What does Live mode share?</summary><p>With a compatible Realtime model, Pip can share screen changes and partial transcripts while you speak. Screenshots have a separate switch. Tap Stop to disconnect. <a href="https://github.com/LarryWg/freedive/blob/main/docs/custom-models.md#live-mode"><u>Set up Live mode</u></a>.</p></details>
       <details><summary>Can Pip write an email?</summary><p>Yes. Pip writes a subject and a message. Copy the draft or open it in your mail app. You choose the recipients and send it yourself. Type your request to keep the screen private. When you speak in Live mode, the model can receive screen updates before Pip recognizes a draft request.</p></details>
       <details><summary>How fast is Pip?</summary><p>We asked Pip to open Clock and show the stopwatch from Home. On an Android 15 emulator, Pip verified the tab 2.8 to 5 seconds after the final transcript in four GPT runs. One Qwen run took 1.25 seconds. Qwen ran locally on a Mac and started processing partial speech. GPT used a remote service through Codex. Your setup affects the timing. <a href="https://github.com/LarryWg/freedive/blob/main/docs/device-testing.md#live-sessions-in-050"><u>See the setup and times</u></a>.</p></details>
@@ -240,14 +240,14 @@
 </main>
 <footer>
   <a class="brand" href="#top">Freedive</a>
-  <a href="https://github.com/naklecha/caramel-2">Film voice by Cloudy’s Caramel-2</a>
+  <a href="https://github.com/naklecha/caramel-2">Demo voice by Cloudy’s Caramel-2</a>
   <a href="https://github.com/LarryWg/freedive">Source on GitHub <svg class="icon"><use href="#out"/></svg></a>
 </footer>
 <dialog id="film" aria-label="Meet Pip, filmed on a Pixel 9 and an Android emulator">
   <button class="round pale dismiss" aria-label="Close film" autofocus>×</button>
   <video controls playsinline preload="none" aria-label="Freedive launch film"
-         data-wide="assets/freedive.mp4?v=0.5.0-film2" data-tall="assets/freedive-portrait.mp4?v=0.5.0-film2">
-    <track kind="captions" label="English" srclang="en" src="assets/freedive.vtt?v=0.5.0-film2">
+         src="assets/freedive.mp4?v=0.5.0-film3" poster="assets/film-poster.webp">
+    <track kind="captions" label="English" srclang="en" src="assets/freedive.vtt?v=0.5.0-film3">
   </video>
 </dialog>
 <dialog class="take" id="run" aria-labelledby="run-model" aria-describedby="run-label">
@@ -268,7 +268,7 @@
 </dialog>
 <dialog id="math" aria-label="Pixel 9 Calculator recording, edited for time">
   <button class="round pale dismiss" aria-label="Close recording" autofocus>×</button>
-  <video controls playsinline muted preload="none" src="assets/math.mp4?v=0.5.0-film2" aria-label="Pip opens Calculator, taps seven, multiply and nine, then checks that the result is 63"></video>
+  <video controls playsinline muted preload="none" src="assets/math.mp4?v=0.5.0-film3" aria-label="Pip opens Calculator, taps seven, multiply and nine, then checks that the result is 63"></video>
 </dialog>
 <dialog id="cabin" aria-label="Drawing in Slate on an Android emulator">
   <button class="round pale dismiss" aria-label="Close sketch film" autofocus>×</button>
