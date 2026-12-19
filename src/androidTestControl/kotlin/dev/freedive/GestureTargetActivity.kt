@@ -10,6 +10,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeProvider
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -26,7 +27,11 @@ class GestureTargetActivity : Activity() {
             fitsSystemWindows = true
             gravity = Gravity.CENTER
         }
-        status = TextView(this).apply { text = "Ready" }
+        val stateLabel = object : TextView(this) {
+            var rows: AccessibilityNodeProvider? = null
+            override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider? = rows
+        }.apply { text = "Ready" }
+        status = stateLabel
         val source = object : TextView(this) {
             override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo?) {
                 super.onInitializeAccessibilityNodeInfo(info)
@@ -52,11 +57,41 @@ class GestureTargetActivity : Activity() {
                 true
             }
         }
-        for (row in arrayOf(source, status, destination)) {
-            row?.gravity = Gravity.CENTER
+        if (intent.hasExtra("persistent")) {
+            stateLabel.rows = ChangingList(stateLabel, intent.getBooleanExtra("persistent", false))
+            source.text = "Refresh"
+            source.setOnClickListener { stateLabel.text = "Refreshing" }
+            destination.text = "Open"
+            destination.setOnClickListener { stateLabel.text = "Opened" }
+        }
+        for (row in arrayOf(source, stateLabel, destination)) {
+            row.gravity = Gravity.CENTER
             page.addView(row, LinearLayout.LayoutParams(0, (60 * resources.displayMetrics.density).toInt(), 1f))
         }
         setContentView(page)
+    }
+
+    // The final row vanishes between listing its ID and asking Android for its contents.
+    private class ChangingList(private val target: TextView?, private val persistent: Boolean) : AccessibilityNodeProvider() {
+        // Keep the missing row beyond Android's automatic prefetch batch.
+        private val lastRow = 64
+
+        override fun createAccessibilityNodeInfo(id: Int): AccessibilityNodeInfo? {
+            val host = target ?: return null
+            if (id == HOST_VIEW_ID) return AccessibilityNodeInfo().apply {
+                setSource(host)
+                host.onInitializeAccessibilityNodeInfo(this)
+                if ("Refreshing".equals(host.text)) for (row in 1..lastRow) addChild(host, row)
+            }
+            if (id == lastRow && !persistent) host.text = "Refreshed"
+            if (id !in 1 until lastRow) return null
+            return AccessibilityNodeInfo().apply {
+                setSource(host, id)
+                setParent(host)
+                packageName = host.context.packageName
+                className = View::class.java.name
+            }
+        }
     }
 
     override fun onTouchEvent(event: MotionEvent?): Boolean {

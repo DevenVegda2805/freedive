@@ -148,7 +148,7 @@ internal class LiveFeed(
         service.reads.execute {
             if (!valid(token)) return@execute
             val source = service.tree.sessionSource()?.takeIf { it.windowId == id }
-            val screen = source?.let { service.tree.agentSnapshot(it) { valid(token) } }
+            val screen = source?.let { service.tree.agentObservation(it) { valid(token) }?.screen }
             val view = screen?.takeUnless { it.requiresPerson() }?.forAgent(service.appLabel(screen.packageName))
             val text = if (channel == null) null else view?.let {
                 JSONObject().put("app", it.app).put("screen", it.rows()).toString()
@@ -161,6 +161,7 @@ internal class LiveFeed(
                 if (view == null || editors?.let { it != view.source.editorSizes } == true) {
                     return@post lost()
                 }
+                if (dirty) return@post ready()
                 if (editors == null) partial?.let { channel?.speech(it) }
                 editors = view.source.editorSizes
                 if (channel != null && text != null && lastText != text) {
@@ -186,12 +187,13 @@ internal class LiveFeed(
                 return@agentImage ready()
             }
             service.reads.execute {
-                val after = service.tree.agentSnapshot(source) { valid(token) }
+                val result = service.tree.agentObservation(source) { valid(token) }
                 main.post {
                     if (token != generation) return@post
-                    if (after == null || after.requiresPerson() || !valid(token) ||
+                    val after = result?.screen ?: return@post lost()
+                    if (!view.source.canRefresh(after) || !valid(token) ||
                         service.tree.activeWindowId() != source.windowId) return@post lost()
-                    frame = if (!dirty && view.canShareImage(after)) {
+                    frame = if (!result.retried && !dirty && view.canShareImage(after)) {
                         if (text != null) channel?.screen(text, image)
                         ScreenFrame(after, image, lastFrame)
                     } else null

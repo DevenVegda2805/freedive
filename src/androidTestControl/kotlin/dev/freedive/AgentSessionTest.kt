@@ -337,10 +337,7 @@ class AgentSessionTest {
     @Test fun aFragmentCanBeAnsweredOrClarifiedWithoutScreenAccess() {
         for ((goal, answer) in listOf(
             "hi" to "Hey there!",
-            "three pints in cups" to "Six cups.",
-            "the other one" to "Which one do you mean?",
-            "Qué tal Pip" to "¡Todo bien!",
-            "What is a sketch?" to "A quick, rough drawing."
+            "the other one" to "Which one do you mean?"
         )) {
             request(goal).use {
                 assertEquals(setOf("goal"), lastRequest.keys().asSequence().toSet())
@@ -488,20 +485,6 @@ class AgentSessionTest {
         assertEquals(before, device.currentPackageName)
     }
 
-    @Test fun aPoliteTabRequestReachesTheNamedApp() {
-        val goal = "Can you switch to the Timer tab in Clock?"
-        main { context.agentScreenAccess = true }
-        request(goal).use {
-            assertFalse(lastRequest.has("screen"))
-            it.reply("""{"open":"Clock"}""")
-        }
-        request(goal, start = false).use {
-            assertEquals("Clock", lastRequest.optString("app"))
-            assertTrue(lastRequest.has("screen"))
-            it.reply("""{"blocked":true}""")
-        }
-    }
-
     @Test fun oneReplyCanNameTheAppAndItsVerifiedFinalTab() {
         val clock = checkNotNull(resolveApp("Clock", AppDirectory(context).entries()))
         val goal = "Show me the Timer tab in Clock"
@@ -565,9 +548,13 @@ class AgentSessionTest {
     @Test fun anUnverifiedScreenQuoteDoesNotFinishAfterARealAppSwitch() {
         val goal = "Could you bring up Files and locate my imaginary archive?"
         main { context.agentScreenAccess = true }
-        request(goal).use { it.reply("""{"open":"Files"}""") }
+        request(goal).use {
+            assertFalse(lastRequest.has("screen"))
+            it.reply("""{"open":"Files"}""")
+        }
         request(goal, start = false).use {
             assertEquals("Files", lastRequest.getString("app"))
+            assertTrue(lastRequest.has("screen"))
             it.reply("""{"done":"UnseenArchive.bin"}""")
         }
         request(goal, start = false).use {

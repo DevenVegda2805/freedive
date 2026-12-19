@@ -57,6 +57,7 @@ internal class AgentRun(
     private var availableApps: List<String> = emptyList()
     private var navigatedInApp = false
     private var screen: AgentScreen? = null
+    private var plannedWithImage = false
     private var output: ControlTarget? = null
     private var phase = Phase.STARTING
     private var reviewingLaunch = false
@@ -141,7 +142,7 @@ internal class AgentRun(
         if (live || call != null && sharing) {
             service.watchContent(true)
             if (prepared == null) {
-                read({ tree.agentSnapshot(current, ::valid) }) { snapshot ->
+                read({ tree.agentObservation(current, ::valid)?.screen }) { snapshot ->
                     if (!guard()) return@read
                     if (snapshot == null || snapshot.requiresPerson()) return@read plan(null)
                     observing = true
@@ -261,7 +262,7 @@ internal class AgentRun(
         phase = Phase.OBSERVING
         val current = source ?: return fail(R.string.agent_focus)
         if (!observing) return plan(null)
-        read({ tree.agentSnapshot(current, ::valid)?.forAgent(appName(current.packageName)) }) { fresh ->
+        read({ tree.agentObservation(current, ::valid)?.screen?.forAgent(appName(current.packageName)) }) { fresh ->
             if (!guard()) return@read
             if (fresh == null) {
                 val limit = if (search == null) 1200L else SEARCH_LOAD_MS
@@ -311,21 +312,22 @@ internal class AgentRun(
             val onBusy: (() -> Unit)? = if (!retryBusy) null else ({
                 if (active && token == generation) later(550) {
                     if (!guard()) return@later
-                    read({ tree.agentSnapshot(current, ::valid) }) { after ->
+                    read({ tree.agentObservation(current, ::valid)?.screen }) { after ->
                         if (!guard()) return@read
-                        if (!fresh.canShareImage(after)) return@read fail(R.string.agent_focus)
-                        ready(current, fresh, retryBusy = false)
+                        if (after == null || !fresh.source.canRefresh(after)) return@read fail(R.string.agent_focus)
+                        ready(current, after.forAgent(fresh.app), retryBusy = false)
                     }
                 }
             })
             service.agentImage(current, onBusy) { image ->
                 if (!active || token != generation || !guard()) return@agentImage
                 if (image == null) return@agentImage plan(null)
-                read({ tree.agentSnapshot(current, ::valid) }) check@{ after ->
+                read({ tree.agentObservation(current, ::valid) }) check@{ result ->
                     if (!guard()) return@check
-                    if (after == null) return@check fail(R.string.agent_private)
+                    val after = result?.screen ?: return@check fail(R.string.agent_private)
                     if (after.requiresPerson()) return@check fail(R.string.agent_challenge)
-                    if (fresh.canShareImage(after)) plan(image)
+                    if (!fresh.source.canRefresh(after)) return@check fail(R.string.agent_focus)
+                    if (!result.retried && fresh.canShareImage(after)) plan(image)
                     else {
                         screen = after.forAgent(fresh.app)
                         plan(null)
@@ -339,6 +341,7 @@ internal class AgentRun(
         if (!guard()) return
         if (!journal.nextTurn()) return fail(R.string.agent_limit)
         phase = Phase.PLANNING
+        plannedWithImage = image != null
         feed?.follow(source?.takeUnless(tree::isSettings)?.windowId)
         screen?.let { journal.rememberSelection(it, goal, namedApps) }
         val checkNumber = output?.let { screen?.source?.targets?.contains(it) } == true
@@ -543,7 +546,7 @@ internal class AgentRun(
             if (!guard()) return@read
             if (fresh == null || !observed.source.canRefresh(fresh)) return@read fail(R.string.agent_focus)
             val current = fresh.forAgent(observed.app)
-            if (vision && observed.source != fresh || !observed.sameRows(current)) {
+            if (plannedWithImage && observed.source != fresh || !observed.sameRows(current)) {
                 return@read retry("The screen changed. Use the current rows to answer.", R.string.agent_focus)
             }
             if (!isValidAnswer(action, current)) return@read fail(R.string.agent_focus)
@@ -682,7 +685,7 @@ internal class AgentRun(
             }
             if (!action.launchOnly && sharing && !tree.isSettings(origin) && screen == null &&
                 (!quick || launch.decision == Decision.REVIEW)) {
-                return@read read({ tree.agentSnapshot(origin, ::valid) }) checked@{ before ->
+                return@read read({ tree.agentObservation(origin, ::valid)?.screen }) checked@{ before ->
                     if (!guard()) return@checked
                     if (before == null) return@checked fail(R.string.agent_private)
                     if (before.requiresPerson()) return@checked fail(R.string.agent_challenge)
@@ -970,7 +973,7 @@ internal class AgentRun(
                 if (!guard()) return@read
                 val directTap = quick && decision == Decision.DIRECT && action is AgentAction.Tap
                 // A named launch targets a label before any image of this app is used.
-                val byLabel = !vision || fromLaunch
+                val byLabel = !plannedWithImage || fromLaunch
                 val directPoint = quick && byLabel && action is AgentAction.Point
                 val verified = when {
                     current.source.stillMatches(fresh) -> current

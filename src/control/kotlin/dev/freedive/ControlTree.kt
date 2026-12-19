@@ -33,6 +33,10 @@ internal sealed interface AgentDispatch {
     data class Changed(val screen: ControlScreen) : AgentDispatch
 }
 
+internal data class AgentObservation(val screen: ControlScreen, val retried: Boolean)
+
+private class StaleRead : RuntimeException()
+
 internal class ControlTree(private val service: AccessibilityService) {
     private val lock = service.getSystemService(KeyguardManager::class.java)
     private val power = service.getSystemService(PowerManager::class.java)
@@ -45,6 +49,17 @@ internal class ControlTree(private val service: AccessibilityService) {
 
     fun agentSnapshot(source: SelectionSource, running: () -> Boolean): ControlScreen? =
         inspect(expectedSource = source, agent = true, running = running) { screen, _ -> screen }
+
+    // Only observation can retry. Each check and each dispatch gets one complete scan.
+    fun agentObservation(source: SelectionSource, running: () -> Boolean): AgentObservation? {
+        var interrupted = false
+        val first = inspect(expectedSource = source, agent = true, running = running, stale = { interrupted = true }) {
+            screen, _ -> screen
+        }
+        if (first != null) return AgentObservation(first, false)
+        if (!interrupted || !running() || selectionSource() != source) return null
+        return agentSnapshot(source, running)?.let { AgentObservation(it, true) }
+    }
 
     fun agentPerform(
         source: SelectionSource, target: ControlTarget, step: ControlStep, observed: ControlScreen, running: () -> Boolean
@@ -195,7 +210,8 @@ internal class ControlTree(private val service: AccessibilityService) {
 
     private fun <T> inspect(
         expectedSource: SelectionSource? = null, selection: SelectionProbe? = null,
-        agent: Boolean = false, running: () -> Boolean = { true }, read: (ControlScreen, ControlScan) -> T
+        agent: Boolean = false, running: () -> Boolean = { true }, stale: (() -> Unit)? = null,
+        read: (ControlScreen, ControlScan) -> T
     ): T? {
         if (!running()) return null
         val nodes = mutableListOf<Node>()
@@ -222,6 +238,9 @@ internal class ControlTree(private val service: AccessibilityService) {
             } else if (active { it.id } != screen.windowId) return null
             if (!running()) return null
             read(screen, scan)
+        } catch (_: StaleRead) {
+            stale?.invoke()
+            null
         } catch (_: RuntimeException) {
             // Android can invalidate a window at any point during a read.
             null
@@ -276,9 +295,10 @@ internal class ControlScan(
 
     fun visit(node: Node, path: String, clip: Rect, enabled: Boolean, collection: SelectionCollection? = null) {
         // A truncated tree could hide another match.
-        require(running() && nodes.size <= 512 && path.length <= 96 && SystemClock.elapsedRealtime() < deadline)
+        require(running() && nodes.size <= 512 && path.length <= 96)
+        if (SystemClock.elapsedRealtime() >= deadline) throw StaleRead()
         // Android 16 can mark a visible row hidden even after clearing the cache.
-        if (!fresh || !node.isVisibleToUser) require(node.refresh())
+        if ((!fresh || !node.isVisibleToUser) && !node.refresh()) throw StaleRead()
         if (!node.isVisibleToUser) return
         val widget = agent && isAgentWidget(pkg, node.packageName?.toString(), node.className) { home }
         checkReadable(node, widget)
@@ -338,7 +358,7 @@ internal class ControlScan(
     ) {
         for (i in 0 until node.childCount) {
             require(running())
-            val child = requireNotNull(node.getChild(i))
+            val child = node.getChild(i) ?: throw StaleRead()
             nodes.add(child)
             visit(child, "$path.$i", clip, active, collection)
         }
@@ -408,7 +428,7 @@ internal class ControlScan(
     private fun associatedLabel(node: Node): CharSequence? {
         val label = node.labeledBy ?: return null
         nodes.add(label)
-        require(label.refresh())
+        if (!label.refresh()) throw StaleRead()
         checkReadable(label)
         require(!agent || !isWidgetHost(label.className))
         require(label.isVisibleToUser && !label.isEditor())

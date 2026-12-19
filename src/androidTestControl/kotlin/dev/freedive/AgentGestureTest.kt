@@ -9,7 +9,9 @@ import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -61,6 +63,47 @@ class AgentGestureTest {
     }
 
     private fun screen() = checkNotNull(service.tree.agentSnapshot(source) { true })
+
+    private fun openList(persistent: Boolean) {
+        device.executeShellCommand("am start -W -S -n ${inst.context.packageName}/dev.freedive.GestureTargetActivity " +
+            "--ez persistent $persistent")
+        check(device.wait(Until.hasObject(By.text("Refresh")), 5_000))
+        device.waitForIdle()
+        source = checkNotNull(service.tree.selectionSource())
+        check(source.packageName == inst.context.packageName)
+    }
+
+    private fun refreshList() {
+        device.findObject(By.text("Refresh")).click()
+        device.waitForIdle()
+    }
+
+    private fun openItem(observed: ControlScreen): AgentDispatch {
+        val button = observed.targets.single { it.label == "Open" }
+        return service.tree.agentPerform(source, button, ControlStep.Tap(button.label), observed) { true }
+    }
+
+    @Test fun aMissingChildNeedsAFreshObservationBeforeDispatch() {
+        openList(persistent = false)
+        refreshList()
+        assertNull(service.tree.agentSnapshot(source) { true })
+        assertTrue(screen().targets.any { it.label == "Refreshed" })
+        refreshList()
+        val fresh = checkNotNull(service.tree.agentObservation(source) { true })
+        assertTrue(fresh.retried)
+        assertTrue(fresh.screen.targets.any { it.label == "Refreshed" })
+        assertEquals(AgentDispatch.Sent, openItem(fresh.screen))
+        assertTrue(device.wait(Until.hasObject(By.text("Opened")), 3_000))
+    }
+
+    @Test fun aPersistentMissingChildRejectsObservationAndDispatch() {
+        openList(persistent = true)
+        val before = screen()
+        refreshList()
+        assertNull(service.tree.agentObservation(source) { true })
+        assertEquals(AgentDispatch.Rejected, openItem(before))
+        assertTrue(device.hasObject(By.text("Refreshing")))
+    }
 
     private fun received(start: ((Boolean) -> Unit) -> Unit): Boolean {
         val result = ArrayBlockingQueue<Boolean>(1)
