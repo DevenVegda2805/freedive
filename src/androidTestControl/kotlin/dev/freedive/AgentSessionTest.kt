@@ -19,6 +19,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -35,6 +36,7 @@ class AgentSessionTest {
     private val context = inst.targetContext
     private val previous = ModelSession.current
     private val quick = context.quickNavigation
+    private val limit = runLimitMs
     private val config = Configurator.getInstance()
     private val flags = config.uiAutomationFlags
     private val delay = config.waitForIdleTimeout
@@ -51,6 +53,12 @@ class AgentSessionTest {
     private fun ready(label: Int) = checkNotNull(device.wait(
         Until.findObject(view(if (label == R.string.agent_allow) "screen_approve" else "agent_action").text(context.getString(label)).enabled(true)), 6_000
     ))
+
+    // A failure offers Try again. Pip's button closes it instead.
+    private fun closeFailure() {
+        ready(R.string.agent_try_again)
+        checkNotNull(device.findObject(view("screen_cancel").desc(context.getString(R.string.close)))).click()
+    }
 
     @Before fun connect() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("controlVoice") == "true")
@@ -76,6 +84,7 @@ class AgentSessionTest {
                 service.hide()
                 ModelSession.current = previous
                 context.quickNavigation = quick
+                runLimitMs = limit
             }
         }
         config.uiAutomationFlags = flags
@@ -469,7 +478,7 @@ class AgentSessionTest {
                 it.reply("""{"inspect":true}""")
             }
             assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_settings_private))), 6_000))
-            ready(R.string.close).click()
+            closeFailure()
             visible("control_handle")
             request("Show my recent apps").use {
                 assertEquals(setOf("goal"), lastRequest.keys().asSequence().toSet())
@@ -573,7 +582,7 @@ class AgentSessionTest {
             assertTrue(goal, device.wait(Until.hasObject(refused), 6_000))
             assertFalse(device.hasObject(view("pip_draft_subject")))
             assertEquals(home, device.currentPackageName)
-            ready(R.string.close).click()
+            closeFailure()
             visible("control_handle")
         }
     }
@@ -593,7 +602,7 @@ class AgentSessionTest {
             }
             assertTrue(action, device.wait(Until.hasObject(refused), 6_000))
             assertEquals(home, device.currentPackageName)
-            ready(R.string.close).click()
+            closeFailure()
             visible("control_handle")
         }
     }
@@ -746,6 +755,33 @@ class AgentSessionTest {
         request(goal, start = false).use { it.reply("""{"blocked":true}""") }
         assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_declined))), 6_000))
         assertFalse(device.hasObject(By.pkg("com.google.android.deskclock")))
+    }
+
+    @Test fun pausedTimeDoesNotCountTowardTheRunLimit() {
+        main { runLimitMs = 6_000 }
+        val goal = "Open Clock"
+        request(goal).use { stale ->
+            ready(R.string.pause).click()
+            ready(R.string.resume)
+            stale.lateReply()
+        }
+        SystemClock.sleep(7_000)
+        assertFalse(device.hasObject(By.text(context.getString(R.string.agent_limit))))
+        ready(R.string.resume).click()
+        request(goal, start = false).use { it.reply("""{"blocked":true}""") }
+        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_declined))), 6_000))
+    }
+
+    @Test fun aFailureOffersTryAgainWithTheGoalReadyToEdit() {
+        val goal = "Find my camera"
+        request(goal).use { it.reply("""{"tap":1}""") }
+        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_needs_screen))), 6_000))
+        assertTrue(device.hasObject(view("screen_cancel").desc(context.getString(R.string.close))))
+        ready(R.string.agent_try_again).click()
+        assertNotNull(device.wait(Until.findObject(view("screen_text").text(goal)), 6_000))
+        server.soTimeout = 1_500
+        assertThrows(SocketTimeoutException::class.java) { server.accept().close() }
+        assertTrue(device.hasObject(view("screen_text").text(goal)))
     }
 
     @Test fun previewUsesOneApprovalAndRejectsAChangedModel() {
