@@ -34,9 +34,7 @@ class EditorInputTest {
         tree = device.awaitControl().tree
         device.executeShellCommand("am start -W -S -n ${inst.context.packageName}/dev.freedive.EditorInputActivity")
         check(device.wait(Until.hasObject(By.text("Idle")), 5_000))
-        device.waitForIdle()
-        source = checkNotNull(tree.selectionSource())
-        check(source.packageName == inst.context.packageName)
+        source = device.awaitFixtureSource(tree)
     }
 
     @After fun close() {

@@ -14,6 +14,14 @@ internal fun UiDevice.openTypedApp() {
         "-f 0x10200000 --activity-single-top -n dev.freedive/.MainActivity")
 }
 
+internal fun UiDevice.awaitFixtureSource(tree: ControlTree): SelectionSource {
+    val fixture = InstrumentationRegistry.getInstrumentation().context.packageName
+    waitForIdle()
+    return checkNotNull(wait({ tree.selectionSource()?.takeIf { it.packageName == fixture } }, 5_000)) {
+        "Control could not read the active window for $fixture"
+    }
+}
+
 internal fun ControlService.awaitKeyboard(showing: Boolean) {
     val until = SystemClock.uptimeMillis() + 4_000
     while (keyboardVisible(onFailure = !showing) != showing) {

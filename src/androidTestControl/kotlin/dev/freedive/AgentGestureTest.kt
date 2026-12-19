@@ -42,9 +42,7 @@ class AgentGestureTest {
             strip = service.liveStrip()
             strip.update(PipMood.WORKING, "Test", "Waiting for gesture")
         }
-        device.waitForIdle()
-        source = checkNotNull(service.tree.selectionSource())
-        check(source.packageName == inst.context.packageName)
+        source = device.awaitFixtureSource(service.tree)
     }
 
     @After fun close() {
@@ -68,9 +66,7 @@ class AgentGestureTest {
         device.executeShellCommand("am start -W -S -n ${inst.context.packageName}/dev.freedive.GestureTargetActivity " +
             "--ez persistent $persistent")
         check(device.wait(Until.hasObject(By.text("Refresh")), 5_000))
-        device.waitForIdle()
-        source = checkNotNull(service.tree.selectionSource())
-        check(source.packageName == inst.context.packageName)
+        source = device.awaitFixtureSource(service.tree)
     }
 
     private fun refreshList() {
