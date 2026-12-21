@@ -466,7 +466,7 @@ class AgentSessionTest {
         }
     }
 
-    private fun assertNoRequest() {
+    private fun assertNoModelRequest() {
         server.soTimeout = 1_500
         val late = runCatching { server.accept().close() }.exceptionOrNull()
         assertTrue("Unexpected request", late is SocketTimeoutException)
@@ -480,7 +480,7 @@ class AgentSessionTest {
         assertWatching(false)
         visible("agent_decline").click()
         shows(By.text(context.getString(R.string.agent_needs_screen)))
-        assertNoRequest()
+        assertNoModelRequest()
         assertWatching(false)
         assertEquals(home, device.currentPackageName)
     }
@@ -538,7 +538,7 @@ class AgentSessionTest {
         assertWatching(false)
         visible("screen_cancel").click()
         visible("control_handle")
-        assertNoRequest()
+        assertNoModelRequest()
     }
 
     @Test fun listingInstalledAppsRequiresOneApprovalAndCannotActOnItsOwn() {
@@ -851,7 +851,7 @@ class AgentSessionTest {
         visible("screen_cancel").click()
         visible("control_handle")
         assertFalse(device.hasObject(view("screen_approve")))
-        assertNoRequest()
+        assertNoModelRequest()
     }
 
     private fun Socket.sendInk(last: Boolean) {
