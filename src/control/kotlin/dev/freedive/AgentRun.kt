@@ -86,8 +86,8 @@ internal class AgentRun(
     private var changedAgain = false
     @Volatile private var generation = 0L
     @Volatile private var active = true
-    // Saved steps run locally until one no longer matches. The model continues from there.
-    private val routine = ArrayDeque(if (call == null) saved else emptyList())
+    // Saved steps run locally until one no longer matches. The model continues from there. A lesson never acts.
+    private val routine = ArrayDeque(if (call == null && !teach) saved else emptyList())
     private val routineSize = routine.size
     private var routineStep: String? = null
 
