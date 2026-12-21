@@ -40,6 +40,7 @@ class GoalShortcut : Activity() {
                 }, 12)
             })
         }
+        goal.requestFocus()
     }
 
     private fun add() {
