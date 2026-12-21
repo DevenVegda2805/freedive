@@ -116,7 +116,7 @@ internal fun AgentTurn.messages(provider: ModelProvider): JSONArray {
             appendLine(if (phone) PHONE_DRAW_RULES else DRAW_RULES)
         }
         if (!isolated && parts.isNotEmpty()) appendLine(PART_RULES)
-        else if (!isolated && !phone && !progressed) appendLine(SPLIT_RULES)
+        else if (!standalone && !phone && !progressed) appendLine(SPLIT_RULES)
         if (feedback != null) appendLine("Correct the previous proposal using lastResult. Never repeat a failed action.")
     }
     val input = JSONObject().put("goal", goal)
