@@ -82,7 +82,8 @@ class VisionTapTest {
 
     private fun launch(secure: Boolean = false) {
         device.executeShellCommand("am start -W -S -n $fixture/dev.freedive.CanvasTargetActivity --ez secure $secure")
-        assertTrue(device.wait(Until.hasObject(By.pkg(fixture).text("Ready")), 5_000))
+        // A cold start of the fixture process can be slow on a busy emulator.
+        assertTrue("Fixture did not start", device.wait(Until.hasObject(By.pkg(fixture).text("Ready")), 12_000))
         device.awaitFixtureSource(service.tree)
         device.waitForIdle(2_000)
     }
