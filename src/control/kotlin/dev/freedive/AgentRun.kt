@@ -113,7 +113,9 @@ internal class AgentRun(
             service.showHandle()
             return
         }
+        // Without standing screen access, anything Pip read was shared for this task only.
         val next = journal.handover(continued?.count ?: 0)?.takeIf { call == null && unchanged() }
+            ?.let { if (consent) it else it.copy(history = listOf(AGENT_TAKEN_OVER)) }
         val message = if (next == null) R.string.agent_taken_over else R.string.agent_taken_over_continue
         finish(text(message), PipMood.PAUSED, state = R.string.agent_stopped, next = next)
     }

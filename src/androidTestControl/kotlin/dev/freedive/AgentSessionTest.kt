@@ -692,7 +692,7 @@ class AgentSessionTest {
         assertEquals(before, device.currentPackageName)
     }
 
-    @Test fun continueAfterATakeoverAsksAgainWithTheEarlierHistory() {
+    @Test fun continueWithoutScreenAccessCarriesOnlyTheTakeoverNote() {
         val before = device.currentPackageName
         request("Open Clock").use { request ->
             touchBelowTheStrip()
@@ -702,7 +702,7 @@ class AgentSessionTest {
         ready(R.string.agent_continue).click()
         request("Open Clock", start = false).use {
             val history = lastRequest.getJSONArray("history")
-            assertEquals(AGENT_TAKEN_OVER, history.getString(history.length() - 1))
+            assertEquals(listOf(AGENT_TAKEN_OVER), List(history.length(), history::getString))
             it.reply("""{"blocked":true}""")
         }
         assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_declined))), 6_000))
