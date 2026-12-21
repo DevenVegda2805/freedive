@@ -68,10 +68,12 @@ internal class AgentRun(
     private val checkedScreen get() = screen?.source ?: launchReview
     private var plannedWithImage = false
     private var output: ControlTarget? = null
+    // Only Pip's own work counts. Every other phase waits for the person.
+    private val working = setOf(Phase.STARTING, Phase.OBSERVING, Phase.PLANNING, Phase.PREVIEW, Phase.ACTING, Phase.CHECKING)
     private var phase = Phase.STARTING
         set(value) {
             field = value
-            if (value == Phase.PAUSED || value == Phase.REVIEW) clock.hold() else clock.resume()
+            if (value in working) clock.resume() else clock.hold()
         }
     private var reviewingLaunch = false
     private var changedDestination = false
