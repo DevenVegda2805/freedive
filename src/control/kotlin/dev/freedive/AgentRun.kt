@@ -1163,8 +1163,8 @@ internal class AgentRun(
             return retry("${action.label} is already visible. Use its current row.")
         }
         val label = text(R.string.agent_find, action.label)
+        // The seek stays in the acting phase, so a window change stops it at once.
         preview(action, label, Decision.DIRECT) {
-            phase = Phase.CHECKING
             feed?.follow(null)
             ListFinder(action.label, list.target.node.path, current, label).scan()
         }
