@@ -83,7 +83,7 @@ Use your server’s address for `--upstream`, for example `http://127.0.0.1:1234
 - The code holds the computer’s address, port, certificate fingerprint and a new random token. Keep it private, and don’t send it through a chat or email service.
 - Freedive accepts only private addresses: `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16` and `100.64.0.0/10`. If the script picks the wrong one, pass `--host`.
 - Freedive trusts only the paired certificate, for that address only. If the certificate changes, it stops before sending anything and asks you to pair again.
-- The proxy forwards only `GET /v1/models` and `POST /v1/chat/completions`, and only with the token. Stopping the script ends the pairing. The code stays in Freedive’s memory until Android ends the app.
+- The proxy forwards only `GET /v1/models` and `POST /v1/chat/completions`, and only with the token. Stopping the script ends the pairing. The code stays in Freedive’s memory until Android ends the app. Freedive doesn't remember a paired computer between sessions, so scan the code again after a restart.
 - Plain HTTP to another computer is still refused.
 - Scanning uses Google Play services, needs no camera permission and returns only the text. Google may collect usage data. To avoid this, paste the code.
 
