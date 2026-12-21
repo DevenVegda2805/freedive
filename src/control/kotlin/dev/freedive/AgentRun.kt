@@ -1258,7 +1258,12 @@ internal class AgentRun(
             else -> return fail(R.string.agent_format)
         }
         if (action !is AgentAction.Scroll && decision != Decision.MANUAL) strip.reveal(item.target)
-        val entered = if (action is AgentAction.Type) text(R.string.history_entered) else label
+        val entered = when {
+            action is AgentAction.Type -> text(R.string.history_entered)
+            // A lesson can mention what to type. Keep only the control's name.
+            teach -> text(R.string.agent_point, item.label)
+            else -> label
+        }
         preview(action, label, decision, step = entered) {
             val origin = source ?: return@preview fail(R.string.agent_focus)
             read({ tree.agentSnapshot(origin, ::valid) }) { fresh ->
