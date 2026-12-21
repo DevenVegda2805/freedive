@@ -95,6 +95,14 @@ class FormProfileTest {
         assertTrue(privateInput(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD, personal = true))
     }
 
+    @Test fun cameraTextNeverCarriesASavedValue() {
+        assertTrue(FormProfile.save(context, mapOf(ProfileField.NAME to name)))
+        val boxes = listOf(CameraBox(1, "Parcel for $name", 0f, 0f, 80f, 20f))
+        val request = requireNotNull(cameraRequest("Is this for $name?", boxes, null, includePhoto = false, vision = true))
+        assertEquals("""{"question":"Is this for {name}?","cameraText":[[1,"Parcel for {name}"]]}""", request.input)
+        assertEquals("Parcel for $name", request.shared.single().text)
+    }
+
     @Test fun noRequestBodyContainsASavedValue() {
         assertTrue(FormProfile.save(context, mapOf(ProfileField.NAME to name, ProfileField.EMAIL to email)))
         val screen = ControlScreen("dev.example.form", 4, listOf(

@@ -132,12 +132,14 @@ internal fun cameraRequest(
     if (!validAgentGoal(question)) return null
     val image = photo?.takeIf { includePhoto && vision }
     val shared = boxes.filter { safeReplyText(it.text) }
+    // Saved form details stay on the phone, even when the camera reads them.
+    val profile = FormProfile.current
     val input = buildString {
-        append("{\"question\":").append(jsonQuote(question))
+        append("{\"question\":").append(jsonQuote(profile.redact(question)))
         append(",\"cameraText\":[")
         shared.forEachIndexed { index, box ->
             if (index > 0) append(',')
-            append('[').append(box.id).append(',').append(jsonQuote(box.text)).append(']')
+            append('[').append(box.id).append(',').append(jsonQuote(profile.redact(box.text))).append(']')
         }
         append(']')
         if (image != null) append(",\"photo\":true")
