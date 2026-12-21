@@ -374,7 +374,7 @@ class ModelSettings : Activity() {
             val code = field(R.string.pair_hint, R.id.pair_code).apply {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
                 typeface = font
-                setText(previous?.config?.let(PairingCode::of)?.text().orEmpty())
+                setText(previous?.let(PairingCode::of)?.text().orEmpty())
             }
             val pairStatus = label(size = 14).apply {
                 id = R.id.pair_status
