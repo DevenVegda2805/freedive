@@ -120,20 +120,24 @@ internal fun AgentTurn.messages(provider: ModelProvider): JSONArray {
     // Saved form details never leave the phone, even when the user or the screen repeats them.
     val profile = FormProfile.current
     fun List<String>.redacted() = JSONArray(map(profile::redact))
-    val input = JSONObject().put("goal", profile.redact(goal))
+    val input = JSONObject().put("goal", goal)
     context?.let {
         input.put("previous", JSONObject().put("goal", profile.redact(it.goal)).put("answer", profile.redact(it.answer)))
     }
-    if (feedback != null) input.put("lastResult", profile.redact(feedback))
+    if (feedback != null) input.put("lastResult", feedback)
     if (!isolated && availableApps.isNotEmpty()) input.put("availableApps", availableApps.redacted())
     if (!isolated && history.isNotEmpty()) input.put("history", history.takeLast(if (phone) 5 else AGENT_HISTORY_LIMIT).redacted())
     if (page != null) {
         if (applications.isNotEmpty()) input.put("namedApps", applications.redacted())
         if (keyboard) input.put("keyboardVisible", true)
-        input.put("app", profile.redact(page.app))
+        input.put("app", page.app)
         if (page.source.searchField != null) input.put("focusedSearch", true)
         if (checkNumber) input.put("checkNumber", true)
         input.put("screen", page.rows(includeEditors = true))
+    }
+    // Top-level text fields are redacted here once, including fields added later.
+    for (key in input.keys().asSequence().toList()) {
+        (input.opt(key) as? String)?.let { input.put(key, profile.redact(it)) }
     }
     val body = input.toString()
     val content: Any = when {
