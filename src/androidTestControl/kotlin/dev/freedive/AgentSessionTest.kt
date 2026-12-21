@@ -403,10 +403,10 @@ class AgentSessionTest {
         val goal = "Open Row ${page * 6}"
         request(goal).use { it.reply("""{"inspect":true}""") }
         request(goal, false).use { it.reply(JSONObject().put("find", "Row ${page * 6}").toString()) }
-        val stopped = listOf(R.string.agent_focus, R.string.agent_private).map { view("screen_progress").text(context.getString(it)) }
-        assertTrue(status(), waitUntil(10_000) { stopped.any(device::hasObject) })
-        server.soTimeout = 1_500
+        // Pip stops without asking the model again. The row is past the point where the list hands over focus.
+        server.soTimeout = 25_000
         assertTrue(runCatching { server.accept().close() }.isFailure)
+        assertFalse(device.hasObject(view("agent_state").text(context.getString(R.string.agent_done))))
     }
 
     @Test fun stoppingAtGestureReviewLeavesTheAppUntouched() {
