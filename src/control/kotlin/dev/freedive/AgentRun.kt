@@ -1517,7 +1517,7 @@ internal class AgentRun(
             if (phase == Phase.WAITING) learned("skipped by the user")
         }
         later(TEACH_WAIT_MS) {
-            if (phase == Phase.WAITING) finish(text(R.string.teach_still_here), PipMood.PAUSED, title = R.string.teach_heading)
+            if (phase == Phase.WAITING) finish(text(R.string.teach_still_here), PipMood.PAUSED, state = R.string.teach_heading)
         }
         if (touchedAt >= plannedAt) userActed(TEACH_SETTLE_MS)
     }
@@ -1583,22 +1583,22 @@ internal class AgentRun(
     private fun fail(id: Int) = finish(text(id), PipMood.ERROR)
 
     private fun finish(
-        message: String, mood: PipMood, keepCursor: Boolean = false, verifiedLaunch: Boolean = false, title: Int? = null
+        message: String, mood: PipMood, keepCursor: Boolean = false, verifiedLaunch: Boolean = false,
+        state: Int = when (mood) {
+            PipMood.DONE -> R.string.agent_done
+            PipMood.PAUSED -> R.string.agent_handed_off
+            else -> R.string.agent_stopped
+        }
     ) {
         if (!active) return
         stop()
         if (!keepCursor) service.clearCursor()
         ink.clear()
         if (call != null) return call.finished(message, mood, if (keepCursor) source?.windowId else null)
-        val state = when (mood) {
-            PipMood.DONE -> R.string.agent_done
-            PipMood.PAUSED -> R.string.agent_handed_off
-            else -> R.string.agent_stopped
-        }
         val resuming = (mood == PipMood.DONE || verifiedLaunch) &&
             source?.let { service.queueVoiceFollowUp(this, it) } == true
         if (!resuming) service.endVoiceFollowUp()
-        strip.update(mood, text(if (resuming) R.string.pip_follow_up_soon else title ?: state), message,
+        strip.update(mood, text(if (resuming) R.string.pip_follow_up_soon else state), message,
             if (resuming) R.string.stop else R.string.close, finished = true, keepStop = resuming) {
             service.showHandle()
         }
