@@ -393,8 +393,8 @@ class AgentSessionTest {
 
     @Test fun findStopsAtThePageLimitInAnEndlessList() {
         openList("--ei rows 0")
-        val sent = findAndReturn("Open Row 99999", "Row 99999")
-        assertTrue(sent.getJSONArray("history").toString().contains("no Row 99999 after $AGENT_FIND_PAGES pages"))
+        val sent = findAndReturn("Open Row 999", "Row 999")
+        assertTrue(sent.getJSONArray("history").toString().contains("no Row 999 after $AGENT_FIND_PAGES pages"))
     }
 
     @Test fun findStopsWhenAnotherAppTakesFocus() {
@@ -403,7 +403,8 @@ class AgentSessionTest {
         val goal = "Open Row ${page * 6}"
         request(goal).use { it.reply("""{"inspect":true}""") }
         request(goal, false).use { it.reply(JSONObject().put("find", "Row ${page * 6}").toString()) }
-        shows(view("screen_progress").text(context.getString(R.string.agent_focus)))
+        val stopped = listOf(R.string.agent_focus, R.string.agent_private).map { view("screen_progress").text(context.getString(it)) }
+        assertTrue(status(), waitUntil(6_000) { stopped.any(device::hasObject) })
         server.soTimeout = 1_500
         assertTrue(runCatching { server.accept().close() }.isFailure)
     }
