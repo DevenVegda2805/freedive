@@ -940,19 +940,27 @@ class AgentSessionTest {
         val target = "Row ${page * 4 + 2}"
         val goal = "Show me $target"
         request(goal).use { it.reply("""{"inspect":true}""") }
+        // A point on a list that is still settling is planned again, so keep answering until Pip is done.
+        val done = view("agent_state").text(context.getString(R.string.agent_done))
+        val until = SystemClock.uptimeMillis() + 90_000
         var scrolls = 0
-        while (true) {
-            val found = request(goal, false).use {
-                assertFalse(lastRequest.has("lastResult"))
-                val rows = lastRequest.getJSONArray("screen")
-                val id = (0 until rows.length()).map(rows::getJSONArray).firstOrNull { it.getString(1) == target }?.getInt(0)
-                it.reply(if (id != null) """{"point":$id}""" else """{"scroll":"down"}""")
-                id != null
+        while (!device.hasObject(done)) {
+            assertTrue(status(), SystemClock.uptimeMillis() < until)
+            server.soTimeout = 1_500
+            val next = try {
+                server.accept()
+            } catch (_: SocketTimeoutException) {
+                continue
             }
-            if (found) break
-            assertTrue(++scrolls < AGENT_SCROLL_STREAK)
+            next.use {
+                it.readGoal(goal)
+                assertFalse(warned())
+                val rows = lastRequest.getJSONArray("screen")
+                val id = (0 until rows.length()).map(rows::getJSONArray).firstOrNull { row -> row.getString(1) == target }?.getInt(0)
+                if (id == null) assertTrue(++scrolls < AGENT_SCROLL_STREAK)
+                it.reply(if (id != null) """{"point":$id}""" else """{"scroll":"down"}""")
+            }
         }
         assertTrue("Reached $target after $scrolls pages", scrolls >= 4)
-        shows(view("agent_state").text(context.getString(R.string.agent_done)), 5_000)
     }
 }
