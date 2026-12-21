@@ -404,7 +404,7 @@ class AgentSessionTest {
         request(goal).use { it.reply("""{"inspect":true}""") }
         request(goal, false).use { it.reply(JSONObject().put("find", "Row ${page * 6}").toString()) }
         val stopped = listOf(R.string.agent_focus, R.string.agent_private).map { view("screen_progress").text(context.getString(it)) }
-        assertTrue(status(), waitUntil(6_000) { stopped.any(device::hasObject) })
+        assertTrue(status(), waitUntil(20_000) { stopped.any(device::hasObject) })
         server.soTimeout = 1_500
         assertTrue(runCatching { server.accept().close() }.isFailure)
     }

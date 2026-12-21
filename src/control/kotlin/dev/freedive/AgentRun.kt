@@ -1177,12 +1177,16 @@ internal class AgentRun(
         private var pages = 0
         private var last = start.source
         private val until = elapsedRealtime() + SETTLE_MS * 4
+        private var readAt = elapsedRealtime()
 
         fun scan(previous: ControlScreen? = null) {
             if (!guard()) return
             val origin = source ?: return fail(R.string.agent_focus)
             read({ tree.agentSnapshot(origin, ::valid) }) { view ->
                 if (!guard()) return@read
+                // A list can fail one read while rows are moving.
+                if (view == null && elapsedRealtime() - readAt < 1200L) return@read later(160) { scan(previous) }
+                readAt = elapsedRealtime()
                 when {
                     view == null -> fail(R.string.agent_private)
                     view.requiresPerson() -> fail(R.string.agent_challenge)
