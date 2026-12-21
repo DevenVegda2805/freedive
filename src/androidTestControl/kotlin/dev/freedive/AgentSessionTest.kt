@@ -399,12 +399,12 @@ class AgentSessionTest {
 
     @Test fun findStopsWhenAnotherAppTakesFocus() {
         val page = openList("--ei rows 400")
-        openList("--ei rows 400 --ei leaveAt ${page * 2}")
+        openList("--ei rows 400 --ei leaveAt ${page + 2}")
         val goal = "Open Row ${page * 6}"
         request(goal).use { it.reply("""{"inspect":true}""") }
         request(goal, false).use { it.reply(JSONObject().put("find", "Row ${page * 6}").toString()) }
         val stopped = listOf(R.string.agent_focus, R.string.agent_private).map { view("screen_progress").text(context.getString(it)) }
-        assertTrue(status(), waitUntil(20_000) { stopped.any(device::hasObject) })
+        assertTrue(status(), waitUntil(10_000) { stopped.any(device::hasObject) })
         server.soTimeout = 1_500
         assertTrue(runCatching { server.accept().close() }.isFailure)
     }
