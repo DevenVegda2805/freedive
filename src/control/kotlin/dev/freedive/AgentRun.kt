@@ -1613,7 +1613,8 @@ internal class AgentRun(
         stop()
         record(when (mood) {
             PipMood.DONE -> TaskOutcome.DONE
-            PipMood.PAUSED -> TaskOutcome.CHECK
+            // A takeover reports why Pip stopped. There is no result to check.
+            PipMood.PAUSED -> if (state == R.string.agent_stopped) TaskOutcome.STOPPED else TaskOutcome.CHECK
             else -> TaskOutcome.FAILED
         }, reason)
         if (!keepCursor) service.clearCursor()
