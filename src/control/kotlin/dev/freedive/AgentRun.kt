@@ -1448,8 +1448,8 @@ internal class AgentRun(
 
     private fun fail(id: Int) = finish(text(id), PipMood.ERROR)
 
-    // Stops like the red square but keeps the reason on the strip.
-    fun stopFor(reason: Int) = fail(reason)
+    // Stops like the red square but keeps the reason on the strip. The person chose to stop, so only Close is offered.
+    fun stopFor(reason: Int) = finish(text(reason), PipMood.ERROR)
 
     private fun finish(
         message: String, mood: PipMood, keepCursor: Boolean = false, verifiedLaunch: Boolean = false
