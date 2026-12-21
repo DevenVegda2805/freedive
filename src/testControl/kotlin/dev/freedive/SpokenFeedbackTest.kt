@@ -21,6 +21,7 @@ class SpokenFeedbackTest {
     @Test fun runEndsUseOnlyPipsOwnWords() {
         assertEquals("Done", say(SpokenEvent.Ended(PipMood.DONE)))
         assertEquals("Check the result", say(SpokenEvent.Ended(PipMood.PAUSED)))
+        assertEquals("Pip stopped", say(SpokenEvent.Ended(PipMood.PAUSED, state = R.string.agent_stopped)))
         assertEquals("Pip stopped", say(SpokenEvent.Ended(PipMood.ERROR)))
         assertEquals("Pip stopped. The app or target changed.", say(SpokenEvent.Ended(PipMood.ERROR, R.string.agent_focus)))
         assertEquals("Needs your approval", say(SpokenEvent.Review))

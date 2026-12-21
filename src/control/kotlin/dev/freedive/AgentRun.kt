@@ -1417,7 +1417,7 @@ internal class AgentRun(
             if (resuming) R.string.stop else R.string.close, finished = true, keepStop = resuming) {
             service.showHandle()
         }
-        service.speaker.say(SpokenEvent.Ended(mood, reason))
+        service.speaker.say(SpokenEvent.Ended(mood, reason, state))
         if (!resuming) main.postDelayed({ service.showHandle() }, 6_000L)
     }
 

@@ -16,7 +16,7 @@ import java.util.Locale
 internal sealed interface SpokenEvent {
     class Answer(val text: String) : SpokenEvent
     data object Review : SpokenEvent
-    class Ended(val mood: PipMood, val reason: Int = 0) : SpokenEvent
+    class Ended(val mood: PipMood, val reason: Int = 0, val state: Int = 0) : SpokenEvent
 }
 
 // Only Pip's own strings and validated answers. Never a screen label or field value.
@@ -25,7 +25,8 @@ internal fun spokenText(event: SpokenEvent, string: (Int) -> String): String? = 
     SpokenEvent.Review -> string(R.string.agent_review)
     is SpokenEvent.Ended -> when (event.mood) {
         PipMood.DONE -> string(R.string.agent_done)
-        PipMood.PAUSED -> string(R.string.agent_handed_off)
+        // Say what the strip says, such as Pip stopped after a takeover.
+        PipMood.PAUSED -> string(if (event.state == 0) R.string.agent_handed_off else event.state)
         PipMood.ERROR -> if (event.reason == 0) string(R.string.agent_stopped)
             else string(R.string.pip_speak_stopped).format(string(R.string.agent_stopped), string(event.reason))
         else -> null
