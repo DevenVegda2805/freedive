@@ -310,6 +310,11 @@ internal class AgentRun(
 
     private fun plan(image: String?) {
         if (!guard()) return
+        when (journal.look(screen)) {
+            Progress.STOP -> return fail(R.string.agent_loop)
+            Progress.WARN -> lastIssue = R.string.agent_loop
+            Progress.OK -> Unit
+        }
         if (!journal.nextTurn()) return fail(R.string.agent_limit)
         phase = Phase.PLANNING
         plannedWithImage = image != null
