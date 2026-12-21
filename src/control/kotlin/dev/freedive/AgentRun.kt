@@ -27,7 +27,7 @@ internal class AgentRun(
 ) : AutoCloseable {
     private val main = Handler(Looper.getMainLooper())
     private val tree get() = service.tree
-    private val journal = AgentJournal(limits.turns)
+    private val journal = AgentJournal(turnLimit = limits.turns)
     private var lastIssue = R.string.agent_stuck
     private val ink = PipInkOverlay(service) { fail(R.string.agent_paper_lost) }
     private val answer = AnswerOverlay(service, manager)

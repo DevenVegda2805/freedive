@@ -22,7 +22,7 @@ class TaskLengthTest {
 
     @Test fun journalStopsAtEachPresetTurnCount() {
         for (length in TaskLength.entries) {
-            val journal = AgentJournal(length.limits.turns)
+            val journal = AgentJournal(turnLimit = length.limits.turns)
             repeat(length.limits.turns) { assertTrue(journal.nextTurn()) }
             assertFalse(journal.nextTurn())
             assertFalse(journal.nextTurn())
@@ -32,7 +32,7 @@ class TaskLengthTest {
     }
 
     @Test fun waitsAndRetriesStayFixedForLongerPresets() {
-        val journal = AgentJournal(TaskLength.EXTENDED.limits.turns)
+        val journal = AgentJournal(turnLimit = TaskLength.EXTENDED.limits.turns)
         repeat(3) { assertTrue(journal.begin(null, AgentAction.Wait)) }
         assertFalse(journal.begin(null, AgentAction.Wait))
         assertTrue(journal.retry("No change"))
