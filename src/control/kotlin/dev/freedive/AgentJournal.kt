@@ -5,6 +5,8 @@ internal class AgentJournal {
     private val events = mutableListOf<String>()
     private val actions = mutableListOf<String>()
     private val replays = mutableListOf<RoutineStep?>()
+    // A run that starts from an earlier record was partly done by hand, so none of its steps can be replayed.
+    private val replayable = events.isEmpty()
     private val attempts = mutableSetOf<Pair<Int, AgentAction>>()
     private var lastSelection: String? = null
     private var waits = 0
@@ -23,7 +25,7 @@ internal class AgentJournal {
 
     fun step(summary: String, move: RoutineStep? = null) {
         actions.add(summary)
-        replays.add(move)
+        replays.add(move?.takeIf { replayable })
     }
 
     fun note(event: String) {
