@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:02.300
+In Chat, the user asks
+“Why do fireflies glow?”
+
+00:00:02.300 --> 00:00:07.600
+Freedive sends the question
+to a local Qwen3.5-4B server.
+
+00:00:07.600 --> 00:00:13.400
+Pip describes bioluminescence and how
+fireflies use light to communicate.

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#faf9f6">
-  <meta name="description" content="Meet Pip, the little Android companion in Freedive. Ask by voice or text, watch it navigate your apps and draw, and stop it whenever you like.">
+  <meta name="description" content="Try the Freedive Control beta for Android. Chat with Pip, watch it work in apps, draw a picture or try a second display.">
   <link rel="canonical" href="https://larrywg.github.io/freedive/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Freedive">
@@ -25,12 +25,12 @@
   <title>Freedive · Meet Pip</title>
   <link rel="icon" type="image/png" href="assets/pip.png">
   <link rel="stylesheet" href="assets/font.css">
-  <link rel="stylesheet" href="site.css?v=0.5.0-film3">
-  <script src="site.js?v=0.5.0-film3" defer></script>
+  <link rel="stylesheet" href="site.css?v=0.7.0-beta.1">
+  <script src="site.js?v=0.7.0-beta.1" defer></script>
   <script src="ink.js" defer></script>
 </head>
 <body id="top">
-<a class="skip" href="#how">Skip to the demo</a>
+<a class="skip" href="#demos">Skip to the demo</a>
 <svg class="definitions" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
   <symbol id="play" viewBox="0 0 24 24"><path d="M5.8 4.7Q5.8 2 8.4 3.5L20 10.3Q22.8 12 20 13.7L8.4 20.5Q5.8 22 5.8 19.3Z" fill="currentColor"/></symbol>
   <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round"/></symbol>
@@ -48,11 +48,12 @@
         Freedive
       </a>
       <div class="nav-links">
-        <a href="#how">How it works</a>
+        <a href="#demos">Demos</a>
+        <a href="#setup">Setup</a>
         <a href="#questions">FAQ</a>
         <a href="https://github.com/LarryWg/freedive">GitHub<svg class="icon"><use href="#out"/></svg></a>
       </div>
-      <a href="#get" class="button pale nav-action">Get the app</a>
+      <a href="#get" class="button pale nav-action">Get the beta <svg class="icon" aria-hidden="true"><use href="#down"/></svg></a>
     </nav>
     <div class="landscape">
       <picture>
@@ -60,24 +61,80 @@
         <img class="valley" src="assets/hero-right.webp" alt="Pip, a fluffy white creature with a tiny smile, sitting on a hill of soft pink fur" fetchpriority="high" width="2304" height="1296">
       </picture>
       <button class="greet" aria-label="Say hello to Pip">
+        <i aria-hidden="true">♥</i><i aria-hidden="true">✦</i><i aria-hidden="true">✦</i>
         <span class="greeting" aria-hidden="true">Hi!</span>
       </button>
     </div>
     <div class="intro">
       <h1 class="title" id="headline">Meet Pip.</h1>
-      <p class="context">Say what you need. Pip can find its way through your Android apps, one tap at a time.</p>
+      <p class="context">Your little Android companion. Chat, draw or ask Pip to work in your apps.</p>
     </div>
     <div class="action">
-      <button class="button dark film-open ts-button" aria-haspopup="dialog">
-        <svg class="icon" aria-hidden="true"><use href="#play"/></svg> Watch the film
+      <a class="button dark" href="https://github.com/LarryWg/freedive/releases/download/v0.7.0-beta.1/Freedive-Control.apk"><svg class="icon" aria-hidden="true"><use href="#down"/></svg> Download beta</a>
+      <a class="button pale" href="#demos"><svg class="icon" aria-hidden="true"><use href="#play"/></svg> See demos</a>
+    </div>
+  </section>
+
+  <section class="gallery wrap" id="demos" aria-labelledby="demos-title">
+    <div class="gallery-title">
+      <h2 class="ts-title" id="demos-title">Pip in action.</h2>
+      <button class="button film-open" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#play"/></svg> Original film · 0:36</button>
+    </div>
+    <div class="reels">
+      <button data-clip="drawing" aria-haspopup="dialog" data-description="Pip draws 24 strokes on the phone, from sleepy eyes to a little pink heart. The last frame holds for a moment.">
+        <span class="portrait"><img src="assets/beta/drawing.webp" loading="lazy" width="540" height="1200" alt=""><span class="round"><svg class="icon" aria-hidden="true"><use href="#play"/></svg></span></span>
+        <strong>Draw a kitten</strong>
+        <span class="byline">Replayed model response</span>
       </button>
+      <button data-clip="command" aria-haspopup="dialog" data-description="One request opens Clock and selects Stopwatch. Watch the full run, including every wait.">
+        <span class="portrait"><img src="assets/beta/command.webp" loading="lazy" width="540" height="1200" alt=""><span class="round"><svg class="icon" aria-hidden="true"><use href="#play"/></svg></span></span>
+        <strong>Find the stopwatch</strong>
+        <span class="byline">Local Qwen3.5-4B</span>
+      </button>
+      <button data-clip="virtual" aria-haspopup="dialog" data-description="Pip opens Files on a simulated second display. The user taps Open here to take over. A pause before takeover is trimmed.">
+        <span class="portrait"><img src="assets/beta/virtual.webp" loading="lazy" width="540" height="1200" alt=""><span class="round"><svg class="icon" aria-hidden="true"><use href="#play"/></svg></span></span>
+        <strong>Work in the background</strong>
+        <span class="byline">Local Qwen3.5-4B</span>
+      </button>
+      <button data-clip="reply" aria-haspopup="dialog" data-description="Ask what a widget is, move the reply and close it. The Ask Pip bar stays available. A pause before the drag is trimmed.">
+        <span class="portrait"><img src="assets/beta/reply.webp" loading="lazy" width="540" height="1200" alt=""><span class="round"><svg class="icon" aria-hidden="true"><use href="#play"/></svg></span></span>
+        <strong>Ask over an app</strong>
+        <span class="byline">Local Qwen3.5-4B</span>
+      </button>
+      <button data-clip="chat" aria-haspopup="dialog" data-description="Pip explains why fireflies glow in a chat with screen access off.">
+        <span class="portrait"><img src="assets/beta/chat.webp" loading="lazy" width="540" height="1200" alt=""><span class="round"><svg class="icon" aria-hidden="true"><use href="#play"/></svg></span></span>
+        <strong>Chat in Freedive</strong>
+        <span class="byline">Local Qwen3.5-4B</span>
+      </button>
+    </div>
+    <p class="aside reel-caption">Recorded on an Android 16 emulator with the signed beta.
+      <button data-clip="stopwatch" data-description="Pip starts the stopwatch on a second display and checks that Start changed to Pause." aria-haspopup="dialog"><strong>Start a stopwatch in the background</strong><span class="byline" hidden>Local Qwen3.5-4B</span> <svg class="icon" aria-hidden="true"><use href="#play"/></svg></button>
+    </p>
+  </section>
+
+  <section class="setup wrap" id="setup" aria-labelledby="model-title">
+    <div>
+      <h2 class="ts-title" id="model-title">Make Pip yours.</h2>
+      <p>Choose a model to chat. Turn on Accessibility and Agent mode when you want help in other apps.</p>
+      <div class="choices" role="group" aria-label="Choose a beta screen">
+        <button data-screen="light" aria-pressed="true"><strong>Light</strong><span>Choose Chat, Watch Pip or Background.</span></button>
+        <button data-screen="dark" aria-pressed="false"><strong>Dark</strong><span>Switch themes or follow your phone.</span></button>
+        <button data-screen="guide" aria-pressed="false"><strong>Model guide</strong><span>Compare models for multi-step tasks.</span></button>
+        <button data-screen="permissions" aria-pressed="false"><strong>Sharing</strong><span>Share controls and text, or opt in to screenshots too.</span></button>
+      </div>
+      <button class="button dark" data-clip="setup" data-description="The five optional setup screens in Freedive Control beta 1." aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#play"/></svg> <strong>First run</strong><span class="byline">Android 16 emulator</span></button>
+    </div>
+    <div class="phones" data-theme="light">
+      <figure class="phone">
+        <img id="settings-shot" loading="lazy" src="assets/beta/light.webp" width="720" height="1600" alt="Pip in light mode with Chat, Watch Pip and Background">
+      </figure>
     </div>
   </section>
 
   <section class="showcase wrap" id="how" aria-labelledby="how-title" data-run="emulator" data-qwen="emulator">
     <div class="steps">
-      <h2 class="ts-title" id="how-title">Start at Home.</h2>
-      <p>Speak or type a request. Follow the pearl cursor or drag an answer anywhere.</p>
+      <h2 class="ts-title" id="how-title">Earlier demos.</h2>
+      <p>Explore recordings from previous releases. These show the older controls.</p>
       <div class="scenes" role="group" aria-label="Choose a phone recording">
         <button data-scene="voice" aria-pressed="true"><span>Speak</span><span>“Open Clock, then show me the stopwatch.”</span></button>
         <button data-scene="answer" aria-pressed="false"><span>Ask</span><span>“What is a lap time?”</span></button>
@@ -166,21 +223,6 @@
     </div>
   </section>
 
-  <section class="setup wrap" aria-labelledby="model-title">
-    <div>
-      <h2 class="ts-title" id="model-title">You choose <br>what Pip sees.</h2>
-      <div class="choices" role="group" aria-label="View actual Android settings">
-        <button data-screen="models" aria-pressed="true"><strong>Choose a model</strong><span>Sign in with ChatGPT or OpenRouter, use an API key, or connect a server. On supported phones, choose Gemini Nano.</span></button>
-        <button data-screen="settings" aria-pressed="false"><strong>Set screen access</strong><span>Start with just your request. Turn on agent mode to share visible text and controls with your model. Screen images have a separate switch.</span></button>
-      </div>
-    </div>
-    <div class="phones">
-      <figure class="phone">
-        <img id="settings-shot" loading="lazy" src="assets/models.webp" width="828" height="1840" alt="Freedive’s Android model picker">
-      </figure>
-    </div>
-  </section>
-
   <section class="proof" aria-labelledby="proof-title">
     <h2 id="proof-title" class="ts-title">How Pip gets to 63.</h2>
     <p>We asked “What is 7 times 9 in Calculator?” Pip checked the screen after each tap. This earlier Pixel 9 recording was edited for time.</p>
@@ -214,27 +256,38 @@
   <section id="questions" class="faq wrap" aria-labelledby="faq-title">
     <h2 class="ts-title" id="faq-title">Good to know.</h2>
     <div class="questions">
-      <details><summary>What do I need?</summary><p>An Android phone running Android 12 or later. Choose a model and enable Freedive in Android Accessibility so Pip can navigate. Turn on agent mode for tasks that take more than one step.</p></details>
-      <details id="run-info" hidden><summary>How were the demos recorded?</summary><p>The 36-second film shows model selection and stopping on a Pixel 9. The other scenes and the separate Slate sketch use an Android emulator. We trimmed waits and kept the drawing at its original speed. The two 1× comparisons keep every wait and replay the same spoken command in a new voice. We used signed-in Codex for GPT and llama.cpp on a Mac for Qwen. <a href="https://github.com/LarryWg/freedive/blob/main/docs/device-testing.md"><u>See the setup</u></a>.</p></details>
-      <details><summary>What does Live mode share?</summary><p>With a compatible Realtime model, Pip can share screen changes and partial transcripts while you speak. Screenshots have a separate switch. A GPT-Live call uses a separate Android prompt to share your full screen and microphone, even with screenshots off. Tap Stop to disconnect. Set up <a href="https://github.com/LarryWg/freedive/blob/main/docs/custom-models.md#live-sessions"><u>GPT-Live calls</u></a> or <a href="https://github.com/LarryWg/freedive/blob/main/docs/custom-models.md#live-mode"><u>Realtime</u></a>.</p></details>
+      <details><summary>What should I expect from the beta?</summary><p>The beta adds chat, temporary conversations, skills and a floating input bar. Popups and changing layouts can still stop a task. Pip can choose the wrong control or report success too soon. Check the result in the app before repeating a request. <a href="https://github.com/LarryWg/freedive/releases/tag/v0.7.0-beta.1"><u>Read the known issues</u></a>.</p></details>
+      <details><summary>Can I keep using my phone while Pip works?</summary><p>Background needs an unlocked Android 16+ phone and one compatible secondary display. Some apps refuse to open there or restart when you take over. Android can leave its preview visible after Stop. <a href="https://github.com/LarryWg/freedive/blob/v0.7.0-beta.1/docs/pip-workspace.md#try-a-second-display"><u>Set up or close a second display</u></a>.</p></details>
+      <details><summary>What do I need?</summary><p>An Android phone running Android 12 or later. You don’t need a Freedive account. Choose a model and enable Freedive in Android Accessibility so Pip can navigate. Turn on agent mode for tasks that take more than one step.</p></details>
+      <details id="run-info" hidden><summary>How were the demos recorded?</summary><p>The new clips use an Android 16 emulator. Each player identifies its model or simulated input. The original 36-second film shows model selection and stopping on a Pixel 9. The other scenes in that film and the separate Slate sketch use an Android emulator. We trimmed waits and kept the drawing at its original speed. The two 1× comparisons keep every wait and replay the same spoken command in a new voice. We used signed-in Codex for GPT and llama.cpp on a Mac for Qwen. <a href="https://github.com/LarryWg/freedive/blob/main/docs/device-testing.md"><u>See the setup</u></a>.</p></details>
+      <details><summary>What does Live mode share?</summary><p>With a compatible Realtime model, Pip can share screen changes and partial transcripts while you speak. Screenshots have a separate switch. A GPT-Live call uses a separate Android prompt to share your full screen and microphone, even with screenshots off. Tap Stop to disconnect. Set up <a href="https://github.com/LarryWg/freedive/blob/v0.7.0-beta.1/docs/custom-models.md#live-sessions"><u>GPT-Live calls</u></a> or <a href="https://github.com/LarryWg/freedive/blob/v0.7.0-beta.1/docs/custom-models.md#live-mode"><u>Realtime</u></a>.</p></details>
       <details><summary>Can Pip write an email?</summary><p>Yes. Pip writes a subject and a message. Copy the draft or open it in your mail app. You choose the recipients and send it yourself. Type your request to keep the screen private. When you speak in Live mode, the model can receive screen updates before Pip recognizes a draft request.</p></details>
-      <details><summary>How fast is Pip?</summary><p>We asked Pip to open Clock and show the stopwatch from Home. On an Android 15 emulator, Pip verified the tab 2.8 to 5 seconds after the final transcript in four GPT runs. One Qwen run took 1.25 seconds. Qwen ran locally on a Mac and started processing partial speech. GPT used a remote service through Codex. Your setup affects the timing. <a href="https://github.com/LarryWg/freedive/blob/main/docs/device-testing.md#live-sessions-in-050"><u>See the setup and times</u></a>.</p></details>
+      <details><summary>How fast is Pip?</summary><p>These timings come from an older release. We asked Pip to open Clock and show the stopwatch from Home. On an Android 15 emulator, Pip verified the tab 2.8 to 5 seconds after the final transcript in four GPT runs. One Qwen run took 1.25 seconds. Qwen ran locally on a Mac and started processing partial speech. GPT used a remote service through Codex. Your setup affects the timing. <a href="https://github.com/LarryWg/freedive/blob/main/docs/device-testing.md#live-sessions-in-050"><u>See the setup and times</u></a>.</p></details>
       <details><summary>What gets shared?</summary><p>When you use a model, it receives your request. When a task needs your screen, Agent mode can share visible controls, app names and recent steps. They can contain private information. On Android 14 or later you can opt in to images of the active window with compatible models.</p></details>
-      <details><summary>Can I stop a task?</summary><p>Yes. Tap the red square on Pip. You can also pause while Pip is planning or previewing a step. Pip asks before edits and leaves sensitive actions such as signing in or making a payment to you.</p></details>
+      <details><summary>Can I stop a task?</summary><p>Yes. Tap the red square on Pip. You can also pause while Pip is planning or previewing a step. Android can still finish an action it already accepted. Pip leaves sensitive steps such as signing in or making a payment to you.</p></details>
       <details><summary>Does Pip work in every app?</summary><p>Some screens keep their controls private, and models can make mistakes. Pip may ask you to take over. Your phone’s speech service also needs to support your chosen language for voice input.</p></details>
       <details><summary>Is Freedive free?</summary><p>Freedive is open source. Your chosen model provider may require a plan or charge for requests. A task can take several requests.</p></details>
     </div>
   </section>
 
   <section class="get" id="get" aria-labelledby="get-title">
-    <picture>
-      <source media="(max-width: 660px)" srcset="assets/product-portrait.webp">
-      <img loading="lazy" src="assets/product.webp" alt="Pip beside the Freedive app on Android" width="2560" height="1440">
-    </picture>
+    <figure class="pair" aria-label="Pip in the light and dark themes">
+      <span class="phone"><img loading="lazy" width="720" height="1600" src="assets/beta/dark.webp" alt="Dark mode"></span>
+      <span class="phone"><img loading="lazy" width="720" height="1600" src="assets/beta/light.webp" alt="Light mode"></span>
+      <img loading="lazy" class="happy" src="assets/done.webp" alt="" width="640" height="640">
+    </figure>
     <div>
       <h2 class="ts-title" id="get-title">Take Pip with you.</h2>
-      <a class="button dark" href="https://github.com/LarryWg/freedive/releases/latest/download/Freedive-Control.apk"><svg class="icon"><use href="#down"/></svg>Download APK</a>
-      <p>Android 12 and up · <a href="https://github.com/LarryWg/freedive/releases/latest">Release notes</a></p>
+      <div class="installer">
+        <a class="scan" href="https://github.com/LarryWg/freedive/releases/download/v0.7.0-beta.1/Freedive-Control.apk" aria-label="Scan to download the Control beta APK">
+          <img width="612" height="612" src="assets/beta/control-0.7.0-beta.1.png" loading="lazy" alt="QR code for the Android beta download">
+        </a>
+        <div>
+          <a class="button dark" href="https://github.com/LarryWg/freedive/releases/download/v0.7.0-beta.1/Freedive-Control.apk"><svg class="icon" aria-hidden="true"><use href="#down"/></svg> Download beta APK</a>
+          <p>Control 0.7.0 Beta 1 · Android 12+ · 103 MB</p>
+          <p><a href="https://github.com/LarryWg/freedive/releases/tag/v0.7.0-beta.1">Known issues</a> · <a href="https://github.com/LarryWg/freedive/blob/v0.7.0-beta.1/docs/pip-workspace.md">Setup guide</a> · <a href="https://github.com/LarryWg/freedive/releases/latest">Stable release</a></p>
+        </div>
+      </div>
     </div>
   </section>
 </main>
@@ -243,6 +296,17 @@
   <a href="https://github.com/naklecha/caramel-2">Demo voice by Cloudy’s Caramel-2</a>
   <a href="https://github.com/LarryWg/freedive">Source on GitHub <svg class="icon"><use href="#out"/></svg></a>
 </footer>
+<dialog id="clip" aria-labelledby="clip-title" aria-describedby="clip-note">
+  <div class="run-title">
+    <strong id="clip-title"></strong>
+    <button class="round pale dismiss" aria-label="Close demo" autofocus>×</button>
+  </div>
+  <video playsinline controls muted preload="none" aria-labelledby="clip-title" aria-describedby="clip-description clip-note"></video>
+  <div class="clip-details">
+    <span id="clip-description"></span>
+    <span id="clip-note"></span>
+  </div>
+</dialog>
 <dialog id="film" aria-label="Meet Pip, filmed on a Pixel 9 and an Android emulator">
   <button class="round pale dismiss" aria-label="Close film" autofocus>×</button>
   <video controls playsinline preload="none" aria-label="Freedive launch film"

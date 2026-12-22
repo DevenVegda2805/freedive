@@ -8,7 +8,9 @@ const cabin = $('#cabin')
 const sources = $('#how').dataset
 const mediaVersion = '?v=0.5.0-film3'
 const devices = {pixel: 'Physical Pixel 9', emulator: 'Android emulator'}
-const players = [film, math, cabin]
+const clip = $('#clip')
+const clips = all('[data-clip]')
+const players = [film, math, cabin, clip]
 const watching = () => players.some(dialog => dialog.open)
 const demo = $('#demo')
 const hear = $('#hear')
@@ -60,6 +62,15 @@ function stopGreeting() {
 function hello() {
   stopGreeting()
   greet.classList.add('hello')
+  if (!reduced.matches) {
+    for (const spark of all('.greet i')) {
+      spark.animate([
+        {opacity: 0, transform: 'translateY(60%) scale(.4)'},
+        {opacity: 1, transform: 'translateY(-45%) scale(1.15)', offset: .35},
+        {opacity: 0, transform: 'translateY(-155%) scale(.9)'}
+      ], {duration: 1450, easing: 'ease-out'})
+    }
+  }
   if (animation) {
     farewell = portrait('done')
     farewell.className = 'joy'
@@ -94,7 +105,7 @@ async function setStage() {
     video.pause()
     return
   }
-  if (id !== generation) {
+  if (id !== generation || reduced.matches) {
     video.pause()
     return
   }
@@ -108,7 +119,7 @@ async function setStage() {
 
 function updateMotion() {
   if (!(animation instanceof HTMLVideoElement)) return
-  if (onStage && !document.hidden && !watching()) animation.play().catch(() => {})
+  if (onStage && !reduced.matches && !document.hidden && !watching()) animation.play().catch(() => {})
   else animation.pause()
 }
 
@@ -182,6 +193,30 @@ function openVideo(dialog, start = 0) {
   video.play().catch(() => {})
 }
 
+function playClip(button, play) {
+  const key = button.dataset.clip
+  const base = 'assets/beta/' + key
+  clip.dataset.clip = key
+  $('#clip-title').textContent = button.querySelector('strong').textContent
+  $('#clip-note').textContent = button.querySelector('.byline').textContent
+  $('#clip-description').textContent = button.dataset.description
+  const video = clip.querySelector('video')
+  video.poster = base + '.webp'
+  video.src = base + '.mp4'
+  const track = document.createElement('track')
+  Object.assign(track, {kind: 'captions', label: 'English', srclang: 'en', src: base + '.vtt'})
+  video.replaceChildren(track)
+  showVideo(clip)
+  if (play) video.play().catch(() => {})
+}
+
+for (const button of clips) {
+  button.addEventListener('click', () => {
+    history.replaceState(null, '', '#demo-' + button.dataset.clip)
+    playClip(button, true)
+  })
+}
+
 $('.film-open').addEventListener('click', () => openVideo(film))
 $('.cabin-open').addEventListener('click', () => openVideo(cabin))
 for (const dialog of all('dialog.take')) {
@@ -214,7 +249,8 @@ for (const dialog of players) {
   })
   dialog.addEventListener('close', () => {
     video.pause()
-    if (location.hash === '#' + dialog.id) {
+    const key = dialog === clip ? 'demo-' + clip.dataset.clip : dialog.id
+    if (location.hash === '#' + key) {
       history.replaceState(null, '', location.pathname + location.search)
     }
     updateMotion()
@@ -277,9 +313,14 @@ function frameRecording(linked = false) {
 }
 
 function showRecording() {
-  const dialog = players.find(player => location.hash === '#' + player.id)
+  const recording = clips.find(button => location.hash === '#demo-' + button.dataset.clip)
+  const dialog = recording ? clip : players.find(player => player !== clip && location.hash === '#' + player.id)
   for (const player of players) {
     if (player.open && player !== dialog) player.close()
+  }
+  if (recording) {
+    playClip(recording, !reduced.matches && !navigator.connection?.saveData)
+    return
   }
   if (dialog) {
     if (dialog.open) return
@@ -388,8 +429,9 @@ for (const button of all('[data-screen]')) {
   button.addEventListener('click', () => {
     if (live(button)) return
     choose(button)
-    shot.src = 'assets/' + button.dataset.screen + '.webp'
-    shot.alt = button.dataset.screen === 'models' ? 'Freedive’s Android model picker' : 'Agent mode and screen sharing settings'
+    shot.src = 'assets/beta/' + button.dataset.screen + '.webp'
+    shot.alt = button.querySelector('strong').textContent + ' in Freedive Control'
+    shot.closest('.phones').dataset.theme = button.dataset.screen
     if (!reduced.matches) shot.animate([{opacity: .25}, {opacity: 1}], {duration: 320})
     if (shot.getBoundingClientRect().top > innerHeight * .65) shot.scrollIntoView({block: 'center'})
   })

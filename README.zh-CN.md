@@ -1,47 +1,53 @@
 <h1 align="center">
-  <img src="docs/media/logo.png" width="112" height="112" alt="Pip 和珍珠白光标"><br>
+  <a href="https://larrywg.github.io/freedive/"><img src="website/assets/pip-loop.webp" width="136" height="136" alt="Pip"></a><br>
   Freedive
 </h1>
 
 <p align="center">
-  <strong>告诉 Pip，你想用手机做什么。</strong><br>
-  说出或输入目标，跟着珍珠白的小光标看进度。轻点红色方块，随时停止。
+  <strong>开源的 Android 小助手，陪你聊天，也能帮你操作手机。</strong><br>
+  打字或说出目标，随时查看进度、改口或点按停止。
 </p>
 
+<h3 align="center"><a href="https://github.com/LarryWg/freedive/releases/download/v0.7.0-beta.1/Freedive-Control.apk">下载 Freedive Control 测试版，支持 Android 12 及以上</a></h3>
 <p align="center">
-  <a href="https://larrywg.github.io/freedive/">官网</a> ·
-  <a href="https://github.com/LarryWg/freedive/releases/latest/download/Freedive-Control.apk">下载 APK</a> ·
-  <a href="docs/custom-models.md">选择模型</a> ·
+  0.7.0 Beta 1 · 103 MB ·
+  <a href="https://github.com/LarryWg/freedive/releases/tag/v0.7.0-beta.1">已知问题</a> ·
+  <a href="https://larrywg.github.io/freedive/#demos">观看演示</a> ·
+  <a href="https://github.com/LarryWg/freedive/releases/latest">稳定版</a> ·
   <a href="README.md">English</a>
 </p>
 
+## 看看 Pip 能做什么
+
 <p align="center">
-  <img src="docs/media/freedive.webp" width="100%" alt="毛茸茸的 Pip 和珍珠白光标，旁边的 Pixel 9 上正在画一条鲸鱼。">
+  <a href="https://larrywg.github.io/freedive/#demo-drawing"><img width="31%" src="website/assets/beta/drawing.gif" alt="Pip 画了一只睡着的小猫和一颗粉色爱心"></a>
+  <a href="https://larrywg.github.io/freedive/#demo-command"><img width="31%" src="website/assets/beta/command.gif" alt="Pip 打开时钟并切换到秒表"></a>
+  <a href="https://larrywg.github.io/freedive/#demo-virtual"><img width="31%" src="website/assets/beta/virtual.gif" alt="Pip 在副屏打开文件，用户接手后切回主屏"></a>
 </p>
 
-## 快速上手
+- [画一只小猫](https://larrywg.github.io/freedive/#demo-drawing)。Pip 回放预先录好的模型回复，在手机上逐笔画出 24 笔。画好后可以编辑或保存。
+- [打开时钟，切到秒表](https://larrywg.github.io/freedive/#demo-command)。从输入指令到确认秒表标签页，全程原速播放，保留了模型等待时间。
+- [在副屏打开文件](https://larrywg.github.io/freedive/#demo-virtual)。主屏仍然显示聊天。用户轻点 **Open here** 接手，文件应用回到主屏。还可以[在后台启动秒表](https://larrywg.github.io/freedive/#demo-stopwatch)。这个功能需要手机保持解锁，运行 Android 16 或更新版本，并有兼容的副屏。[设置或关闭副屏](https://github.com/LarryWg/freedive/blob/v0.7.0-beta.1/docs/pip-workspace.md#try-a-second-display)。
 
-在 Android 12 或更高版本的手机上安装 [**Freedive 控制**](https://github.com/LarryWg/freedive/releases/latest)，也可以[从源码构建](docs/ANDROID.md)。
+这些视频录自运行签名测试版的 Android 16 模拟器。除画画外，演示使用 Mac 上的 Qwen3.5-4B 本地服务。副屏演示使用 Android 模拟的副屏，剪掉了接手前的空等时间。
 
-1. 打开 Freedive，轻点**选择模型**。可以登录已有账号、输入 API 密钥、连接自己的服务器或在支持的手机上使用 Gemini Nano。如需在自己的电脑上免费运行模型，请参阅[在电脑上运行模型](docs/local-models.md)（英文）。
-2. 轻点**设置 Pip**，在 Android 无障碍设置中启用 **Freedive 控制**。
-3. 在 Freedive 设置中打开**智能体模式**，允许模型查看屏幕上可见的文字和控件。Android 14 及以上版本还可单独开启截屏分享。两项功能默认关闭。
-4. 轻点**显示 Pip**，打开另一个应用，再轻点悬浮的 Pip。输入“打开我的通讯录”，或轻点麦克风说出这句话。也可以通过[快捷设置中的「问问 Pip」或助理手势](docs/ANDROID.md#optional-assistant)唤起 Pip。
+## 开始使用
 
-[观看 GPT](https://larrywg.github.io/freedive/#run) · [观看 Qwen](https://larrywg.github.io/freedive/#qwen) · 两段 Android 模拟器录屏均以原速播放。
+<p align="center">
+  <a href="https://larrywg.github.io/freedive/#demo-setup"><img width="31%" src="website/assets/beta/setup.gif" alt="Pip 的五步设置向导"></a>
+  <a href="https://larrywg.github.io/freedive/#demo-reply"><img width="31%" src="website/assets/beta/reply.gif" alt="Pip 在主屏幕解释什么是小组件，用户把回答移到一边"></a>
+  <a href="https://larrywg.github.io/freedive/#demo-chat"><img width="31%" src="website/assets/beta/chat.gif" alt="不用共享屏幕也可以问 Pip 萤火虫为什么会发光"></a>
+</p>
 
-要连续说出多个指令，请开启**[任务完成后继续聆听](docs/ANDROID.md#voice)**，然后轻点一次麦克风。每条指令都是独立的新任务。轻点停止即可结束。
+1. 打开 [设置向导](https://larrywg.github.io/freedive/#demo-setup)，[选择模型](https://github.com/LarryWg/freedive/blob/v0.7.0-beta.1/docs/custom-models.md)。无需注册 Freedive 账号。模型提供商可能需要登录或收费。
+2. 选择 **Chat**，可以直接[聊天](https://larrywg.github.io/freedive/#demo-chat)，无需无障碍权限。在 **Settings → Appearance** 选择[浅色](website/assets/beta/light.webp)、[深色](website/assets/beta/dark.webp)或跟随系统。
+3. 要使用 **Watch Pip**，在 Android 无障碍设置中启用 **Freedive Control**。打开 **Agent mode** 后，模型可以收到可见文字和控件信息。Android 14 及以上可单独开启截屏分享。
+4. 点按 **Show Pip**，在其他应用上方输入问题。[回答气泡](https://larrywg.github.io/freedive/#demo-reply)可以拖动或关闭，输入栏仍然可用。点击红色方块可取消后续步骤。
 
-如需实时共享屏幕和语音，打开**设置 → [实时会话](docs/custom-models.md#live-sessions)**，使用 OpenAI API 密钥与 GPT-Live 共享屏幕和麦克风，或打开 Joyride 使用 Skydive。原有的[实时模式](docs/custom-models.md#live-mode)会发送语音转写和屏幕更新。
+[![新界面的浅色和深色主题，Pip 在两个手机屏幕之间微笑](website/assets/beta/themes.webp)](https://larrywg.github.io/freedive/#setup)
 
-Pip 会观察当前画面，预览下一步并在执行后检查结果。快速导航可以自动搜索和点按普通控件，修改内容前会请你确认。如果应用失去焦点或操作结果无法核实，Pip 会提醒你。
+> 测试版可能因弹窗、键盘或界面变化而中断，也可能过早报告完成。请先在应用中核实结果再重试。Android 已经接收的操作可能仍会执行。
 
-试着问“什么是单圈时间？”Pip 会用一张[可以移动的卡片](https://larrywg.github.io/freedive/#answer)显示答案。拖动卡片或轻点卡片上的小横条，就能调整位置。
+[使用指南](https://github.com/LarryWg/freedive/blob/v0.7.0-beta.1/docs/pip-workspace.md) · [实时语音和屏幕共享](https://github.com/LarryWg/freedive/blob/v0.7.0-beta.1/docs/custom-models.md#live-sessions) · [测试版源码](https://github.com/LarryWg/freedive/tree/v0.7.0-beta.1) · [稳定版下载](https://github.com/LarryWg/freedive/releases/latest)
 
-![两段 Pixel 9 真机录屏，Pip 一笔一笔画出一只小猫和一头鲸鱼。](docs/media/ink.gif)
-
-如果模型支持流式输出，Pip 收到最先生成的几笔就能开始画。轻点**保存**就能留下这幅画。也可以[看看 Pip 如何在 Slate 里画画](https://larrywg.github.io/freedive/#cabin)。
-
-[真机测试记录](docs/device-testing.md) · [速度测试](docs/performance.md)
-
-[Android 指南](docs/ANDROID.md) · [屏幕控制](docs/control-commands.md) · [网站](website/) · [Blender 模型](art/pip/) · [参与开发](.github/CONTRIBUTING.md) · [安全](.github/SECURITY.md) · [MIT](LICENSE)
+[官网](https://larrywg.github.io/freedive/) · [早期演示](https://larrywg.github.io/freedive/#how) · [Android 构建](docs/ANDROID.md) · [故障排查](docs/troubleshooting.md) · [参与开发](.github/CONTRIBUTING.md) · [安全](.github/SECURITY.md) · [MIT](LICENSE)
