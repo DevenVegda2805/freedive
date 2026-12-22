@@ -1,5 +1,5 @@
 <h1 align="center">
-  <a href="https://larrywg.github.io/freedive/"><img src="website/assets/pip-loop.webp" width="136" height="136" alt="Pip"></a><br>
+  <a href="https://larrywg.github.io/freedive/"><img src="docs/media/logo.png" width="112" height="112" alt="Pip 和珍珠白光标"></a><br>
   Freedive
 </h1>
 
@@ -15,6 +15,10 @@
   <a href="https://larrywg.github.io/freedive/#demos">观看演示</a> ·
   <a href="https://github.com/LarryWg/freedive/releases/latest">稳定版</a> ·
   <a href="README.md">English</a>
+</p>
+
+<p align="center">
+  <img src="docs/media/freedive.webp" width="100%" alt="毛茸茸的 Pip 和珍珠白光标，旁边的 Pixel 9 上正在画一条鲸鱼。">
 </p>
 
 ## 看看 Pip 能做什么

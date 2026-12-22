@@ -1,5 +1,5 @@
 <h1 align="center">
-  <a href="https://larrywg.github.io/freedive/"><img src="website/assets/pip-loop.webp" width="136" height="136" alt="Pip"></a><br>
+  <a href="https://larrywg.github.io/freedive/"><img src="docs/media/logo.png" width="112" height="112" alt="Pip and the pearl cursor"></a><br>
   Freedive
 </h1>
 
@@ -15,6 +15,10 @@
   <a href="https://larrywg.github.io/freedive/#demos">Watch demos</a> ·
   <a href="https://github.com/LarryWg/freedive/releases/latest">Stable release</a> ·
   <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+<p align="center">
+  <img src="docs/media/freedive.webp" width="100%" alt="Pip and a pearl cursor next to a Pixel 9 drawing a whale.">
 </p>
 
 ## Watch Pip work
