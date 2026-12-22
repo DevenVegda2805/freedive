@@ -15,18 +15,22 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import java.io.IOException
+import okhttp3.OkHttpClient
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
-private fun planner() = ModelSession(PlannerConfig(ModelProvider.OPENAI.url, "example",
-    "example-key", provider = ModelProvider.OPENAI), null)
+private fun planner(): ModelSession {
+    val blocked = OkHttpClient.Builder().addInterceptor { throw IOException("Unexpected offer") }.build()
+    val config = PlannerConfig(ModelProvider.OPENAI.url, "example", "example-key", provider = ModelProvider.OPENAI)
+    return ModelSession(config, null, ModelTransport(blocked))
+}
 
 class LiveSettingsTest {
     private val inst = InstrumentationRegistry.getInstrumentation()
@@ -39,7 +43,7 @@ class LiveSettingsTest {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         host.awaitCommandFocus()
         inst.runOnMainSync {
-            assertTrue(host.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+            assertTrue(host.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE == 0)
             assertFalse(LiveCallService.active)
         }
     }
@@ -60,7 +64,7 @@ class LiveSettingsTest {
         }
     }
 
-    @Test fun chatGptUsersSeeTheSeparateSkydiveChoiceFirst() {
+    @Test fun chatGptSignInAloneCannotShareAudioOrVideo() {
         val provider = ModelProvider.CHATGPT
         val account = ProviderAccount.chatGpt("example", JSONObject()
             .put("scope", "chatgpt.tokens.use.direct").put("token_type", "Bearer")
@@ -69,9 +73,10 @@ class LiveSettingsTest {
         ModelSession.current = model
         open()
         inst.runOnMainSync {
-            val joyride = host.findViewById<View>(R.id.live_joyride)
             val native = host.findViewById<TextView>(R.id.live_action)
-            assertTrue((joyride.parent as View).top < (native.parent as View).top)
+            assertEquals(context.getString(R.string.live_plan_limit), host.findViewById<TextView>(R.id.live_notice).text)
+            assertFalse(model.config.supportsLiveVideo)
+            assertFalse(context.agentScreenAccess)
             assertEquals(context.getString(R.string.live_choose_planner), native.text)
             assertSame(model, ModelSession.current)
         }
@@ -109,6 +114,39 @@ class LiveSettingsTest {
         }
     }
 
+    @Test fun geminiShowsTheSelectedProviderBeforeRequestingPermissions() {
+        val provider = ModelProvider.GEMINI
+        val model = ModelSession(PlannerConfig(provider.url, "example", "synthetic", provider = provider), null)
+        ModelSession.current = model
+        open()
+        inst.runOnMainSync {
+            assertTrue(model.config.supportsLiveVideo)
+            assertFalse(context.agentScreenAccess)
+            assertEquals(context.getString(R.string.gemini_disclosure),
+                host.findViewById<TextView>(R.id.live_disclosure).text)
+            assertEquals(context.getString(R.string.gemini_needs_agent),
+                host.findViewById<TextView>(R.id.live_notice).text)
+            assertFalse(host.findViewById<View>(R.id.gemini_choose).isShown)
+            assertSame(model, ModelSession.current)
+        }
+    }
+
+    @Test fun settingUpLiveFromRealtimeAsksForAChatModelWhileKeepingTheSameProvidersKey() {
+        val provider = ModelProvider.OPENAI
+        val original = ModelSession(PlannerConfig(provider.url, "gpt-realtime", "synthetic", provider = provider), null)
+        ModelSession.current = original
+        host = inst.startActivitySync(Intent(context, ModelSettings::class.java)
+            .setAction(LiveSettings.CHOOSE_PLANNER)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        host.awaitCommandFocus()
+        inst.runOnMainSync {
+            assertTrue(host.findViewById<EditText>(R.id.model_id).text.isEmpty())
+            assertTrue(host.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE == 0)
+            assertTrue(host.findViewById<EditText>(R.id.model_token).text.isNotEmpty())
+            assertSame(original, ModelSession.current)
+        }
+    }
+
     @Test fun choosingAnOpenAiModelDoesNotEnableAgentMode() {
         ModelSession.current = planner()
         open()
@@ -120,50 +158,27 @@ class LiveSettingsTest {
             assertFalse(context.agentScreenAccess)
         }
     }
-
-    @Test fun joyrideHandoffHasNoSessionData() {
-        ModelSession.current = planner()
-        open()
-        var launch: Intent? = null
-        val monitor = object : Instrumentation.ActivityMonitor() {
-            override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult {
-                launch = intent
-                return Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null)
-            }
-        }
-        inst.addMonitor(monitor)
-        try {
-            inst.runOnMainSync {
-                val external = host.findViewById<TextView>(R.id.live_joyride)
-                assertTrue(external.isEnabled && external.filterTouchesWhenObscured)
-                external.performClick()
-                val request = checkNotNull(launch)
-                assertNull(request.extras)
-                assertNull(request.clipData)
-                if (request.component == null) {
-                    assertEquals(Intent.ACTION_VIEW, request.action)
-                    assertEquals("https://github.com/fundotinc/joyride", request.dataString)
-                } else {
-                    assertEquals("inc.fun.joyride", request.component?.packageName)
-                    assertNull(request.data)
-                }
-                assertFalse(LiveCallService.active)
-            }
-        } finally {
-            inst.removeMonitor(monitor)
-        }
-    }
 }
 
 class LiveConsentTest {
     private val inst = InstrumentationRegistry.getInstrumentation()
     private val context = inst.targetContext
 
-    @Test fun cancellationLeavesSharingOff() = request(replaceModel = false)
+    @Test fun cancellationLeavesSharingOff() = request()
 
-    @Test fun staleApprovalCannotStartAnotherModelsSession() = request(replaceModel = true)
+    @Test fun staleApprovalCannotStartAnotherModelsSession() = request {
+        ModelSession.current = planner()
+        context.agentScreenAccess = true
+    }
 
-    private fun request(replaceModel: Boolean) {
+    @Test fun restoredSharingCannotRevivePendingScreenConsent() = request {
+        context.agentScreenAccess = false
+        context.agentScreenAccess = true
+    }
+
+    @Test fun stopInvalidatesPendingScreenConsent() = request { LiveCallService.stop() }
+
+    private fun request(beforeApproval: (() -> Unit)? = null) {
         assumeTrue(InstrumentationRegistry.getArguments().getString("controlVoice") == "true")
         val config = Configurator.getInstance()
         val flags = config.uiAutomationFlags
@@ -172,9 +187,8 @@ class LiveConsentTest {
         var host: Activity? = null
         val monitor = object : Instrumentation.ActivityMonitor() {
             override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult {
-                if (!replaceModel) return Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null)
-                ModelSession.current = planner()
-                context.agentScreenAccess = true
+                if (beforeApproval == null) return Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null)
+                beforeApproval()
                 return Instrumentation.ActivityResult(Activity.RESULT_OK, Intent())
             }
         }
@@ -198,7 +212,7 @@ class LiveConsentTest {
                 assertFalse(LiveCallService.active)
                 start.performClick()
             }
-            val expected = if (replaceModel) R.string.live_cannot_start else R.string.live_cancelled
+            val expected = if (beforeApproval == null) R.string.live_cancelled else R.string.live_cannot_start
             assertTrue(device.wait(Until.hasObject(
                 By.res(context.packageName, "live_problem").text(context.getString(expected))
             ), 5000))
@@ -209,6 +223,7 @@ class LiveConsentTest {
         } finally {
             if (host != null) inst.removeMonitor(monitor)
             inst.runOnMainSync {
+                LiveCallService.stop()
                 host?.finish()
                 ModelSession.current = previous
             }

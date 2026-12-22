@@ -10,6 +10,10 @@
     <string name="control_show">Show Pip</string>
     <string name="control_hide">Hide Pip</string>
     <string name="control_open_panel">Open Pip</string>
+    <string name="control_move_left">Move Pip left</string>
+    <string name="control_move_right">Move Pip right</string>
+    <string name="control_move_up">Move Pip up</string>
+    <string name="control_move_down">Move Pip down</string>
     <string name="control_unavailable">Pip couldn’t open. Check Accessibility in Android Settings.</string>
     <string name="control_model_setup">Choose a model</string>
     <string name="control_model_ready">%1$s · %2$s</string>

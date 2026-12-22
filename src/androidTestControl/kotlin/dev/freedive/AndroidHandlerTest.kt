@@ -1,5 +1,6 @@
 package dev.freedive
 
+import android.app.DownloadManager
 import android.app.SearchManager
 import android.content.ComponentName
 import android.content.Intent
@@ -63,6 +64,45 @@ class AndroidHandlerTest {
         assertNull(intent.data)
         assertNull(intent.extras)
         assertEquals(Decision.REVIEW, context.agentLaunch(goal, page, emptyList(), null)?.decision)
+        for (request in listOf("Search Atlas for New York", "Change my picture in Atlas", "Tap Save", "Create a reminder",
+            "Read New Horizons", "Explain why we need to change clocks", "Where do I find new books?",
+            "Where can I change a title in my library?", "Where is New Guinea?")) {
+            assertFalse(request, context.agentLaunch(request, page, emptyList(), null, quickHandoff = true)?.decision == Decision.DIRECT)
+        }
+    }
+
+    @Test fun aWrongSettingsPageCannotInheritAnUnrelatedQuestion() {
+        val action = AgentAction.Settings(SettingsPage.WIFI)
+        val goal = "Where do I change how notifications appear?"
+        assertFalse(context.agentLaunch(goal, action, emptyList(), null, quickHandoff = true)?.decision == Decision.DIRECT)
+    }
+
+    @Test fun aLauncherCategoryCanIdentifyARequestedRoleIndependentlyOfTheNextStep() {
+        val apps = context.agentDirectory().entries()
+        var checked = 0
+        for (handler in AndroidHandler.entries) {
+            val category = handler.intent().selector ?: continue
+            if (handler == AndroidHandler.BROWSER || handler == AndroidHandler.MESSAGING) continue
+            val resolved = context.packageManager.queryIntentActivities(category, 0).singleOrNull()?.activityInfo ?: continue
+            val app = apps.singleOrNull { it.packageName == resolved.packageName } ?: continue
+            if (apps.uniqueApp(app.label) != app || !resolved.exported || !resolved.enabled ||
+                !resolved.permission.isNullOrEmpty()) continue
+            val goal = "Open my ${handler.tool} then tell me what's available"
+            val progress = AgentProgress(goal)
+            val proposal = progress.checkedLaunch(AgentAction.DefaultApp(handler, true))
+            assertFalse(proposal.launchOnly)
+            val launch = checkNotNull(context.agentLaunch(goal, proposal, apps, null)) { handler.tool }
+            val conflict = apps.any { it != app && goal.supplies(it.label) }
+            assertEquals(handler.tool, if (conflict) Decision.REVIEW else Decision.DIRECT, launch.decision)
+            assertEquals(app, launch.app)
+            val intent = checkNotNull(launch.checkedIntent(context))
+            assertEquals(Intent.ACTION_MAIN, intent.action)
+            assertNull(intent.data)
+            assertNull(intent.extras)
+            assertEquals(app.packageName, intent.component?.packageName)
+            checked++
+        }
+        assertTrue(checked > 0)
     }
 
     @Test fun aLauncherWithTheSettingsLabelCannotReplaceTheSystemPage() {
@@ -81,7 +121,10 @@ class AndroidHandlerTest {
         for (handler in AndroidHandler.entries) {
             val intent = handler.intent()
             assertEquals(handler.tool, ids[handler.ordinal])
-            if (handler == AndroidHandler.CAMERA) {
+            if (handler == AndroidHandler.DOWNLOADS) {
+                assertEquals(DownloadManager.ACTION_VIEW_DOWNLOADS, intent.action)
+                assertNull(intent.selector)
+            } else if (handler == AndroidHandler.CAMERA) {
                 assertEquals(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA, intent.action)
                 assertNull(intent.selector)
             } else {
@@ -108,7 +151,8 @@ class AndroidHandlerTest {
             if (handler == AndroidHandler.BROWSER || handler == AndroidHandler.MESSAGING) continue
             val request = handler.intent()
             val target = request.selector ?: request
-            val info = context.packageManager.resolveActivity(target, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
+            val flags = if (target.action == Intent.ACTION_MAIN) 0 else PackageManager.MATCH_DEFAULT_ONLY
+            val info = context.packageManager.resolveActivity(target, flags)?.activityInfo
             val app = apps.singleOrNull { it.packageName == info?.packageName }
             val launch = context.defaultLaunch(handler, apps, "")
             if (info == null || app == null || !info.exported || !info.enabled ||
@@ -165,7 +209,7 @@ class AndroidHandlerTest {
             } else {
                 assertEquals(ComponentName(app.packageName, app.className), intent.component)
                 assertEquals(setOf(Intent.CATEGORY_LAUNCHER), intent.categories)
-                val other = category.resolveActivity(context.packageManager)?.packageName
+                val other = context.packageManager.resolveActivity(category, 0)?.activityInfo?.packageName
                 if (other != null && apps.any { it.packageName == other }) {
                     assertEquals(if (other == preferred) Decision.DIRECT else Decision.REVIEW, named?.decision)
                 }

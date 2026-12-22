@@ -58,6 +58,11 @@ private val browser = Regex(
 
 private fun Regex.capture(text: String) = matchEntire(text)?.groupValues?.get(1)
 
+// Match an entire spoken navigation request even when the installed app is unfamiliar.
+internal fun englishVisitName(request: String) = navigation.capture(request) ?: openOrSwitch.capture(request)
+    ?: bringUp.capture(request) ?: getOnScreen.capture(request) ?: startApp.capture(request)
+    ?: getApp.capture(request) ?: show.capture(request)
+
 internal fun englishDestination(request: String): Destination? {
     val first = navigationTarget(request.substringBefore(", i mean ")) ?: return null
     if (", i mean " !in request) return first

@@ -7,9 +7,29 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import okhttp3.Call
+import okhttp3.Connection
 import okhttp3.ConnectionPool
+import okhttp3.EventListener
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
+import okio.BufferedSink
+
+// OkHttp can otherwise replay POSTs on a 503 with Retry-After: 0.
+internal fun RequestBody.oneShot(beforeWrite: () -> Unit = {}): RequestBody = object : RequestBody() {
+    override fun contentType() = this@oneShot.contentType()
+    override fun contentLength() = this@oneShot.contentLength()
+    override fun isOneShot() = true
+    override fun writeTo(sink: BufferedSink) {
+        beforeWrite()
+        this@oneShot.writeTo(sink)
+    }
+}
+
+private object NetworkTiming : EventListener() {
+    override fun connectionAcquired(call: Call, connection: Connection) = PipTiming.mark("connection_acquired")
+    override fun requestBodyEnd(call: Call, byteCount: Long) = PipTiming.mark("request_sent")
+}
 
 // A selection owns its warm connections and all requests that can still use them.
 internal class ModelTransport(private var client: OkHttpClient? = null) : AutoCloseable {
@@ -28,6 +48,11 @@ internal class ModelTransport(private var client: OkHttpClient? = null) : AutoCl
     @Synchronized
     fun call(request: Request, provider: ModelProvider): Call {
         if (closed) throw ProviderFailure(PlannerError.CANCELLED)
+        val googleKey = request.header("x-goog-api-key") != null
+        if (googleKey) {
+            require(provider == ModelProvider.GEMINI && request.url.isHttps &&
+                request.url.host == GeminiLive.HOST && request.url.port == 443 && request.header("Authorization") == null)
+        }
         val http = client ?: OkHttpClient.Builder()
             .connectTimeout(8, TimeUnit.SECONDS)
             // The turn deadline covers the entire stream, including token refresh.
@@ -36,6 +61,7 @@ internal class ModelTransport(private var client: OkHttpClient? = null) : AutoCl
             .followSslRedirects(false)
             .retryOnConnectionFailure(false)
             .apply {
+                if (BuildConfig.DEBUG) eventListener(NetworkTiming)
                 if (!request.url.isHttps) proxy(Proxy.NO_PROXY)
                 if (!request.url.isHttps || provider == ModelProvider.CUSTOM) {
                     // Some model servers retire idle sockets after five seconds.
@@ -43,6 +69,10 @@ internal class ModelTransport(private var client: OkHttpClient? = null) : AutoCl
                 }
             }
             .build().also { client = it }
+        // An injected client must not forward Google's custom key header through a redirect.
+        if (googleKey && http.followRedirects) {
+            return http.newBuilder().followRedirects(false).build().newCall(request)
+        }
         return http.newCall(request)
     }
 

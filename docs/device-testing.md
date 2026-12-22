@@ -2,6 +2,23 @@
 
 The [36-second launch film](https://larrywg.github.io/freedive/#film) shows model selection and stopping on a physical Pixel 9 in Firebase Test Lab. Clock, the answer card, the email draft and the 22-stroke whale ran on an Android 15 emulator. The edit trims setup and waiting, preserves the drawing speed and replaces device audio with music and sound effects. For timing, see the [separate, instrumented comparison](performance.md).
 
+## Continuous Control development build
+
+These checks used disposable ARM64 emulators and invented data. The test APK entered goals through Pip, waited for visible responses and checked Android state. A local, test-only adapter forwarded allowlisted requests to GPT-6.2-Sol through an authenticated Codex session with tools disabled. The adapter did not select actions and is absent from the APK. This tests hosted inference with the compatible endpoint, separate from direct ChatGPT sign-in or a production Live account. Elapsed times include waiting for manual review.
+
+| Scenario | Observation |
+| --- | --- |
+| YouTube, signed out on Android 17 | Pip reached search filters. The app offered Relevance and Popularity. Pip could not establish which match was newest. In a separate search it asked for a title when it could not verify the order of results. Neither run verified playback. |
+| Downloads on Android 15 | With review for opening Files, selecting the synthetic text file and reading its viewer, Pip answered October in 30.18 s. The tester chose the viewer once in Android's chooser. A follow-up returned to the prior Clock task and Timer tab in 5.97 s. |
+| Point, then act | Pip identified the zeroed stopwatch and suggested Start. Pointing to the referenced button took 282 ms. The following request showed a fresh preview in 158 ms. Only after approval did Start change to Pause. |
+| Clock from Home | Pip launched Clock, selected Stopwatch, started it with approval, paused with fresh approval and reported about four seconds. Clock displayed 4.44 s. The three turns took 9.21, 2.68 and 2.45 s. |
+| Drawing | The first turn drew a sleeping kitten with a heart in 24 strokes. The second added a gold star while retaining those strokes. The turns took 16.72 and 5.35 s. Drawing quality was inspected visually. |
+| Different language and layout | On Android 17 at 800 × 1720 with three-button navigation, Pip left a notification permission dialog for the tester. A later Spanish request selected Organizar in Contacts. A French request reached Manqués in Phone. The first build missed the checked filter, then the updated build verified it. |
+| Longer conversation | Twelve turns moved from geometry through a correction to the stopwatch and back to geography. An initial string check matched 9/12. The answer spelled out four and the suggested and pointed control said Start where the test expected Play. With the expected strings corrected, the repeat matched 12/12 with nine inference calls. The answer was about seven seconds and Clock showed 7.95 s. |
+| Spoken requests | Four single-mic Clock runs used the Android on-device recognizer with injected speech and real hosted text inference. Four separate correction and Stop trials used controlled delays. See [speech measurements and limitations](performance.md#spoken-requests-and-interruptions). |
+
+These are individual development runs, including retries after fixes. They are too small to estimate open-ended task success. See [matched trials](performance.md), [the synthetic evaluation protocol](synthetic-evaluation.md) and [the research notes](RESEARCH.md). Earlier release results below use different builds, devices and access methods.
+
 ## Files and changing screens in 0.6.2
 
 These development runs used Android 17 with synthetic files. GPT-6.2-Sol chose each action over a local test connection to Codex, signed in with ChatGPT and with external tools disabled. Times start at submission and include app loading and any manual approvals.
@@ -113,7 +130,7 @@ The test entered the prompts and operated the controls a person would use to set
 
 ### How the recording differs from a normal install
 
-The recording builds allowed the test phone to capture Pip’s windows. The published APKs keep screen capture protection enabled. The recording used an empty test phone with screen text enabled and app screenshots disabled.
+The recording builds allowed the test phone to capture Pip’s windows. The published APKs at the time kept screen capture protection enabled. The recording used an empty test phone with screen text enabled and app screenshots disabled.
 
 We used [Caramel-2 by Cloudy](https://github.com/naklecha/caramel-2) for the synthetic Clock request. [Android speech recognition](https://developer.android.com/reference/android/speech/RecognizerIntent#EXTRA_AUDIO_SOURCE) received the sample as audio, without a typed transcript. You can hear it in the [voice demo](https://larrywg.github.io/freedive/#voice). This checks recognition and the resulting command. It doesn't test the phone’s microphone.
 
@@ -136,6 +153,23 @@ To repeat, use an empty emulator with networking on and the Control debug and te
 ```sh
 adb shell am instrument -w -e liveLoopback true -e class dev.freedive.LiveLoopbackTest dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner
 ```
+
+For failure testing, add an option before `-e class`. Start each run with the microphone idle and no other screen share. Android asks for screen consent each time.
+
+- `-e liveRetry true` simulates a DNS failure before the first offer reaches the other peer. The next offer must connect exactly once.
+- `-e liveDisconnect true` closes the other WebRTC peer while a planner reply is pending. The test checks that Android releases screen capture and the mic, then returns the delayed reply and verifies that Contacts stays closed. This can run with `-e liveRetry true`.
+- `-e liveCancelRetry true` simulates the initial DNS failure and presses Stop during the retry delay. It checks that no second offer starts. Run this separately from `liveDisconnect`.
+
+- `-e liveRejectedVideo true` returns a real SDP answer with a rejected video port. Pip must end the call before opening the event channel or recording media.
+- `-e liveAudioGate true` negotiates a silent remote audio track. The test checks for premature microphone capture or speech playback before the session is confirmed.
+- `-e liveInvalidSession true`, `-e liveUnexpectedStorage true` and `-e liveChangedStorage true` exercise session identity and storage changes. Run separately. No delegation may survive a mismatch.
+- `-e livePreMedia true` queues a request before capture starts. `-e liveStalled true` blocks the main thread past the delegation window. Neither request should reach the planner.
+- On a disposable emulator, `-e liveTouchStop true` holds Stop with a planner request pending. Check that the call, microphone and projection end before finger lift and that no late response prompts for approval.
+- On a disposable emulator, `-e liveResizeStall true` holds the first frame after a rotation. A synthetic voice request must stay out of the planner. The call must end and release both projection and sound when the frame fails to arrive.
+- On a disposable emulator, `-e liveFontScale true` changes Android's font size and restores it during screen sharing. Check that the caption resizes both ways, Stop stays visible, video survives rotation and the projection ends when stopped.
+- `-e liveScreenOff pending` and `-e liveScreenOff active` turn off the emulator display during connection and during capture respectively. Each checks teardown.
+- `-e liveGemini true` tests Live Interactions signaling with synthetic responses. Combine it with one of `-e liveInvalidSession true`, `-e liveGeminiTool true` or `-e liveGeminiStop true` to check wrong sessions, unexpected tool calls and a simulated spoken Stop. The Gemini integration handles conversation only.
+- `-e livePacing true` continuously repaints an unchanged synthetic window, then changes its color on tap. See [performance measurements](performance.md) for interpretation.
 
 ## Live sessions in 0.5.0
 
@@ -235,7 +269,65 @@ Remove the USB mapping when finished, disconnect the test model and restore the 
 adb reverse --remove tcp:8080
 ```
 
+## Test real Android speech recognition with synthetic audio
+
+Use one disposable English Android 13+ emulator with host audio disabled (`-noaudio`), an installed on-device English recognizer and a local English speech pack. [Android can open the microphone if the recognizer ignores the supplied audio](https://developer.android.com/reference/android/speech/RecognizerIntent#EXTRA_AUDIO_SOURCE). The [recognition test](../src/androidTestControl/kotlin/dev/freedive/LocalRecognitionTest.kt) runs only on an emulator. It sends 20 ms of PCM at a time through a pipe to Android’s on-device recognizer. Pip accepts only final results. When Android returns segments, Pip waits for the end of the session before joining them.
+
+On macOS with the local Samantha voice installed, generate two disposable fixtures. Other speech synthesizers can produce the same input format, mono signed 16-bit little-endian PCM at 16 kHz with no header.
+
+```sh
+samples=$(mktemp -d)
+python3 - "$samples" <<'PY'
+from pathlib import Path
+import subprocess
+import sys
+import wave
+
+for name, voice, words in [
+    ("pip-stop", "Samantha", "Stop sharing."),
+    ("pip-synthetic", "Samantha", "Open Clock, then show me the stopwatch."),
+]:
+    path = Path(sys.argv[1]) / name
+    wav = path.with_suffix(".wav")
+    subprocess.run(["say", "-v", voice, "--file-format=WAVE", "--data-format=LEI16@16000",
+                    "--channels=1", "-o", str(wav), words], check=True)
+    with wave.open(str(wav), "rb") as source:
+        assert source.getparams()[:3] == (1, 2, 16000)
+        pcm = source.readframes(source.getnframes())
+    path.with_suffix(".pcm").write_bytes(bytes(28800) + pcm + bytes(56000))
+PY
+./gradlew installTypedDebug installControlDebug installControlDebugAndroidTest
+adb -e shell pm grant dev.freedive.control android.permission.RECORD_AUDIO
+adb -e shell -T 'run-as dev.freedive.control sh -c "cat > cache/pip-stop.pcm"' < "$samples/pip-stop.pcm"
+adb -e shell -T 'run-as dev.freedive.control sh -c "cat > cache/pip-synthetic.pcm"' < "$samples/pip-synthetic.pcm"
+adb -e shell setprop log.tag.PipPerf DEBUG
+runner=dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner
+adb -e shell am instrument -w -e syntheticSpeech true -e speechClock true \
+  -e class dev.freedive.LocalRecognitionTest#syntheticStopThroughTheOnDeviceRecognizer "$runner"
+```
+
+This first check uses no planner. To test the whole request, install Clock, enable only Freedive Control in Accessibility settings and run a local Chat Completions server as above. Set `speechPlannerModel` to its model alias. These flags authorize the test to send the recognized goal and visible controls to the named model at `http://127.0.0.1:8080/v1`. Use synthetic data throughout. The first run temporarily enables Quick navigation, taps the mic in the real panel and checks both Pip’s completion and the selected Stopwatch tab. It never approves an action.
+
+```sh
+adb -e reverse tcp:8080 tcp:8080
+testcase=dev.freedive.LocalRecognitionTest#recognizedClockRequestThroughTheControlPanel
+adb -e shell am instrument -w -e class "$testcase" -e syntheticSpeech true -e speechClock true \
+  -e speechPlannerPort 8080 -e speechPlannerModel my-model "$runner"
+adb -e shell am instrument -w -e class "$testcase" -e syntheticSpeech true -e speechClock true \
+  -e speechPlannerPort 8080 -e speechPlannerModel my-model -e speechInterrupt true "$runner"
+adb -e logcat -d -v threadtime PipPerf:D '*:S' > pip-speech-times.log
+adb -e shell 'setprop log.tag.PipPerf ""'
+adb -e reverse --remove tcp:8080
+adb -e shell run-as dev.freedive.control rm -f cache/pip-synthetic.pcm cache/pip-stop.pcm
+rm -f "$samples"/pip-stop.pcm "$samples"/pip-stop.wav "$samples"/pip-synthetic.pcm "$samples"/pip-synthetic.wav
+rmdir "$samples"
+```
+
+The second run enables hands-free interruption over the Typed fixture, turns off Quick navigation and feeds the Stop sample while Pip works. It checks that listening ends, no approval remains and Clock never opens. Restore the test permissions afterwards. The `PipPerf` lines record stage names and elapsed milliseconds. The fixtures include 900 ms of leading silence and 1,750 ms at the end. EOF and this padding affect finalization. These tests measure injected speech and Android callbacks. They do not measure a physical microphone or GPT-Live.
+
 ## Repeatable regression suite
+
+For a separate timing test, use a disposable English emulator with Google Clock, start the stopwatch, pause it and confirm that the readout blinks. Run `AgentSessionTest#approvingWhileACounterBlinksStillNeedsTheOriginalScreen` with `-e controlVoice true -e pausedCounter true`. The test starts the stopwatch hands-free and reviews the pause. During a blink, Start must wait for the original screen to return. Check for one confirmation, two dispatches and two verified transitions.
 
 Run the [host tests](ANDROID.md#tests-and-packaging) first. The [device workflow](../.github/workflows/android.yml) shows the exact runner arguments. The suite uses simulated speech and controlled model replies to reproduce delays, rate limits, invalid actions and interruptions. Keep real secrets out of test packages and recordings.
 

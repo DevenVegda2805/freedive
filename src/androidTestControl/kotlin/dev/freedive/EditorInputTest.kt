@@ -74,12 +74,24 @@ class EditorInputTest {
         val focused = after.targets.single { it.label == target.label }
         assertTrue(focused.editable)
         val draft = ControlStep.Type(focused.label, "draft")
-        assertEquals(AgentDispatch.Sent, tree.agentPerform(source, focused, draft, after) { true })
+        assertEquals(AgentDispatch.Sent(after), tree.agentPerform(source, focused, draft, after) { true })
         assertTrue(device.wait(Until.hasObject(By.text("draft")), 3_000))
     }
 
+    @SdkSuppress(minSdkVersion = 33)
+    @Test fun anOldKeyboardValueNeverReceivesAnEditorAction() {
+        device.executeShellCommand("am start -W -S -n ${inst.context.packageName}/dev.freedive.EditorInputActivity --ez staleInput true")
+        assertTrue(device.wait(Until.hasObject(By.text("Idle")), 5_000))
+        source = device.awaitFixtureSource(tree)
+        device.findObject(By.res("android", "input")).click()
+        assertTrue(device.wait(Until.hasObject(By.text("elm")), 5_000))
+        val observed = searchReady()
+        assertFalse(tree.agentSubmitFocusedSearch(source, observed) { true })
+        assertFalse(device.wait(Until.hasObject(By.text("Searching")), 500))
+    }
+
     @Test fun fallbackTypesOnceThenSubmitsOnlyTheVerifiedSearch() {
-        val before = screen()
+        val before = tree.settledFixture(source)
         val target = before.targets.single { it.label == "Discover a title" }
         val text = "Blue 海"
         val step = ControlStep.Type(target.label, text)
@@ -94,14 +106,14 @@ class EditorInputTest {
             assertTrue(device.hasObject(By.text("Idle")))
             return
         }
-        assertEquals(AgentDispatch.Sent, dispatch)
+        assertEquals(AgentDispatch.Sent(before), dispatch)
         val after = searchReady()
         assertFalse(after.toString().contains(text))
         val entry = VerifiedEntry(target, text)
         assertTrue(tree.agentMatches(source, entry) { true })
-        assertFalse(tree.agentSubmitSearch(source, entry) { false })
-        assertFalse(tree.agentSubmitSearch(source, VerifiedEntry(target, "other")) { true })
-        assertTrue(tree.agentSubmitSearch(source, entry) { true })
+        assertEquals(SearchDispatch.CHANGED, tree.agentSubmitSearch(source, entry) { false })
+        assertEquals(SearchDispatch.CHANGED, tree.agentSubmitSearch(source, VerifiedEntry(target, "other")) { true })
+        assertEquals(SearchDispatch.SENT, tree.agentSubmitSearch(source, entry) { true })
         assertTrue(device.wait(Until.hasObject(By.text("Searching")), 3_000))
     }
 
@@ -129,6 +141,34 @@ class EditorInputTest {
         device.findObject(By.res("android", "input")).click()
         assertTrue(tree.agentSubmitFocusedSearch(source, searchReady()) { true })
         assertTrue(device.wait(Until.hasObject(By.text("Searching")), 3_000))
+    }
+
+    @SdkSuppress(minSdkVersion = 36)
+    @Test fun changedLinkedLabelsCancelAnOtherwiseIdenticalSearch() {
+        device.executeShellCommand("am start -W -S -n ${inst.context.packageName}/dev.freedive.EditorInputActivity --ez linkedSearch true")
+        assertTrue(device.wait(Until.hasObject(By.text("Search books")), 5_000))
+        device.findObject(By.res("android", "input")).click()
+        device.waitForIdle()
+        source = device.awaitFixtureSource(tree)
+        val before = screen()
+        val target = before.targets.single { it.editor && it.label == "Search books" }
+        val entry = VerifiedEntry(target, "maple")
+        val step = ControlStep.Type(target.label, entry.text)
+        assertTrue("Expected a focused editable box: $target", target.editorFocused && target.editable)
+        assertEquals(AgentDispatch.Sent(before), tree.agentPerform(source, target, step, before) { true })
+        assertEquals(target.node, searchReady().searchField?.node)
+        assertTrue(tree.agentMatches(source, entry) { true })
+        device.findObject(By.text("Change search labels")).click()
+        assertTrue(device.wait(Until.hasObject(By.text("Search maps")), 3_000))
+        val after = searchReady()
+        assertEquals(target.node, after.searchField?.node)
+        assertEquals("Search maps", after.targets.single { it.node == target.node }.label)
+        assertEquals(entry.text, device.findObject(By.res("android", "input")).text)
+        val matches = tree.agentMatches(source, entry) { true }
+        val submitted = tree.agentSubmitSearch(source, entry) { true }
+        assertEquals("Submitted after the field changed purpose", SearchDispatch.CHANGED, submitted)
+        assertFalse("Accepted a renamed field as the original", matches)
+        assertTrue(device.hasObject(By.text("Idle")))
     }
 
     @SdkSuppress(minSdkVersion = 33)

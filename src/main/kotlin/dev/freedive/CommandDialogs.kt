@@ -97,7 +97,6 @@ internal class CommandDialogs(
             }
         }
         dialog.window?.apply {
-            addFlags(WindowManager.LayoutParams.FLAG_SECURE)
             // Keep the button row above the keyboard in floating dialogs.
             @Suppress("DEPRECATION")
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)

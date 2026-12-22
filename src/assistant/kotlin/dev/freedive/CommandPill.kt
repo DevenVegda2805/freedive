@@ -15,7 +15,9 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import kotlin.math.roundToInt
 
-internal class CommandPill(context: Context) : LinearLayout(context) {
+internal class CommandPill @JvmOverloads constructor(
+    context: Context, colors: PillColors? = null, private val leading: View? = null
+) : LinearLayout(context) {
     private val target = (48 * resources.displayMetrics.density).roundToInt()
     private fun icon(title: Int, identifier: Int, image: Int) = ImageButton(context).apply {
         id = identifier
@@ -38,7 +40,7 @@ internal class CommandPill(context: Context) : LinearLayout(context) {
         importantForContentCapture = IMPORTANT_FOR_CONTENT_CAPTURE_NO
         isSaveEnabled = false
         filterTouchesWhenObscured = true
-        pillText()
+        pillText(colors)
     }
     val submit = icon(R.string.find, R.id.screen_submit, R.drawable.pill_submit)
     val speak = icon(R.string.speak, R.id.screen_voice, R.drawable.pill_microphone)
@@ -46,12 +48,19 @@ internal class CommandPill(context: Context) : LinearLayout(context) {
     var options: () -> Unit = {}
 
     init {
-        pillSurface()
+        pillSurface(palette = colors)
+        if (colors != null) more.setColorFilter(colors.hint)
         more.visibility = GONE
-        addView(more, target, target)
+        addView(leading ?: more, target, target)
         addView(input, LayoutParams(0, WRAP_CONTENT, 1f))
-        addView(speak, target, target)
-        addView(submit, target, target)
+        if (leading != null) {
+            addView(submit, target, target)
+            addView(more, target, target)
+            addView(speak, target, target)
+        } else {
+            addView(speak, target, target)
+            addView(submit, target, target)
+        }
         more.setOnClickListener { options() }
         val optionsAction = object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
@@ -72,12 +81,13 @@ internal class CommandPill(context: Context) : LinearLayout(context) {
 
     fun refresh(showActions: Boolean = true) {
         val empty = input.text.isNullOrBlank()
-        speak.visibility = if (showActions && empty) VISIBLE else GONE
+        leading?.isEnabled = input.text.isNullOrEmpty()
+        speak.visibility = if (showActions && (empty || leading != null)) VISIBLE else GONE
         submit.visibility = if (showActions && !empty) VISIBLE else GONE
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val inset = if (more.visibility == VISIBLE) 0 else target / 3
+        val inset = if (getChildAt(0).visibility == VISIBLE) 0 else target / 3
         if (input.paddingStart != inset) {
             input.setPaddingRelative(inset, input.paddingTop, input.paddingEnd, input.paddingBottom)
         }

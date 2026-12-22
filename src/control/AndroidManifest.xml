@@ -1,8 +1,9 @@
 <manifest xmlns:tools="http://schemas.android.com/tools" xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <queries>
-        <package android:name="inc.fun.joyride" />
+        <intent><action android:name="android.intent.action.SET_TIMER" /></intent>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <intent><action android:name="android.provider.Telephony.SMS_DELIVER" /></intent>
         <intent>
@@ -19,23 +20,27 @@
         android:label="@string/control_name"
         android:networkSecurityConfig="@xml/control_network"
         tools:replace="android:label">
-        <activity android:name=".MainActivity" android:exported="true">
+        <activity android:name=".MainActivity" android:exported="false" tools:replace="android:exported">
             <intent-filter tools:node="removeAll" />
             <meta-data android:name="android.app.shortcuts" tools:node="remove" />
         </activity>
         <activity android:name=".ControlActivity" android:exported="true"
-            android:theme="@style/PipTheme" android:windowSoftInputMode="adjustResize">
+            android:theme="@style/PipTheme" android:windowSoftInputMode="adjustResize|stateHidden">
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/control_shortcuts" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".PipSetup" android:exported="false" android:theme="@style/PipTheme" />
+        <activity android:name=".PipSkills" android:exported="false" android:theme="@style/PipTheme" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".PhoneControls" android:exported="false" android:theme="@style/PipTheme" />
         <activity android:name=".PipEntry" android:exported="false"
             android:theme="@android:style/Theme.NoDisplay" android:taskAffinity=""
             android:noHistory="true" android:excludeFromRecents="true" />
         <activity android:name=".PipEntrySettings" android:exported="false" android:theme="@style/PipTheme" />
         <activity android:name=".PipSettings" android:exported="false" android:theme="@style/PipTheme" />
+        <activity android:name=".ModelGuide" android:exported="false" android:theme="@style/PipTheme" />
         <activity android:name=".LiveSettings" android:exported="false" android:theme="@style/PipTheme" />
         <service android:name=".LiveCallService" android:exported="false"
             android:foregroundServiceType="mediaProjection|microphone" android:stopWithTask="true" />

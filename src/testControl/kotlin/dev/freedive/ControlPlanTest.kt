@@ -73,6 +73,20 @@ class ControlPlanTest {
         }
     }
 
+    @Test fun quickSearchStillChecksTheActionAndOutboundData() {
+        val button = button("Search")
+        val tap = ControlStep.Tap(button.label)
+        val misleading = button.copy(node = button.node.copy(viewId = "dev.example:id/send_message"))
+        assertEquals(Decision.MANUAL, screen(misleading).decision(tap, false, true))
+        assertEquals(Decision.MANUAL, screen(button).copy(needsUser = true).decision(tap, false, true))
+        val field = button.copy(editor = true, editable = true, clickable = false)
+        val type = ControlStep.Type(button.label, "wildflowers")
+        assertEquals(Decision.DIRECT, screen(field).decision(type, false, true))
+        assertEquals(Decision.MANUAL, screen(field.copy(node = misleading.node)).decision(type, false, true))
+        for (text in listOf("lab results", "my address", "123 Quiet Lane"))
+            assertEquals(Decision.REVIEW, screen(field).decision(type.copy(text = text), false, true))
+    }
+
     @Test fun editedFieldsAndDuplicatesAreNotShared() {
         val ui = screen(button("Search"), button("Tide", 2), button("tide", 3), button("Delete", 4),
             button("Hidden", 5).copy(available = false), button("Song", 6).copy(editor = true))

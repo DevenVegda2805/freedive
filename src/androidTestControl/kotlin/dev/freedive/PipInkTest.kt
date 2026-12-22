@@ -276,7 +276,7 @@ class PipInkTest {
         instrumentation.runOnMainSync {
             var clicks = 0
             val button = PipButton(instrumentation.targetContext).apply {
-                stopping = true
+                badge = PipButton.Badge.STOP
                 setOnClickListener { clicks++ }
             }
             for ((i, mood) in PipMood.entries.withIndex()) {

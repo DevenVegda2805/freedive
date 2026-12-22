@@ -44,7 +44,7 @@ private val instruction = Regex(
 )
 
 // Keep the whole label. Never remove hidden characters or accept a partial name.
-private fun validAppName(label: String): Boolean {
+internal fun validAppName(label: String): Boolean {
     if (label.length !in 1..80 || !appName.matches(label)) return false
     val key = label.lowercase()
     return key !in reserved && !chineseStop.containsMatchIn(key) && !instruction.containsMatchIn(key)

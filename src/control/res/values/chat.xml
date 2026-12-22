@@ -1,0 +1,50 @@
+<resources>
+    <item type="id" name="chat_open" />
+    <string name="chat_open">Open Freedive chat</string>
+    <item type="id" name="chat_menu" />
+    <item type="id" name="chat_new" />
+    <item type="id" name="chat_private" />
+    <item type="id" name="chat_search" />
+    <item type="id" name="chat_mode_only" />
+    <item type="id" name="chat_mode_watch" />
+    <item type="id" name="chat_mode_background" />
+    <item type="id" name="chat_history" />
+    <item type="id" name="chat_steps" />
+    <string name="chat_menu">Chats and shortcuts</string>
+    <string name="chat_new">New chat</string>
+    <string name="chat_private">Temporary chat</string>
+    <string name="chat_private_hint">This chat won’t appear in history or teach Pip new skills. Your model still receives your messages.</string>
+    <string name="chat_history">Recent chats</string>
+    <string name="chat_local_history">History stays on this phone</string>
+    <string name="chat_search">Search chats</string>
+    <string name="chat_empty">Your conversations will appear here.</string>
+    <string name="chat_no_results">No chats match that search.</string>
+    <string name="chat_delete">Delete chat</string>
+    <string name="chat_delete_prompt">Delete this conversation from this phone?</string>
+    <string name="chat_delete_action">Delete</string>
+    <string name="chat_only">Chat</string>
+    <string name="chat_watch">Watch Pip</string>
+    <string name="chat_background">Background</string>
+    <string name="chat_mode_hint">Chat only · Recent messages go to your model</string>
+    <string name="chat_watch_prompt">Ask Pip to do something</string>
+    <string name="chat_text_prompt">Message Pip</string>
+    <string name="chat_background_prompt">Give Pip a background task</string>
+    <string name="chat_morning">Good morning</string>
+    <string name="chat_afternoon">Good afternoon</string>
+    <string name="chat_evening">Good evening</string>
+    <string name="chat_welcome">What’s on your mind?</string>
+    <string name="chat_help">How can I help?</string>
+    <string name="chat_running">Working on it</string>
+    <string name="chat_done">Done</string>
+    <string name="chat_stopped">Stopped</string>
+    <string name="chat_replied">Pip replied</string>
+    <string name="chat_blocked">Paused here</string>
+    <string name="chat_unverified">Couldn’t verify the result</string>
+    <string name="chat_steps">See steps</string>
+    <string name="chat_collapse">Hide steps</string>
+    <string name="chat_hint_action">Switch to Watch Pip to use phone controls.</string>
+    <string name="chat_voice">Dictate a message</string>
+    <string name="chat_private_badge">Temporary · %1$s</string>
+    <string name="chat_ask_model">Choose a model</string>
+    <string name="chat_task_interrupt">Stop this task before switching chats.</string>
+</resources>

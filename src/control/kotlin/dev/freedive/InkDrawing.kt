@@ -41,6 +41,13 @@ internal data class InkStroke(val colorIndex: Int, val width: Int, val points: L
 internal class InkDrawing private constructor(val strokes: List<InkStroke>) {
     val strokeCount get() = strokes.size
 
+    fun append(detail: InkDrawing): InkDrawing? {
+        if (strokeCount + detail.strokeCount > MAX_STROKES) return null
+        val combined = strokes + detail.strokes
+        if (combined.sumOf { it.points.size } > MAX_POINTS) return null
+        return InkDrawing(combined)
+    }
+
     // Apply the same row and page limits to previews and final drawings.
     class Builder {
         private val strokes = mutableListOf<InkStroke>()
@@ -49,6 +56,7 @@ internal class InkDrawing private constructor(val strokes: List<InkStroke>) {
         fun add(row: List<Int>): InkStroke? {
             if (strokes.size >= MAX_STROKES || row.size !in 6..MAX_ROW || row.size % 2 != 0) return null
             if (row[0] !in 0..7 || row[1] !in 1..8 || total + (row.size - 2) / 2 > MAX_POINTS) return null
+            if (stalled(row)) return null
             val points = (2 until row.size step 2).map { i ->
                 if (row[i] !in 0..100 || row[i + 1] !in 0..100) return null
                 InkPoint(row[i], row[i + 1])
@@ -64,6 +72,10 @@ internal class InkDrawing private constructor(val strokes: List<InkStroke>) {
         const val MAX_STROKES = 64
         private const val MAX_POINTS = 768
         const val MAX_ROW = 2 + 2 * 64
+        const val START_VALUES = 2 + 2 * 6
+
+        // Two coincident points make a dot. Six without moving indicate a stuck generator.
+        fun stalled(row: List<Int>) = row.size >= START_VALUES && (4 until START_VALUES).all { row[it] == row[it - 2] }
 
         fun from(rows: List<List<Int>>): InkDrawing? {
             val drawing = Builder()

@@ -23,6 +23,6 @@
     <string name="chatgpt_welcome">符合条件的请求会使用你的 ChatGPT 套餐。你可以在 ChatGPT 设置中查看限额和管理用量。</string>
     <string name="openrouter_usage">使用你的 OpenRouter 额度。请在 OpenRouter 管理密钥和支出限额。</string>
     <string name="openrouter_signed_out">已从 Freedive 移除密钥。你可以在 OpenRouter 设置中撤销该密钥。</string>
-    <string name="sign_in_plan">使用你的 ChatGPT 套餐</string>
+    <string name="sign_in_plan">使用你的套餐进行对话。实时通话需要 API 密钥。</string>
     <string name="sign_in_credits">使用账户余额，密钥默认有效一小时</string>
 </resources>

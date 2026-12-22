@@ -1,13 +1,22 @@
 <resources>
     <item type="id" name="agent_enabled" />
+    <item type="id" name="agent_include" />
     <item type="id" name="agent_panel" />
     <item type="id" name="agent_state" />
     <item type="id" name="agent_action" />
+    <item type="id" name="agent_edit_ink" />
+    <string name="agent_continue">Follow up</string>
+    <string name="agent_edit">Edit</string>
+    <string name="agent_ink_full">There’s no room for more strokes. Try a simpler drawing.</string>
     <item type="id" name="agent_live" />
     <string name="agent_live_listening">Live · Listening</string>
     <string name="agent_live_active">Live · %1$s</string>
     <string name="agent_use_model">Use my model</string>
     <string name="agent_use_named">Use %1$s</string>
+    <string name="agent_include_text">Start this request with screen text</string>
+    <string name="agent_include_image">Include screen text and a screenshot when allowed</string>
+    <string name="agent_filtered_screen">Pip can read part of this screen. Numbered controls are unavailable.</string>
+    <string name="agent_included">Ask about this screen…</string>
     <string name="agent_goal">Ask Pip…</string>
     <string name="agent_goal_only">Ask Pip…</string>
     <string name="agent_starting">Getting ready…</string>
@@ -20,15 +29,48 @@
     <string name="agent_format">Pip couldn’t understand the reply. Please try again.</string>
     <string name="agent_paused">Paused by you</string>
     <string name="agent_stuck">No progress. Try a different route.</string>
+    <string name="agent_scroll_stalled">The list didn’t move. I stopped before scrolling it again.</string>
     <string name="agent_retry">Trying another way…</string>
-    <string name="agent_declined">Pip couldn’t help with that request.</string>
-    <string name="agent_manual">This part needs you. Take over in the app.</string>
+    <string name="agent_declined">I couldn’t find a safe first step. Which app or control should I use?</string>
+    <string name="agent_no_route">I couldn’t identify the next step on this screen. Which control should I use?</string>
+    <string name="agent_no_labels">I couldn’t read any controls here. Try another view or name the app.</string>
+    <string name="agent_target_missing">I can’t find the requested control here. Which one should I use?</string>
+    <string name="agent_keyboard_blocking">The keyboard may be covering the control. Close it to reveal more of the page.</string>
+    <string name="agent_keyboard_unavailable">I entered the text, but couldn’t verify the keyboard connection. Check the field before searching.</string>
+    <string name="agent_loading_timeout">The page hasn’t finished loading. I couldn’t verify the next step.</string>
+    <string name="agent_ambiguous">I can’t tell which item you mean. Which one should I use?</string>
+    <string name="agent_restricted">I stopped because this step may be sensitive. Complete it in the app.</string>
+    <string name="agent_unsupported">I can’t do that with the available controls.</string>
+    <string name="agent_manual">I couldn’t verify that this control is safe to use. Check it in the app.</string>
+    <string name="agent_read_only">This step is read-only. Ask for a new action on the screen you want to use.</string>
+    <string name="agent_outside_goal">That action didn’t match your request. Which step should I take?</string>
+    <string name="agent_search_scope">I couldn’t confirm where or what to search. Name the app and the search terms.</string>
+    <string name="agent_draft_only">I can only draft from your words. I can’t use the screen or open another app for this.</string>
     <string name="agent_needs_screen">This needs screen access. You can enable it in Settings.</string>
+    <string name="agent_ask_over_app">To ask about a screen, enable screen access and open Pip over that app.</string>
     <string name="agent_wait">Waiting for the app…</string>
+    <string name="agent_check_prompt">Waiting for the app. Check for a prompt.</string>
+    <string name="agent_resume_unclear">Which step should I take next? I can’t safely repeat the previous action.</string>
+    <string name="agent_repeat_unclear">Which app should I use, and what should I do there?</string>
+    <string name="agent_repeat_site">Which app should I search? Name Google or YouTube, or give me a new request.</string>
+    <string name="agent_order_ambiguous">I can’t verify the result order. Which title do you mean?</string>
+    <string name="agent_multiple_matches">Several results match. Which title should I play?</string>
+    <string name="agent_multiple_titles">I see more than one match. Which title do you mean?</string>
+    <string name="agent_reference_unclear">Which item do you mean? Tell me its name or position.</string>
+    <string name="agent_order_unverified">I can’t verify which result is newest.</string>
+    <string name="agent_search_empty">No matches in that location. Where else should I look?</string>
     <string name="agent_unverified">Pip could not verify the result. Check the app.</string>
+    <string name="agent_keypad_unavailable">I couldn’t verify the keypad. Start with an empty calculation.</string>
+    <string name="agent_timing_unverified">I can’t verify that timing or condition. I left the control alone.</string>
     <string name="agent_evidence">On screen · %1$s</string>
-    <string name="agent_review">Needs your approval</string>
-    <string name="agent_allow">Allow once</string>
+    <string name="agent_review">Review step</string>
+    <string name="agent_timer">Start timer · %1$s</string>
+    <string name="agent_timer_sent">Sent %1$s to your timer app. Check there to confirm it started.</string>
+    <string name="agent_timer_missing">Choose a default timer app on this phone first.</string>
+    <string name="agent_name_destination">Which app should I use? Include its name in your request.</string>
+    <string name="agent_apps_private">Your app list stays private. Name the app you want to use.</string>
+    <string name="agent_search_private">I left the text untouched. Enter or submit it in the app.</string>
+    <string name="agent_finish_in_app">Finish this step in the app. I left the control untouched.</string>
     <string name="agent_missing">Could not find a unique app to open.</string>
     <string name="agent_search">Search %1$s for “%2$s”</string>
     <string name="agent_results">Search results for “%1$s”</string>
@@ -52,7 +94,15 @@
     <string name="agent_back">Go back</string>
     <string name="agent_hide_keyboard">Hide the keyboard</string>
     <string name="agent_keyboard_hidden">The keyboard is closed</string>
+    <string name="agent_inspect_options">Show options for “%1$s”</string>
+    <string name="agent_enable">Enable “%1$s”</string>
+    <string name="agent_disable">Disable “%1$s”</string>
+    <string name="agent_enabled">%1$s is on</string>
+    <string name="agent_disabled">%1$s is off</string>
     <string name="agent_tap">Tap “%1$s”</string>
+    <string name="agent_tapped">Tapped “%1$s”</string>
+    <string name="agent_review_icon">This button has no label. Tap the one I’m pointing to?</string>
+    <string name="agent_point_icon">Here’s the icon</string>
     <string name="agent_type_search">Enter “%1$s” in %2$s and search</string>
     <string name="agent_submit">Search for the text in the focused field</string>
     <string name="agent_type">Enter “%1$s” in %2$s</string>
@@ -69,8 +119,8 @@
         <item quantity="other">Drawing %1$d strokes</item>
     </plurals>
     <plurals name="agent_drew">
-        <item quantity="one">%1$d stroke. Tap Pip to close.</item>
-        <item quantity="other">%1$d strokes. Tap Pip to close.</item>
+        <item quantity="one">%1$d stroke</item>
+        <item quantity="other">%1$d strokes</item>
     </plurals>
     <string name="agent_ink_sent">Strokes sent. Check the canvas in the app.</string>
     <string name="agent_done">Done</string>
@@ -111,4 +161,16 @@
     <string name="agent_swipe_left">Swipe left</string>
     <string name="agent_swipe_right">Swipe right</string>
     <string name="agent_swipe_area">%1$s inside “%2$s”</string>
+    <string name="agent_transition">%1$s → %2$s</string>
+    <string name="agent_playing">Playing · %1$s</string>
+    <string name="agent_volume">Media volume for all apps · %1$d → %2$d of %3$d</string>
+    <string name="agent_volume_unavailable">Start media on this phone first. Calls and remote playback stay unchanged.</string>
+    <string name="agent_volume_limit">Media volume is already at the limit.</string>
+    <string name="agent_volume_changed">Playback or volume changed. No adjustment made.</string>
+    <string name="agent_viewer">Open in a viewer</string>
+    <string name="agent_viewer_hint">Open “%1$s”. Tap Read here to share this screen with %2$s for one answer.</string>
+    <string name="agent_read_here">Read here</string>
+    <string name="agent_viewer_unreadable">Pip couldn’t read the document. Try another viewer.</string>
+    <string name="agent_viewer_changed">The document changed or Pip couldn’t verify its title. Check the viewer and try again.</string>
+    <string name="agent_return_unverified">Opened %1$s. The previous window was unavailable.</string>
 </resources>

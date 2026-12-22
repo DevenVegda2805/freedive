@@ -1,11 +1,9 @@
 package dev.freedive
 
 import android.Manifest
-import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.os.Build
@@ -14,30 +12,33 @@ import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
-import androidx.core.net.toUri
 
-class LiveSettings : Activity() {
+class LiveSettings : PipSettingsPage() {
     internal companion object {
         const val CHOOSE_PLANNER = "dev.freedive.control.CHOOSE_LIVE_PLANNER"
-        private const val JOYRIDE = "inc.fun.joyride"
+        const val CHOOSE_GEMINI = "dev.freedive.control.CHOOSE_GEMINI_LIVE"
         private const val MIC = 1
         private const val SCREEN = 2
     }
 
     private val ui by lazy { ControlViews(this) }
+    private lateinit var provider: TextView
+    private lateinit var disclosure: TextView
+    private lateinit var billing: TextView
+    private lateinit var gemini: Button
     private lateinit var notice: TextView
     private lateinit var problem: TextView
     private lateinit var action: Button
-    private lateinit var joyride: Button
     private val onStateChanged = { refresh() }
 
     // Bind both permission results to this tap. Never restore a grant after recreation.
     private class Request(val model: ModelSession, val service: ControlService) {
+        private val ticket = LiveCallService.beginConsent()
         val access = model.access
         val quick = service.quickNavigation
 
-        fun valid() = ModelSession.current === model && ControlService.connected === service &&
+        fun valid() = LiveCallService.currentConsent(ticket) &&
+            ModelSession.current === model && ControlService.connected === service &&
             model.access == access && access != ScreenAccess.GOAL && service.quickNavigation == quick &&
             model.config.supportsLiveVideo && !LiveCallService.active
     }
@@ -47,7 +48,6 @@ class LiveSettings : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        preparePipWindow()
         with(ui) {
             notice = label(size = 15, color = primaryText).apply { id = R.id.live_notice }
             problem = label(size = 15, color = rose).apply {
@@ -56,27 +56,22 @@ class LiveSettings : Activity() {
                 visibility = View.GONE
             }
             action = button(R.string.live_start, R.id.live_action, primaryText)
-            joyride = button(R.string.live_joyride_open, R.id.live_joyride).apply {
-                setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.model_external, 0)
-            }
+            provider = title(R.string.live_overview, 20)
+            disclosure = label(size = 15).apply { id = R.id.live_disclosure }
+            billing = label(size = 15)
+            gemini = button(R.string.gemini_choose, R.id.gemini_choose)
             val native = card {
-                line(title(R.string.live_native, 20), 0)
-                line(label(R.string.live_disclosure, 15))
-                line(label(R.string.live_billing, 15))
+                line(provider, 0)
+                line(disclosure)
+                line(billing)
                 line(notice, 14)
                 line(problem)
                 line(action, 14)
+                line(gemini, 8)
             }
-            val external = card {
-                line(title(R.string.live_joyride, 20), 0)
-                line(label(R.string.live_joyride_detail, 15))
-                line(joyride, 14)
-            }
-            val chatGpt = ModelSession.current?.config?.provider == ModelProvider.CHATGPT
             setContentView(page {
                 header(R.string.live_sessions) { finish() }
-                line(if (chatGpt) external else native, 22)
-                line(if (chatGpt) native else external, 12)
+                line(native, 22)
             })
         }
     }
@@ -84,7 +79,7 @@ class LiveSettings : Activity() {
     private fun ControlViews.card(body: LinearLayout.() -> Unit) = column().apply {
         val inset = dp(if (compact) 14 else 18)
         setPadding(inset, inset, inset, inset)
-        background = shape(Color.WHITE, 22)
+        background = shape(card, 22)
         body()
     }
 
@@ -103,8 +98,32 @@ class LiveSettings : Activity() {
         val model = ModelSession.current
         val controls = ControlService.connected
         val active = LiveCallService.active
+        val choose = model?.config?.supportsLiveVideo != true
+        val google = !choose && model?.config?.provider == ModelProvider.GEMINI
+        provider.setText(when {
+            choose -> R.string.live_overview
+            google -> R.string.gemini_native
+            else -> R.string.live_native
+        })
+        disclosure.setText(when {
+            choose -> R.string.live_comparison
+            google -> R.string.gemini_disclosure
+            else -> R.string.live_disclosure
+        })
+        billing.setText(when {
+            choose -> R.string.live_keys
+            google -> R.string.gemini_billing
+            else -> R.string.live_billing
+        })
+        gemini.visibility = if (choose && !active) View.VISIBLE else View.GONE
+        gemini.setOnClickListener {
+            if (choose && !LiveCallService.active && pending == null && hasWindowFocus() && model === ModelSession.current) {
+                startActivity(Intent(this, ModelSettings::class.java).setAction(CHOOSE_GEMINI))
+            }
+        }
         fun offer(label: Int, detail: String, run: () -> Unit) {
             notice.text = detail
+            notice.visibility = if (detail.isBlank()) View.GONE else View.VISIBLE
             action.setText(label)
             action.setOnClickListener {
                 if (!hasWindowFocus() || pending != null) return@setOnClickListener
@@ -116,35 +135,25 @@ class LiveSettings : Activity() {
         action.isEnabled = pending == null
         when {
             active -> offer(R.string.live_end, getString(R.string.live_running)) { LiveCallService.stop() }
-            model == null || !model.config.supportsLiveVideo ->
-                offer(R.string.live_choose_planner, getString(R.string.live_planner_hint)) {
+            model == null || !model.config.supportsLiveVideo -> {
+                val hint = if (model?.config?.provider == ModelProvider.CHATGPT) R.string.live_plan_limit
+                    else null
+                offer(R.string.live_choose_planner, hint?.let { getString(it) }.orEmpty()) {
                     startActivity(Intent(this, ModelSettings::class.java).setAction(CHOOSE_PLANNER))
                 }
-            !agentScreenAccess -> offer(R.string.pip_settings, getString(R.string.live_needs_agent)) { finish() }
-            controls == null -> offer(R.string.control_open_settings, getString(R.string.live_needs_access)) {
+            }
+            !agentScreenAccess -> offer(R.string.pip_settings,
+                getString(if (google) R.string.gemini_needs_agent else R.string.live_needs_agent)) { finish() }
+            controls == null -> offer(R.string.control_open_settings,
+                getString(if (google) R.string.gemini_needs_access else R.string.live_needs_access)) {
                 accessSettings()
             }
             micBlocked && !hasMic() -> offer(R.string.live_open_settings, getString(R.string.pip_mic_off)) {
                 microphoneSettings()
             }
-            else -> {
-                val request = Request(model, controls)
-                offer(R.string.live_start, getString(R.string.live_ready, model.config.model)) { begin(request) }
-            }
-        }
-
-        joyride.isEnabled = !active && pending == null
-        joyride.alpha = if (joyride.isEnabled) 1f else 0.5f
-        val app = packageManager.getLaunchIntentForPackage(JOYRIDE)
-        joyride.setText(if (app != null) R.string.live_joyride_open else R.string.live_joyride_github)
-        joyride.setOnClickListener {
-            if (!hasWindowFocus() || LiveCallService.active || pending != null) return@setOnClickListener
-            try {
-                startActivity(app ?: Intent(Intent.ACTION_VIEW, "https://github.com/fundotinc/joyride".toUri()))
-            } catch (_: ActivityNotFoundException) {
-                Toast.makeText(this, R.string.live_joyride_error, Toast.LENGTH_LONG).show()
-            } catch (_: SecurityException) {
-                Toast.makeText(this, R.string.live_joyride_error, Toast.LENGTH_LONG).show()
+            else -> offer(if (google) R.string.gemini_start else R.string.live_start,
+                if (google) getString(R.string.gemini_ready) else getString(R.string.live_ready, model.config.model)) {
+                begin(Request(model, controls))
             }
         }
     }

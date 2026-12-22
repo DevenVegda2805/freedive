@@ -1,6 +1,5 @@
 package dev.freedive
 
-import android.app.Activity
 import android.app.StatusBarManager
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
@@ -14,14 +13,13 @@ import android.widget.Button
 import android.widget.Toast
 import androidx.core.view.isVisible
 
-class PipEntrySettings : Activity() {
+class PipEntrySettings : PipSettingsPage() {
     private val roles by lazy { getSystemService(RoleManager::class.java) }
     private lateinit var access: Button
     private lateinit var assistant: Button
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        preparePipWindow()
         with(ControlViews(this)) {
             setContentView(page {
                 header(R.string.pip_entries) { finish() }

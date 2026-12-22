@@ -1,0 +1,5 @@
+<resources>
+    <item type="id" name="route_cabinet" />
+    <item type="id" name="route_collection" />
+    <item type="id" name="route_notice" />
+</resources>

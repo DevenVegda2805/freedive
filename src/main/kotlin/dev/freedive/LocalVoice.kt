@@ -137,6 +137,7 @@ class LocalVoice internal constructor(
 
     internal interface Feedback {
         fun ready()
+        fun speechStarted() = Unit
         fun level(rmsDb: Float)
         fun processing()
     }
@@ -209,6 +210,8 @@ class LocalVoice internal constructor(
     ) : VoiceInput.Listener {
         private var localeResolved = false
         private var listening = false
+        private var heardSpeech = false
+        private var firstPartial = true
         private var ended = false
 
         fun localeChecked(tag: String?, support: SpeechSupport) {
@@ -224,6 +227,7 @@ class LocalVoice internal constructor(
                 SpeechSupport.INSTALLED, SpeechSupport.UNKNOWN, SpeechSupport.LEGACY -> Unit
             }
             try {
+                PipTiming.mark("mic_start")
                 input.listen(this, tag)
             } catch (_: SecurityException) {
                 fail(R.string.voice_error_microphone)
@@ -235,7 +239,17 @@ class LocalVoice internal constructor(
         override fun ready() {
             if (active !== this || listening || ended) return
             listening = true
+            PipTiming.mark("mic_ready")
             feedback?.ready()
+        }
+
+        override fun speechStarted() {
+            if (active !== this || heardSpeech || ended) return
+            heardSpeech = true
+            ready()
+            if (active !== this) return
+            PipTiming.mark("speech_start")
+            feedback?.speechStarted()
         }
 
         override fun level(rmsDb: Float) {
@@ -245,19 +259,26 @@ class LocalVoice internal constructor(
         override fun processing() {
             if (active !== this || ended) return
             ended = true
+            PipTiming.mark("speech_end")
             feedback?.processing()
         }
 
         override fun partial(text: String?) {
             if (active !== this || ended || text.isNullOrBlank()) return
-            ready()
-            if (active === this) onPartial(text.trim())
+            speechStarted()
+            if (active !== this) return
+            if (firstPartial) {
+                PipTiming.mark("partial")
+                firstPartial = false
+            }
+            onPartial(text.trim())
         }
 
         override fun result(text: String?) {
             if (active !== this) return
             if (text.isNullOrBlank()) return fail(R.string.voice_error_empty)
             if (releaseInput()) {
+                PipTiming.mark("final")
                 onFinal(text.trim())
             } else {
                 onError(message(R.string.voice_error_recognition))
@@ -292,9 +313,10 @@ class LocalVoice internal constructor(
     }
 }
 
-private class AndroidVoiceInput(
+internal class AndroidVoiceInput(
     private val recognizer: SpeechRecognizer,
-    private val context: Context
+    private val context: Context,
+    private val request: (String?) -> Intent = ::speechIntent
 ) : VoiceInput {
     private companion object {
         const val CAPTURE_TIMEOUT_MS = 12_000L
@@ -350,13 +372,25 @@ private class AndroidVoiceInput(
     }
 
     override fun listen(listener: VoiceInput.Listener, languageTag: String?) {
+        val intent = request(languageTag)
+        val segmented = Build.VERSION.SDK_INT >= 33 && intent.hasExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION)
         val captureTimeout = Runnable { listener.timeout() }
         recognizer.setRecognitionListener(object : RecognitionListener {
+            private val segments = mutableListOf<String>()
+
+            // Wait for all final segments. Partial guesses never become a request.
+            override fun onSegmentResults(segmentResults: Bundle) {
+                if (!segmented) return
+                transcript(segmentResults)?.trim()?.takeIf { it.isNotBlank() }?.let(segments::add)
+            }
+            override fun onEndOfSegmentedSession() {
+                if (segmented) listener.result(segments.joinToString(" "))
+            }
             override fun onPartialResults(partialResults: Bundle?) = listener.partial(transcript(partialResults))
             override fun onResults(results: Bundle?) = listener.result(transcript(results))
             override fun onError(error: Int) = listener.error(error)
             override fun onReadyForSpeech(params: Bundle?) = listener.ready()
-            override fun onBeginningOfSpeech() = listener.ready()
+            override fun onBeginningOfSpeech() = listener.speechStarted()
             override fun onRmsChanged(rmsdB: Float) = listener.level(rmsdB)
             override fun onBufferReceived(buffer: ByteArray?) = Unit
             override fun onEndOfSpeech() {
@@ -376,7 +410,7 @@ private class AndroidVoiceInput(
 
         timer.postDelayed(captureTimeout, CAPTURE_TIMEOUT_MS)
         listenRequested = true
-        recognizer.startListening(speechIntent(languageTag))
+        recognizer.startListening(intent)
     }
 
     override fun cancel() {

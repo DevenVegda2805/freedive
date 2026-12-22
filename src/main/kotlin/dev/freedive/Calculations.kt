@@ -41,6 +41,10 @@ private fun BigDecimal.operand() = if (signum() < 0) "(${plain()})" else plain()
 // Keep fractions exact through cancellation. Only the displayed result is rounded.
 private val limit = BigDecimal.TEN.pow(15)
 
+internal data class Calculation(val equation: String, val value: BigDecimal, val exact: Boolean) {
+    fun answer() = "$equation " + (if (exact) "=" else "≈") + " " + value.plain()
+}
+
 private data class Fraction(val top: BigDecimal, val bottom: BigDecimal = BigDecimal.ONE) {
     fun combine(operator: String, right: Fraction): Fraction? {
         val result = when (operator) {
@@ -53,21 +57,20 @@ private data class Fraction(val top: BigDecimal, val bottom: BigDecimal = BigDec
         return result.takeIf { it.bottom.signum() != 0 && it.top.abs() < limit * it.bottom.abs() }
     }
 
-    fun answer(equation: String): String? {
+    fun result(equation: String): Calculation? {
         val value = top.divide(bottom, 12, RoundingMode.HALF_UP)
         if (value.abs() >= limit || value.signum() == 0 && top.signum() != 0) return null
-        val relation = if ((value * bottom).compareTo(top) == 0) "=" else "≈"
-        return "$equation $relation ${value.plain()}"
+        return Calculation(equation, value.stripTrailingZeros(), (value * bottom).compareTo(top) == 0)
     }
 }
 
 private val percentOf = Regex("""(.+?) *(?:%| percent) of (.+)""")
 private val percentChinese = Regex("""(.+?) *的 *(?:百分之 *(.+)|(.+?) *%)""")
 
-private fun percentage(rate: String, base: String): String? {
+private fun percentage(rate: String, base: String): Calculation? {
     val percent = number(rate) ?: return null
     val amount = number(base) ?: return null
-    return Fraction(percent * amount, BigDecimal("100")).answer("${percent.plain()}% × ${amount.operand()}")
+    return Fraction(percent * amount, BigDecimal("100")).result("${percent.plain()}% × ${amount.operand()}")
 }
 
 private val operators = mapOf(
@@ -78,7 +81,7 @@ private val operators = mapOf(
 private val adjacentSigns = Regex("""[+-]{2}""")
 private val tokens = Regex("""[()+×÷-]|[^()+×÷-]+""")
 
-private fun arithmetic(request: String): String? {
+private fun arithmetic(request: String): Calculation? {
     var expression = request
     for ((word, symbol) in operators) {
         if (word in expression) expression = expression.replace(word, symbol)
@@ -128,7 +131,7 @@ private fun arithmetic(request: String): String? {
 
     val result = read(1, 0) ?: return null
     if (index != parts.size || operations == 0) return null
-    return result.answer(equation.toString())
+    return result.result(equation.toString())
 }
 
 private val question = Regex(
@@ -154,7 +157,9 @@ private fun looksLikePhone(match: MatchResult): Boolean {
     return groups.sum() >= 7 && (raw.startsWith('+') || ' ' !in raw || groups.size > 2 || groups == listOf(3, 4))
 }
 
-internal fun calculate(text: String): String? {
+internal fun calculate(text: String) = parseCalculation(text)?.answer()
+
+internal fun parseCalculation(text: String): Calculation? {
     if (text.length !in 3..120 || text.any { it.isISOControl() }) return null
     val input = text.lowercase().replace(spaces, " ").trim(' ').replace('−', '-')
         .replace(fullWidth) { (it.value[0] - ('０' - '0')).toString() }

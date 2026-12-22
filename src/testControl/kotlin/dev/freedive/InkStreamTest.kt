@@ -71,4 +71,41 @@ class InkStreamTest {
         assertEquals(0, repeated(full + listOf(10, 20), 1))
         assertTrue(strokes(" ".repeat(AGENT_REPLY_LIMIT), """{"draw":[$line]}""").isEmpty())
     }
+
+    @Test fun aModelRepeatingOnePointStopsBeforeTheRowEnds() {
+        val stalled = listOf(0, 3) + List(6) { listOf(45, 61) }.flatten()
+        var failures = 0
+        val stream = InkStream(invalid = { failures++ }) { error("No valid strokes") }
+        val start = """{"draw":[${stalled.toString().dropLast(1)}"""
+        start.forEach { stream.feed(it.toString()) }
+        assertEquals(0, failures)
+        stream.feed(",")
+        assertEquals(1, failures)
+        stream.feed("45,61],$line]}")
+        assertEquals(1, failures)
+        assertTrue(strokes("""{"draw":[$stalled]}""").isEmpty())
+        assertTrue(InkDrawing.from(listOf(stalled)) == null)
+        val dot = listOf(0, 3, 45, 61, 45, 61)
+        val curve = stalled.dropLast(2) + listOf(47, 60, 55, 40)
+        assertEquals(2, strokes("""{"draw":[$dot,$curve]}""").size)
+    }
+
+    @Test fun anImpossibleStrokeStopsOnceEvenBeforeItsClosingBracket() {
+        val row = listOf(1, 2) + List(128) { it % 100 }
+        var failures = 0
+        val batches = mutableListOf<InkStroke>()
+        val stream = InkStream(invalid = { failures++ }) { batches.addAll(it) }
+        stream.feed("""{"draw":[$row,$row,${row.toString().dropLast(1)}""")
+        assertEquals(2, batches.size)
+        assertEquals(0, failures)
+        stream.feed(",")
+        assertEquals(1, failures)
+        stream.feed("0,1],$row]}")
+        assertEquals(1, failures)
+        assertEquals(2, batches.size)
+        for (safe in listOf("""{"answer":"${",".repeat(200)}"}""", """{"draw":[$row,$row]}""")) {
+            InkStream(invalid = { failures++ }) {}.feed(safe)
+        }
+        assertEquals(1, failures)
+    }
 }

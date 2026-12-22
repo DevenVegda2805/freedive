@@ -6,25 +6,37 @@ import java.io.InputStream
 import java.io.IOException
 import java.net.SocketTimeoutException
 
-internal data class ListedModel(val id: String, val name: String, val effort: String? = null) {
+internal data class ListedModel(
+    val id: String, val name: String, val effort: String? = null,
+    val images: ImageSupport = ImageSupport.UNKNOWN
+) {
     override fun toString() = name
 }
 
 internal fun chatGptCatalog(bytes: ByteArray): List<ListedModel> {
-    val models = JSONObject(bytes.decodeToString(throwOnInvalidSequence = true)).getJSONArray("models")
+    val models = checkedObject(bytes.decodeToString(throwOnInvalidSequence = true)).getJSONArray("models")
     require(models.length() <= 4096)
-    return (0 until models.length()).mapNotNull { index ->
+    val listed = linkedMapOf<String, ListedModel>()
+    for (index in 0 until models.length()) {
         val model = models.getJSONObject(index)
-        if (model.optString("visibility") != "list") return@mapNotNull null
+        if (model.optString("visibility") != "list") continue
         val slug = model.get("slug") as String
-        if (!slug.validModelId()) return@mapNotNull null
+        if (!slug.validModelId() || !ModelProvider.CHATGPT.acceptsPlanner(slug)) continue
         val levels = model.optJSONArray("supported_reasoning_efforts")
         val efforts = if (levels == null) emptyList() else (0 until levels.length()).map {
             levels.optJSONObject(it)?.optString("effort") ?: levels.optString(it)
         }
-        ListedModel(slug, model.optString("display_name").takeIf { it.validModelId() } ?: slug,
-            listOf("none", "minimal", "low").firstOrNull { it in efforts })
-    }.distinctBy { it.id }
+        val images = model.optJSONArray("input_modalities")?.let { inputs ->
+            imageInput((0 until inputs.length()).mapNotNull { inputs.opt(it) as? String })
+        } ?: ImageSupport.UNKNOWN
+        val effort = listOf("none", "minimal", "low").firstOrNull { it in efforts }
+        val previous = listed[slug]
+        listed[slug] = previous?.copy(
+            effort = effort?.takeIf { it == previous.effort },
+            images = if (images == previous.images) images else ImageSupport.UNSUPPORTED
+        ) ?: ListedModel(slug, model.optString("display_name").takeIf { it.validModelId() } ?: slug, effort, images)
+    }
+    return listed.values.toList()
 }
 
 private const val EVENT_LIMIT = 256 * 1024
@@ -114,12 +126,12 @@ internal fun InputStream.events(readEvent: (String) -> Unit) {
     require(pending.isEmpty())
 }
 
-private fun JSONObject.error(): PlannerError {
+private fun JSONObject.error(account: Boolean): PlannerError {
     val response = optJSONObject("response") ?: this
     val detail = response.optJSONObject("error") ?: optJSONObject("error") ?:
         response.optJSONObject("incomplete_details") ?: response
     val code = detail.optString("code").ifEmpty { detail.optString("reason") }
-    return providerError(200, code, account = true)
+    return providerError(code.toIntOrNull() ?: 200, code, account)
 }
 
 internal fun chatGptReply(
@@ -129,10 +141,11 @@ internal fun chatGptReply(
 // Deltas can paint a temporary sketch. Only a complete message can authorize an action.
 internal fun chatGptReply(
     stream: InputStream, goal: String, labels: List<String>, agent: Boolean = false,
-    delta: ((String) -> Unit)? = null
+    account: Boolean = true, delta: ((String) -> Unit)? = null
 ): PlannerResult = try {
     var completed: JSONObject? = null
     var streamed: StringBuilder? = null
+    val phases = mutableMapOf<Int, String>()
     stream.events { data ->
         if (data == "[DONE]") {
             require(completed != null)
@@ -141,9 +154,23 @@ internal fun chatGptReply(
         require(completed == null)
         val event = checkedObject(data)
         when (event.getString("type")) {
-            "response.failed", "response.incomplete", "error" -> throw ProviderFailure(event.error())
+            "response.failed", "response.incomplete", "error" -> throw ProviderFailure(event.error(account))
             "response.refusal.delta", "response.refusal.done" -> throw ProviderFailure(PlannerError.PROVIDER_REFUSED)
+            "response.output_item.added" -> if (agent) {
+                val item = event.getJSONObject("item")
+                if (item.getString("type") == "message" && !item.isNull("phase")) {
+                    val index = event.get("output_index") as Int
+                    val phase = item.get("phase") as String
+                    require(index >= 0 && item.getString("role") == "assistant")
+                    require(phase == "commentary" || phase == "final_answer")
+                    require(phases.put(index, phase) == null)
+                }
+            }
             "response.output_text.delta" -> if (agent) {
+                if (phases.isNotEmpty()) {
+                    val phase = requireNotNull(phases[event.get("output_index") as Int])
+                    if (phase == "commentary") return@events
+                }
                 val part = event.get("delta") as String
                 val text = streamed ?: StringBuilder().also { streamed = it }
                 require(text.length + part.length <= AGENT_REPLY_LIMIT)
@@ -154,10 +181,25 @@ internal fun chatGptReply(
         }
     }
     val response = requireNotNull(completed)
-    if (!response.isNull("error")) throw ProviderFailure(response.error())
-    require(response.getString("status") == "completed" && response.isNull("incomplete_details"))
+    for ((index, phase) in phases) {
+        val item = response.getJSONArray("output").getJSONObject(index)
+        require(item.getString("type") == "message" && item.get("phase") == phase)
+    }
+    responsesOutput(response, goal, labels, agent, account, streamed)
+} catch (failure: ProviderFailure) {
+    PlannerResult(error = failure.reason)
+} catch (_: Exception) {
+    PlannerResult(error = PlannerError.INVALID_REPLY)
+}
+
+internal fun responsesOutput(
+    response: JSONObject, goal: String, labels: List<String>, agent: Boolean, account: Boolean, streamed: CharSequence? = null
+): PlannerResult {
+    if (!response.isNull("error") || !response.isNull("incomplete_details")) throw ProviderFailure(response.error(account))
+    require(response.getString("status") == "completed")
     val output = response.getJSONArray("output")
     var answer: String? = null
+    var commentary = false
     for (index in 0 until output.length()) {
         val item = output.getJSONObject(index)
         if (item.getString("type") == "reasoning") continue
@@ -168,16 +210,18 @@ internal fun chatGptReply(
         val type = parts.getJSONObject(0).getString("type")
         if (type == "refusal") throw ProviderFailure(PlannerError.PROVIDER_REFUSED)
         require(type == "output_text")
-        answer = parts.getJSONObject(0).get("text") as String
+        val text = parts.getJSONObject(0).get("text") as String
+        when {
+            item.isNull("phase") && !commentary -> answer = text
+            item.opt("phase") == "commentary" -> commentary = true
+            item.opt("phase") == "final_answer" -> answer = text
+            else -> error("Ambiguous assistant message")
+        }
     }
     val text = requireNotNull(answer)
     streamed?.let { require(text.contentEquals(it)) }
     val usage = if (response.isNull("usage")) null
         else response.getJSONObject("usage").usageCounts("input_tokens", "output_tokens")
-    if (agent) PlannerResult(usage = usage, action = parseAgentAction(text))
+    return if (agent) parseAgentReply(text, usage)
     else PlannerResult(parseSteps(text, goal, labels), usage)
-} catch (failure: ProviderFailure) {
-    PlannerResult(error = failure.reason)
-} catch (_: Exception) {
-    PlannerResult(error = PlannerError.INVALID_REPLY)
 }

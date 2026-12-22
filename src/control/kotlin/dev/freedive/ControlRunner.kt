@@ -60,18 +60,36 @@ internal class ControlRunner(private val service: ControlService, private val pa
         }
     }
 
-    fun start() {
+    private data class PanelRead(
+        val window: Int, val source: SelectionSource?, val controls: ControlScreen?, val observation: ControlScreen?
+    )
+
+    fun start(destination: SelectionSource? = null) {
+        val job = generation
+        val owner = ModelSession.current
+        val access = owner?.access
+        fun eligible() = job == generation && owner != null && owner === ModelSession.current &&
+            access != ScreenAccess.GOAL && owner.access == access
         read({
             tree.activeWindowId()?.let { id ->
                 val source = tree.selectionSource()?.takeIf { it.windowId == id }
-                Triple(id, tree.initialScreen(id), source)
+                val controls = if (destination == null) tree.initialScreen(id) else null
+                // A conflicting name can invalidate numbered controls while leaving other rows readable.
+                val observation = controls ?: if (source != null && (destination == null || source == destination) &&
+                    eligible()) tree.agentObservation(source, ::eligible)?.screen else null
+                PanelRead(id, source, controls, observation)
             }
         }) { source ->
+            if (destination != null && (!eligible() || source?.observation?.visionSafe != true)) {
+                service.showHandle()
+                return@read
+            }
             if (source == null) return@read fail(R.string.screen_unavailable, true)
-            windowId = source.first
-            origin = source.second
-            observationSource = source.third
-            panel.showScreen(origin, observationSource != null)
+            windowId = source.window
+            if (destination != null) source.observation?.let(service::voiceDestinationReady)
+            origin = source.controls
+            observationSource = source.source
+            panel.showScreen(origin, observationSource != null, origin ?: source.observation?.takeIf { eligible() })
             panel.checkWindow()
         }
     }
@@ -106,6 +124,7 @@ internal class ControlRunner(private val service: ControlService, private val pa
         if (if (selection != null || launch != null || goalOnly) source == null else originScreen == null) {
             return fail(R.string.screen_unavailable)
         }
+        val previewed = quick && launch != null && panel.previewed(launch.destination)
         panel.working(service.getString(R.string.screen_checking))
         val job = generation
         val started = elapsedRealtime()
@@ -134,18 +153,30 @@ internal class ControlRunner(private val service: ControlService, private val pa
                     askModel(model, text, emptyList()) { steps ->
                         val proposal = steps.singleOrNull() as? Open ?: return@askModel fail(R.string.model_format)
                         if (!focused()) return@askModel fail(R.string.screen_changed, true)
-                        val search = quick && proposal.destination is WebSearch
+                        val permission = proposal.destination.handoffDecision(text)
+                        if (permission == Decision.MANUAL) return@askModel fail(R.string.model_format)
                         val description = panel.describeLaunch(proposal)
-                        if (search) {
-                            panel.review(description, confirm = false)
-                            main.postDelayed({ handoff(proposal) }, SEARCH_PREVIEW_MS)
-                        } else {
+                        fun confirm() {
                             panel.review(service.getString(R.string.screen_suggested, description) + bill)
                             approval = { handoff(proposal) }
                         }
+                        if (!quick || permission != Decision.DIRECT || !service.quickNavigation) return@askModel confirm()
+                        panel.previewSearch(description) {
+                            if (job != generation) return@previewSearch
+                            val delay = service.searchPreviewTime(elapsedRealtime() - started)
+                            if (delay == null || !panel.showsPreview(description)) return@previewSearch confirm()
+                            main.postDelayed({
+                                if (job != generation) return@postDelayed
+                                if (service.quickNavigation && panel.showsPreview(description)) handoff(proposal)
+                                else confirm()
+                            }, delay)
+                        }
                     }
                 } else if (launch != null) {
-                    if (quick && (launch.destination is Destination || panel.previewedSearch == launch.destination)) {
+                    val permission = launch.destination.handoffDecision(text)
+                    if (permission == Decision.MANUAL) return fail(R.string.screen_manual)
+                    if (permission == Decision.DIRECT && quick && service.quickNavigation &&
+                        (launch.destination is Destination || previewed)) {
                         handoff(launch)
                     } else {
                         panel.review(panel.describeLaunch(launch))
@@ -250,10 +281,10 @@ internal class ControlRunner(private val service: ControlService, private val pa
         val step = plan.current
         val position = service.getString(R.string.screen_progress, plan.position + 1, plan.steps.size,
             panel.describe(plan.until ?: step, screen))
-        when (screen.decision(step, plan.model, plan.quick)) {
+        when (screen.decision(step, plan.model, plan.quick && service.quickNavigation)) {
             Decision.MISSING -> fail(R.string.screen_missing)
             Decision.MANUAL -> fail(R.string.screen_manual)
-            Decision.DIRECT -> act(screen, plan, position)
+            Decision.DIRECT -> act(screen, plan, position, automatic = plan.quick)
             Decision.REVIEW -> {
                 val description = if (plan.model) service.getString(R.string.screen_suggested, position) else position
                 val remaining = if (plan.until != null) "" else plan.steps.drop(plan.position + 1)
@@ -297,7 +328,7 @@ internal class ControlRunner(private val service: ControlService, private val pa
         }
     }
 
-    private fun act(screen: ControlScreen, plan: ControlPlan, position: String) {
+    private fun act(screen: ControlScreen, plan: ControlPlan, position: String, automatic: Boolean = false) {
         if (!plan.valid(elapsedRealtime())) return fail(R.string.preview_expired, true)
         val step = plan.current
         if (step.isPoint) {
@@ -327,7 +358,9 @@ internal class ControlRunner(private val service: ControlService, private val pa
                     if (!plan.valid(elapsedRealtime())) return@fly fail(R.string.preview_expired, true)
                     panel.clicking = step is Tap || step is TapAt || step is Numbered
                     read({
-                        tree.perform(screen, step, plan.entries) { job == generation && plan.valid(elapsedRealtime()) }
+                        tree.perform(screen, step, plan.entries) {
+                            job == generation && plan.valid(elapsedRealtime()) && (!automatic || service.quickNavigation)
+                        }
                     }) { accepted ->
                         if (!accepted) fail(R.string.screen_not_accepted, true)
                         else verify(screen, plan, elapsedRealtime())

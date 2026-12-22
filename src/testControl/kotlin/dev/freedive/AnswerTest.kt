@@ -153,6 +153,45 @@ class AnswerTest {
         assertTrue(card.bottom <= anchor.top)
     }
 
+    @Test fun longAnswersCanScrollInTheGapBetweenCitedRows() {
+        val area = InkBox(12, 92, 372, 760)
+        val first = InkBox(12, 158, 372, 287)
+        val last = InkBox(12, 469, 372, 710)
+        val placement = AnswerPlacement(null, null, listOf(first, last))
+        val height = placement.maxHeight(area, 310, 112, 6)
+        val card = placement.place(area, 310, height, 6)
+        assertEquals(170, height)
+        assertEquals(0, card.overlap(first) + card.overlap(last))
+    }
+
+    @Test fun anAnchorAndAdditionalEvidenceCanLeaveANarrowSideColumn() {
+        val area = InkBox(20, 104, 740, 440)
+        val anchor = InkBox(20, 90, 335, 370)
+        val second = InkBox(605, 118, 730, 450)
+        val placement = AnswerPlacement(screen(row(1, anchor)), 1, listOf(second))
+        val width = placement.maxWidth(area, 160, 112, 4)
+        val card = placement.place(area, width, 180, 4)
+        assertEquals(262, width)
+        assertEquals(0, card.overlap(anchor) + card.overlap(second))
+    }
+
+    @Test fun aDenseListShouldNotPushTheCardOverTheSelectedControl() {
+        val area = InkBox(0, 80, 320, 440)
+        val selected = InkBox(0, 260, 320, 440)
+        val lines = List(15) { i -> row(i, InkBox(0, 80 + i * 12, 320, 92 + i * 12)) }
+        val page = screen(*lines.toTypedArray(), row(16, selected).copy(selected = true))
+        val card = AnswerPlacement(page, null).place(area, 320, 180, 0)
+        assertEquals(0, card.overlap(selected))
+    }
+
+    @Test fun withoutScreenContextTheMiddleStaysVisible() {
+        val area = InkBox(12, 110, 390, 812)
+        val card = AnswerPlacement(null, null).place(area, 280, 150, 4)
+        assertTrue(card.top > area.centerY)
+        assertTrue(card.bottom < area.bottom - 48)
+        assertEquals(area.centerX, card.centerX)
+    }
+
     @Test fun landscapeUsesASideGapAndAPhoneCanScrollInstead() {
         val area = InkBox(24, 22, 850, 418)
         val anchor = InkBox(24, 30, 521, 390)

@@ -2,6 +2,7 @@ package dev.freedive
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.animation.ValueAnimator
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
@@ -24,6 +25,9 @@ internal class PipInkOverlay(
     @Volatile private var layer: PipInkView? = null
     var touching = false
         private set
+    // A lifted pen does not undo strokes already delivered in this run.
+    var hasDispatched = false
+        private set
 
     fun append(stroke: InkStroke, stopBounds: Rect): Boolean {
         val view = layer ?: run {
@@ -34,7 +38,14 @@ internal class PipInkOverlay(
         return view.append(stroke)
     }
 
-    fun show(drawing: InkDrawing, stopBounds: Rect, onFinished: () -> Unit): Boolean {
+    fun waitForEdit(drawing: InkDrawing, stopBounds: Rect) {
+        if (layer != null) return
+        val paper = prepare(drawing, null, stopBounds) ?: return
+        paper.waitForEdit()
+        attach(paper)
+    }
+
+    fun show(drawing: InkDrawing, stopBounds: Rect, previousStrokes: Int = 0, onFinished: () -> Unit): Boolean {
         val preview = layer
         if (preview != null) {
             val accepted = preview.complete(drawing) { if (layer === preview) onFinished() }
@@ -43,7 +54,7 @@ internal class PipInkOverlay(
         }
         val view = prepare(drawing, null, stopBounds) ?: return false
         if (!attach(view)) return false
-        view.play { if (layer === view) onFinished() }
+        view.play(previousStrokes) { if (layer === view) onFinished() }
         return true
     }
 
@@ -59,6 +70,7 @@ internal class PipInkOverlay(
         canvas: Rect,
         stopBounds: Rect,
         verify: () -> Boolean,
+        initialFrame: ScreenFrame? = null,
         finished: (Boolean) -> Unit
     ): Boolean {
         clear()
@@ -66,7 +78,7 @@ internal class PipInkOverlay(
         val slop = ViewConfiguration.get(service).scaledTouchSlop * 1.5f
         if (view.lines.any { !it.movesPast(slop) }) return false
         val windowId = service.tree.activeWindowId() ?: return false
-        val session = PenSession(view, Rect(service.area), windowId, verify, finished)
+        val session = PenSession(view, Rect(service.area), windowId, verify, initialFrame, finished)
         if (!session.clearWindow() || !attach(view)) return false
         view.touch(0, 0f)
         view.postOnAnimation { session.stroke(0) }
@@ -78,6 +90,7 @@ internal class PipInkOverlay(
         val area: Rect,
         val windowId: Int,
         val verify: () -> Boolean,
+        val initialFrame: ScreenFrame?,
         val finished: (Boolean) -> Unit
     ) {
         private val page = view.gestureBounds(area)
@@ -154,11 +167,16 @@ internal class PipInkOverlay(
             }
             touching = true
             val accepted = try {
-                service.dispatchGesture(gesture, callback, null)
+                if (i == 0 && initialFrame?.fresh() == false) false else {
+                    PipTiming.mark("canvas_stroke_dispatch")
+                    service.dispatchGesture(gesture, callback, null)
+                }
             } catch (_: RuntimeException) {
                 false
             }
             if (!accepted) return complete(false)
+            PipTiming.mark("canvas_stroke_accepted")
+            hasDispatched = true
             animate(true, line.gestureDuration) { view.touch(i, it) }
         }
 
@@ -168,6 +186,11 @@ internal class PipInkOverlay(
             val tick = object : Runnable {
                 override fun run() {
                     if (layer !== view || touching != down) return
+                    if (!ValueAnimator.areAnimatorsEnabled()) {
+                        // The gesture callback places the pen at the end of the stroke.
+                        if (!down) frame(1f)
+                        return
+                    }
                     val t = ((SystemClock.uptimeMillis() - start).toFloat() / duration).coerceIn(0f, 1f)
                     frame(t)
                     if (t < 1f) view.postOnAnimation(this)

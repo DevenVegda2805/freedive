@@ -57,6 +57,8 @@
     <string name="step_recents">显示最近使用的应用</string>
     <string name="step_up">向上滚动</string>
     <string name="step_down">向下滚动</string>
+    <string name="step_forward">显示后面的项目</string>
+    <string name="step_backward">显示前面的项目</string>
     <string name="step_left">向左滚动</string>
     <string name="step_right">向右滚动</string>
 </resources>

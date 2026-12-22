@@ -1,0 +1,4 @@
+<resources>
+    <string name="pip_receipt_partial">已看到“%1$s”，但无法确认所有字段都已保存。</string>
+    <string name="pip_control_update">已点按“%1$s”。现在按钮显示“%2$s”。</string>
+</resources>

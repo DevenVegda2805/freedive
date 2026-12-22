@@ -21,22 +21,27 @@
 
 ## Quick start
 
-Install [**Freedive Control**](https://github.com/LarryWg/freedive/releases/latest) on Android 12 or later. You can also [build it from source](docs/ANDROID.md).
+To try the new planner, [build Freedive Control from this checkout](docs/ANDROID.md) for Android 12 or later. The [latest published APK](https://github.com/LarryWg/freedive/releases/latest) may have different controls.
 
-1. Open Freedive and tap **Choose a model**. Sign in, enter an API key, connect a server or use Gemini Nano on a supported phone. To use a free model on your computer, see [Run a model on your computer](docs/local-models.md).
-2. Tap **Set up Pip** and enable **Freedive Control** in Android Accessibility.
+Open [the new Freedive workspace](docs/pip-workspace.md) to chat, watch Pip work on your screen or choose a separate display on Android 16+. The setup guide is optional. There’s no Freedive account.
+
+1. In the setup guide or chat header, choose a model. Sign in, enter an API key, use Gemini Nano on a supported phone or [connect your own server](docs/local-models.md).
+2. For phone tasks, open **Settings → Accessibility** and enable **Freedive Control** in Android Accessibility.
 3. In Freedive settings, turn on **Agent mode** to share visible text and controls with your model. On Android 14 or later you can also share screenshots. Both options start off.
-4. Tap **Show Pip**, open another app and tap the floating Pip. Type *“Bring up my address book”* or tap the mic and say it. You can also open Pip with the [Ask Pip tile or assistant gesture](docs/ANDROID.md#optional-assistant).
+4. For voice, tap **Settings → Microphone** in Freedive and allow access. You can always type instead.
+5. Choose **Watch Pip** and send a request, or tap **Show Pip**, then tap the floating Pip. Type or say *“Open Clock and show me the stopwatch.”* Watch for the selected tab. You can also open Pip with the [Ask Pip tile or assistant gesture](docs/ANDROID.md#optional-assistant).
+
+With **Agent mode** enabled, **Quick navigation** runs hands-free by default. Your model picks a step, Pip previews it, rechecks the target and acts. Pip looks at the result before continuing. If the outcome is unclear, check the app before asking again. Sensitive actions such as signing in, sending, buying and deleting stay with you.
+
+Turn off **Quick navigation** in Settings to review each step. If your model struggles with the new tools, try [Classic planner](docs/control-commands.md#choose-how-pip-works) with Quick navigation on.
 
 [Watch GPT](https://larrywg.github.io/freedive/#run) · [Watch Qwen](https://larrywg.github.io/freedive/#qwen) · Both Android emulator recordings play at 1×.
 
-For hands-free requests, turn on **[Keep listening after a task](docs/ANDROID.md#voice)** and tap the mic once. Each request starts fresh. Tap Stop to end the session.
+To give Pip several requests, enable **[Keep listening after a task](docs/ANDROID.md#voice)** and tap the mic once. Turn on **Talk while Pip works** to interrupt a task or ask about a recent answer. Tap Stop to end the session.
 
-For live video and voice, open **Settings → [Live sessions](docs/custom-models.md#live-sessions)** to share your screen and mic with GPT-Live using an OpenAI API key, or open Joyride for Skydive. The [Realtime option](docs/custom-models.md#live-mode) shares partial transcripts and screen updates.
+In **Settings → [Live sessions](docs/custom-models.md#live-sessions)**, GPT-Live combines voice and screen sharing with Android actions. Gemini Live supports conversation about your screen. Each uses your own API key and a new Android sharing prompt. ChatGPT sign-in supports text and images in Pip. The [Realtime option](docs/custom-models.md#live-mode) shares partial transcripts and screen updates.
 
-Pip previews the next action and checks what changed. Quick navigation handles searches and ordinary taps. Edits need approval. If Pip loses the app or can’t verify a result, it tells you.
-
-Ask *“What’s a lap time?”* for a [movable answer card](https://larrywg.github.io/freedive/#answer). Drag it out of the way or tap its handle to switch sides.
+Ask *“What’s a lap time?”* for a [floating answer](docs/control-commands.md#answers-over-apps). Drag the bubble to move it or tap it to switch sides.
 
 ![Pip draws a kitten and a whale on two Pixel 9 recordings, stroke by stroke.](docs/media/ink.gif)
 

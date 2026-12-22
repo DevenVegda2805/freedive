@@ -1,0 +1,4 @@
+<resources>
+    <string name="pip_redirect">发送新指令并打断 Pip</string>
+    <string name="pip_display_end">停止并关闭辅助屏幕</string>
+</resources>

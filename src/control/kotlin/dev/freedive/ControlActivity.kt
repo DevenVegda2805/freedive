@@ -6,15 +6,12 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.SystemClock
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
@@ -22,6 +19,9 @@ import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
+import androidx.core.content.edit
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import java.util.concurrent.Executors
@@ -39,39 +39,61 @@ class ControlActivity : Activity() {
     private var pending: (() -> Unit)? = null
     private var pendingLaunch: (() -> Unit)? = null
     private var listenWhenFocused = false
-    private val narrowLandscape get() = resources.configuration.run {
-        screenWidthDp > screenHeightDp && screenWidthDp < 760
+    private lateinit var home: ChatHome
+    private val chatSettings by lazy { getSharedPreferences("freedive.chat", MODE_PRIVATE) }
+    private val voice by lazy { LocalVoice(this) }
+    private var dark = false
+    private val mode get() = when {
+        chatSettings.getBoolean("chatOnly", false) -> ChatMode.TEXT
+        pipWorkspace == PipWorkspace.BACKGROUND -> ChatMode.BACKGROUND
+        else -> ChatMode.WATCH
+    }
+    private val updateChat: () -> Unit = {
+        home.render()
+        refresh()
     }
     private val launch = Runnable {
+        if (!review.isVisible && (!quickNavigation || !status.fullyReadable())) {
+            review.isVisible = pendingLaunch != null
+            return@Runnable
+        }
         val action = pendingLaunch
         cancel(null)
         action?.invoke()
     }
 
     override fun onCreate(state: Bundle?) {
+        applyPipTheme()
         super.onCreate(state)
+        if (showPipSetup()) return
+        dark = pipDark
         preparePipWindow()
+        ChatTasks.connect(this)
+        home = ChatHome(this, ::changeMode, ::openChat, ::stopTask)
         with(ControlViews(this)) {
-            val header = LinearLayout(context).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                addView(title(R.string.control_name, 24), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                addView(iconButton(R.drawable.pip_settings, R.string.pip_settings, 0xBDFFFFFF.toInt()).apply {
-                    id = R.id.pip_settings
-                    setOnClickListener { settings() }
-                })
+            toggle = button(R.string.pip_setup, R.id.control_toggle, surface).apply {
+                minHeight = dp(48)
+                textSize = 15f
+                setTextColor(mint)
+                setPadding(dp(22), dp(10), dp(22), dp(10))
+                compoundDrawablePadding = dp(8)
+                background = ripple(surface, 26)
+                setOnClickListener {
+                    when {
+                        mode != ChatMode.TEXT -> togglePip()
+                        ModelSession.current == null -> chooseModel()
+                        else -> openChat(null, !ChatTasks.privateMode)
+                    }
+                }
             }
-            toggle = button(R.string.pip_setup, R.id.control_toggle, primaryText).apply {
-                minHeight = dp(56)
-                textSize = 17f
-                background = ripple(primaryText, 28)
-                setOnClickListener { togglePip() }
-            }
-            summary = button(R.string.pip_setup_hint, R.id.control_model_status).apply {
+            summary = button(R.string.pip_setup_hint, R.id.control_model_status, ink).apply {
                 typeface = font
-                textSize = 14f
+                textSize = 13f
                 setTextColor(muted)
-                background = ripple(ink, 22)
-                setOnClickListener { settings() }
+                setOnClickListener {
+                    if ((mode == ChatMode.TEXT || ControlService.connected == null) && ModelSession.current == null)
+                        chooseModel() else settings()
+                }
             }
             review = button(R.string.confirm, R.id.model_review, mint).apply {
                 visibility = View.GONE
@@ -82,112 +104,23 @@ class ControlActivity : Activity() {
                 gravity = Gravity.CENTER
                 visibility = View.GONE
                 accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-                doAfterTextChanged { isVisible = !it.isNullOrEmpty() }
+                doAfterTextChanged {
+                    isVisible = !it.isNullOrEmpty()
+                    if (isVisible) home.follow()
+                }
             }
-            setContentView(homePage(header, composer()))
-        }
-    }
-
-    private fun ControlViews.spaceAboveKeyboard(insets: WindowInsets): Int {
-        if (!insets.isVisible(WindowInsets.Type.ime())) return Int.MAX_VALUE
-        val bars = insets.getInsets(WindowInsets.Type.ime() or WindowInsets.Type.systemBars() or
-            WindowInsets.Type.displayCutout())
-        return dp(config.screenHeightDp) - bars.top - bars.bottom
-    }
-
-    private fun ControlViews.homePage(header: View, compose: View): View {
-        val small = config.screenHeightDp < 720 || compact
-        val landscape = config.screenWidthDp > config.screenHeightDp
-        val shortLandscape = landscape && config.screenHeightDp < 480
-        val showGreeting = !shortLandscape && (config.screenHeightDp >= 640 || config.fontScale <= 1.3f)
-        val decoration = mutableListOf<View>()
-        val controls = column().apply {
-            if (showGreeting) {
-                line(title(R.string.pip_greeting, if (small) 33 else 38).apply {
-                    gravity = Gravity.CENTER
-                    decoration.add(this)
-                }, 0)
-            }
-            if (config.screenHeightDp >= 620 && config.fontScale <= 1.3f) {
-                line(label(R.string.pip_intro, if (small) 16 else 18).apply {
-                    gravity = Gravity.CENTER
-                    decoration.add(this)
-                }, 2)
-            }
-            line(compose, when {
-                !showGreeting -> 0
-                small -> 16
-                else -> 30
-            })
-            line(status, 12)
-            line(review)
-            line(toggle, 16)
-            line(summary, 4)
-            setOnApplyWindowInsetsListener { _, insets ->
-                val room = spaceAboveKeyboard(insets)
-                val showArt = room >= dp(if (landscape) 280 else 460)
-                decoration.forEach { it.isVisible = showArt }
-                header.isVisible = showArt || room >= dp(310)
-                toggle.isVisible = !insets.isVisible(WindowInsets.Type.ime())
-                summary.isVisible = room >= dp(200)
-                insets
-            }
-        }
-        if (shortLandscape && config.screenWidthDp < 520) return page {
-            line(header, 0)
-            line(controls)
-        }
-        val portrait = PipPortrait(context)
-        if (landscape) return page(980) {
-            val sideHeader = config.screenHeightDp < 390
-            if (!sideHeader) line(header, 0)
-            portrait.background = shape(ink, 28)
-            portrait.clipToOutline = true
-            val art = if (sideHeader) column().apply {
-                line(header, 0)
-                addView(portrait, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = dp(12) })
-            } else portrait
-            decoration.add(art)
-            if (sideHeader) setPadding(paddingLeft, dp(8), paddingRight, dp(8))
-            val body = LinearLayout(context).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                val weight = if (narrowLandscape) 0.76f else 0.9f
-                addView(art, LinearLayout.LayoutParams(0, MATCH_PARENT, weight).apply { marginEnd = dp(16) })
-                addView(controls, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            }
-            addView(body, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1f).apply {
-                if (!sideHeader) topMargin = dp(14)
-            })
-        }
-        val top = Color.rgb(211, 231, 255)
-        val sky = getColor(R.color.pip_blue)
-        return page {
-            clipToPadding = false
-            line(header, 0)
-            decoration.add(portrait)
-            addView(portrait, LinearLayout.LayoutParams(MATCH_PARENT, dp(if (small) 84 else 180), 1f).apply {
-                marginStart = -pageMargin()
-                marginEnd = -pageMargin()
-            })
-            line(controls, 0)
-            val fade = GradientDrawable().apply { orientation = GradientDrawable.Orientation.TOP_BOTTOM }
-            background = fade
-            portrait.addOnLayoutChangeListener { _, _, y, _, bottom, _, _, _, _ ->
-                if (height > 0) fade.setColors(intArrayOf(top, sky, ink, ink),
-                    floatArrayOf(0f, y.toFloat() / height, bottom.toFloat() / height, 1f))
-            }
-        }.apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, ink))
+            val composer = composer()
+            setContentView(home.layout(setup, toggle, summary, composer, status, review))
         }
     }
 
     private fun ControlViews.composer(): LinearLayout {
-        val narrow = compact || narrowLandscape
-        val hint = if (narrow) R.string.pip_short_prompt else R.string.pip_prompt
-        goal = field(hint, R.id.model_prompt).apply {
-            textSize = 18f
+        goal = field(mode.prompt, R.id.model_prompt).apply {
+            textSize = 16f
             background = null
-            setPadding(dp(8), dp(10), dp(8), dp(10))
+            setPadding(dp(10), dp(10), dp(6), dp(10))
+            isSingleLine = false
+            maxLines = if (config.screenHeightDp < 520) 2 else 5
             imeOptions = (imeOptions and EditorInfo.IME_MASK_ACTION.inv()) or EditorInfo.IME_ACTION_SEND
             setOnEditorActionListener { _, action, _ ->
                 if (action == EditorInfo.IME_ACTION_SEND) {
@@ -197,60 +130,81 @@ class ControlActivity : Activity() {
             }
             onEdit { cancel(null) }
         }
-        setup = button(R.string.control_model_setup, R.id.control_model, Color.WHITE).apply {
+        setup = button(R.string.control_model_setup, R.id.control_model, ink).apply {
             setTextColor(primaryText)
-            textSize = if (narrow) 14f else 15f
+            textSize = if (compact) 15f else 16f
             isSingleLine = true
             ellipsize = TextUtils.TruncateAt.END
-            compoundDrawablePadding = dp(6)
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            setCompoundDrawablesRelativeWithIntrinsicBounds(
-                if (narrow) null else icon(R.drawable.pip_model, mint), null, icon(R.drawable.model_expand, muted), null
-            )
-            setOnClickListener { startActivity(Intent(context, ModelSettings::class.java)) }
+            gravity = Gravity.CENTER
+            setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, icon(R.drawable.model_expand, muted), null)
+            setOnClickListener { chooseModel() }
         }
-        ask = iconButton(R.drawable.pip_send, R.string.pip_submit, mint, Color.WHITE).apply {
+        ask = iconButton(R.drawable.pip_send, R.string.pip_submit, mint, if (dark) ink else Color.WHITE).apply {
             id = R.id.model_ask
             setOnClickListener { submit() }
         }
         stop = iconButton(R.drawable.pip_stop, R.string.stop, rose, Color.WHITE).apply {
             id = R.id.model_stop
             visibility = View.GONE
-            setOnClickListener { cancel(R.string.model_cancelled) }
+            setOnClickListener { stopTask() }
         }
-        val actions = LinearLayout(context).apply {
+        updateActions()
+        return LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(setup, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            addView(iconButton(R.drawable.pip_mic, R.string.pip_mic, Color.WHITE).apply {
+            setPadding(dp(8), dp(4), dp(6), dp(4))
+            background = shape(card, 30).apply { setStroke(dp(1), stroke) }
+            elevation = dp(3).toFloat()
+            outlineAmbientShadowColor = mint
+            outlineSpotShadowColor = muted
+            addView(goal, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(iconButton(R.drawable.pip_mic, R.string.pip_mic, card).apply {
                 id = R.id.pip_mic
                 setOnClickListener { listen() }
             })
             addView(ask)
             addView(stop)
         }
-        return column().apply {
-            setPadding(dp(12), dp(8), dp(12), dp(12))
-            gravity = Gravity.CENTER_VERTICAL
-            background = shape(Color.WHITE, 28).apply { setStroke(dp(1), stroke) }
-            elevation = dp(3).toFloat()
-            outlineAmbientShadowColor = mint
-            outlineSpotShadowColor = muted
-            line(goal, 0)
-            line(actions, 8)
-            setOnApplyWindowInsetsListener { _, insets ->
-                val inline = spaceAboveKeyboard(insets) < dp(200)
-                if (inline != (orientation == LinearLayout.HORIZONTAL)) {
-                    orientation = if (inline) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-                    setup.isVisible = !inline
-                    goal.layoutParams = if (inline) LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
-                        else LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
-                    actions.layoutParams = if (inline) LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
-                        else LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) }
-                }
-                insets
+    }
+
+    private fun stopTask() {
+        if (voice.isListening) voice.cancel()
+        if (ChatTasks.active) {
+            ControlService.connected?.collapse()
+            ChatTasks.cancel()
+        } else cancel(R.string.model_cancelled)
+    }
+
+    private fun openChat(id: String?, temporary: Boolean) {
+        if (ChatTasks.active) {
+            status.setText(R.string.chat_task_interrupt)
+            return
+        }
+        cancel(null)
+        goal.text.clear()
+        hideKeyboard()
+        ChatTasks.select(id, temporary)
+        home.follow()
+    }
+
+    private fun changeMode(next: ChatMode) {
+        if (ChatTasks.active) return
+        cancel(null)
+        if (next == ChatMode.BACKGROUND) {
+            choosePipDisplay { selection ->
+                if (selection != null) chatSettings.edit { putBoolean("chatOnly", false) }
+                refresh()
             }
+        } else {
+            chatSettings.edit { putBoolean("chatOnly", next == ChatMode.TEXT) }
+            if (next == ChatMode.WATCH) {
+                ControlService.connected?.takeIf { it.background != null }?.collapse()
+                pipWorkspace = PipWorkspace.SCREEN
+            }
+            refresh()
         }
     }
+
+    private fun chooseModel() = startActivity(Intent(this, ModelSettings::class.java))
 
     private fun settings() = startActivity(Intent(this, PipSettings::class.java))
 
@@ -267,21 +221,39 @@ class ControlActivity : Activity() {
 
     private fun refresh() {
         val service = ControlService.connected
+        val session = ModelSession.current
+        val chat = mode == ChatMode.TEXT
         toggle.setText(when {
+            chat && session == null -> R.string.chat_ask_model
+            chat && ChatTasks.privateMode -> R.string.chat_new
+            chat -> R.string.chat_private
             service == null -> R.string.pip_setup
             service.showing -> R.string.control_hide
             else -> R.string.control_show
         })
-        val session = ModelSession.current
+        val icon = when {
+            chat && session == null -> R.drawable.pip_model
+            chat && ChatTasks.privateMode -> R.drawable.chat_new
+            chat -> R.drawable.chat_private
+            service == null -> R.drawable.pip_access
+            else -> R.drawable.chat_star
+        }
+        toggle.setCompoundDrawablesRelativeWithIntrinsicBounds(
+            ContextCompat.getDrawable(this, icon)?.mutate()?.apply { setTint(toggle.currentTextColor) }, null, null, null)
         setup.text = when {
-            session == null && (narrowLandscape || resources.configuration.fontScale > 1.25f) -> getText(R.string.pip_model)
-            session == null -> getText(R.string.control_model_setup)
+            session == null && chat -> getText(R.string.control_name)
+            session == null && (resources.configuration.screenWidthDp < 380 || resources.configuration.fontScale > 1.25f) ->
+                getText(R.string.pip_model)
+            session == null -> getText(R.string.chat_ask_model)
             session.config.phone -> getText(R.string.provider_phone)
             else -> session.config.model
         }
         val sharing = when {
-            service == null && session == null -> R.string.pip_setup_hint
-            service == null -> R.string.pip_no_access
+            service == null -> when {
+                session == null -> R.string.pip_setup_hint
+                session.config.phone -> R.string.model_on_phone
+                else -> R.string.pip_no_access
+            }
             session == null -> R.string.pip_manual
             agentVision -> R.string.pip_vision_mode
             agentScreenAccess -> R.string.pip_text_mode
@@ -289,15 +261,32 @@ class ControlActivity : Activity() {
         }
         val live = when {
             service == null -> null
+            session != null && !session.config.isRealtime && followUpVoiceEnabled -> when {
+                agentVision -> R.string.pip_hands_free_images
+                agentScreenAccess -> R.string.pip_hands_free_text
+                else -> R.string.pip_hands_free_goal
+            }
             earlyPlanning && agentVision -> R.string.pip_early_vision_mode
             earlyPlanning -> R.string.pip_early_text_mode
             !agentLive -> null
             agentVision -> R.string.pip_live_vision_mode
             else -> R.string.pip_live_text_mode
         }
-        summary.setText(live ?: sharing)
-        ask.stateDescription = if (session != null) getText(sharing) else null
-        findViewById<View>(R.id.pip_mic).stateDescription = if (live != null) summary.text else null
+        summary.setText(when {
+            !chat -> live ?: sharing
+            session == null -> R.string.pip_setup_hint
+            session.config.phone -> R.string.model_on_phone
+            else -> R.string.chat_mode_hint
+        })
+        if (ChatTasks.privateMode) summary.text = getString(R.string.chat_private_badge, summary.text)
+        goal.setHint(mode.prompt)
+        home.refresh(mode)
+        updateActions()
+        ask.stateDescription = if (session != null) summary.text else null
+        findViewById<View>(R.id.pip_mic).apply {
+            contentDescription = getString(if (chat) R.string.chat_voice else R.string.pip_mic)
+            stateDescription = if (!chat && live != null) summary.text else null
+        }
     }
 
     private fun hideKeyboard() {
@@ -308,13 +297,27 @@ class ControlActivity : Activity() {
         if (!hasWindowFocus()) return
         hideKeyboard()
         listenWhenFocused = false
-        val service = ControlService.connected ?: return accessSettings()
         cancel(null)
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MICROPHONE)
-        } else if (service.startListening()) {
-            moveTaskToBack(true)
-        } else status.setText(R.string.control_unavailable)
+        } else if (mode == ChatMode.TEXT || ChatTasks.active && mode == ChatMode.BACKGROUND) {
+            if (!voice.isAvailable()) return cancel(R.string.voice_absent)
+            voice.language = VoicePreference.language
+            status.setText(R.string.voice_listening)
+            voice.start({ status.text = it }, {
+                goal.setText(it)
+                goal.setSelection(goal.length())
+                updateActions()
+            }, {
+                status.text = it
+                updateActions()
+            })
+            updateActions()
+        } else {
+            val service = ControlService.connected ?: return accessSettings()
+            if (service.startListening()) moveTaskToBack(true)
+            else status.setText(R.string.control_unavailable)
+        }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
@@ -329,30 +332,52 @@ class ControlActivity : Activity() {
 
     private fun submit() {
         if (!hasWindowFocus()) return
-        val text = goal.text.toString()
-        if (text.isBlank() || text.length > 512 || goal.text.hasAmbiguousFormatting()) {
+        val text = message()
+        if (text.isBlank() || text.length > MAX_GOAL || goal.text.hasAmbiguousFormatting()) {
             return cancel(R.string.model_invalid)
         }
         hideKeyboard()
         val service = ControlService.connected
-        if (service == null) {
-            if (ModelSession.current != null) requestPlan() else accessSettings()
+        if (mode == ChatMode.TEXT || service == null && mode == ChatMode.WATCH) {
+            if (ModelSession.current != null) requestPlan() else chooseModel()
             return
         }
         cancel(null)
-        if (service.startGoal(text)) {
+        if (service == null) return accessSettings()
+        if (ChatTasks.active && parseCommand(text.trim()) == Command.Stop) {
             goal.text.clear()
-            moveTaskToBack(true)
+            return stopTask()
+        }
+        if (mode == ChatMode.BACKGROUND && ModelSession.current == null) return chooseModel()
+        if (service.startGoal(text, service.replacementContext())) {
+            goal.clearFocus()
+            goal.text.clear()
+            if (mode == ChatMode.WATCH) moveTaskToBack(true)
         } else status.setText(R.string.control_unavailable)
     }
+
+    private fun message() = goal.text.toString().replace("\r\n", " ").replace('\n', ' ')
 
     private companion object {
         const val MICROPHONE = 1
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (::status.isInitialized) ControlService.connected?.chatVisible = true
+    }
+
+    override fun onStop() {
+        if (::status.isInitialized) ControlService.connected?.chatVisible = false
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
-        refresh()
+        if (!::status.isInitialized) return
+        if (dark != pipDark) return recreate()
+        ChatTasks.observe(updateChat)
+        updateChat()
     }
 
     override fun onWindowFocusChanged(focused: Boolean) {
@@ -366,16 +391,23 @@ class ControlActivity : Activity() {
 
     override fun onPause() {
         listenWhenFocused = false
-        cancel(null)
+        if (::status.isInitialized) {
+            ChatTasks.remove(updateChat)
+            home.pause()
+            cancel(null)
+        }
         super.onPause()
     }
 
     override fun onDestroy() {
+        if (::home.isInitialized) home.dispose()
         worker.shutdownNow()
         super.onDestroy()
     }
 
     private fun cancel(reason: Int?) {
+        if (voice.isListening) voice.cancel()
+        if (pending != null || pendingLaunch != null) home.render()
         pending?.invoke()
         pending = null
         pendingLaunch = null
@@ -389,20 +421,27 @@ class ControlActivity : Activity() {
     private val expire = Runnable { cancel(R.string.preview_expired) }
 
     private fun updateActions() {
-        ask.isEnabled = pending == null
-        ask.isVisible = pending == null && pendingLaunch == null
-        stop.isVisible = !ask.isVisible
+        ask.isEnabled = pending == null && !goal.text.isNullOrBlank()
+        ask.alpha = if (ask.isEnabled) 1f else 0.45f
+        val redirect = ChatTasks.active && mode != ChatMode.TEXT
+        ask.isVisible = pending == null && pendingLaunch == null && !voice.isListening &&
+            (!ChatTasks.active || redirect && ask.isEnabled)
+        ask.contentDescription = getString(if (redirect) R.string.pip_redirect else R.string.pip_submit)
+        stop.isVisible = !ask.isVisible || ChatTasks.active
     }
 
     private fun requestPlan() {
         val session = ModelSession.current ?: return
         cancel(null)
         if (!hasWindowFocus() || goal.text.hasAmbiguousFormatting()) return cancel(R.string.model_invalid)
-        val text = goal.text.toString()
+        val text = message()
         if (parseCommand(text) == Command.Stop) return cancel(R.string.stopped)
         if (!text.isVisibleValue(MAX_GOAL)) return cancel(R.string.model_invalid)
         if (!standaloneMessage(text)) return cancel(R.string.model_refused)
-        val turn = AgentTurn(text, null, emptyList(), emptyList(), standalone = true)
+        if (mode != ChatMode.TEXT && text.asksAboutScreen()) return cancel(R.string.agent_ask_over_app)
+        val chat = mode == ChatMode.TEXT
+        val turn = AgentTurn(text, null, emptyList(), emptyList(), standalone = true, chatOnly = chat,
+            previous = if (chat) ChatTasks.chatContext() else null)
         val stopRequest: () -> Unit
         val request: () -> PlannerResult
         if (session.config.isRealtime) {
@@ -416,6 +455,7 @@ class ControlActivity : Activity() {
             request = { client.next(turn) }
         }
         pending = stopRequest
+        home.render(text)
         updateActions()
         status.text = getString(R.string.model_pending, session.config.model)
         worker.execute {
@@ -424,10 +464,21 @@ class ControlActivity : Activity() {
             runOnUiThread {
                 if (stopRequest !== pending) return@runOnUiThread
                 pending = null
-                if (!hasWindowFocus() || ModelSession.current !== session || goal.text.toString() != text) {
+                if (!hasWindowFocus() || ModelSession.current !== session || message() != text) {
                     return@runOnUiThread cancel(R.string.model_cancelled)
                 }
-                showReply(text, session, result)
+                if (mode == ChatMode.TEXT && chat && result.problem() == null) {
+                    val reply = result.action
+                    if (reply is AgentAction.Answer && isValidAnswer(reply, null)) {
+                        goal.text.clear()
+                        if (!ChatTasks.chat(text, reply.text)) status.text = reply.text
+                    } else {
+                        updateActions()
+                        status.setText(R.string.chat_hint_action)
+                    }
+                } else if (chat == (mode == ChatMode.TEXT)) {
+                    showReply(text, session, result)
+                } else cancel(R.string.model_cancelled)
             }
         }
     }
@@ -452,17 +503,17 @@ class ControlActivity : Activity() {
             return
         }
         val search = (action as? AgentAction.Search)?.request
-        val permission = search?.agentDecision(text)
         val destination = when (action) {
             is AgentAction.Open -> action.destination(text)
-            is AgentAction.Search -> search.takeIf { permission == Decision.DIRECT || permission == Decision.REVIEW }
+            is AgentAction.Search -> search
             else -> null
         }
-        if (destination == null) {
+        val permission = destination?.handoffDecision(text)
+        if (destination == null || permission == Decision.MANUAL) {
             status.text = when {
                 action is AgentAction.Answer && isValidAnswer(action, null) -> action.text
-                action == AgentAction.Inspect -> getString(R.string.agent_needs_screen)
-                action == AgentAction.Blocked -> getString(R.string.agent_declined)
+                action == AgentAction.Inspect -> getString(R.string.agent_ask_over_app)
+                action is AgentAction.Blocked -> getString(action.reason?.message ?: R.string.agent_declined)
                 else -> getString(R.string.model_with_cost, getString(R.string.model_format), cost)
             }
             return
@@ -473,7 +524,7 @@ class ControlActivity : Activity() {
         status.text = getString(R.string.model_with_cost, preview, cost)
         val shown = SystemClock.elapsedRealtime()
         pendingLaunch = {
-            if (hasWindowFocus() && ModelSession.current === session && text == goal.text.toString() &&
+            if (hasWindowFocus() && ModelSession.current === session && text == message() &&
                 !goal.text.hasAmbiguousFormatting() &&
                 SystemClock.elapsedRealtime() - shown in 0 until Session.LIFETIME_MS) {
                 try {
@@ -487,12 +538,18 @@ class ControlActivity : Activity() {
             } else cancel(R.string.preview_expired)
         }
         updateActions()
+        review.text = getString(R.string.model_open, name)
+        status.postDelayed(expire, Session.LIFETIME_MS)
         if (permission == Decision.DIRECT && quickNavigation) {
-            status.postDelayed(launch, SEARCH_PREVIEW_MS)
+            val proposal = pendingLaunch
+            status.doOnPreDraw {
+                if (pendingLaunch !== proposal) return@doOnPreDraw
+                val delay = searchPreviewTime(SystemClock.elapsedRealtime() - shown)
+                if (delay == null || !status.fullyReadable()) review.isVisible = true
+                else status.postDelayed(launch, delay)
+            }
         } else {
-            review.text = getString(R.string.model_open, name)
             review.visibility = View.VISIBLE
-            status.postDelayed(expire, Session.LIFETIME_MS)
         }
     }
 }

@@ -1,0 +1,23 @@
+<resources>
+    <string name="pip_display_here_detail">在当前屏幕上观看 Pip 操作。随时轻触应用即可接手。</string>
+    <string name="pip_display_version">Pip 需要 Android 16 或更新版本才能在模拟屏幕上读取和操作应用。你仍然可以在当前屏幕上使用。</string>
+    <string name="pip_display_detail">你可以继续使用手机，Pip 会在 Android 悬浮屏幕上操作。拖动可移动预览，双指捏合可缩放。部分应用可能切换焦点或无法打开。</string>
+    <string name="pip_display_setup">请先断开电视和投屏连接。在开发者选项中选择「模拟辅助显示设备」，设置一个 720p 屏幕，然后返回并选择该屏幕。无需开启 USB 调试。</string>
+    <string name="pip_display_host">Pip 会使用模拟器的第二个屏幕。如果该屏幕使用独立窗口，你可以将窗口最小化，让 Pip 继续工作。选择「当前屏幕」即可切回。</string>
+    <string name="pip_display_close">关闭辅助屏幕</string>
+    <string name="pip_display_cancel">取消</string>
+    <string name="pip_display_remove">请在开发者选项中点按「模拟辅助显示设备」，然后选择「无」。</string>
+    <string name="pip_display_setup_hint">点按「模拟辅助显示设备」，选择一个 720p 屏幕。</string>
+    <string name="pip_display_settings_missing">请打开系统设置，搜索「模拟辅助显示设备」。</string>
+    <string name="pip_display_ambiguous">Pip 需要一个受支持的屏幕。请先断开投屏或外接显示器，然后在开发者选项中选择单个 720p 屏幕。</string>
+    <string name="pip_display_options">打开开发者选项</string>
+    <string name="pip_display_use">使用 %1$s · %2$s</string>
+    <string name="pip_display_reconnect">重新选择屏幕</string>
+    <string name="pip_display_unavailable">请先在「手机控制」中选择 Android 模拟屏幕，再让 Pip 前往操作。</string>
+    <string name="pip_display_conflict">该应用已在主屏幕中打开，Pip 没有移动它。</string>
+    <string name="pip_display_declined">Android 或应用不支持在辅助屏幕上打开。可选择「在当前屏幕上」后重试。</string>
+    <string name="pip_display_takeover">接手</string>
+    <string name="pip_display_open_here">在此打开</string>
+    <string name="pip_display_handoff_failed">Pip 已停止。请手动打开应用继续使用。</string>
+    <string name="pip_display_handoff_detail">停止 Pip 并在当前屏幕打开应用</string>
+</resources>

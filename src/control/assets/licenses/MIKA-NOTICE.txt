@@ -1,0 +1,15 @@
+Mika
+Copyright 2026 wangzan101
+
+https://github.com/wangzan101/Mika
+Release v0.1.71, 04a31fa6edc6fba25729918c9600dcaf5fdb4fca
+Licensed under the Apache License, Version 2.0. See Apache-2.0.txt.
+
+Freedive adapts InterfaceDiff from core/screen/uistate/ActionEffect.kt
+in PipInterfaceDiff.kt for Android control matching and private field comparison.
+Freedive adapts the conditional execution design in core/agent/BatchRunner.kt
+to PipRouteStep.kt and PipRun.kt. Targets are resolved from current Android
+observations and the result is checked separately.
+
+The UI, learning system and display implementation are Freedive implementations
+informed by Mika. The Pip character and artwork belong to Freedive.

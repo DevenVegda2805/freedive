@@ -21,20 +21,23 @@
 
 ## 快速上手
 
-在 Android 12 或更高版本的手机上安装 [**Freedive 控制**](https://github.com/LarryWg/freedive/releases/latest)，也可以[从源码构建](docs/ANDROID.md)。
+要体验新的规划方式，请[使用当前源码构建 Freedive 控制](docs/ANDROID.md)，并安装到 Android 12 或更高版本的手机上。[最新发布的 APK](https://github.com/LarryWg/freedive/releases/latest) 的操作方式可能有所不同。
 
-1. 打开 Freedive，轻点**选择模型**。可以登录已有账号、输入 API 密钥、连接自己的服务器或在支持的手机上使用 Gemini Nano。如需在自己的电脑上免费运行模型，请参阅[在电脑上运行模型](docs/local-models.md)（英文）。
-2. 轻点**设置 Pip**，在 Android 无障碍设置中启用 **Freedive 控制**。
+1. 打开 Freedive，轻点**选择模型**。可以登录已有账号、输入 API 密钥、在支持的手机上使用 Gemini Nano 或[连接自己的服务器](docs/local-models.md)（英文）。
+2. 轻点**启用屏幕控制**，在 Android 无障碍设置中启用 **Freedive 控制**。
 3. 在 Freedive 设置中打开**智能体模式**，允许模型查看屏幕上可见的文字和控件。Android 14 及以上版本还可单独开启截屏分享。两项功能默认关闭。
-4. 轻点**显示 Pip**，打开另一个应用，再轻点悬浮的 Pip。输入“打开我的通讯录”，或轻点麦克风说出这句话。也可以通过[快捷设置中的「问问 Pip」或助理手势](docs/ANDROID.md#optional-assistant)唤起 Pip。
+4. 如需使用语音，请在 Freedive 中轻点**设置 → 麦克风**并允许访问。也可以直接打字。
+5. 轻点**显示 Pip**，再轻点悬浮的 Pip。输入或说出“打开时钟，切换到秒表”，看看秒表标签是否已选中。也可以通过[快捷设置中的「问问 Pip」或助理手势](docs/ANDROID.md#optional-assistant)唤起 Pip。
+
+开启**智能体模式**后，默认启用的**快速导航**可以让 Pip 自动操作。模型选择下一步，Pip 显示预览，核对目标后再操作。每一步结束后，Pip 都会查看屏幕上的变化。如果结果不明确，请先在应用中检查，再决定是否重试。登录、发送、购买和删除等敏感操作仍由你完成。
+
+想逐步确认，可以在设置中关闭**快速导航**。如果模型难以使用新工具，可以保持快速导航开启，试试[经典规划器](docs/control-commands.md#choose-how-pip-works)（英文）。
 
 [观看 GPT](https://larrywg.github.io/freedive/#run) · [观看 Qwen](https://larrywg.github.io/freedive/#qwen) · 两段 Android 模拟器录屏均以原速播放。
 
-要连续说出多个指令，请开启**[任务完成后继续聆听](docs/ANDROID.md#voice)**，然后轻点一次麦克风。每条指令都是独立的新任务。轻点停止即可结束。
+如需连续发出指令，请开启[**任务完成后继续聆听**](docs/ANDROID.md#voice)并轻点一次麦克风。启用**Pip 操作时也能说话**可中断任务或追问刚才的回答。轻点停止即可结束。
 
-如需实时共享屏幕和语音，打开**设置 → [实时会话](docs/custom-models.md#live-sessions)**，使用 OpenAI API 密钥与 GPT-Live 共享屏幕和麦克风，或打开 Joyride 使用 Skydive。原有的[实时模式](docs/custom-models.md#live-mode)会发送语音转写和屏幕更新。
-
-Pip 会观察当前画面，预览下一步并在执行后检查结果。快速导航可以自动搜索和点按普通控件，修改内容前会请你确认。如果应用失去焦点或操作结果无法核实，Pip 会提醒你。
+打开**设置 → [实时会话](docs/custom-models.md#live-sessions)**，可以使用 GPT-Live 进行语音对话、共享屏幕和操作 Android 应用，或使用 Gemini Live 进行屏幕问答。两者均需各自的 API 密钥，每次共享都要在 Android 上确认。通过 ChatGPT 登录可使用文字和图片。[实时模式](docs/custom-models.md#live-mode)会发送语音转写和屏幕更新。
 
 试着问“什么是单圈时间？”Pip 会用一张[可以移动的卡片](https://larrywg.github.io/freedive/#answer)显示答案。拖动卡片或轻点卡片上的小横条，就能调整位置。
 

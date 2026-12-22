@@ -87,16 +87,11 @@ adb shell settings put secure accessibility_enabled 1
 adb shell pm grant dev.freedive.control android.permission.RECORD_AUDIO
 ```
 
-### Screenshots of Freedive are black
+### Some screens appear black while mirroring
 
-Freedive’s screens and Pip’s windows use Android’s secure flag. Screenshots and screen recordings show them as black. This is expected in published and source builds.
+Freedive allows screenshots, mirroring and recording of all its windows, including Pip’s floating controls, API key forms and account screens. Pause sharing before entering credentials or opening private content.
 
-To see what is on screen, dump the accessibility tree instead. The file contains visible screen text, so share it only from a test device.
-
-```sh
-adb shell uiautomator dump /sdcard/window.xml
-adb pull /sdcard/window.xml
-```
+Android, browsers and other apps control their own capture restrictions. If one of those screens appears black, complete that step directly on the phone.
 
 ## Install problems
 
@@ -135,7 +130,7 @@ Pip uses Android’s on-device speech recognizer. You can always type instead.
 | Enable the microphone in App info › Permissions. | Android stopped asking. Open **Settings → Microphone** and allow it in App info. |
 | Enable Speak in Freedive first, or type here. | Pip was opened over another app without microphone access. Allow it in **Settings → Microphone**. |
 | On-device voice is unavailable. Type a command instead. | The phone or emulator image has no on-device recognizer. Type, or try another device. |
-| Install this language pack in your phone’s voice settings, or type. | Download the language in Android’s speech settings, or pick another in **Settings → Phone tools → Speech language**. |
+| Install this language pack in your phone’s voice settings, or type. | Download the language in Android’s speech settings or type your request. |
 | No speech detected. Try again. | Speak after the listening indicator appears. |
 
 The emulator hears your computer’s microphone only when **Virtual microphone uses host audio input** is on in its extended controls.
@@ -168,15 +163,20 @@ Keys, the model selection and screen consent stay in memory. If Android ends the
 | Setting | Requirement |
 | --- | --- |
 | **Agent mode** | Choose a model first. It turns off for each new model selection. |
-| **Share screenshots** | Agent mode, Android 14 or later and a provider that accepts images. Gemini Nano and DeepSeek don’t. |
-| **Live mode** | Appears only for a `gpt-realtime` model or a custom `realtime/` model ID. Needs Agent mode. |
-| **Plan while listening** | Appears only with ChatGPT sign-in. Needs Agent mode and **Quick navigation**. |
+| **Share screenshots** | Turn on Agent mode on Android 14 or later. Pick a model with image input. Check the model list if support is unknown. |
+| **Keep listening after a task** | Choose a standard chat model and allow the microphone. Listening ends after silence, an unsuccessful task or two minutes. |
+| **Talk while Pip works** | Turn on **Keep listening after a task** first. Speak to interrupt. Pip waits for the final words before starting a new request. |
+| **Live mode** | Select a supported Realtime conversation model or a custom `realtime/` model and enable Agent mode. This sends transcripts and selected screen context. |
+| **Plan while listening** | Sign in with ChatGPT, turn on Agent mode and **Quick navigation**, and turn off **Keep listening after a task**. You must enable partial transcript sharing again after turning off hands-free listening. |
+| **Live sessions** | Use a regular OpenAI or Gemini chat model with that provider’s API key, turn on Agent mode and grant Android screen and mic access for each call. ChatGPT sign-in cannot start a video call. |
+
+See [model capabilities](custom-models.md) and [Live sessions](custom-models.md#live-sessions) for data sharing, billing and which connections can perform actions. After a dropped video call, check what happened in the app before starting a new session.
 
 During a run, *This needs screen access. You can enable it in Settings.* means the model asked for the screen with Agent mode off. Turn on **Settings → Agent mode** and ask again.
 
 ## Pip stops early
 
-Each run has [fixed limits](control-commands.md#limits). Pip stops after 20 decisions or four minutes. A step waiting for **Allow once** expires after 25 seconds. Touching the screen outside Pip’s bar ends the run and any Live session, and Pip returns to its button.
+Each run has [fixed limits](control-commands.md#limits). Pip stops after 20 decisions or four minutes. Touching the screen outside Pip’s bar ends the run and any Live session, and Pip returns to its button.
 
 | Message | Why | What to do |
 | --- | --- | --- |
@@ -186,10 +186,15 @@ Each run has [fixed limits](control-commands.md#limits). Pip stops after 20 deci
 | The app needs your consent or verification. Continue there. | The screen shows a sign-in, consent or verification step. | Complete it yourself, then ask again. |
 | No progress. Try a different route. | Retries ran out or the model repeated a step. | Name the app or control more directly. |
 | Pip couldn’t understand the reply. Please try again. | The model returned something other than one valid action. | Choose a model that returns strict JSON. For local servers, try **Disable thinking**. |
-| Pip couldn’t help with that request. | The model declined. | Rephrase the goal. |
-| This part needs you. Take over in the app. | Pip can’t safely take the next step. | Finish the step yourself. |
+| I couldn’t find a safe first step. Which app or control should I use? | The model didn’t identify a safe starting action. | Name the destination or choose a visible control. |
+| I couldn’t confirm where or what to search. Name the app and the search terms. | The proposed query, destination or selected tab doesn’t match the request. | Specify where to search and check the current tab. |
+| This step is read-only. Ask for a new action on the screen you want to use. | A question or a one-time document read didn’t authorize a change. | Return to the app and request the action explicitly. |
+| I couldn’t verify that this control is safe to use. Check it in the app. | The proposed control failed a safety check. | Check the action and its effects before continuing yourself. |
+| The list didn’t move. I stopped before scrolling it again. | A search proposed scrolling the same stationary area. | Identify another list or search field. |
 | Pip could not verify the result. Check the app. | The outcome couldn’t be confirmed. | Check the app. |
-| Preview expired. Try again. | The review wasn’t approved within 25 seconds. | Ask again and tap **Allow once** sooner. |
+| Finish this step in the app. I left the control untouched. | Quick navigation stopped before a step that needs review. | Complete the step yourself. To review individual steps on a new run, turn off **Quick navigation** in Settings. |
+| Choose a default timer app on this phone first. | Android couldn’t identify a suitable app for the timer. | Check your clock app and choose a default timer app. |
+| Preview expired. Try again. | With Quick navigation off, the review expired after 25 seconds. | Ask again, check the preview and tap **Confirm step**. |
 | Kept on device. Try one clear goal without sensitive data or conflicting instructions. | The goal was refused before sending. Email addresses, links, long numbers and phrases such as “don’t” or “cancel that” trigger this. | Remove them and state one goal. |
 | Pip can leave Android Settings or open a different app. Choose settings yourself. | Pip doesn’t change Android settings. | Change the setting yourself. |
 

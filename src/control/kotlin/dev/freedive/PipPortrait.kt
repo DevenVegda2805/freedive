@@ -11,12 +11,15 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RadialGradient
+import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.drawable.AnimationDrawable
 import android.graphics.drawable.Drawable
 import android.view.Gravity
 import android.view.View
+import android.view.ViewTreeObserver
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
@@ -28,15 +31,22 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.withTranslation
 import kotlin.math.roundToInt
 
-internal class PipPortrait(context: Context) : FrameLayout(context) {
+internal class PipPortrait @JvmOverloads constructor(
+    context: Context, private val scene: Boolean = true, private val pose: Int = R.drawable.pip_idle
+) : FrameLayout(context) {
     private val density = resources.displayMetrics.density
     private val hills = requireNotNull(ContextCompat.getDrawable(context, R.drawable.pip_hills)).mutate()
     private val edges = Paint()
-    private val sky = context.getColor(R.color.pip_blue)
-    private val paper = context.getColor(R.color.pip_paper)
-    private val idle = ContextCompat.getDrawable(context, R.drawable.pip_portrait_idle) as AnimationDrawable
-    private val still = art(idle)
+    private val paper = context.getColor(if (context.pipDark) R.color.pip_night else R.color.pip_paper)
+    private val sky = PipSky(context.pipDark)
+    private val idle = if (pose == R.drawable.pip_idle)
+        ContextCompat.getDrawable(context, R.drawable.pip_portrait_idle) as AnimationDrawable else null
+    private val still = art(idle ?: ContextCompat.getDrawable(context, pose))
     private val done = art(ContextCompat.getDrawable(context, R.drawable.pip_done)).apply { alpha = 0f }
+    private val faces = arrayOf(still, done)
+    private val viewport = Rect()
+    private var shownInWindow = false
+    private val scroll = ViewTreeObserver.OnScrollChangedListener { updateMotion() }
     private val body = FrameLayout(context).apply {
         addView(still)
         addView(done)
@@ -58,17 +68,21 @@ internal class PipPortrait(context: Context) : FrameLayout(context) {
         repeatCount = ValueAnimator.INFINITE
         addUpdateListener {
             val t = it.animatedValue as Float
-            for (art in arrayOf(still, done)) {
+            for (art in faces) {
                 art.scaleX = 1f - 0.008f * t
                 art.scaleY = 1f + 0.022f * t
             }
         }
     }
     private val settle = Runnable {
-        if (isShown && ValueAnimator.areAnimatorsEnabled()) {
-            idle.start()
+        if (breath.isStarted && ValueAnimator.areAnimatorsEnabled()) {
+            idle?.start()
+            still.animate().alpha(1f).setDuration(240)
             done.animate().alpha(0f).setDuration(240)
-        } else done.alpha = 0f
+        } else {
+            still.alpha = 1f
+            done.alpha = 0f
+        }
     }
     private var entry: Animator? = null
     private var hop: Animator? = null
@@ -80,18 +94,24 @@ internal class PipPortrait(context: Context) : FrameLayout(context) {
         setWillNotDraw(false)
         clipChildren = false
         addView(pip, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, Gravity.CENTER))
-        pip.setOnClickListener {
-            pip.removeCallbacks(settle)
-            pip.postDelayed(settle, 1300)
-            idle.stop()
-            if (!ValueAnimator.areAnimatorsEnabled()) {
-                done.alpha = 1f
-                return@setOnClickListener
-            }
-            done.animate().alpha(1f).setDuration(140)
-            entry?.end()
-            if (hop?.isRunning != true) hop = hop().apply { start() }
+        pip.setOnClickListener { greet(R.drawable.pip_done) }
+    }
+
+    fun greet(expression: Int) {
+        if (!isShown) return
+        pip.removeCallbacks(settle)
+        pip.postDelayed(settle, 1350)
+        idle?.stop()
+        done.setImageResource(expression)
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            still.alpha = 0f
+            done.alpha = 1f
+            return
         }
+        still.animate().alpha(0f).setDuration(140)
+        done.animate().alpha(1f).setDuration(140)
+        entry?.end()
+        if (hop?.isRunning != true) hop = hop().apply { start() }
     }
 
     private fun art(drawable: Drawable?) = ImageView(context).apply {
@@ -111,7 +131,9 @@ internal class PipPortrait(context: Context) : FrameLayout(context) {
             key(0.46f, 1f), key(0.62f, 1.04f), key(0.72f, 0.87f), key(0.86f, 1.02f), key(1f, 1f)),
         PropertyValuesHolder.ofKeyframe(View.TRANSLATION_Y, key(0f, 0f), key(0.16f, 0f),
             key(0.46f, -0.1f * pip.height, DecelerateInterpolator()),
-            key(0.62f, 0f, AccelerateInterpolator()), key(1f, 0f))
+            key(0.62f, 0f, AccelerateInterpolator()), key(1f, 0f)),
+        PropertyValuesHolder.ofKeyframe(View.ROTATION, key(0f, 0f), key(0.46f, -6f),
+            key(0.73f, 2f), key(1f, 0f))
     ).apply {
         duration = 760
         interpolator = LinearInterpolator()
@@ -156,6 +178,7 @@ internal class PipPortrait(context: Context) : FrameLayout(context) {
             view.pivotX = size / 2f
             view.pivotY = size * PAWS
         }
+        if (shownInWindow) updateMotion()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -168,40 +191,62 @@ internal class PipPortrait(context: Context) : FrameLayout(context) {
         val y = ((h - imageHeight) * HILL_TOP).toInt()
         hills.setBounds(x, y, x + imageWidth, y + imageHeight)
         edges.shader = LinearGradient(0f, 0f, 0f, h.toFloat(),
-            intArrayOf(sky, sky and 0xFFFFFF, paper and 0xFFFFFF, paper),
-            floatArrayOf(0f, 0.19f, 0.74f, 1f), Shader.TileMode.CLAMP)
+            intArrayOf(paper, paper and 0xFFFFFF, paper and 0xFFFFFF, paper),
+            floatArrayOf(0f, 0.3f, 0.74f, 1f), Shader.TileMode.CLAMP)
     }
 
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
-        if (isVisible && ValueAnimator.areAnimatorsEnabled()) {
-            still.setImageDrawable(idle)
-            if (done.alpha == 0f) idle.start()
-            if (!breath.isStarted) breath.start()
+        if (shownInWindow == isVisible) return
+        shownInWindow = isVisible
+        if (isVisible) viewTreeObserver.addOnScrollChangedListener(scroll)
+        else viewTreeObserver.removeOnScrollChangedListener(scroll)
+        if (!isVisible || isLaidOut) updateMotion()
+    }
+
+    // Scrolling clips Pip without changing Android's visibility flags.
+    private fun updateMotion() {
+        val visible = shownInWindow && getGlobalVisibleRect(viewport)
+        if (visible && ValueAnimator.areAnimatorsEnabled()) {
+            if (breath.isStarted) return
+            if (idle != null) {
+                still.setImageDrawable(idle)
+                idle.start()
+            }
+            breath.start()
             if (!entered) enter()
-        } else {
+        } else if (breath.isStarted || still.drawable === idle || done.alpha != 0f) {
             entry?.end()
             hop?.end()
             breath.cancel()
-            for (art in arrayOf(still, done)) {
+            for (art in faces) {
                 art.scaleX = 1f
                 art.scaleY = 1f
             }
-            idle.stop()
-            still.setImageResource(R.drawable.pip_idle)
+            idle?.stop()
+            still.setImageResource(pose)
             pip.removeCallbacks(settle)
+            still.animate().cancel()
+            still.alpha = 1f
             done.animate().cancel()
             done.alpha = 0f
         }
-        if (isVisible) entered = true
+        if (visible) entered = true
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        hills.alpha = (255 * rise).roundToInt()
-        canvas.withTranslation(0f, (1f - rise) * 16 * density) { hills.draw(this) }
-        canvas.drawPaint(edges)
+        if (scene) {
+            hills.alpha = (255 * rise).roundToInt()
+            canvas.withTranslation(0f, (1f - rise) * 16 * density) { hills.draw(this) }
+            canvas.drawPaint(edges)
+        }
         val lift = if (pip.height > 0) (-body.translationY / (pip.height * 0.1f)).coerceIn(0f, 1f) else 0f
+        if (pip.width > 0) canvas.withTranslation(width * 0.5f, pip.top + pip.height * 0.5f) {
+            val unit = minOf(pip.width.toFloat(), width * 0.54f)
+            scale(unit, unit)
+            sky.draw(this, !scene, lift, rise)
+        }
         shadow.alpha = (255 * body.alpha * (1f - 0.5f * lift)).roundToInt()
         canvas.withTranslation(width / 2f, pip.bottom - pip.height * 0.085f) {
             scale(pip.width * 0.44f * body.scaleX * (1f - 0.35f * lift), pip.height * 0.065f * (1f - 0.2f * lift))
@@ -214,5 +259,50 @@ internal class PipPortrait(context: Context) : FrameLayout(context) {
         const val HILL_TOP = 0.746f
         const val PAWS = 0.91f
         val EASE = AccelerateDecelerateInterpolator()
+    }
+}
+
+// Draw in units of Pip’s height so the accents stay clear of the face.
+private class PipSky(dark: Boolean) {
+    private val glow = Paint().apply {
+        val color = if (dark) 0xFF6F394D.toInt() else 0xFFFFD3C0.toInt()
+        shader = RadialGradient(0f, 0f, .74f, color, color and 0xFFFFFF, Shader.TileMode.CLAMP)
+    }
+    private val ink = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val star = Path().apply {
+        moveTo(0f, -1f)
+        quadTo(.13f, -.13f, .82f, 0f)
+        quadTo(.13f, .13f, 0f, 1f)
+        quadTo(-.13f, .13f, -.82f, 0f)
+        quadTo(-.13f, -.13f, 0f, -1f)
+    }
+    private val heart = Path().apply {
+        moveTo(0f, .88f)
+        cubicTo(-1.95f, -.52f, -.53f, -1.32f, 0f, -.57f)
+        cubicTo(.53f, -1.32f, 1.95f, -.52f, 0f, .88f)
+    }
+
+    fun draw(canvas: Canvas, halo: Boolean, lift: Float, rise: Float) {
+        val opacity = (rise * 255).roundToInt()
+        if (halo) {
+            glow.alpha = opacity
+            canvas.drawCircle(0f, 0f, .74f, glow)
+        }
+        fun accent(path: Path, x: Float, y: Float, size: Float, tint: Int, angle: Float) {
+            ink.color = tint
+            ink.alpha = opacity
+            canvas.withTranslation(x, y - .06f * lift) {
+                rotate(angle + lift * 12)
+                scale(size * (1f + .3f * lift), size * (1f + .3f * lift))
+                drawPath(path, ink)
+            }
+        }
+        accent(star, -.66f, -.15f, .091f, 0xFFFFB34E.toInt(), -9f)
+        accent(star, -.54f, -.32f, .043f, 0xFF60BFAE.toInt(), 13f)
+        accent(heart, .5f, -.41f, .083f, 0xFFF6738E.toInt(), 14f)
+        if (halo) {
+            accent(star, .66f, .1f, .072f, 0xFF66BAAD.toInt(), 8f)
+            accent(star, .75f, -.03f, .032f, 0xFFFFAE50.toInt(), -8f)
+        }
     }
 }

@@ -382,11 +382,19 @@ internal class HomeScreen(
         indicator(R.string.setup_gesture, R.id.setup_gesture)
         indicator(R.string.setup_speech, R.id.setup_speech)
         indicator(R.string.setup_mic, R.id.setup_mic)
-        line(label(R.string.setup_type, 15), 14)
+        line(label(R.string.setup_type, 15).apply {
+            id = R.id.setup_type_tip
+            text = context.getString(R.string.setup_type, preview.text)
+        }, 14)
         line(label(R.string.setup_voice_try, 15).apply {
             id = R.id.setup_voice_tip
             visibility = View.GONE
         }, 5)
+    }
+
+    fun showCommandMode(direct: Boolean) {
+        preview.setText(if (direct) R.string.run_request else R.string.preview)
+        setup?.findViewById<TextView>(R.id.setup_type_tip)?.text = context.getString(R.string.setup_type, preview.text)
     }
 
     fun showSetup(assigned: Boolean?, speech: Boolean, microphone: Boolean, microphoneNeedsReview: Boolean = false) {
@@ -461,10 +469,15 @@ internal class HomeScreen(
         val anchor = pending.card ?: cards.values.first()
         val safe = Rect(0, 0, anchor.width, anchor.height)
         val visible = Rect()
-        if (!anchor.isShown || safe.isEmpty || anchor.height > root.height) {
+        // In a short window keep Stop and the entire marked area on screen.
+        if (safe.height() > root.height) {
+            if (pending.card != null) safe.top = safe.bottom - root.height
+            else safe.bottom = artworkHeight + dp(12)
+        }
+        if (!anchor.isShown || safe.isEmpty || safe.height() > root.height) {
             return status.setText(R.string.practice_clipped)
         }
-        if (!anchor.getLocalVisibleRect(visible) || visible != safe) {
+        if (!anchor.getLocalVisibleRect(visible) || !visible.contains(safe)) {
             if (!anchor.requestRectangleOnScreen(safe, true)) return status.setText(R.string.practice_clipped)
             pendingMark = pending
             root.postInvalidateOnAnimation()

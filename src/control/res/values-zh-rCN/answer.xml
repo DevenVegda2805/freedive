@@ -2,7 +2,6 @@
     <string name="pip_answer_title">Pip 的回答</string>
     <string name="pip_answer_move">移动 Pip 的回答</string>
     <string name="pip_answer_close">关闭 Pip 的回答</string>
-    <string name="pip_follow_up">继续提问…</string>
     <string name="pip_follow_up_send">发送追问</string>
     <string name="pip_follow_up_expired">本次对话已结束。请重新向 Pip 提问。</string>
     <string name="pip_draft_title">邮件草稿</string>

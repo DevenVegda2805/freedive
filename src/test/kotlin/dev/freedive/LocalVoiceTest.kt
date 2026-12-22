@@ -392,6 +392,33 @@ class LocalVoiceTest {
         assertEquals(listOf("Open Reef"), finals)
     }
 
+    @Test fun speechOnsetIsDistinctFromReadinessAndOnlyFiresOncePerActiveInput() {
+        val onsets = mutableListOf<String>()
+        val monitor = object : LocalVoice.Feedback by feedback {
+            override fun speechStarted() { onsets.add("speech") }
+        }
+        voice.start(monitor, partials::add, finals::add, errors::add)
+        first.events.ready()
+        first.events.level(3f)
+        assertTrue(onsets.isEmpty())
+        first.events.speechStarted()
+        first.events.speechStarted()
+        first.events.partial("Actually")
+        assertEquals(listOf("speech"), onsets)
+        val second = FakeInput()
+        input = second
+        voice.start(monitor, partials::add, finals::add, errors::add)
+        first.events.speechStarted()
+        first.events.result("Open clock")
+        assertEquals(listOf("speech"), onsets)
+        second.events.partial("Instead")
+        second.events.speechStarted()
+        assertEquals(listOf("speech", "speech"), onsets)
+        assertEquals(listOf("Actually", "Instead"), partials)
+        assertTrue(finals.isEmpty())
+        voice.cancel()
+    }
+
     @Test fun stopBeforeReadyDiscardsAllQueuedStartupCallbacks() {
         voice.start(feedback, partials::add, finals::add, errors::add)
         fun deliver() = with(first.events) {

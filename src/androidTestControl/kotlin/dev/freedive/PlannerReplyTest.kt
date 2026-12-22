@@ -40,8 +40,8 @@ class PlannerReplyTest {
         assertFalse(body.has("max_tokens"))
         assertFalse(body.has("temperature"))
         val ids = """{"data":[{"id":"models/demo"},{"id":"models/demo"},{"id":" "},{"id":"bad\nname"}]}"""
-        assertEquals(listOf("demo"), parseModelIds(ids.toByteArray(), ModelProvider.GEMINI))
-        assertEquals(listOf("models/demo"), parseModelIds(ids.toByteArray(), ModelProvider.OPENROUTER))
+        assertEquals(listOf("demo"), parseModelCatalog(ids.toByteArray(), ModelProvider.GEMINI).map { it.id })
+        assertEquals(listOf("models/demo"), parseModelCatalog(ids.toByteArray(), ModelProvider.OPENROUTER).map { it.id })
     }
 
     @Test fun outputBudgetDependsOnToolsAndContextRatherThanWording() {
@@ -54,6 +54,11 @@ class PlannerReplyTest {
         assertEquals(4096, body(ModelProvider.OPENAI, turn).getInt("max_completion_tokens"))
         assertEquals(4096, body(ModelProvider.OPENAI, drawing).getInt("max_completion_tokens"))
         assertEquals(4096, body(ModelProvider.OPENROUTER, drawing).getInt("max_tokens"))
+        for (restricted in listOf(drawing.copy(answerOnly = true), drawing.copy(readOnly = true),
+            drawing.copy(needsSource = true))) {
+            assertEquals(1024, outputBudget(restricted))
+            assertEquals(1024, outputBudget(restricted, phone = true))
+        }
         val chat = body(ModelProvider.CHATGPT, drawing)
         for (key in listOf("max_tokens", "max_output_tokens", "max_completion_tokens", "temperature")) {
             assertFalse(chat.has(key))

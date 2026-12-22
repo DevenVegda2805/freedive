@@ -94,7 +94,6 @@ open class MainActivity : Activity() {
             window.setDecorFitsSystemWindows(false)
         }
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         home = HomeScreen(this, withDuplicate, assistant, ::submit)
         with(home) {
             renderList(screen, null)
@@ -152,10 +151,10 @@ open class MainActivity : Activity() {
                     controlSettings.edit().putBoolean(DIRECT_REQUESTS, quick.isChecked).apply()
                 }
             }
-            preview.setText(if (quick.isChecked) R.string.run_request else R.string.preview)
+            showCommandMode(quick.isChecked)
             quick.setOnCheckedChangeListener { _, checked ->
                 clearPreview(if (checked) R.string.quick_help else R.string.preview_first)
-                preview.setText(if (checked) R.string.run_request else R.string.preview)
+                showCommandMode(checked)
             }
             control?.setOnClickListener {
                 clearPreview(R.string.preview_first)

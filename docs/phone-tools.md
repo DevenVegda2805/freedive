@@ -1,6 +1,8 @@
 # Phone tools
 
-In Control, open **Settings → Phone tools**. Typed and Assist open the command screen directly. The examples below use the command screen with previews enabled. These tools work without selecting a model.
+Typed and Assist open the command screen directly. For Control, see [using Pip](pip-workspace.md). These tools work without selecting a model.
+
+Typed and Assist start in **Preview** mode. Pip’s **Quick navigation** setting is separate.
 
 ## Launch shortcuts
 

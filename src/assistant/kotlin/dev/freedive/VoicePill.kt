@@ -24,14 +24,19 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.roundToInt
 
-internal fun LinearLayout.pillSurface(compact: Boolean = false) {
+internal data class PillColors(
+    val background: Int, val stroke: Int, val text: Int, val hint: Int, val accent: Int
+)
+
+internal fun LinearLayout.pillSurface(compact: Boolean = false, palette: PillColors? = null) {
     val density = resources.displayMetrics.density
     val side = if (compact) (10 * density).roundToInt() else 0
     val inset = if (compact) (8 * density).roundToInt() else (2 * density).roundToInt()
-    val glass = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-        intArrayOf(0xFF302E47.toInt(), context.getColor(R.color.pip_night))).apply {
+    val stops = palette?.let { intArrayOf(it.background, it.background) }
+        ?: intArrayOf(0xFF302E47.toInt(), context.getColor(R.color.pip_night))
+    val glass = GradientDrawable(GradientDrawable.Orientation.TL_BR, stops).apply {
         cornerRadius = 48 * density
-        setStroke((0.8f * density).roundToInt().coerceAtLeast(1), context.getColor(R.color.pip_night_stroke))
+        setStroke((0.8f * density).roundToInt().coerceAtLeast(1), palette?.stroke ?: context.getColor(R.color.pip_night_stroke))
     }
     background = InsetDrawable(glass, side, inset, side, inset)
     setPadding(0, 0, 0, 0)
@@ -40,13 +45,13 @@ internal fun LinearLayout.pillSurface(compact: Boolean = false) {
     isBaselineAligned = false
 }
 
-internal fun TextView.pillText() {
+internal fun TextView.pillText(palette: PillColors? = null) {
     val density = resources.displayMetrics.density
     isSingleLine = true
     textSize = 14f
     typeface = Typeface.create(resources.getFont(R.font.pip_sans), 570, false)
-    setTextColor(0xFFFCFAF7.toInt())
-    setHintTextColor(context.getColor(R.color.pip_night_muted))
+    setTextColor(palette?.text ?: 0xFFFCFAF7.toInt())
+    setHintTextColor(palette?.hint ?: context.getColor(R.color.pip_night_muted))
     gravity = Gravity.CENTER_VERTICAL or Gravity.START
     background = null
     minHeight = (48 * density).roundToInt()
@@ -54,18 +59,34 @@ internal fun TextView.pillText() {
     setPaddingRelative((14 * density).roundToInt(), vertical, 0, vertical)
 }
 
+internal fun TextView.traceSpeechFeedback(stage: String) {
+    if (!BuildConfig.DEBUG || !isAttachedToWindow || !isHardwareAccelerated) return
+    val label = text
+    viewTreeObserver.registerFrameCommitCallback {
+        if (isShown && text == label) PipTiming.mark(stage)
+    }
+}
+
 // Show progress without putting a partial transcript in the editor.
-internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.Feedback {
+internal class VoicePill @JvmOverloads constructor(context: Context, private val palette: PillColors? = null) :
+    LinearLayout(context), LocalVoice.Feedback {
     private enum class Stage { STARTING, TALK, LISTENING, FINISHING }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
     private val message = TextView(context).apply {
         id = R.id.pill_message
-        pillText()
+        pillText(palette)
+        isSingleLine = false
+        maxLines = 2
         ellipsize = TextUtils.TruncateAt.END
         accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
         isSaveEnabled = false
         filterTouchesWhenObscured = true
+        setOnClickListener { type() }
+    }
+    private val prefix = TextView(context).apply {
+        pillText(palette)
+        visibility = GONE
         setOnClickListener { type() }
     }
     // Keep Stop in one place as the label changes, including at large text sizes.
@@ -75,7 +96,7 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
             labelWidth(R.string.pill_talk) + dp(20))
         maxOf(dp(240), widest + message.paddingStart + dp(52))
     }
-    private val meter = VoiceMeter(context).apply { id = R.id.pill_meter }
+    private val meter = VoiceMeter(context, palette?.accent ?: Color.WHITE).apply { id = R.id.pill_meter }
     @SuppressLint("AppCompatCustomView")
     private val stop = object : ImageButton(context) {
         override fun performClick() = super.performClick()
@@ -92,6 +113,7 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
         setOnClickListener { cancel() }
     }
     private val capsule = LinearLayout(context).apply {
+        addView(prefix, LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         addView(message, LayoutParams(0, WRAP_CONTENT, 1f))
         addView(meter, dp(20), dp(24))
         addView(stop, dp(48), dp(48))
@@ -109,8 +131,10 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
         setImageResource(R.drawable.pill_options)
         background = InsetDrawable(GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            setColor(context.getColor(R.color.pip_night_surface))
+            setColor(palette?.background ?: context.getColor(R.color.pip_night_surface))
+            if (palette != null) setStroke(dp(1), palette.stroke)
         }, dp(12))
+        if (palette != null) setColorFilter(palette.hint)
         setPadding(0, 0, 0, 0)
         filterTouchesWhenObscured = true
         setOnClickListener { options?.invoke() }
@@ -120,6 +144,8 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
         addView(settings, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END))
     }
     private var liveLabel: String? = null
+    private var finishingLabel: String? = null
+    private var sessionWidth = expandedWidth
     private val fold = Runnable {
         if (!message.isPressed && !stop.isPressed && !message.isAccessibilityFocused) {
             message.text = liveLabel ?: context.getString(R.string.pill_listening)
@@ -166,17 +192,22 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
         observer.addOnPreDrawListener(listener)
     }
 
-    fun begin(live: String? = null) {
+    fun begin(live: String? = null, starting: String? = null, finishing: String? = null) {
         reset()
         liveLabel = live
+        finishingLabel = finishing
         visibility = VISIBLE
-        message.text = liveLabel ?: context.getString(R.string.pill_starting)
+        message.textSize = 14f
+        val label = listOfNotNull(live, starting, finishing).maxOfOrNull { message.paint.measureText(it) } ?: 0f
+        sessionWidth = maxOf(expandedWidth, minOf(dp(300), label.roundToInt() + dp(86)))
+        message.text = starting ?: context.getString(R.string.pill_starting)
         display(Stage.STARTING)
     }
 
     override fun ready() {
         message.text = liveLabel ?: context.getString(R.string.pill_talk)
         display(Stage.TALK)
+        message.traceSpeechFeedback("listening_commit")
         postDelayed(fold, 1000)
     }
 
@@ -188,21 +219,50 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
 
     fun endLive() {
         liveLabel = null
+        finishingLabel = null
+        if (prefix.visibility == VISIBLE) {
+            prefix.visibility = GONE
+            message.setPaddingRelative(dp(14), dp(10), 0, dp(10))
+        }
     }
 
-    fun partial(text: String) {
+    fun partial(text: String, mode: String? = null) {
         removeCallbacks(fold)
-        message.text = text
         if (meter.visibility == GONE) display(Stage.TALK)
+        if (message.ellipsize == TextUtils.TruncateAt.END) {
+            if (resources.configuration.fontScale > 1.2f) {
+                // Keep the newest words in view, including corrections.
+                message.ellipsize = null
+                message.gravity = Gravity.BOTTOM or Gravity.START
+            } else {
+                message.isSingleLine = true
+                message.ellipsize = TextUtils.TruncateAt.START
+            }
+        }
+        if (mode != null && prefix.visibility != VISIBLE) {
+            prefix.text = mode
+            prefix.visibility = VISIBLE
+            message.setPaddingRelative(dp(4), dp(10), 0, dp(10))
+        }
+        message.text = text
     }
 
     override fun processing() {
         removeCallbacks(fold)
-        message.text = liveLabel ?: context.getString(R.string.pill_finishing)
+        message.text = finishingLabel ?: context.getString(R.string.pill_finishing)
         display(Stage.FINISHING)
+        message.traceSpeechFeedback("finishing_commit")
     }
 
     private fun display(stage: Stage) {
+        if (message.ellipsize != TextUtils.TruncateAt.END) {
+            prefix.visibility = GONE
+            message.isSingleLine = false
+            message.maxLines = 2
+            message.ellipsize = TextUtils.TruncateAt.END
+            message.gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            message.scrollTo(0, 0)
+        }
         val starting = stage == Stage.STARTING
         val compact = stage == Stage.LISTENING
         val showLogo = stage == Stage.TALK || compact
@@ -215,7 +275,7 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
         stop.setImageResource(R.drawable.pill_stop)
         stop.scaleType = ImageView.ScaleType.FIT_CENTER
         // Keep 48 dp touch targets around the smaller visible listening control.
-        capsule.pillSurface(compact)
+        capsule.pillSurface(compact, palette)
         message.textSize = if (compact) 12f else 14f
         message.setPaddingRelative(dp(if (compact) 21 else 14), dp(10), 0, dp(10))
         if (compact) {
@@ -223,10 +283,9 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
         } else {
             stop.setPadding(dp(12), dp(12), dp(12), dp(12))
         }
-        val width = if (compact) message.paint.measureText(message.text.toString()).roundToInt() + dp(71)
-            else MATCH_PARENT
-        preferredWidth = if (compact) maxOf(width, dp(144)) else expandedWidth
-        capsule.layoutParams = LayoutParams(width, WRAP_CONTENT)
+        preferredWidth = if (compact) {
+            maxOf(message.paint.measureText(message.text.toString()).roundToInt() + dp(71), dp(144))
+        } else sessionWidth
         if (entering && ValueAnimator.areAnimatorsEnabled()) {
             mascot.alpha = 0f
             mascot.animate().alpha(1f).setDuration(145).start()
@@ -235,7 +294,7 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
     }
 
     fun reset() {
-        liveLabel = null
+        endLive()
         removeCallbacks(fold)
         mascot.animate().cancel()
         mascot.alpha = 1f
@@ -251,13 +310,13 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
     }
 }
 
-private class VoiceMeter(context: Context) : View(context) {
+private class VoiceMeter @JvmOverloads constructor(context: Context, tint: Int = Color.WHITE) : View(context) {
     var spinner = false
     private val unit = resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeCap = Paint.Cap.ROUND
         strokeWidth = 2 * unit
-        color = Color.WHITE
+        color = tint
     }
     private val heights = floatArrayOf(5f, 12f, 9f, 4f)
     var strength = 0f

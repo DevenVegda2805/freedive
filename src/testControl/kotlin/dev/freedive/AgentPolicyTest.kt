@@ -19,6 +19,14 @@ class AgentPolicyTest {
         return AgentItem(1, label, row.copy(node = row.node.copy(viewId = id), clickable = true))
     }
 
+    @Test fun grantingAccessIsNotOrdinaryNavigation() {
+        for (name in listOf("Permitir", "Autoriser", "Bestätigen", "Zulassen", "Autorizza", "Confirmar")) {
+            assertEquals(name, Decision.MANUAL, tap(name, "button1").tapDecision(name))
+            assertEquals(name, Decision.MANUAL, tap("Next", "btn_$name").tapDecision("Tap Next"))
+        }
+        assertEquals(Decision.DIRECT, tap("Biblioteca").tapDecision("Toca Biblioteca"))
+    }
+
     @Test fun aFollowUpSearchNeedsAUserTopicAndANewExplicitDestination() {
         val topic = WebSearch(SearchSite.YOUTUBE, "puffins")
         assertEquals(Decision.REVIEW, topic.agentDecision("YouTube", previousGoal = "Search for puffins"))
@@ -84,11 +92,70 @@ class AgentPolicyTest {
         assertEquals(Decision.MISSING, checkbox.copy(label = "Next").tapDecision("Next"))
     }
 
+    @Test fun navigationCanFollowTheAndroidActionWithoutMatchingTheUsersWords() {
+        val tile = tap("Botanique").target.copy(clickAction = "Open")
+        val caption = tile.node.copy(path = "0.1.0", source = 91, viewId = "example:id/title")
+        for (choice in listOf(tile, tile.copy(caption = caption), tile.copy(label = "植物", clickAction = "查看"),
+            tile.copy(label = "Filters", caption = caption, clickAction = null))) {
+            val page = screen(choice)
+            for (goal in listOf("Look for ferns", "Where could I see the flora?", "Busca helechos")) {
+                assertEquals(goal, Decision.DIRECT, page.items.single().tapDecision(goal, screen = page.source))
+            }
+        }
+    }
+
+    @Test fun anOpenHintCannotOverrideRiskOrAmbiguity() {
+        val tile = tap("Rivers").target.copy(clickAction = "Open")
+        fun decide(button: ControlTarget, vararg others: ControlTarget): Decision {
+            val page = screen(button, *others)
+            return AgentItem(1, button.label, button).tapDecision("Browse maps", screen = page.source)
+        }
+        assertEquals(Decision.MISSING, decide(tile, target("Rivers", 8).copy(available = false)))
+        assertEquals(Decision.MANUAL, decide(tile.copy(label = "Delete")))
+        assertEquals(Decision.MANUAL, decide(tile.copy(clickAction = "Send")))
+        assertEquals(Decision.MANUAL, decide(tile.copy(node = tile.node.copy(viewId = "demo:id/place_order"))))
+        assertEquals(Decision.MANUAL, decide(tile.copy(caption = tile.node.copy(viewId = "demo:id/delete"))))
+        for (other in listOf(tile.copy(clickAction = "Open and save"), tile.copy(checked = false),
+            tile.copy(hasDetails = true), tile.copy(draggable = true), tile.copy(label = "Start"),
+            tile.copy(label = "Reports.pdf"), tile.copy(label = "Upload"))) {
+            assertEquals(other.toString(), Decision.REVIEW, decide(other))
+        }
+    }
+
+    @Test fun aCrowdedPageKeepsNamedControlsAndOnlyExposesBoundedIds() {
+        val tiles = (1..76).map { target("Tile $it", it).copy(clickable = true) }
+        val tree = ControlScreen("example", 9, tiles)
+        val page = tree.forAgent("Gallery", "Would you pick Tile 74 for me?")
+        assertEquals(AGENT_MAX_ITEMS, page.items.size)
+        assertEquals(tiles[73], page.items.single { it.label == "Tile 74" }.target)
+        assertEquals(page.items, page.items.map { page.item(it.id) })
+        assertEquals(page.items.sortedBy { it.target.node.source }, page.items)
+        assertNull(page.item(AGENT_MAX_ITEMS + 1))
+        val pointed = PointedControl(page, tiles[73], null)
+        val changed = tree.copy(targets = tiles.dropLast(1) + target("Tile 74", 76).copy(clickable = true))
+        assertNull(pointed.resolve(changed.forAgent("Gallery", "Tile 74")))
+        assertFalse(changed.forAgent("Gallery", "Tile 74").matchesRequestedControl("Tile 74", tiles[73]))
+    }
+
+    @Test fun aHiddenMatchCannotTurnAResultOrAControlIntoUniqueEvidence() {
+        val rows = (1..74).map { target("Jade $it", it).copy(clickable = true) }
+        val tree = ControlScreen("example", 3, listOf(target("Jade 74", 0)) + rows)
+        val page = tree.forAgent("Menu")
+        assertFalse(page.evidence("Jade 74"))
+        assertEquals(74, page.matchingResults("Jade", ranked = false).count { it.clickable })
+    }
+
     @Test fun controlsAreJudgedByRoleAndRiskAcrossApps() {
         assertEquals(Decision.DIRECT, tap("Search through albums").tapDecision("Anything"))
         assertEquals(Decision.DIRECT, tap("Look around", "example:id/action_search").tapDecision("Show me rain"))
         assertEquals(Decision.REVIEW, tap("plus", "example:id/add_item").tapDecision("plus"))
         assertEquals(Decision.MANUAL, tap("Search", "example:id/send").tapDecision("Search"))
+        assertEquals(Decision.MANUAL, tap("More", "example:id/actionDeleteItem").tapDecision("Tap More"))
+        assertEquals(Decision.REVIEW, tap("Upload").tapDecision("Tap Upload"))
+        assertEquals(Decision.DIRECT, tap("Upload date").tapDecision("Tap Upload date"))
+        assertEquals(Decision.REVIEW, tap("More", "example:id/addItem").tapDecision("Tap More"))
+        val more = tap("More")
+        assertEquals(Decision.MANUAL, more.copy(target = more.target.copy(clickAction = "Upload")).tapDecision("Tap More"))
     }
 
     @Test fun fieldTextMustComeFromTheGoalAndFitThePurpose() {
@@ -160,7 +227,7 @@ class AgentPolicyTest {
         assertFalse(ui.hasSearchResult("London"))
         val topic = "sunny"
         assertFalse(ui.hasSearchResult(topic))
-        assertTrue(ui.hasSearchResult(topic, entered = true))
+        assertFalse(ui.hasSearchResult(topic, entered = true))
         assertFalse(screen(target("Sunny").copy(clickable = true)).hasSearchResult(topic))
         assertFalse(screen(target("Sunny")).hasSearchResult(topic))
         assertFalse(screen(target("Search results"), target("Sunny", 2)).hasSearchResult(topic))
@@ -173,6 +240,52 @@ class AgentPolicyTest {
         assertTrue(screen(target("Verify you are human")).source.requiresPerson())
         assertTrue(screen(target("Unusual traffic")).source.requiresPerson())
         assertFalse(ui.source.requiresPerson())
+    }
+
+    @Test fun anEmptyCollectionDoesNotVerifyResultsEvenWhenItsNameContainsTheQuery() {
+        for (label in listOf("No matches in Mountains", "No results found within Mountains",
+            "No se encontraron resultados en Mountains", "在 Mountains 中未找到匹配项")) {
+            val current = screen(target(label))
+            assertTrue(label, current.emptyResults())
+            assertFalse(label, current.hasSearchResult("Mountains", entered = true))
+        }
+        assertFalse(screen(target("No matches in Mountains").copy(clickable = true)).emptyResults())
+        assertFalse(screen(target("Show no matches in Mountains")).emptyResults())
+        assertFalse(screen(target("No matches for cats")).hasSearchResult("dogs", entered = true))
+    }
+
+    @Test fun passiveProgressAndErrorsNeverStandInForResults() {
+        val pending = PendingSearch("dev.example", "amber", input = PendingSearch.Input.SUBMITTED, resultsOnly = true)
+        val heading = target("Search results for amber", 2)
+        for (label in listOf("Searching for amber…", "Loading amber", "Couldn’t load amber",
+            "Unable to find amber", "Buscando amber", "正在搜索 amber")) {
+            assertFalse(label, pending.verifiedOn(screen(target(label))))
+            assertFalse(label, pending.verifiedOn(screen(heading, target(label))))
+        }
+        assertFalse(pending.verifiedOn(screen(target("Request for amber is queued"))))
+        assertTrue(pending.verifiedOn(screen(heading, target("Amber valley"))))
+        assertTrue(pending.verifiedOn(screen(target("Searching for Amber").copy(clickable = true))))
+    }
+
+    @Test fun previousSearchesAndTheirRemovalControlsAreNotNewResults() {
+        val prior = PendingSearch("dev.example", "Maple", input = PendingSearch.Input.TYPED, resultsOnly = true)
+        val rows = screen(target("Maple"), target("Delete search history Maple", 2).copy(clickable = true))
+        assertFalse(prior.verifiedOn(rows))
+        val typing = screen(target("Search", 1).copy(editor = true, editable = true),
+            target("Maple", 2), target("Remove Maple from history", 3).copy(clickable = true))
+        assertFalse(prior.verifiedOn(typing))
+        assertTrue(prior.verifiedOn(screen(target("Maple journal.txt", 2).copy(clickable = true))))
+    }
+
+    @Test fun aSubmittedQueryCanMatchAStandardCardButNotAnArbitraryCaption() {
+        val named = target("White pine.txt")
+        val caption = named.node.copy(viewId = "android:id/title", path = "0.1.0")
+        val file = named.copy(clickable = true, caption = caption, hasDetails = true)
+        assertTrue(screen(file).hasSearchResult("pine", entered = true))
+        assertFalse(screen(file).hasSearchResult("pine"))
+        assertFalse(screen(file.copy(hasDetails = false)).hasSearchResult("pine", entered = true))
+        assertFalse(screen(file.copy(caption = caption.copy(viewId = null))).hasSearchResult("pine", entered = true))
+        assertFalse(screen(file.copy(clickable = false)).hasSearchResult("pine", entered = true))
     }
 
     @Test fun aVisibleDescriptionOnTheWrongTabIsNotCompletion() {
@@ -239,6 +352,9 @@ class AgentPolicyTest {
         assertFalse(field.matchesAfterEntry(filled.copy(top = 7)))
         assertFalse(field.matchesAfterEntry(filled.copy(right = 180)))
         assertFalse(field.matchesAfterEntry(filled.copy(available = false)))
+        assertFalse(field.matchesAfterEntry(filled.copy(label = "Search mail"), focusedSearch = true))
+        assertFalse(field.matchesAfterEntry(filled.copy(label = ""), focusedSearch = true))
+        assertTrue(field.copy(descriptionOnly = true).matchesAfterEntry(filled.copy(label = ""), focusedSearch = true))
         assertFalse(field.matchesAfterEntry(filled.copy(right = 630)))
         assertFalse(field.matchesAfterEntry(filled.copy(node = field.node.copy(path = "other"))))
         assertFalse(field.matchesAfterEntry(filled.copy(label = "Title")))
@@ -469,6 +585,36 @@ class AgentPolicyTest {
         assertTrue(screen(top, action, row).hasSearchResult(search))
     }
 
+    @Test fun aCheckedChoiceNeedsOneMatchingGroupAndAnExclusiveChange() {
+        val old = target("All").copy(clickable = true, checked = true)
+        val requested = target("Unread", 2).copy(clickable = true, checked = false)
+        fun radio(item: ControlTarget) = item.copy(node = item.node.copy(className = "android.view.View"))
+        val first = radio(old)
+        val next = radio(requested)
+        val previous = screen(first, next)
+        val checked = next.copy(checked = true)
+        val cleared = first.copy(checked = false)
+        val current = screen(cleared, checked)
+        val goal = "Select Unread"
+        assertTrue(current.confirmsChoice(previous, next, goal))
+        val partial = radio(target("Unread", 3)).copy(available = false, indeterminate = true)
+        assertFalse(screen(cleared, checked, partial).confirmsChoice(screen(first, next, partial), next, goal))
+        assertFalse(current.evidence("Unread"))
+        assertFalse(current.confirmsChoice(previous, next, "Select Unread and start it"))
+        assertFalse(current.confirmsChoice(previous, next, "Select All"))
+        assertFalse(current.confirmsChoice(screen(cleared, next), next, goal))
+        for (bad in listOf(previous, screen(checked), screen(first, checked), screen(cleared, next),
+            screen(cleared, checked.copy(label = "Read")), screen(cleared.copy(label = "Other"), checked),
+            screen(cleared, checked.copy(node = checked.node.copy(source = 9))),
+            current.source.copy(windowId = 5).forAgent("Tests"))) {
+            assertFalse(bad.confirmsChoice(previous, next, goal))
+        }
+        fun toggle(item: ControlTarget) = item.copy(node = item.node.copy(className = "android.widget.Switch"))
+        assertNull(CheckedOption("Unread", true).target(screen(toggle(checked), partial)))
+        assertFalse(screen(toggle(cleared), toggle(checked)).confirmsChoice(
+            screen(toggle(first), toggle(next)), toggle(next), goal))
+    }
+
     @Test fun aTabSelectedOnArrivalRemainsInHistoryAfterNavigatingAway() {
         val journal = AgentJournal()
         val goal = "Go to Latest then switch to Favorites"
@@ -499,7 +645,12 @@ class AgentPolicyTest {
         assertFalse(timer.confirmsSelection(screen(tab), tab, goal))
         assertNull(timer.result(goal, "Timer"))
         assertNull(timer.result(goal, "00"))
-        val nested = screen(tab.copy(selected = true), target("Timer", 2).copy(selected = true), target("00", 3))
+        val duplicate = target("Timer", 2).copy(selected = true)
+        val siblings = screen(tab.copy(selected = true), duplicate, target("00", 3))
+        assertNull(siblings.result("Go to Timer", "Timer"))
+        val caption = duplicate.copy(node = duplicate.node.copy(
+            path = "${tab.node.path}.0", className = "android.widget.TextView"))
+        val nested = screen(tab.copy(selected = true), caption, target("00", 3))
         assertNull(nested.result(goal, "Timer"))
         assertNull(nested.result(goal, "00"))
         assertEquals("Timer", nested.result("Go to Timer", "Timer"))
@@ -532,6 +683,28 @@ class AgentPolicyTest {
         assertFalse(screen(rebuilt, named).confirmsSelection(screen(named), named, goal))
         val replaced = rebuilt.copy(node = rebuilt.node.copy(uniqueId = "second"))
         assertFalse(screen(replaced).confirmsSelection(screen(named), named, goal))
+    }
+
+    @Test fun dynamicRowsCannotHideAScrollLoop() {
+        val journal = AgentJournal("Find a paper lantern")
+        val down = AgentAction.Scroll(ScrollDirection.DOWN, 1)
+        val up = down.copy(direction = ScrollDirection.UP)
+        val list = target("List")
+        fun page(n: Int) = screen(list, target("Advertisement $n", 2))
+        assertTrue(journal.begin(page(1), down))
+        assertFalse(journal.repeatsScroll(page(2), down))
+        assertTrue(journal.begin(page(2), down))
+        assertFalse(journal.repeatsScroll(page(3), up))
+        assertTrue(journal.begin(page(3), up))
+        assertTrue(journal.repeatsScroll(page(4), down))
+        assertTrue(journal.repeatsScroll(page(4), AgentAction.Swipe(ScrollDirection.UP, 1)))
+        assertFalse(journal.repeatsScroll(page(4), AgentAction.Swipe(ScrollDirection.RIGHT, 1)))
+        assertFalse(journal.repeatsScroll(page(4), down.copy(id = 2)))
+        journal.notDispatched(page(3), up)
+        assertFalse(journal.repeatsScroll(page(4), down))
+        assertTrue(journal.begin(page(3), up))
+        assertTrue(journal.begin(page(4), AgentAction.Tap(2)))
+        assertFalse(journal.repeatsScroll(page(5), down))
     }
 
     @Test fun attemptsAndHistoryAreBoundedPerGoal() {

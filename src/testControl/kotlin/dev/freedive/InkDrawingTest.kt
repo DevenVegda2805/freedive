@@ -31,6 +31,17 @@ class InkDrawingTest {
         }
     }
 
+    @Test fun appendKeepsOriginalStrokesAndEnforcesWholePageLimits() {
+        val first = requireNotNull(InkDrawing.from(listOf(line)))
+        val detail = requireNotNull(InkDrawing.from(listOf(listOf(2, 2, 10, 15, 15, 20))))
+        val edited = requireNotNull(first.append(detail))
+        assertEquals(first.strokes + detail.strokes, edited.strokes)
+        assertEquals(1, first.strokeCount)
+        assertNull(requireNotNull(InkDrawing.from(List(64) { line })).append(detail))
+        val long = listOf(0, 2) + List(128) { it % 100 }
+        assertNull(requireNotNull(InkDrawing.from(List(12) { long })).append(detail))
+    }
+
     @Test fun boundsCostPerLineAndAcrossThePage() {
         val full = listOf(2, 3) + List(128) { it % 100 }
         assertNotNull(InkDrawing.from(List(12) { full }))

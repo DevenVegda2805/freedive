@@ -7,13 +7,20 @@ import android.graphics.PointF
 import android.graphics.Rect
 import android.graphics.Region
 import android.os.Build
+import android.provider.Settings
 import android.view.Display
 import android.view.accessibility.AccessibilityWindowInfo
 import java.util.concurrent.RejectedExecutionException
 
+// A new window can report its initial bounds for most of the entry animation.
+internal fun ControlService.windowMotionMs(): Long {
+    val scale = Settings.Global.getFloat(contentResolver, Settings.Global.WINDOW_ANIMATION_SCALE, 1f)
+    return (resources.getInteger(android.R.integer.config_mediumAnimTime) * scale).toLong().coerceIn(0, 2_000)
+}
+
 private fun ControlTarget.sensitive(): Boolean {
-    val words = "$label ${node.viewId?.substringAfterLast('/')?.replace('_', ' ').orEmpty()}"
-    return editor || checked != null || words.riskyControl()
+    val words = "$label ${node.roleWords}"
+    return editor || checkable || words.riskyControl() || words.sensitiveAction() || hiddenEffect()
 }
 
 internal fun ControlScreen.canAgentDrag(from: ControlTarget, to: ControlTarget): Boolean {
@@ -24,7 +31,8 @@ internal fun ControlScreen.canAgentDrag(from: ControlTarget, to: ControlTarget):
 
 private fun ControlTarget.blocksSwipe(): Boolean {
     val type = node.className.orEmpty()
-    return sensitive() || draggable || longClickable && !clickable && !scrollable || !available && clickable ||
+    // A button may count a stroke that starts and ends inside it as a click.
+    return sensitive() || draggable || clickable || longClickable && !scrollable ||
         type.endsWith("SeekBar") || type.endsWith("RatingBar")
 }
 
@@ -39,7 +47,7 @@ internal fun ControlScreen.canAgentSwipe(target: ControlTarget? = null): Boolean
 }
 
 // Android sends a gesture to the topmost touchable window at its coordinates.
-private fun ControlService.surface(source: SelectionSource, strip: Rect): Region? = try {
+internal fun ControlService.surface(source: SelectionSource, strip: Rect, allowKeyboard: Boolean = false): Region? = try {
     val magnifier = magnificationController
     @Suppress("DEPRECATION")
     val normal = when {
@@ -47,14 +55,16 @@ private fun ControlService.surface(source: SelectionSource, strip: Rect): Region
         Build.VERSION.SDK_INT >= 33 -> magnifier.magnificationConfig?.scale == 1f
         else -> magnifier.scale == 1f
     }
-    if (!normal || keyboardVisible() || strip.isEmpty || tree.activeWindowId() != source.windowId) null
+    if (!normal || !allowKeyboard && keyboardVisible() || strip.isEmpty || tree.activeWindowId() != source.windowId) null
     else withWindows { windows ->
         val app = windows.singleOrNull { it.id == source.windowId } ?: return@withWindows null
-        if (!app.isActive || !app.isFocused || app.displayId != Display.DEFAULT_DISPLAY ||
+        if (background == null && (!app.isActive || !app.isFocused) || app.displayId != workDisplay ||
             app.type != AccessibilityWindowInfo.TYPE_APPLICATION || app.isInPictureInPictureMode) return@withWindows null
         val region = Region().also(app::getRegionInScreen)
-        region.op(area, Region.Op.INTERSECT)
-        region.op(strip, Region.Op.DIFFERENCE)
+        if (background == null) {
+            region.op(area, Region.Op.INTERSECT)
+            region.op(strip, Region.Op.DIFFERENCE)
+        }
         for (other in windows) {
             if (other.id != app.id && other.displayId == app.displayId && other.layer >= app.layer) {
                 region.op(Region().also(other::getRegionInScreen), Region.Op.DIFFERENCE)
@@ -67,6 +77,31 @@ private fun ControlService.surface(source: SelectionSource, strip: Rect): Region
 }
 
 private fun Region.covers(rect: Rect) = !rect.isEmpty && !Region(rect).op(this, Region.Op.DIFFERENCE)
+
+internal fun ControlService.agentPress(
+    source: SelectionSource, frame: ScreenFrame, contact: Rect, bar: Rect,
+    running: () -> Boolean, complete: (Boolean) -> Unit
+) {
+    if (!running() || !agentVision || !frame.fresh() || !frame.shareable ||
+        frame.source.masks.any { it.overlaps(contact.left, contact.top, contact.right, contact.bottom) } ||
+        surface(source, bar)?.covers(contact) != true) return complete(false)
+    val path = Path().apply { moveTo(contact.centerX().toFloat(), contact.centerY().toFloat()) }
+    val gesture = GestureDescription.Builder().setDisplayId(workDisplay)
+        .addStroke(GestureDescription.StrokeDescription(path, 0, 65L))
+        .build()
+    val listener = object : AccessibilityService.GestureResultCallback() {
+        override fun onCompleted(gestureDescription: GestureDescription) = complete(running())
+        override fun onCancelled(gestureDescription: GestureDescription) = complete(false)
+    }
+    val sent = try {
+        if (!running() || !frame.fresh()) return complete(false)
+        PipTiming.mark("gesture_dispatch")
+        dispatchGesture(gesture, listener, null)
+    } catch (_: RuntimeException) {
+        false
+    }
+    if (sent) cursorDispatched() else complete(false)
+}
 private fun ControlTarget.box() = Rect(left, top, right, bottom)
 
 private data class Swipe(val start: PointF, val end: PointF, val corridor: Rect)
@@ -79,6 +114,7 @@ private fun Region.route(direction: ScrollDirection, screen: ControlScreen, marg
     val length = if (horizontal) area.width() else area.height()
     val breadth = if (horizontal) area.height() else area.width()
     if (area.isEmpty || length < 4 * margin || scope == null && breadth < 4 * margin) return null
+    for (mask in screen.masks) op(Rect(mask.left, mask.top, mask.right, mask.bottom), Region.Op.DIFFERENCE)
     for (target in screen.targets) {
         val intercepts = scope != null && target != scope && target.actionable &&
             !scope.node.path.startsWith(target.node.path + ".")
@@ -115,11 +151,14 @@ private fun ControlService.checkedGesture(work: () -> Boolean, reply: (Boolean) 
 
 internal fun ControlService.agentSwipe(
     source: SelectionSource, screen: ControlScreen, direction: ScrollDirection, strip: () -> Rect,
-    running: () -> Boolean, complete: (Boolean) -> Unit, target: ControlTarget? = null
+    running: () -> Boolean, complete: (Boolean) -> Unit, target: ControlTarget? = null,
+    noRoute: () -> Unit = { complete(false) },
+    confirm: ((ScreenFrame?) -> Unit) -> Unit = { it(null) }
 ) {
     if (!running() || !screen.canAgentSwipe(target)) return complete(false)
-    val swipe = surface(source, strip())?.route(direction, screen, size / 3, target) ?: return complete(false)
-    flySwipe(swipe.start, swipe.end) {
+    val area = surface(source, strip()) ?: return complete(false)
+    val swipe = area.route(direction, screen, size / 3, target) ?: return noRoute()
+    fun dispatch(frame: ScreenFrame?) {
         checkedGesture({ screen.stillMatches(tree.agentSnapshot(source, running)) }) { same ->
             if (!same || !running() || surface(source, strip())?.covers(swipe.corridor) != true) {
                 return@checkedGesture complete(false)
@@ -128,29 +167,44 @@ internal fun ControlService.agentSwipe(
                 moveTo(swipe.start.x, swipe.start.y)
                 lineTo(swipe.end.x, swipe.end.y)
             }
-            val gesture = GestureDescription.Builder()
+            val gesture = GestureDescription.Builder().setDisplayId(workDisplay)
                 .addStroke(GestureDescription.StrokeDescription(path, 0, 300L))
                 .build()
             val listener = object : AccessibilityService.GestureResultCallback() {
                 override fun onCompleted(gestureDescription: GestureDescription) = complete(running())
                 override fun onCancelled(gestureDescription: GestureDescription) = complete(false)
             }
-            val sent = try { running() && dispatchGesture(gesture, listener, null) } catch (_: RuntimeException) { false }
-            if (!sent) complete(false)
+            PipTiming.mark("gesture_dispatch")
+            val sent = try { running() && frame?.fresh() != false && dispatchGesture(gesture, listener, null) } catch (_: RuntimeException) { false }
+            if (sent) cursorDispatched() else complete(false)
         }
+    }
+    flySwipe(swipe.start, swipe.end) {
+        if (!running()) return@flySwipe complete(false)
+        waitAtContact()
+        confirm(::dispatch)
     }
 }
 
 internal fun ControlService.agentDrag(
     source: SelectionSource, screen: ControlScreen, from: ControlTarget, to: ControlTarget,
-    strip: () -> Rect, running: () -> Boolean, complete: (Boolean) -> Unit
+    strip: () -> Rect, running: () -> Boolean, complete: (Boolean) -> Unit,
+    confirm: ((ScreenFrame?) -> Unit) -> Unit = { it(null) }
 ) {
     fun visible(bar: Rect) = surface(source, bar)?.let { it.covers(from.box()) && it.covers(to.box()) } == true
     if (!running() || !screen.canAgentDrag(from, to) || !visible(strip())) return complete(false)
-    fly(from, ControlStep.Drag(from.label, to.label), to) {
+    fun dispatch(frame: ScreenFrame?) {
         val bar = strip()
-        checkedGesture({ tree.agentDrag(source, screen, from, to, running) { visible(bar) } }) {
-            complete(it && running())
-        }
+        fun current() = running() && frame?.fresh() != false
+        checkedGesture({
+            tree.agentDrag(source, screen, from, to, ::current, { visible(bar) }) {
+                mainExecutor.execute { if (running()) cursorDispatched() }
+            }
+        }) { complete(it && running()) }
+    }
+    fly(from, ControlStep.Drag(from.label, to.label), to) {
+        if (!running()) return@fly complete(false)
+        waitAtContact()
+        confirm(::dispatch)
     }
 }

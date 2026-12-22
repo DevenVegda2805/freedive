@@ -80,16 +80,26 @@ internal class PipInkView(
         return true
     }
 
+    fun waitForEdit() {
+        played = endOfInk
+        seek(duration)
+        streaming = true
+    }
+
     // Keep the current pen position only if the validated drawing agrees with every previewed line.
     fun complete(drawing: InkDrawing, finished: () -> Unit): Boolean {
         if (!streaming || ink.size > drawing.strokeCount) return false
         if (ink.indices.any { ink[it].stroke != drawing.strokes[it] }) return false
         for (i in ink.size until drawing.strokeCount) addLine(drawing.strokes[i])
-        play(finished)
+        play(finished = finished)
         return true
     }
 
-    fun play(finished: () -> Unit) {
+    fun play(previousStrokes: Int = 0, finished: () -> Unit) {
+        if (previousStrokes in 1 until ink.size) {
+            played = starts[previousStrokes]
+            seek(played)
+        }
         streaming = false
         completed = finished
         advance()

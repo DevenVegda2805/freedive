@@ -41,6 +41,8 @@ private val actions = buildMap<String, ControlStep> {
     names(Scroll(RIGHT), "scroll right|向右滚动|向右滑动|desplázate hacia la derecha|défile vers la droite|scrolle nach rechts|右にスクロール")
 }
 
+internal fun String.namedControlStep() = actions[lowercase()]
+
 private val coordinates = form("""(?:(?:tap|click)(?: +at)? +|点击 *(?:坐标 *)?)([0-9]{1,5}) *[,，] *([0-9]{1,5})""")
 private val tap = form(
     """(?:(?:(?:tap|click)(?: on)?|toca|pulsa|haz clic en|appuie sur|clique sur|tippe auf) +|(?:点击|点按|轻点) *)(.+)"""
@@ -239,7 +241,7 @@ private class ControlRequest(
     }
 
     private fun parseStep(body: String): ControlStep? {
-        actions[body.lowercase()]?.let { return it }
+        body.namedControlStep()?.let { return it }
         coordinates.matchEntire(body)?.let {
             val (x, y) = it.destructured
             return TapAt(x.toInt(), y.toInt())
