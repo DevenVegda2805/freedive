@@ -10,7 +10,7 @@ In **Control**, Pip uses a model you choose to answer questions over apps, navig
 
 ## Build or install
 
-Download [Freedive Control](https://github.com/LarryWg/freedive/releases/latest/download/Freedive-Control.apk) or see [all three APKs and checksums](https://github.com/LarryWg/freedive/releases/latest).
+Download [Freedive Control beta 1](https://github.com/LarryWg/freedive/releases/download/v0.7.0-beta.1/Freedive-Control.apk) or see [all three beta APKs, known issues and checksums](https://github.com/LarryWg/freedive/releases/tag/v0.7.0-beta.1).
 
 ### Build from source
 

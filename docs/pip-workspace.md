@@ -2,6 +2,16 @@
 
 Install [Freedive Control](ANDROID.md) on Android 12 or later. The first screen offers five steps. Choose a model, decide whether to enable phone control, review screen sharing and choose where to start. **Set up later** opens Freedive without connecting anything. Reopen the guide from Settings. There is no Freedive account. The model you choose may require its own account or key.
 
+## See Pip in action
+
+<p align="center">
+  <img src="previews/chat.gif" width="31%" alt="In Chat, Qwen answers a question about why fireflies glow">
+  <img src="previews/watch.gif" width="31%" alt="In Watch Pip, Pip previews a launch and opens Android Clock">
+  <img src="previews/ask.gif" width="31%" alt="Over another app, a separate answer bubble moves while Ask Pip stays available">
+</p>
+
+From left to right, **Chat**, **Watch Pip** and the floating **Ask Pip** bar. The first two clips show the signed beta connected to a local Qwen3.5-4B server. The last uses simulated replies to show the answer animation. All three were captured on an Android 16 emulator.
+
 ## One conversation, three ways to work
 
 | Mode | Where work happens | What you need |

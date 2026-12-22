@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://larrywg.github.io/freedive/">Website</a> ·
-  <a href="https://github.com/LarryWg/freedive/releases/latest/download/Freedive-Control.apk">Download APK</a> ·
+  <a href="https://github.com/LarryWg/freedive/releases/download/v0.7.0-beta.1/Freedive-Control.apk">Download Control beta</a> ·
   <a href="docs/custom-models.md">Choose a model</a> ·
   <a href="README.zh-CN.md" title="简体中文">中文</a>
 </p>
@@ -19,9 +19,19 @@
   <img src="docs/media/freedive.webp" width="100%" alt="Pip and a pearl cursor next to a Pixel 9 drawing a whale.">
 </p>
 
+## Meet Pip in 0.7.0 beta 1
+
+<p align="center">
+  <img src="docs/previews/setup.gif" width="31%" alt="Pip’s five setup screens, from the welcome to the workspace">
+  <img src="docs/previews/light.png" width="31%" alt="Watch Pip in the light theme with a peach background and pink controls">
+  <img src="docs/previews/dark.png" width="31%" alt="The same workspace in dark mode with a plum background">
+</p>
+
+Choose **Settings → Appearance** for light, dark or your phone’s theme. [See Pip in action](docs/pip-workspace.md#see-pip-in-action) and [check the known issues](https://github.com/LarryWg/freedive/releases/tag/v0.7.0-beta.1) before installing.
+
 ## Quick start
 
-To try the new planner, [build Freedive Control from this checkout](docs/ANDROID.md) for Android 12 or later. The [latest published APK](https://github.com/LarryWg/freedive/releases/latest) may have different controls.
+Install **Freedive Control** on Android 12 or later, or [build it yourself](docs/ANDROID.md). The [stable release](https://github.com/LarryWg/freedive/releases/latest) has different controls.
 
 Open [the new Freedive workspace](docs/pip-workspace.md) to chat, watch Pip work on your screen or choose a separate display on Android 16+. The setup guide is optional. There’s no Freedive account.
 
