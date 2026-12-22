@@ -1,13 +1,15 @@
 package dev.freedive
 
-import android.Manifest
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.InputMethod
+import android.animation.ValueAnimator
 import android.app.KeyguardManager
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.graphics.PointF
@@ -15,16 +17,18 @@ import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
-import android.os.SystemClock
 import android.view.Display
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
+import android.view.inputmethod.EditorInfo
+import androidx.annotation.RequiresApi
+import androidx.core.view.ViewCompat
 import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
 
@@ -37,23 +41,63 @@ class ControlService : AccessibilityService() {
     private val manager by lazy { getSystemService(WindowManager::class.java) }
     private val ui by lazy { ControlViews(this) }
     internal val reads = Executors.newSingleThreadExecutor()
+    internal val captureInterval = CaptureInterval()
     internal val requests = Executors.newSingleThreadExecutor()
-    internal val tree by lazy { ControlTree(this) }
+    internal val tree by lazy {
+        ControlTree(this) { source ->
+            agent?.windowProtected(source)
+            panel?.windowProtected(source)
+        }
+    }
     private var handle: PipButton? = null
+    private var composer: PipComposer? = null
+    private var avoid = emptyList<Rect>()
+    internal val typing get() = composer?.editing == true
+    internal val composerBounds get() = composer?.bounds
+    internal val taskInput get() = agent != null || LiveCallService.active
     private var panel: ControlPanel? = null
-    private var agent: AgentRun? = null
+    private var agent: ActiveTask? = null
+    @Volatile internal var background: PipDisplay? = null
+        private set
+    internal var chatVisible = false
+        set(value) {
+            if (field == value) return
+            field = value
+            handle?.takeIf { it.isAttachedToWindow }?.let {
+                it.importantForAccessibility = if (value) View.IMPORTANT_FOR_ACCESSIBILITY_NO else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                manager.updateViewLayout(it, handlePosition())
+            }
+            if (agent == null) {
+                if (value) dismissComposer() else main.post(offerInput)
+            }
+            if (background != null) {
+                (agent as? PipRun)?.showInChat(value)
+                background?.update()
+            }
+        }
+    internal val workDisplay get() = background?.let { it.displayId ?: Display.INVALID_DISPLAY } ?: Display.DEFAULT_DISPLAY
+
+    internal fun refreshAppearance() {
+        if (showing && agent == null && panel == null) {
+            hide()
+            showHandle()
+        }
+    }
     private val main = Handler(Looper.getMainLooper())
-    private data class VoiceSequence(
-        val model: ModelSession, val access: ScreenAccess, val voice: LocalVoice, val flow: FollowUpVoice
-    )
+    private var panelStart: Runnable? = null
     private var voiceSequence: VoiceSequence? = null
+    internal val voiceStatus get() = voiceSequence?.voiceStatus
+    internal val checkingVoiceDestination get() = voiceSequence?.let { it.watchEdits && it.changedApp } == true
+    internal val interruptionStatus get() = agent?.interruptionStatus ?: ExchangeStatus.INTERRUPTED
+    internal val interruptedArrival get() = agent?.takeIf { it.interruptionStatus == ExchangeStatus.INTERRUPTED }?.verifiedArrival
     private var voiceResume: Runnable? = null
     private var voiceDeadline: Runnable? = null
     private var horizontal = 0.985f
-    private var vertical = 0.66f
+    private var vertical = 0.012f
     private var lastTip: PointF? = null
-    private val pointer by lazy { PipCursor(this) }
+    private var pointer: PipCursor? = null
     private var livePointWindow: Int? = null
+    private val overlayConfig = Configuration()
     internal var area = Rect()
         private set
 
@@ -69,22 +113,48 @@ class ControlService : AccessibilityService() {
     internal val anchorX get() = ((area.width() - size).coerceAtLeast(0) * horizontal).toInt()
     internal val anchorY get() = ((area.height() - size).coerceAtLeast(0) * vertical).toInt()
 
+    // The idle, task and reply windows share the same anchor as the command panel.
+    internal fun barFrame(): Rect {
+        val gap = minOf(ui.dp(8), area.width() / 4)
+        val width = minOf(ui.dp(308), (area.width() - size - 3 * gap).coerceAtLeast(1))
+        val before = anchorX - width - gap
+        val after = anchorX + size + gap
+        val left = area.left + when {
+            before >= gap -> before
+            after + width + gap <= area.width() -> after
+            else -> (anchorX + (size - width) / 2).coerceIn(gap, area.width() - width - gap)
+        }
+        val top = area.top + anchorY
+        return Rect(left, top, left + width, top + size)
+    }
+
     internal val showing get() = handle != null || panel != null
+    internal val idle get() = handle != null && panel == null && agent == null && !typing &&
+        panelStart == null && voiceSequence == null && !LiveCallService.active
     private val lock = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = hide()
+    }
+
+    @RequiresApi(33)
+    override fun onCreateInputMethod(): InputMethod = object : InputMethod(this) {
+        override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
+            super.onStartInput(attribute, restarting)
+            if (background == null) agent?.editorStarted()
+        }
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         if (connected === this) return
         connection = WeakReference(this)
+        ChatTasks.onConnectionChanged()
         registerReceiver(lock, IntentFilter(Intent.ACTION_SCREEN_OFF))
     }
 
     internal fun layout(width: Int = LayoutParams.WRAP_CONTENT) = LayoutParams(
         width, LayoutParams.WRAP_CONTENT, LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
         LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_NOT_TOUCH_MODAL or
-            LayoutParams.FLAG_SECURE or LayoutParams.FLAG_HARDWARE_ACCELERATED,
+            LayoutParams.FLAG_HARDWARE_ACCELERATED,
         PixelFormat.TRANSLUCENT
     ).apply {
         // Android 12 can ignore system bar insets for accessibility overlays.
@@ -97,30 +167,190 @@ class ControlService : AccessibilityService() {
     }
 
     private fun handlePosition() = layout(size).apply {
+        if (chatVisible) {
+            flags = flags or LayoutParams.FLAG_NOT_TOUCHABLE
+            alpha = 0f
+        }
         height = size
         x += anchorX
         y += anchorY
+        val occupied = listOfNotNull(composerBounds) + avoid
+        if (occupied.any { Rect.intersects(it, Rect(x, y, x + size, y + size)) }) {
+            val margin = ui.dp(6)
+            val left = area.left + margin
+            val right = area.right - size - margin
+            val top = area.top + margin
+            val bottom = area.bottom - size - margin
+            for (point in listOf(right to top, left to top, right to bottom, left to bottom)) {
+                val candidate = Rect(point.first, point.second, point.first + size, point.second + size)
+                if (occupied.none { Rect.intersects(it, candidate) }) {
+                    x = point.first
+                    y = point.second
+                    break
+                }
+            }
+        }
+    }
+
+    internal fun leaveVisible(rectangles: List<Rect>) {
+        if (avoid == rectangles) return
+        avoid = rectangles.map(::Rect)
+        handle?.takeIf { it.isAttachedToWindow }?.let { manager.updateViewLayout(it, handlePosition()) }
+    }
+
+    internal fun onHandle(event: MotionEvent): Boolean {
+        if (composerBounds?.contains(event.rawX.toInt(), event.rawY.toInt()) == true) return true
+        val button = handle?.takeIf { it.isShown && !chatVisible } ?: return false
+        val origin = IntArray(2)
+        button.getLocationOnScreen(origin)
+        return event.rawX.toInt() - origin[0] in 0 until button.width &&
+            event.rawY.toInt() - origin[1] in 0 until button.height
+    }
+
+    internal fun express(mood: PipMood) {
+        handle?.mood = mood
+        handle?.stateDescription = if (mood == PipMood.THINKING) getString(R.string.agent_thinking) else null
+    }
+
+    internal fun interact() {
+        if (typing) return cancelDraft()
+        if (composer?.followUp != null) return checkNotNull(composer).edit()
+        if (panel != null) {
+            showHandle()
+            return
+        }
+        if (agent == null && !LiveCallService.active) return open()
+        if (LiveCallService.active) {
+            val previous = replacementContext()
+            LiveCallService.stop()
+            input(previous)
+        }
+        if (composerBounds?.isEmpty != false && !positionInput(null)) return
+        composer?.edit()
+    }
+
+    // A resting field cannot take focus, change sharing or authorize a step.
+    private fun input(previous: PreviousExchange? = null): PipComposer? {
+        val model = ModelSession.current
+        if (handle == null) return null
+        composer?.let { if (it.model === model) return it }
+        dismissComposer()
+        return PipComposer(this, manager, model, {
+            if (LiveCallService.active) {
+                val context = replacementContext()
+                LiveCallService.stop()
+                input(context)
+                if (positionInput(null)) composer?.edit()
+            } else if (!retireAnswerMic() && background == null) {
+                if (panel != null) collapse(keepInput = true) else agent?.prepareToType()
+            }
+        }) { message ->
+            val context = previous ?: if (agent != null) replacementContext() else null
+            startGoal(message, context)
+        }.also { composer = it }
+    }
+
+    private val offerInput = Runnable {
+        if (idle && !chatVisible && !PipSettingsPage.visible && composer == null) positionInput(null)
+    }
+
+    internal fun refreshIdleInput() {
+        if (!idle) return
+        if (PipSettingsPage.visible) {
+            if (composer?.followUp == null) dismissComposer()
+        } else main.post(offerInput)
+    }
+
+    internal fun positionInput(slot: Rect?): Boolean {
+        val editor = input() ?: return false
+        return try {
+            val previous = editor.bounds
+            editor.place(slot ?: barFrame())
+            if (previous != editor.bounds) {
+                handle?.takeIf { it.isAttachedToWindow }?.let { manager.updateViewLayout(it, handlePosition()) }
+            }
+            true
+        } catch (_: RuntimeException) {
+            dismissComposer()
+            false
+        }
+    }
+
+    internal fun showReplyComposer(compose: Boolean, onFollowUp: (String) -> Boolean): Boolean {
+        if (!positionInput(null)) return false
+        val editor = composer ?: return false
+        editor.followUp = onFollowUp
+        if (compose) editor.edit()
+        return true
+    }
+
+    internal fun dismissReplyComposer() {
+        composer?.followUp = null
+    }
+
+    internal fun cancelDraft() {
+        composer?.reset()
+        (agent as? PipRun)?.composerClosed()
+    }
+
+    internal fun dismissComposer() {
+        val current = composer ?: return
+        composer = null
+        current.close()
+    }
+
+    internal fun replacementContext() = ChatTasks.interruptContext(interruptionStatus) ?: ChatTasks.phoneContext()
+
+    private fun resetBar() {
+        // Release the focused window before Android reports the foreground app again.
+        val keep = composer?.takeIf { !it.editing && it.model === ModelSession.current &&
+            !chatVisible && !PipSettingsPage.visible }
+        keep?.followUp = null
+        collapse(keepInput = keep != null)
+        if (keep != null) positionInput(null)
     }
 
     internal fun showHandle(): Boolean {
+        if (agent != null) PipTiming.mark("dismiss_start")
         LiveCallService.stop()
         endVoiceFollowUp()
-        collapse()
+        resetBar()
+        PipTiming.mark("dismiss_end")
         if (connected !== this || getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
             hide()
             return false
         }
+        main.post(offerInput)
         if (handle != null) return true
         area = safeArea()
+        overlayConfig.setTo(resources.configuration)
         val button = PipButton(this).apply {
             id = R.id.control_handle
             contentDescription = getString(R.string.control_open_panel)
             move = { dx, dy ->
                 horizontal = (horizontal + dx.toFloat() / (area.width() - size).coerceAtLeast(1)).coerceIn(0f, 1f)
                 vertical = (vertical + dy.toFloat() / (area.height() - size).coerceAtLeast(1)).coerceIn(0f, 1f)
+                if (agent == null && !LiveCallService.active) {
+                    if (composer != null) positionInput(null)
+                    panel?.place()
+                }
                 manager.updateViewLayout(this, handlePosition())
             }
-            setOnClickListener { open() }
+            fun direction(label: Int, dx: Int, dy: Int) {
+                ViewCompat.addAccessibilityAction(this, getString(label)) { _, _ ->
+                    if (handle !== this || !isShown) return@addAccessibilityAction false
+                    val x = anchorX
+                    val y = anchorY
+                    move(dx, dy)
+                    x != anchorX || y != anchorY
+                }
+            }
+            direction(R.string.control_move_left, -size, 0)
+            direction(R.string.control_move_right, size, 0)
+            direction(R.string.control_move_up, 0, -size)
+            direction(R.string.control_move_down, 0, size)
+            filterTouchesWhenObscured = true
+            setOnClickListener { interact() }
         }
         return try {
             manager.addView(button, handlePosition())
@@ -132,10 +362,11 @@ class ControlService : AccessibilityService() {
         }
     }
 
-    internal fun startGoal(text: String): Boolean {
+    internal fun startGoal(text: String, previous: PreviousExchange? = null): Boolean {
         if (!showHandle()) return false
         val model = ModelSession.current
-        if (model != null) return beginAgent(text, model, null)
+        if (model != null) return beginAgent(text, model, null, previous = previous, fromChat = true)
+        if (pipWorkspace == PipWorkspace.BACKGROUND) return false
         return startPanel(text)
     }
 
@@ -143,34 +374,65 @@ class ControlService : AccessibilityService() {
 
     private fun startPanel(text: String?): Boolean {
         val button = handle ?: return false
+        val owner = ModelSession.current
         // The launcher moves behind the target app after dispatch.
-        return button.postDelayed({
-            if (handle === button && panel == null && agent == null && button.isShown) {
+        val start = Runnable {
+            panelStart = null
+            if (handle === button && panel == null && agent == null && button.isShown && ModelSession.current === owner) {
                 open(initialGoal = text, listen = text == null)
             }
-        }, 380L)
+        }
+        panelStart = start
+        return main.postDelayed(start, 380L)
     }
 
     internal fun beginAgent(
         text: String, model: ModelSession, originWindow: Int?, listening: ListeningState? = null,
         previous: PreviousExchange? = null, call: LiveConversation.Delegation? = null,
-        voiceSource: SelectionSource? = null
+        voiceSource: SelectionSource? = null, viewer: ViewerRead? = null, attached: SelectionSource? = null,
+        fromChat: Boolean = false, spoken: Boolean = voiceSource != null || call != null
     ): Boolean {
         if (connected !== this || handle == null || model !== ModelSession.current) return false
-        if ((previous != null || call != null) && (originWindow == null || !sameWindow(originWindow))) return false
+        if ((previous != null && !fromChat || call != null || viewer != null) &&
+            (originWindow == null || !sameWindow(originWindow))) return false
         if (call == null && LiveCallService.active) return false
-        val kept = voiceSource != null && listening == null && voiceSequence?.let {
-            it.model === model && validVoiceSequence(it) && it.flow.submit()
-        } == true
-        if (!kept) {
+        val sequence = voiceSequence?.takeIf {
+            voiceSource != null && listening == null && it.model === model && it.submit(voiceSource)
+        }
+        if (sequence == null) {
             endVoiceFollowUp()
             if (voiceSource != null) return false
         }
         val strip = panel?.agentStrip
-        collapse()
+        val launchers = panel?.launchers
+        resetBar()
         return try {
-            handle?.visibility = View.GONE
-            val run = AgentRun(this, manager, model, text.trim(), originWindow, listening, strip, previous, call, voiceSource)
+            val context = if (sequence == null) previous else sequence.previous
+            val goal = text.trim()
+            val separate = pipWorkspace == PipWorkspace.BACKGROUND
+            val nativeTimer = !separate && call == null && listening?.prepared == null && !model.config.isRealtime &&
+                parseCommand(goal) is Command.Timer
+            val modern = quickNavigation && agentScreenAccess && !classicPlanner &&
+                viewer == null && !nativeTimer && !wantsEmailDraft(goal) && !agentLive && !earlyPlanning &&
+                call?.crossedWindow != true
+            val teach = PipLibrary.takeLesson(model, modern && !separate && fromChat &&
+                !ChatTasks.privateMode && call == null && voiceSource == null)
+            if (separate) {
+                if (!modern || call != null || voiceSource != null || attached != null || pipDisplayId == null) {
+                    android.widget.Toast.makeText(this, R.string.pip_work_unavailable, android.widget.Toast.LENGTH_LONG).show()
+                    collapse()
+                    return false
+                }
+                background = PipDisplay(this) { showHandle() }
+            }
+            ChatTasks.start(this, goal)
+            val run = if (modern) {
+                PipRun(this, manager, model, goal, if (separate) null else originWindow, listening, strip,
+                    if (separate) context?.withoutScreen() else context, call, voiceSource, attached,
+                    launchers, teach = teach, spoken = spoken)
+            } else {
+                AgentRun(this, manager, model, goal, originWindow, listening, strip, context, call, voiceSource, viewer, attached, spoken = spoken)
+            }
             agent = run
             run.start()
             true
@@ -181,39 +443,64 @@ class ControlService : AccessibilityService() {
         }
     }
 
+    internal fun openConversation(live: Boolean = false) {
+        if (background == null) showHandle()
+        val home = Intent(this, if (live) LiveSettings::class.java else ControlActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        try {
+            startActivity(home)
+        } catch (_: ActivityNotFoundException) {
+            android.widget.Toast.makeText(this, R.string.control_unavailable, android.widget.Toast.LENGTH_SHORT).show()
+        } catch (_: SecurityException) {
+            android.widget.Toast.makeText(this, R.string.control_unavailable, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    internal fun barOptions() {
+        if (showHandle()) openPanel(LocalVoice(this), null, listen = false, optionsNow = true)
+    }
+
+    internal fun barMicrophone() {
+        if (LiveCallService.active) {
+            showHandle()
+            return
+        }
+        val voice = LocalVoice(this)
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            android.widget.Toast.makeText(this, pipMicrophoneOffMessage(voice), android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        val previous = replacementContext()
+        if (showHandle()) openPanel(voice, null, listen = true, previous = previous)
+    }
+
     internal fun open(voice: LocalVoice = LocalVoice(this), initialGoal: String? = null, listen: Boolean = false) {
         if (agent != null) return
         openPanel(voice, initialGoal, listen)
     }
 
     private fun openPanel(
-        voice: LocalVoice, initialGoal: String?, listen: Boolean, resumeAt: SelectionSource? = null
+        voice: LocalVoice, initialGoal: String?, listen: Boolean, resumeAt: SelectionSource? = null,
+        optionsNow: Boolean = false, previous: PreviousExchange? = null
     ) {
         if (handle == null || panel != null) return
         if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) return hide()
         try {
-            handle?.visibility = View.GONE
-            val current = ControlPanel(this, manager, voice)
+            if (resumeAt == null) dismissComposer()
+            val current = ControlPanel(this, manager, voice, previous)
             panel = current
-            current.show(initialGoal, listen, resumeAt)
+            current.show(initialGoal, listen, resumeAt, optionsNow)
         } catch (_: RuntimeException) {
             hide()
         }
     }
 
-    private fun validVoiceSequence(sequence: VoiceSequence) =
-        sequence.flow.live && connected === this && followUpVoiceEnabled && !LiveCallService.active &&
-            ModelSession.current === sequence.model && sequence.model.access == sequence.access &&
-            !sequence.model.config.isRealtime && sequence.model.config.isValid &&
-            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
-            getSystemService(PowerManager::class.java).isInteractive &&
-            !getSystemService(KeyguardManager::class.java).isKeyguardLocked
-
-    internal fun startVoiceFollowUp(model: ModelSession, voice: LocalVoice): Boolean {
+    internal fun startVoiceFollowUp(model: ModelSession, voice: LocalVoice, origin: SelectionSource): Boolean {
         endVoiceFollowUp()
-        val sequence = VoiceSequence(model, model.access, voice, FollowUpVoice(SystemClock::elapsedRealtime))
-        if (!validVoiceSequence(sequence)) return false
+        val sequence = VoiceSequence(this, model, voice, origin)
+        if (!sequence.valid()) return false
         voiceSequence = sequence
+        if (sequence.watchEdits) watchContent(observingContent)
         val deadline = Runnable { if (voiceSequence === sequence) showHandle() }
         voiceDeadline = deadline
         main.postDelayed(deadline, FollowUpVoice.LIMIT_MS)
@@ -223,31 +510,70 @@ class ControlService : AccessibilityService() {
     internal fun voiceWindowMatches(source: SelectionSource) =
         tree.activeWindowId() == source.windowId && !keyboardVisible()
 
+    internal fun voiceDestinationReady(screen: ControlScreen) {
+        voiceSequence?.destinationReady(screen)
+    }
+
     internal fun canResumeVoice(model: ModelSession, source: SelectionSource) =
         voiceSequence?.let {
-            it.model === model && validVoiceSequence(it) && it.flow.listening && voiceWindowMatches(source)
+            it.model === model && it.valid() && it.flow.listening && voiceWindowMatches(source)
         } == true
+
+    internal fun monitorVoice(
+        run: ActiveTask, source: SelectionSource, goal: String, strip: AgentStrip, verifiedArrival: Boolean = false
+    ) {
+        val sequence = voiceSequence ?: return
+        fun start() {
+            if (agent === run && voiceSequence === sequence && sequence.flow.running)
+                sequence.monitor(source, goal, strip, verifiedArrival)
+        }
+        if (strip.visible) start() else strip.afterPreview(::start)
+    }
+
+    internal fun revokeSession(model: ModelSession) {
+        if (Looper.myLooper() != Looper.getMainLooper()) main.post { revokeSession(model) }
+        else if (composer?.model === model || voiceSequence?.model === model || agent?.uses(model) == true ||
+            panel?.uses(model) == true) {
+            showHandle()
+        }
+    }
 
     internal fun turnOffVoiceFollowUp() {
         if (voiceSequence != null) showHandle()
     }
 
     internal fun endVoiceFollowUp() {
-        voiceSequence?.flow?.stop()
+        val sequence = voiceSequence
         voiceSequence = null
+        sequence?.close()
+        if (sequence?.watchEdits == true) watchContent(observingContent)
         voiceResume?.let(main::removeCallbacks)
         voiceResume = null
         voiceDeadline?.let(main::removeCallbacks)
         voiceDeadline = null
     }
 
-    internal fun queueVoiceFollowUp(run: AgentRun, source: SelectionSource, keepAnswer: Boolean = false): Boolean {
+    // A retained answer can sit under the listening pill. Keep it when typing takes over.
+    internal fun retireAnswerMic(): Boolean {
+        if (agent == null || voiceSequence == null) return false
+        endVoiceFollowUp()
+        val listening = panel
+        panel = null
+        listening?.close()
+        return true
+    }
+
+    internal fun queueVoiceFollowUp(
+        run: ActiveTask, source: SelectionSource, goal: String, answer: String, keepAnswer: Boolean = false,
+        drawing: InkDrawing? = null, status: ExchangeStatus = ExchangeStatus.COMPLETE
+    ): Boolean {
         val sequence = voiceSequence ?: return false
-        if (agent !== run || !validVoiceSequence(sequence) || !sequence.flow.complete()) return false
+        if (agent !== run || !sequence.complete(source, goal, answer, drawing, run.interval, run.reference, status,
+                run.returnPlace, run.publicSearch, run.answeredAside)) return false
         val resume = Runnable {
             voiceResume = null
             if (voiceSequence !== sequence || agent !== run) return@Runnable
-            if (!validVoiceSequence(sequence) || !voiceWindowMatches(source) || !sequence.flow.resume()) {
+            if (!sequence.valid() || !voiceWindowMatches(source) || !sequence.flow.resume()) {
                 showHandle()
                 return@Runnable
             }
@@ -256,13 +582,17 @@ class ControlService : AccessibilityService() {
             openPanel(sequence.voice, null, listen = false, resumeAt = source)
         }
         voiceResume = resume
-        main.postDelayed(resume, if (keepAnswer) 500L else 1_500L)
+        main.postDelayed(resume, if (keepAnswer) 120L else 450L)
         return true
     }
 
     // Pip and the keyboard can temporarily hold focus above the same app.
     internal fun sameWindow(id: Int): Boolean = try {
-        withWindows { windows ->
+        val workspace = background
+        if (workspace != null) {
+            if (workspace.displayId == null) id == Display.INVALID_DISPLAY
+            else workspace.active && tree.activeWindowId() == id
+        } else withWindows { windows ->
             windows.any { it.id == id && it.displayId == Display.DEFAULT_DISPLAY &&
                 it.type == AccessibilityWindowInfo.TYPE_APPLICATION && !it.isInPictureInPictureMode } &&
                 windows.none {
@@ -277,9 +607,9 @@ class ControlService : AccessibilityService() {
 
     internal fun keyboardVisible(onFailure: Boolean = true): Boolean = try {
         // The IME window can still cover controls during its exit animation.
-        manager.currentWindowMetrics.windowInsets.isVisible(WindowInsets.Type.ime()) || withWindows { windows ->
+        background == null && manager.currentWindowMetrics.windowInsets.isVisible(WindowInsets.Type.ime()) || withWindows { windows ->
             windows.any {
-                it.displayId == Display.DEFAULT_DISPLAY && it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
+                it.displayId == workDisplay && it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
             }
         }
     } catch (_: RuntimeException) {
@@ -315,7 +645,8 @@ class ControlService : AccessibilityService() {
                 ScrollDirection.LEFT -> PointF(dx, 0f)
             }.also { tip.offset(-it.x / 2, -it.y / 2) }
         } else null
-        flyTo(tip, swipe, step is ControlStep.Point, above, arrived)
+        flyTo(tip, swipe, step is ControlStep.Point, above, arrived,
+            hold = step is ControlStep.Tap && step.hold, drag = step is ControlStep.Drag)
     }
 
     internal fun flySwipe(start: PointF, end: PointF, arrived: () -> Unit) {
@@ -323,21 +654,39 @@ class ControlService : AccessibilityService() {
         flyTo(tip, PointF(end.x - start.x, end.y - start.y), false, true, arrived)
     }
 
-    private fun flyTo(tip: PointF, swipe: PointF?, indicate: Boolean, above: Boolean, arrived: () -> Unit) {
+    internal fun flyToPoint(x: Int, y: Int, arrived: () -> Unit) {
+        val tip = PointF((x - area.left).toFloat(), (y - area.top).toFloat())
+        flyTo(tip, null, false, tip.y >= ui.dp(40), arrived)
+    }
+
+    private fun flyTo(
+        tip: PointF, swipe: PointF?, indicate: Boolean, above: Boolean, arrived: () -> Unit,
+        hold: Boolean = false, drag: Boolean = false
+    ) {
+        if (background != null) return arrived()
         val from = lastTip ?: PointF(anchorX + size / 2f, anchorY + size / 2f)
-        val bounds = area
-        if (pointer.parent == null) {
+        val cursor = pointer ?: PipCursor(this).also { pointer = it }
+        val animate = ValueAnimator.areAnimatorsEnabled()
+        val bounds = cursor.window(area, from, tip, swipe.takeIf { animate || drag }, animate)
+        val old = cursor.layoutParams as? LayoutParams
+        if (cursor.parent == null || old == null || old.x != area.left + bounds.left || old.y != area.top + bounds.top ||
+            old.width != bounds.width() || old.height != bounds.height()) {
             val params = layout(bounds.width()).apply {
                 height = bounds.height()
+                x += bounds.left
+                y += bounds.top
                 flags = flags or LayoutParams.FLAG_NOT_TOUCHABLE
             }
             try {
-                manager.addView(pointer, params)
+                // Older versions can animate window moves independently of the cursor.
+                if (cursor.parent != null && Build.VERSION.SDK_INT < 34) manager.removeViewImmediate(cursor)
+                if (cursor.parent == null) manager.addView(cursor, params) else manager.updateViewLayout(cursor, params)
             } catch (_: RuntimeException) {
                 return collapse()
             }
         }
-        pointer.fly(from, tip, swipe, indicate, above) {
+        fun local(p: PointF) = PointF(p.x - bounds.left, p.y - bounds.top)
+        cursor.fly(local(from), local(tip), swipe, indicate, above, hold, drag, animate) {
             lastTip = PointF(tip.x + (swipe?.x ?: 0f), tip.y + (swipe?.y ?: 0f))
             arrived()
         }
@@ -345,23 +694,42 @@ class ControlService : AccessibilityService() {
 
     internal fun clearCursor() {
         livePointWindow = null
-        pointer.clear()
-        if (pointer.parent != null) manager.removeViewImmediate(pointer)
+        val cursor = pointer ?: return
+        cursor.clear()
+        if (cursor.parent != null) manager.removeViewImmediate(cursor)
     }
 
-    internal fun liveStrip(pointWindow: Int? = null): AgentStrip {
+    internal fun waitAtContact() = pointer?.waitAtContact()
+    internal fun cursorDispatched() = pointer?.dispatched()
+
+    internal fun liveStrip(pointWindow: Int? = null, sharing: Boolean = false): AgentStrip {
         collapse(pointWindow)
         check(connected === this && handle != null)
-        handle?.visibility = View.GONE
-        return AgentStrip(this, manager).apply { show() }
+        return AgentStrip(this, manager).apply { show(sharing) }
     }
 
-    internal fun collapse(pointWindow: Int? = null) {
+    internal fun finishCard() {
+        if (typing) {
+            endVoiceFollowUp()
+            collapse(keepInput = true)
+        } else showHandle()
+    }
+
+    internal fun collapse(pointWindow: Int? = null, keepInput: Boolean = false) {
+        main.removeCallbacks(offerInput)
+        if (!keepInput) dismissComposer()
+        leaveVisible(emptyList())
+        express(PipMood.IDLE)
+        panelStart?.let(main::removeCallbacks)
+        panelStart = null
         val run = agent
         agent = null
         run?.close()
+        if (run != null) ChatTasks.cancel()
+        background?.close()
+        background = null
         // A verified point can outlive its task while the call listens again.
-        if (pointWindow != null && pointer.isShown && sameWindow(pointWindow)) {
+        if (pointWindow != null && pointer?.isShown == true && sameWindow(pointWindow)) {
             livePointWindow = pointWindow
         } else clearCursor()
         val active = panel
@@ -379,8 +747,12 @@ class ControlService : AccessibilityService() {
         lastTip = null
     }
 
-    // Receive in-app changes only while a user-initiated run has screen access.
-    internal fun watchContent(enabled: Boolean) {
+    private var observingContent = false
+
+    // A task and an interruptible voice session can independently need edit events.
+    internal fun watchContent(requested: Boolean) {
+        observingContent = requested
+        val enabled = requested || voiceSequence?.watchEdits == true
         val info = serviceInfo ?: return
         val content = AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or AccessibilityEvent.TYPE_VIEW_SCROLLED or
             AccessibilityEvent.TYPE_VIEW_SELECTED or AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
@@ -392,10 +764,15 @@ class ControlService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) tree.windowState(event)
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED &&
+            event.windowChanges and AccessibilityEvent.WINDOWS_CHANGE_REMOVED != 0) tree.windowRemoved(event.windowId)
         val window = event == null || event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
             event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         if (window) {
-            livePointWindow?.let { if (!pointer.isShown || !sameWindow(it)) clearCursor() }
+            background?.update()
+            livePointWindow?.let { if (pointer?.isShown != true || !sameWindow(it)) clearCursor() }
+            voiceSequence?.windowChanged()
             panel?.checkWindow()
             agent?.checkWindow()
         }
@@ -405,6 +782,7 @@ class ControlService : AccessibilityService() {
             event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
             event.contentChangeTypes and AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT != 0 &&
             event.className?.let { it.contains("EditText") || it.endsWith("AutoCompleteTextView") } == true
+        if (edited) voiceSequence?.edited(event.windowId)
         panel?.contentChanged(event.windowId, edited)
         agent?.screenChanged(event.windowId, window, edited)
     }
@@ -414,14 +792,31 @@ class ControlService : AccessibilityService() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (!showing) return
-        if (LiveCallService.active) {
+        val launch = agent?.launchStrip
+        if (LiveCallService.active || launch != null || background != null) {
             val bounds = safeArea()
-            if (bounds == area) return
+            // The live strip measures text in pixels when Android creates its views.
+            val typography = ActivityInfo.CONFIG_FONT_SCALE or ActivityInfo.CONFIG_FONT_WEIGHT_ADJUSTMENT or
+                ActivityInfo.CONFIG_LOCALE or ActivityInfo.CONFIG_LAYOUT_DIRECTION or ActivityInfo.CONFIG_DENSITY
+            val restyle = overlayConfig.updateFrom(newConfig) and typography != 0
+            if (!restyle && bounds == area) return
             area = bounds
             lastTip = null
             try {
-                handle?.let { manager.updateViewLayout(it, handlePosition()) }
-                LiveCallService.displayChanged()
+                handle?.let {
+                    it.contentDescription = getString(R.string.control_open_panel)
+                    manager.updateViewLayout(it, handlePosition())
+                }
+                if (LiveCallService.active) {
+                    LiveCallService.displayChanged()
+                } else if (!restyle && launch?.visible == true) {
+                    clearCursor()
+                    launch.resizeForLaunch()
+                    PipTiming.mark("launch_resized")
+                } else {
+                    hide()
+                    showHandle()
+                }
             } catch (_: RuntimeException) {
                 hide()
             }
@@ -440,6 +835,7 @@ class ControlService : AccessibilityService() {
         hide()
         if (connected === this) {
             connection.clear()
+            ChatTasks.onConnectionChanged()
             unregisterReceiver(lock)
         }
     }

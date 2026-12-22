@@ -13,7 +13,11 @@ import org.junit.Test
 class LivePeerTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
-    @Test fun offerNegotiatesVoiceScreenAndCommandsBeforeMediaStarts() {
+    @Test fun offerNegotiatesVoiceScreenAndCommandsBeforeMediaStarts() = offer(ModelProvider.OPENAI)
+
+    @Test fun geminiOfferIncludesBrowserVideoCodecsBeforeMediaStarts() = offer(ModelProvider.GEMINI)
+
+    private fun offer(provider: ModelProvider) {
         val ready = CountDownLatch(1)
         val failed = CountDownLatch(1)
         var offer = ""
@@ -26,11 +30,11 @@ class LivePeerTest {
                 mainThread = Looper.myLooper() == Looper.getMainLooper()
                 offer = it
                 ready.countDown()
-            }, onEvent = { unexpected = true }, onFailure = {
+            }, onEvent = { _, _ -> unexpected = true }, onFailure = {
                 mainThread = mainThread && Looper.myLooper() == Looper.getMainLooper()
                 ready.countDown()
                 failed.countDown()
-            }, onVideoStopped = { unexpected = true })
+            }, onVideoStopped = { unexpected = true }, provider = provider)
             assertFalse(peer.send("{}"))
             peer.start()
         }
@@ -39,8 +43,10 @@ class LivePeerTest {
             assertTrue("WebRTC could not negotiate audio", "m=audio " in offer)
             assertTrue("No data channel", "m=application " in offer)
             val video = offer.substringAfter("m=video ", "").substringBefore("\nm=")
-            assertTrue("Expected send-only H.264", "a=sendonly" in video && "H264/" in video)
-            instrumentation.runOnMainSync { peer.answer("invalid answer") }
+            assertTrue("Expected send-only screen video", "a=sendonly" in video)
+            if (provider == ModelProvider.GEMINI) assertTrue("No VP8 option", "VP8/" in video)
+            else assertTrue("Expected H.264", "H264/" in video)
+            instrumentation.runOnMainSync { peer.answer("test", "invalid answer") }
             assertTrue(failed.await(5, TimeUnit.SECONDS))
             assertTrue(mainThread)
             assertFalse(unexpected)
@@ -56,10 +62,10 @@ class LivePeerTest {
         val callback = CountDownLatch(1)
         instrumentation.runOnMainSync {
             val peer = LivePeer(instrumentation.targetContext, Intent(), { callback.countDown() },
-                { callback.countDown() }, { callback.countDown() }, { callback.countDown() })
+                { _, _ -> callback.countDown() }, { callback.countDown() }, { callback.countDown() })
             peer.start()
             peer.close()
-            peer.enableMedia()
+            peer.enableMedia { callback.countDown() }
             peer.close()
             assertFalse(peer.send("{}"))
         }

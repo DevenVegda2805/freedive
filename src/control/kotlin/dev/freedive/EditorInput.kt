@@ -10,12 +10,20 @@ import android.view.inputmethod.EditorInfo
 import androidx.annotation.RequiresApi
 import java.security.MessageDigest
 
-// Compare a reviewed query locally, including edits that keep the same length.
-internal class SearchField(val node: ControlNode, value: String) {
+// Keep the comparison on the phone, including edits that preserve the length.
+internal class EditorValue(value: String) {
     private val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray())
 
+    override fun equals(other: Any?) = other is EditorValue && digest.contentEquals(other.digest)
+    override fun hashCode() = digest.contentHashCode()
+    override fun toString() = "[private]"
+}
+
+internal class SearchField(val node: ControlNode, value: String) {
+    private val content = EditorValue(value)
+
     override fun equals(other: Any?) =
-        other is SearchField && node == other.node && digest.contentEquals(other.digest)
+        other is SearchField && node == other.node && content == other.content
 
     override fun hashCode() = node.hashCode()
 }
@@ -57,17 +65,26 @@ internal fun AccessibilityService.searchField(node: Node, id: ControlNode): Sear
     return SearchField(id, value)
 }
 
+internal enum class SearchDispatch { SENT, CONNECTING, NO_KEY, CHANGED }
+
 @RequiresApi(33)
 internal fun AccessibilityService.submitSearch(
     node: Node, field: SearchField, running: () -> Boolean, refresh: () -> Unit
-): Boolean {
-    val editor = inputFor(node, true) ?: return false
-    if (!running()) return false
+): SearchDispatch {
+    val editor = inputFor(node, true) ?: return SearchDispatch.CHANGED
+    if (!running()) return SearchDispatch.CHANGED
+    // ACTION_SET_TEXT can replace the IME session before Android publishes the new connection.
+    val around = editor.connection.getSurroundingText(MAX_ENTRY + 1, MAX_ENTRY + 1, 0)
+    if (!running()) return SearchDispatch.CHANGED
     refresh()
-    if (searchField(node, field.node) != field || !running() || inputMethod?.currentInputEditorInfo !== editor.info)
-        return false
+    if (searchField(node, field.node) != field || !running()) return SearchDispatch.CHANGED
+    if (around == null || inputMethod?.currentInputEditorInfo !== editor.info) return SearchDispatch.CONNECTING
+    if (around.offset > 0 || around.text.length > MAX_ENTRY || SearchField(field.node, around.text.toString()) != field)
+        return SearchDispatch.CHANGED
+    PipTiming.mark("submit_dispatch")
+    if (!running() || inputMethod?.currentInputEditorInfo !== editor.info) return SearchDispatch.CHANGED
     editor.connection.performEditorAction(EditorInfo.IME_ACTION_SEARCH)
-    return true
+    return SearchDispatch.SENT
 }
 
 // Called on the accessibility read worker. Wait only for a focus transition or a missing IME.
@@ -89,6 +106,8 @@ internal fun AccessibilityService.enterText(
         if (node.isFocused) {
             if (!triedSetText && node.actionList.any { it.id == Node.ACTION_SET_TEXT }) {
                 if (!hasFocus(node) || !running()) return false
+                if (allowIme) PipTiming.mark("type_dispatch")
+                if (!running()) return false
                 if (node.setEntry(value)) return true
                 triedSetText = true
             } else if (allowIme && Build.VERSION.SDK_INT >= 33) {
@@ -99,6 +118,8 @@ internal fun AccessibilityService.enterText(
                         !running() || !refresh() || !emptyEditor(node.text, node.hintText, node.isShowingHintText) ||
                         inputFor(node, false)?.info !== editor.info || !running() ||
                         inputMethod?.currentInputEditorInfo !== editor.info) return false
+                    PipTiming.mark("ime_dispatch")
+                    if (!running()) return false
                     editor.connection.commitText(value, 1, null)
                     return true
                 }

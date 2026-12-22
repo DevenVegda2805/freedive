@@ -1,7 +1,15 @@
 package dev.freedive
 
+import android.content.Intent
 import android.graphics.Rect
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.StrikethroughSpan
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -10,6 +18,87 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ControlNodeTest {
+    @Test fun aNativeMediaCaptionNeedsFreshReviewAndNeverEnablesScreenshots() {
+        checkCaption("A mountain trail at the start of summer", "6 minutes, 14 seconds", "18 thousand views")
+    }
+
+    @Test fun aCompactMediaCaptionCannotActAsAnOrdinaryButton() {
+        checkCaption("Pine", "14 seconds", "2 views")
+    }
+
+    private fun checkCaption(title: String, duration: String, views: String) {
+        val description = "$title - $duration -  - Field Notes - $views - 4h ago - play video"
+        val replacement = description.replace("14 seconds", "15 seconds")
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val device = UiDevice.getInstance(inst)
+        val pkg = inst.context.packageName
+        inst.targetContext.startActivity(Intent().setClassName(pkg, GestureTargetActivity::class.java.name)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .putExtra("mediaCaption", description).putExtra("replacement", replacement))
+        assertTrue(device.wait(Until.hasObject(By.desc(description)), 5000))
+        device.waitForIdle(1200)
+        val root = checkNotNull(inst.uiAutomation.rootInActiveWindow)
+        val node = root.findAccessibilityNodeInfosByText(title).single { it.contentDescription?.toString() == description }
+        val bounds = Rect().also(node::getBoundsInScreen)
+        fun scan(agent: Boolean = true, clip: Rect = bounds): ControlScan {
+            val scan = ControlScan(pkg, node.windowId, mutableListOf(node), fresh = true, agent = agent) { false }
+            scan.visit(node, "0.1", clip, true)
+            return scan
+        }
+        val initial = scan()
+        val original = initial.screen()
+        val row = original.forAgent("Clips").items.single()
+        assertEquals(title, row.label)
+        assertEquals("Field Notes", row.target.mediaDescription?.publisher)
+        assertEquals(Decision.REVIEW, row.tapDecision("Play $title"))
+        assertNull(row.target.operation())
+        assertFalse(row.target.longClickable)
+        assertFalse(original.visionSafe)
+        assertFalse("Derived titles cannot authorize gestures", original.canAgentSwipe(row.target))
+        assertNull(original.resolve(ControlStep.Tap(title)))
+        assertNull(original.resolve(ControlStep.TapAt(bounds.centerX(), bounds.centerY())))
+        assertTrue(original.numberedTargets.isEmpty())
+        assertTrue(scan(agent = false).screen().numberedTargets.isEmpty())
+        val clipped = Rect(bounds).apply { right = centerX() }
+        assertTrue(scan(clip = clipped).screen().forAgent("Clips").items.isEmpty())
+        assertEquals(node, initial.ready(row.target) { true })
+        assertTrue(node.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        assertNull(initial.ready(row.target) { true })
+        assertEquals(replacement, node.contentDescription.toString())
+        val fresh = scan().screen()
+        assertEquals(title, fresh.forAgent("Clips").items.single().label)
+        assertFalse(original.stillMatches(fresh))
+        assertNull(mediaDescription(SpannableString(description).apply {
+            setSpan(StrikethroughSpan(), 0, 5, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }))
+    }
+
+    @Test fun wrappedTextMustBeStaticAndUnambiguousEvenForDocuments() {
+        val words = "Alpine walk\nWednesday"
+        val node = AccessibilityNodeInfo().apply {
+            packageName = "example.viewer"
+            className = "android.widget.TextView"
+            isVisibleToUser = true
+            isEnabled = true
+            text = words
+            setBoundsInScreen(Rect(20, 40, 380, 180))
+        }
+        fun read() = node.documentText(listOfNotNull(node.text, node.contentDescription), node.actionList.map { it.id })
+        assertNull(controlLabel(words))
+        assertEquals("Alpine walk Wednesday", read())
+        assertNull(node.documentText(listOf(words), listOf(AccessibilityNodeInfo.ACTION_CLICK)))
+        node.isClickable = true
+        assertNull(read())
+        node.isClickable = false
+        node.contentDescription = "Other text"
+        assertNull(read())
+        node.contentDescription = null
+        node.text = SpannableString(words).apply {
+            setSpan(StrikethroughSpan(), 0, 6, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        assertNull(read())
+    }
+
     @Test fun aPhotoTimestampIsOmittedWithoutHidingTheImage() {
         val image = AccessibilityNodeInfo().apply { className = "android.widget.ImageView" }
         fun isMetadata(description: String): Boolean {

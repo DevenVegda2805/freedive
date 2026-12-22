@@ -32,6 +32,21 @@ class ModelSettingsTest {
         }
     }
 
+    @Test fun guidanceFollowsTheTypedModelWithoutActivatingIt() = withSettings { host ->
+        val session = requireNotNull(ModelSession.current)
+        val model = host.findViewById<EditText>(R.id.model_id)
+        val hint = host.findViewById<TextView>(R.id.model_advice)
+        model.setText("qwen3.5-4b")
+        assertTrue(hint.text.contains(host.getString(R.string.model_guide_testing)))
+        model.setText("other")
+        assertTrue(hint.text.contains(host.getString(R.string.model_guide_unrated)))
+        model.text.clear()
+        assertEquals(View.GONE, hint.visibility)
+        assertTrue(ModelSession.current === session)
+        assertEquals(ScreenAccess.GOAL, session.access)
+        assertEquals(0, session.requests)
+    }
+
     @Test fun estimateShowsTheRealPerRequestLimits() = withSettings { host ->
         val quote = host.findViewById<TextView>(R.id.model_quote).text.toString()
         assertEquals(ModelSession.current?.quote(host), quote)

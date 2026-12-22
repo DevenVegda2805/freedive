@@ -13,9 +13,10 @@ internal fun pipEncoders(context: EglBase.Context): VideoEncoderFactory {
         val color = MediaCodecUtils.selectColorFormat(MediaCodecUtils.ENCODER_COLOR_FORMATS, caps) ?: continue
         val baseline = H264Utils.DEFAULT_H264_BASELINE_PROFILE_CODEC
         return object : VideoEncoderFactory {
-            override fun getSupportedCodecs() = arrayOf(baseline)
+            override fun getSupportedCodecs() = standard.supportedCodecs + baseline
             override fun createEncoder(info: VideoCodecInfo): VideoEncoder? {
-                if (info.name != baseline.name || !H264Utils.isSameH264Profile(baseline.params, info.params)) return null
+                if (info.name != baseline.name) return standard.createEncoder(info)
+                if (!H264Utils.isSameH264Profile(baseline.params, info.params)) return null
                 return HardwareVideoEncoder(MediaCodecWrapperFactoryImpl(), codec.name, VideoCodecMimeType.H264,
                     null, color, info.params, 10, 0, BaseBitrateAdjuster(), null)
             }

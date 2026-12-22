@@ -99,7 +99,7 @@ class SelectionActivityTest {
             val dialog = requireNotNull(monitor.waitForActivityWithTimeout(5000))
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
-                assertTrue(dialog.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+                assertTrue(dialog.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE == 0)
                 assertNull(dialog.intent.extras)
                 val answer = dialog.findViewById<TextView>(R.id.selection_answer)
                 assertTrue(answer.isShown)

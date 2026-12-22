@@ -48,7 +48,7 @@ internal fun agentStream(
         }
     }
     require(finished)
-    PlannerResult(action = parseAgentAction(text.toString()), usage = usage)
+    parseAgentReply(text.toString(), usage)
 } catch (failure: ProviderFailure) {
     PlannerResult(error = failure.reason)
 } catch (_: Exception) {

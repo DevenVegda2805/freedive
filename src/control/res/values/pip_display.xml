@@ -1,0 +1,26 @@
+<resources>
+    <item type="id" name="pip_use_display" />
+    <item type="id" name="pip_take_over" />
+    <item type="id" name="pip_display_close" />
+    <string name="pip_display_here_detail">Watch Pip use this screen. Touch the app at any time to take over.</string>
+    <string name="pip_display_version">Pip needs Android 16 or newer to read and operate apps on a simulated display. You can still work on this screen.</string>
+    <string name="pip_display_detail">Keep using your phone while Pip works in a floating Android display. Drag the preview to move it or pinch to resize. Some apps may switch focus or decline to open.</string>
+    <string name="pip_display_setup">Disconnect any TV or cast. In Developer options, choose Simulate secondary displays and select a single 720p screen, then return here. Leave USB debugging off.</string>
+    <string name="pip_display_host">Pip uses the second emulator screen. If it opens in its own window, minimize it while Pip works. Choose On my screen to switch back.</string>
+    <string name="pip_display_close">Close display</string>
+    <string name="pip_display_cancel">Cancel</string>
+    <string name="pip_display_remove">In Developer options, tap Simulate secondary displays and choose None.</string>
+    <string name="pip_display_setup_hint">Tap Simulate secondary displays and choose one 720p screen.</string>
+    <string name="pip_display_settings_missing">Open Settings and search for Simulate secondary displays.</string>
+    <string name="pip_display_ambiguous">Pip needs one supported screen. Disconnect casting or external displays, then choose a single 720p screen in Developer options.</string>
+    <string name="pip_display_options">Open Developer options</string>
+    <string name="pip_display_use">Use %1$s · %2$s</string>
+    <string name="pip_display_reconnect">Choose display again</string>
+    <string name="pip_display_unavailable">Select an Android simulated display in Phone control before asking Pip to work there.</string>
+    <string name="pip_display_conflict">This app is on your main screen. Pip left it there.</string>
+    <string name="pip_display_declined">Android or this app declined the separate display. Choose On my screen to try there.</string>
+    <string name="pip_display_takeover">Take over</string>
+    <string name="pip_display_open_here">Open here</string>
+    <string name="pip_display_handoff_failed">Pip stopped. Open the app yourself to continue here.</string>
+    <string name="pip_display_handoff_detail">Stop Pip and open the app on this screen</string>
+</resources>

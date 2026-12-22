@@ -45,6 +45,28 @@ class AgentLabelsTest {
         assertTrue("Find (draft) notes".mentions("(draft)"))
     }
 
+    @Test fun aSearchActionDoesNotNameAnUnrelatedSearchApp() {
+        assertFalse("Could you search for an atlas?".withoutSearchVerb().supplies("Search"))
+        assertFalse("请搜索鲸鱼".withoutSearchVerb().supplies("搜索"))
+        assertFalse("Submit the current query".withoutSearchVerb().supplies("Query"))
+        assertFalse("Press the search key".withoutSearchVerb().supplies("Search"))
+        assertTrue("Search for an atlas in Search".withoutSearchVerb().supplies("Search"))
+        assertTrue("Open Search".withoutSearchVerb().supplies("Search"))
+        assertTrue("Search Search for amber".withoutSearchVerb().supplies("Search"))
+    }
+
+    @Test fun spokenAndUnicodeLabelsStillRequireTheirOriginalWordEdges() {
+        assertTrue("Open Rain\tBow".supplies("Rainbow"))
+        assertTrue("Open Rain\u00a0Bow".supplies("Rainbow"))
+        assertTrue("Open Rain\u202fBow".supplies("rain bow"))
+        assertFalse("Open Drain Bow".supplies("rainbow"))
+        assertFalse("Open Cafe\u0301 now".mentions("Cafe"))
+        assertTrue("Open Café".mentions("CAFÉ"))
+        assertFalse("Open Clock\u2160".supplies("Clock"))
+        assertFalse("Tap X42".supplies("X4"))
+        assertFalse("Find x<y".supplies("x.y"))
+    }
+
     @Test fun suppliesJoinsSplitSpeechButNotNeighbouringWords() {
         assertTrue("Search for Mr Beast".supplies("MrBeast"))
         assertTrue("Busca MrBeast".supplies("Mr Beast"))

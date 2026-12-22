@@ -12,9 +12,13 @@ internal class FollowUpVoice(private val now: () -> Long) {
     private var stage = Stage.LISTENING
 
     val listening get() = live && stage == Stage.LISTENING
+    val running get() = live && stage == Stage.RUNNING
+    val waiting get() = live && stage == Stage.WAITING
     val live get() = stage != Stage.STOPPED && now() < deadline
 
     fun submit() = move(Stage.LISTENING, Stage.RUNNING)
+
+    fun interrupt() = move(Stage.RUNNING, Stage.LISTENING)
 
     fun complete() = move(Stage.RUNNING, Stage.WAITING)
 
@@ -31,9 +35,27 @@ internal class FollowUpVoice(private val now: () -> Long) {
     }
 }
 
-internal fun isVoiceFollowUpStop(text: String): Boolean {
-    val words = text.trim().trimEnd('.', '!', '?', '。', '！', '？').trim()
-    return words.equals("stop listening", ignoreCase = true) ||
-        words.equals("stop hands-free", ignoreCase = true) || words == "停止聆听" ||
+private val voiceAddress = Regex("""^(?:(?:hey +)?pip(?:[,，] *| +))?(?:(?:can|could) +you +)?(?:please +|请)?""")
+
+private val sharingStops = setOf(
+    "stop listening", "stop sharing", "stop screen sharing", "stop sharing my screen", "stop sharing the screen",
+    "stop hands-free", "stop hands free", "停止共享", "停止共享屏幕", "停止聆听"
+)
+private val compactStops = sharingStops.map { it.replace(" ", "") }.toSet()
+private val repeatedStop = Regex("""(?:no[ ,.!?]+)?stop(?:[ ,.!?]+stop)+""")
+
+private fun String.stopWords() = trim().trimEnd('.', '!', '?', '。', '！', '？').trimEnd().lowercase()
+    .replaceFirst(voiceAddress, "").removeSuffix(" please").trimEnd(',', ' ')
+
+internal fun String.partialSharingStop(): Boolean {
+    val prefix = stopWords().replace(" ", "")
+    return prefix.length >= 2 && compactStops.any { it.startsWith(prefix) }
+}
+
+internal fun isVoiceFollowUpStop(text: String, fragmented: Boolean = false): Boolean {
+    // Match a whole request so “Where is Stop?” stays a question.
+    val words = text.stopWords()
+    return words in sharingStops || words.length <= 96 && repeatedStop.matches(words) ||
+        fragmented && words.replace(" ", "") in compactStops ||
         parseCommand(words) == Command.Stop
 }

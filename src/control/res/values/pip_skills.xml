@@ -1,0 +1,57 @@
+<resources>
+    <item type="id" name="skill_create" />
+    <item type="id" name="skill_title" />
+    <item type="id" name="skill_notes" />
+    <item type="id" name="skill_save" />
+    <item type="id" name="skill_teach" />
+    <item type="id" name="skill_learn" />
+    <item type="id" name="skill_share" />
+    <string name="pip_skills">Skills &amp; memory</string>
+    <string name="skill_hero">Teach Pip your way</string>
+    <string name="skill_hero_detail">Name a routine and tell Pip how you like it done.</string>
+    <string name="skill_create">Write a skill</string>
+    <string name="skill_teach">Learn from my next task</string>
+    <string name="skill_teach_intro">Start a task in Watch Pip within five minutes. After a successful task, Pip can draft a skill from the names of controls it used. Return here to review it. Pip skips personal content, typed values and private chats.</string>
+    <string name="skill_teach_setup">Use a regular chat with Quick navigation and Watch Pip. Connect a model and enable screen access first.</string>
+    <string name="skill_teach_start">Ready to learn</string>
+    <string name="skill_teach_cancel">Cancel lesson</string>
+    <string name="skill_review">Review suggested skill</string>
+    <string name="skill_review_help">These are the app’s own control names. Check the steps, add any missing details and choose a name before saving.</string>
+    <string name="skill_step">Choose %1$s and check for %2$s.</string>
+    <string name="skill_discard">Discard suggestion</string>
+    <string name="skill_discard_question">Remove this suggestion from your phone?</string>
+    <string name="skill_route_paused">Learning and suggestions paused</string>
+    <string name="skill_edit">Edit skill</string>
+    <string name="skill_edit_help">Use the skill name in your request. Pip will use your notes as suggestions and still check each step.</string>
+    <string name="skill_mine">My skills</string>
+    <string name="skill_title">Skill name</string>
+    <string name="skill_name_hint">A phrase you use often</string>
+    <string name="skill_notes">How should Pip do it?</string>
+    <string name="skill_steps_hint">Write the steps and what to check when finished.</string>
+    <string name="skill_private">Keep passwords, personal details and codes out of your skills.</string>
+    <string name="skill_save">Save skill</string>
+    <string name="skill_invalid">Use a short name and clear steps without links, codes or private details.</string>
+    <string name="skill_duplicate">You already have a skill with this name.</string>
+    <string name="skill_enabled">Enable %1$s</string>
+    <string name="skill_delete">Delete skill</string>
+    <string name="skill_delete_question">Remove “%1$s” from this phone?</string>
+    <string name="skill_memory">Memory</string>
+    <string name="skill_learn">Learn routes</string>
+    <string name="skill_learn_detail">Remember how controls connect in apps on this phone. Pip skips screen text, pictures and typed values.</string>
+    <string name="skill_share">Use memory for tasks</string>
+    <string name="skill_share_detail">Send matching skills and confirmed routes to %1$s for this session.</string>
+    <string name="skill_connect">Connect a model and enable screen access to use saved skills.</string>
+    <string name="skill_routes">Learned routes</string>
+    <string name="skill_routes_detail">Pip suggests a route after it works on two completed tasks. A different result puts it back under review.</string>
+    <string name="skill_route_open">%1$s → %2$s</string>
+    <string name="skill_route_progress">Confirmed %1$d · Under review %2$d</string>
+    <string name="skill_route_under_review">Under review</string>
+    <string name="skill_route_confirmed">Confirmed</string>
+    <string name="skill_route_details">%1$s · Matches %2$d · Changes %3$d</string>
+    <string name="skill_route_old">Older app version · inactive</string>
+    <string name="skill_route_use">Learn and suggest routes in this app</string>
+    <string name="skill_route_forget">Forget these routes</string>
+    <string name="skill_route_forget_question">Remove all learned routes for %1$s?</string>
+    <string name="skill_clear">Clear skills and memory</string>
+    <string name="skill_clear_question">Delete your skills and routes and turn off learning? Your conversations will stay on this phone.</string>
+</resources>

@@ -173,6 +173,17 @@ class PlannerTransportTest {
         assertTrue(result.steps.isEmpty())
     }
 
+    @Test fun retryAfterZeroCannotReplayAPlannerPost() {
+        val result = exchange("Read the status", agent = true) { socket, _ ->
+            // Keep the connection open to see any replay before the client closes its transport.
+            val unavailable = "HTTP/1.1 503 Service Unavailable\r\nRetry-After: 0\r\nContent-Length: 0\r\n\r\n"
+            socket.getOutputStream().write(unavailable.toByteArray())
+            assertNull("The planner repeated the POST", socket.getInputStream().bufferedReader().readLine())
+        }
+        assertEquals(PlannerError.TEMPORARY, result.error)
+        assertNull(result.action)
+    }
+
     @Test fun redirectsAndServerErrorsNeverReturnProposals() {
         for ((status, reason) in listOf(
             "307 Temporary Redirect" to PlannerError.HTTP,

@@ -1,0 +1,26 @@
+<resources>
+    <string name="model_guide_title">模型指南</string>
+    <string name="model_guide_intro">比较不同模型适合的手机任务</string>
+    <string name="model_guide_selected">当前模型 · %1$s</string>
+    <string name="model_guide_connect">连接模型提供商或本地服务器</string>
+    <string name="model_guide_current">当前模型</string>
+    <string name="model_guide_compare">我该选哪个模型？</string>
+    <string name="model_guide_first">多步任务首选</string>
+    <string name="model_guide_multi">多步任务</string>
+    <string name="model_guide_supervised">建议全程查看</string>
+    <string name="model_guide_testing">基础测试</string>
+    <string name="model_guide_unrated">暂无评价</string>
+    <string name="model_guide_astra">跨多个页面操作时，可以先试试 Astra。6 个需要更改应用数据或设置的任务中，它完成了 3 个。</string>
+    <string name="model_guide_terra">处理较长任务的另一种选择。在同样的 6 个任务中，Terra 完成了 1 个。请先检查结果再继续。</string>
+    <string name="model_guide_sol">适合在旁查看操作的情况。在有人审核的测试中，Pip 成功浏览了应用并修改了绘图。</string>
+    <string name="model_guide_qwen">适合检查配置和尝试简单的页面导航。执行较长任务时，建议在旁查看。</string>
+    <string name="model_guide_unrated_detail">这款模型的测试数据有限。可以先让 Pip 查找屏幕上的内容，再核对答案。</string>
+    <string name="model_guide_evidence">建议基于模型 ID，自定义服务器可以使用别名。6 个 AndroidWorld 任务在早期版本中测试，开启了截图共享。小规模测试无法预测 Pip 在你的应用中的成功率。</string>
+    <string name="model_guide_pair">%1$s · %2$s</string>
+    <string name="model_guide_images">支持图片</string>
+    <string name="model_guide_text">仅支持文字</string>
+    <string name="model_guide_unknown">图片支持情况未知</string>
+    <string name="model_guide_goal">仅发送目标</string>
+    <string name="model_guide_controls">已共享文字和控件</string>
+    <string name="model_guide_shared">已开启截图共享</string>
+</resources>

@@ -1,0 +1,28 @@
+<resources>
+    <item type="id" name="model_guide" />
+    <item type="id" name="model_advice" />
+    <string name="model_guide_title">Model guide</string>
+    <string name="model_guide_intro">Compare models for phone tasks</string>
+    <string name="model_guide_selected">Current model · %1$s</string>
+    <string name="model_guide_connect">Connect a provider or a local server</string>
+    <string name="model_guide_current">Current model</string>
+    <string name="model_guide_compare">Which model should I use?</string>
+    <string name="model_guide_first">First pick for multi-step tasks</string>
+    <string name="model_guide_multi">Multi-step tasks</string>
+    <string name="model_guide_supervised">Use with supervision</string>
+    <string name="model_guide_testing">General testing</string>
+    <string name="model_guide_unrated">Unrated</string>
+    <string name="model_guide_astra">Try this for longer tasks. Pip completed 3 of 6 app changes in a small trial.</string>
+    <string name="model_guide_terra">Another option for longer tasks. Pip completed 1 of the same 6 app changes.</string>
+    <string name="model_guide_sol">Pip navigated apps and edited drawings with a person reviewing the steps.</string>
+    <string name="model_guide_qwen">Check your setup and try simple navigation. Keep an eye on longer tasks.</string>
+    <string name="model_guide_unrated_detail">We have limited evidence for this model. Try asking Pip to find something on screen and check the answer first.</string>
+    <string name="model_guide_evidence">The six AndroidWorld tasks used screenshots on an earlier build. Check results in your apps. Labels use model IDs, which a server can rename.</string>
+    <string name="model_guide_pair">%1$s · %2$s</string>
+    <string name="model_guide_images">Accepts images</string>
+    <string name="model_guide_text">Text only</string>
+    <string name="model_guide_unknown">Image support unknown</string>
+    <string name="model_guide_goal">Goal only</string>
+    <string name="model_guide_controls">Text and controls shared</string>
+    <string name="model_guide_shared">Screenshots enabled</string>
+</resources>

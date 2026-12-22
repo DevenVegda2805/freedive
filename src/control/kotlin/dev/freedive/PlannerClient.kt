@@ -18,6 +18,7 @@ import kotlinx.coroutines.asExecutor
 import okhttp3.Call
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 
@@ -25,9 +26,10 @@ internal const val PLANNER_MAX_TOKENS = 512
 internal const val AGENT_MAX_TOKENS = 1024
 internal const val DRAW_MAX_TOKENS = 4096
 internal const val PHONE_DRAW_MAX_TOKENS = 1536
+private val AgentTurn.allowsDrawing get() = !standalone && !answerOnly && !readOnly && !needsSource && keypad == null
 internal fun outputBudget(turn: AgentTurn?, phone: Boolean = false): Int = when {
     turn == null -> PLANNER_MAX_TOKENS
-    turn.standalone -> AGENT_MAX_TOKENS
+    !turn.allowsDrawing -> AGENT_MAX_TOKENS
     phone -> PHONE_DRAW_MAX_TOKENS
     else -> DRAW_MAX_TOKENS
 }
@@ -61,13 +63,16 @@ internal class PlannerConfig(
     val noThinking: Boolean = false,
     val provider: ModelProvider = ModelProvider.CUSTOM,
     val account: ProviderAccount? = null,
-    val effort: String? = null
+    val effort: String? = null,
+    val catalogImages: ImageSupport = ImageSupport.UNKNOWN
 ) {
     val phone get() = provider == ModelProvider.PHONE
+    val imageSupport = provider.imageSupport(model, catalogImages)
+    val responsesMode = provider.responsesMode(model)
     private val base = validatedBase()
     val modelsEndpoint = base?.let { URL("$it/models") }
     val endpoint = base?.takeIf { model.validModelId() && provider.acceptsPlanner(model) }?.let {
-        URL(if (provider == ModelProvider.CHATGPT) "$it/responses" else "$it/chat/completions")
+        URL(if (responsesMode != null) "$it/responses" else "$it/chat/completions")
     }
     val isValid get() = if (phone) baseUrl.isEmpty() && token.isEmpty() && account == null && model == PHONE_MODEL else endpoint != null
 
@@ -100,12 +105,8 @@ internal class PlannerConfig(
 
 internal fun String.validModelId() = isVisibleValue(200) && trim() == this
 
-// A Live session uses a separate chat model to plan actions.
-internal fun ModelProvider.acceptsPlanner(id: String) =
-    this != ModelProvider.OPENAI || !id.startsWith("gpt-live", ignoreCase = true)
-
 internal enum class PlannerError {
-    INVALID_INPUT, REFUSED, CANCELLED, TIMEOUT, NETWORK, HTTP, INVALID_REPLY, PHONE_UNAVAILABLE,
+    INVALID_INPUT, REFUSED, EXPIRED_IMAGE, CANCELLED, TIMEOUT, NETWORK, HTTP, INVALID_REPLY, PHONE_UNAVAILABLE,
     SIGN_IN, KEY, LIMIT, TEMPORARY, RESTRICTED, PROVIDER_REFUSED, INPUT_LIMIT, OUTPUT_LIMIT
 }
 internal class ProviderFailure(val reason: PlannerError) : IllegalStateException()
@@ -179,7 +180,9 @@ internal class PlannerResult(
     val steps: List<ControlStep> = emptyList(),
     val usage: PlannerUsage? = null,
     val error: PlannerError? = null,
-    val action: AgentAction? = null
+    val action: AgentAction? = null,
+    val objective: AgentObjective? = null,
+    val pip: PipProposal? = null
 )
 
 internal fun String.isVisibleValue(limit: Int): Boolean {
@@ -270,18 +273,31 @@ internal class PlannerClient(
         return complete(goal, shared, null)
     }
 
+    // A matching prediction is single-use. A failed live call never changes transport.
+    fun propose(turn: AgentTurn, early: PreparedStep?, channel: RealtimeChannel?, ink: InkStream?): PlannerResult {
+        early?.take(turn)?.let { return it }
+        var first = true
+        val receive: (String) -> Unit = { part ->
+            if (first && part.isNotEmpty()) {
+                first = false
+                PipTiming.mark("first_token")
+            }
+            ink?.feed(part)
+        }
+        return if (channel == null) next(turn, receive) else channel.next(turn, receive)
+    }
+
     fun next(turn: AgentTurn, delta: ((String) -> Unit)? = null): PlannerResult {
         claim()?.let { return PlannerResult(error = it) }
-        if (!validAgentGoal(turn.goal) || turn.image != null && (!config.supportsVision || turn.screen == null)) {
-            return PlannerResult(error = PlannerError.REFUSED)
-        }
+        if (!turn.validGoal()) return PlannerResult(error = PlannerError.REFUSED)
+        config.imageError(turn.frame, turn.screen?.source)?.let { return PlannerResult(error = it) }
         return complete(turn.goal, emptyList(), turn, delta)
     }
 
     private fun complete(
         goal: String, shared: List<String>, turn: AgentTurn?, delta: ((String) -> Unit)? = null
     ): PlannerResult {
-        val budget = if (turn != null && !turn.standalone) DRAW_TIMEOUT_MS else TIMEOUT_MS
+        val budget = if (turn?.allowsDrawing == true) DRAW_TIMEOUT_MS else TIMEOUT_MS
         return execute(budget, { PlannerResult(error = it) }) {
             if (phoneJob != null) phonePlan(transport, phoneJob, goal, shared, turn, delta)
             else request(requireNotNull(config.endpoint), goal, shared, turn, delta)
@@ -331,7 +347,7 @@ internal class PlannerClient(
             fetch(request.build()) { response ->
                 val reply = response.bounded(MAX_CATALOG_BYTES)
                 val models = if (config.provider == ModelProvider.CHATGPT) chatGptCatalog(reply)
-                    else parseModelIds(reply, config.provider).map { ListedModel(it, it) }
+                    else parseModelCatalog(reply, config.provider)
                 ModelCatalog(models)
             }
         }
@@ -341,7 +357,7 @@ internal class PlannerClient(
         val credential = config.account?.bearer { endpoint, form ->
             val request = Request.Builder().url(endpoint)
                 .header("Accept", "application/json")
-                .post(form.toRequestBody("application/x-www-form-urlencoded".toMediaType()))
+                .post(form.toRequestBody("application/x-www-form-urlencoded".toMediaType()).oneShot())
                 .build()
             fetch(request) { it.bounded(128 * 1024).decodeToString(throwOnInvalidSequence = true) }
         } ?: config.token
@@ -369,19 +385,36 @@ internal class PlannerClient(
             ?: throw ProviderFailure(PlannerError.INVALID_REPLY)
     }
 
+    // Consent or image freshness can change during DNS and TLS.
+    private fun ByteArray.requestBody(frame: ScreenFrame?): RequestBody =
+        toRequestBody("application/json".toMediaType()).oneShot {
+            if (frame?.fresh() == false) stopped.compareAndSet(null, PlannerError.EXPIRED_IMAGE)
+            if (stopped.get() != null) throw IOException()
+        }
+
     private fun request(
         endpoint: URL, goal: String, labels: List<String>, turn: AgentTurn?,
         delta: ((String) -> Unit)?
     ): PlannerResult {
+        PipTiming.mark("prepare_request")
         val body = plannerBody(config.model, goal, labels, config.noThinking, config.provider, turn, config.effort)
-        val limit = if (turn?.image != null) 768 else if (turn != null) 64 else 24
+        val limit = if (turn?.frame != null) 768 else if (turn != null) 64 else 24
         if (body.size > limit * 1024) return PlannerResult(error = PlannerError.INPUT_LIMIT)
-        val responses = config.provider == ModelProvider.CHATGPT
-        val request = requestBuilder(endpoint, streaming = responses || turn != null)
-            .post(body.toRequestBody("application/json".toMediaType())).build()
+        val mode = config.responsesMode
+        val streaming = if (mode == null) turn != null else mode == ResponsesMode.STREAM
+        val request = requestBuilder(endpoint, streaming).post(body.requestBody(turn?.frame)).build()
+        // Refreshing an account credential can outlive the queued screenshot.
+        if (turn?.frame?.fresh() == false) return PlannerResult(error = PlannerError.EXPIRED_IMAGE)
+        PipTiming.mark("request_start")
         val result = fetch(request) { response ->
+            PipTiming.mark("response_headers")
             when {
-                responses -> chatGptReply(response.body.byteStream(), goal, labels, turn != null, delta)
+                mode == ResponsesMode.STREAM ->
+                    chatGptReply(response.body.byteStream(), goal, labels, turn != null, config.account != null, delta)
+                mode == ResponsesMode.JSON -> {
+                    val data = response.bounded(MAX_REPLY_BYTES).decodeToString(throwOnInvalidSequence = true)
+                    responsesOutput(checkedObject(data), goal, labels, turn != null, account = false)
+                }
                 turn != null && response.body.contentType()?.subtype == "event-stream" ->
                     agentStream(response.body.byteStream(), config.account != null, delta)
                 else -> {
@@ -391,6 +424,7 @@ internal class PlannerClient(
                 }
             }
         }
+        PipTiming.mark("response_complete")
         return if (turn == null) result.checkedFor(goal, labels) else result
     }
 

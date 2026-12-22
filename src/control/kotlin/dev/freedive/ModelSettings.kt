@@ -1,6 +1,5 @@
 package dev.freedive
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
@@ -13,12 +12,13 @@ import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowInsets
-import android.view.WindowManager
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ListView
+import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.edit
 import androidx.core.net.toUri
@@ -61,8 +61,19 @@ internal class ModelSession(
 ) {
     @Volatile var access = ScreenAccess.GOAL
         set(value) {
-            if (field != value) LiveCallService.revoke(this)
+            if (field != value) {
+                PipLibrary.revoke()
+                recognizeText = false
+                LiveCallService.revoke(this)
+                ControlService.connected?.revokeSession(this)
+            }
             field = value
+        }
+    @Volatile var recognizeText = false
+        set(value) {
+            val enabled = value && current === this && access == ScreenAccess.IMAGES && config.supportsVision
+            if (field != enabled) ControlService.connected?.revokeSession(this)
+            field = enabled
         }
     @Volatile var live = false
     private var realtime: RealtimeChannel? = null
@@ -87,6 +98,16 @@ internal class ModelSession(
         return transport.call(config.liveOffer(offer), ModelProvider.OPENAI)
     }
 
+    fun geminiLiveCreateRequest(): okhttp3.Call {
+        check(current === this && access != ScreenAccess.GOAL)
+        return transport.call(GeminiLive.create(config), ModelProvider.GEMINI)
+    }
+
+    fun geminiLiveOfferRequest(id: String, offer: String): okhttp3.Call {
+        check(current === this && access != ScreenAccess.GOAL)
+        return transport.call(GeminiLive.offer(config, id, offer), ModelProvider.GEMINI)
+    }
+
     @Synchronized fun predictionClient(): PlannerClient? {
         if (current !== this || !earlyPlanning || access == ScreenAccess.GOAL) return null
         prediction?.cancel()
@@ -109,18 +130,28 @@ internal class ModelSession(
             @Synchronized set(value) {
                 val previous = field
                 if (previous === value) return
+                PipLibrary.revoke()
                 field = value
-                if (previous != null) LiveCallService.revoke(previous)
+                if (previous != null) {
+                    LiveCallService.revoke(previous)
+                    ControlService.connected?.revokeSession(previous)
+                }
                 previous?.earlyPlanning = false
+                previous?.recognizeText = false
                 previous?.cancelRealtime()
                 previous?.transport?.close()
             }
     }
 
+    fun recipient(context: Context): String {
+        if (config.provider == ModelProvider.CUSTOM) config.endpoint?.authority?.let { return it }
+        return context.getString(config.provider.title)
+    }
+
     fun description(context: Context) = when {
         config.phone -> context.getString(R.string.provider_phone)
         config.account != null -> context.getString(config.provider.title) + " · " + config.model
-        else -> context.getString(R.string.control_model_ready, config.model, config.baseUrl)
+        else -> context.getString(R.string.control_model_ready, config.model, recipient(context))
     }
 
     fun quote(context: Context) = when {
@@ -145,6 +176,7 @@ internal fun PlannerResult.problem(): Int? =
 
 private fun PlannerError.messageId(): Int = when (this) {
     PlannerError.REFUSED -> R.string.model_refused
+    PlannerError.EXPIRED_IMAGE -> R.string.agent_focus
     PlannerError.INVALID_INPUT -> R.string.model_invalid
     PlannerError.CANCELLED -> R.string.model_cancelled
     PlannerError.TIMEOUT -> R.string.model_timeout
@@ -170,7 +202,7 @@ internal fun EditText.onEdit(changed: () -> Unit) {
     })
 }
 
-class ModelSettings : Activity() {
+class ModelSettings : PipSettingsPage() {
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val phoneToken = Any()
@@ -187,11 +219,13 @@ class ModelSettings : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         ControlService.connected?.hide()
-        preparePipWindow()
         val previous = ModelSession.current
-        if (intent.action == LiveSettings.CHOOSE_PLANNER) {
-            return configure(ModelProvider.OPENAI, previous?.takeIf { it.config.provider == ModelProvider.OPENAI })
+        val liveProvider = when (intent.action) {
+            LiveSettings.CHOOSE_PLANNER -> ModelProvider.OPENAI
+            LiveSettings.CHOOSE_GEMINI -> ModelProvider.GEMINI
+            else -> null
         }
+        if (liveProvider != null) return configure(liveProvider, previous?.takeIf { it.config.provider == liveProvider })
         val account = previous?.config?.account
         if (account != null) connected(account, previous.config.model)
         else if (previous == null) providers() else configure(previous.config.provider, previous)
@@ -335,15 +369,17 @@ class ModelSettings : Activity() {
             }
 
             val custom = provider == ModelProvider.CUSTOM
+            val livePlanner = provider == ModelProvider.OPENAI && intent.action == LiveSettings.CHOOSE_PLANNER
+            val initial = previous?.takeUnless { livePlanner && it.config.isRealtime }
             val url = field(R.string.model_url_hint, R.id.model_url).apply {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
                 setText(previous?.config?.baseUrl ?: provider.url)
             }
             val name = field(R.string.model_id_hint, R.id.model_id).apply {
-                setText(previous?.config?.model.orEmpty())
+                setText(initial?.config?.model.orEmpty())
             }
             val noThinking = check(R.string.model_no_thinking, R.id.model_short).apply {
-                isChecked = previous?.config?.noThinking == true
+                isChecked = initial?.config?.noThinking == true
             }
             val key = field(R.string.model_key_hint, R.id.model_token).apply {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -354,8 +390,8 @@ class ModelSettings : Activity() {
                 inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
                 setText(default?.toPlainString().orEmpty())
             }
-            val input = price(R.string.model_in, R.id.model_input_rate, previous?.rates?.input)
-            val output = price(R.string.model_out, R.id.model_output_rate, previous?.rates?.output)
+            val input = price(R.string.model_in, R.id.model_input_rate, initial?.rates?.input)
+            val output = price(R.string.model_out, R.id.model_output_rate, initial?.rates?.output)
             val note = label(size = 14).apply {
                 id = R.id.model_quote
                 accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -370,16 +406,24 @@ class ModelSettings : Activity() {
                     else -> rates.estimate(this@ModelSettings)
                 }
             }
+            var catalogImages = initial?.config?.catalogImages ?: ImageSupport.UNKNOWN
+            val advice = label(size = 14, color = mint).apply { id = R.id.model_advice }
+            fun updateAdvice() {
+                val model = name.text.toString().trim()
+                advice.isVisible = model.validModelId() && provider.acceptsPlanner(model, allowRealtime = !livePlanner)
+                if (advice.isVisible) advice.text = modelHint(provider, model, catalogImages)
+            }
             fun configuration() = PlannerConfig(url.text.toString().trim(), name.text.toString().trim(),
-                key.text.toString(), noThinking.isChecked, provider)
-            val liveHint = if (custom || provider == ModelProvider.OPENAI) label(size = 14) else null
+                key.text.toString(), noThinking.isChecked, provider, catalogImages = catalogImages)
+            val geminiLive = provider == ModelProvider.GEMINI && intent.action == LiveSettings.CHOOSE_GEMINI
+            val liveHint = if (custom || provider == ModelProvider.OPENAI || geminiLive) label(size = 14) else null
             fun updateLiveHint() {
                 if (liveHint == null) return
                 val realtime = provider.isRealtime(name.text.toString().trim())
                 noThinking.isGone = realtime
                 liveHint.setText(when {
-                    provider == ModelProvider.OPENAI && intent.action == LiveSettings.CHOOSE_PLANNER ->
-                        R.string.live_planner_hint
+                    geminiLive -> R.string.gemini_planner_hint
+                    livePlanner -> R.string.live_planner_hint
                     realtime -> R.string.model_live_ready
                     custom -> R.string.model_live_server
                     else -> R.string.model_live_key
@@ -410,16 +454,22 @@ class ModelSettings : Activity() {
                     setText(R.string.model_list_stop)
                     worker.execute {
                         val catalog = client.listModels()
+                        val choices = if (livePlanner) catalog.models.filter {
+                            provider.acceptsPlanner(it.id, allowRealtime = false)
+                        } else catalog.models
                         runOnUiThread {
                             if (lookup !== client) return@runOnUiThread
                             lookup = null
                             setText(R.string.model_list)
-                            if (catalog.models.isEmpty()) {
+                            if (choices.isEmpty()) {
                                 val field = if (catalog.error == PlannerError.KEY && key.isAttachedToWindow) key else name
-                                field.error = getString(catalog.error?.messageId() ?: R.string.model_list_failed)
+                                val hint = if (livePlanner) R.string.live_planner_hint else R.string.model_list_failed
+                                field.error = getString(catalog.error?.messageId() ?: hint)
                                 field.requestFocus()
-                            } else showModels(catalog.models) {
+                            } else showModels(provider, choices) {
                                 name.setText(it.id)
+                                catalogImages = it.images
+                                updateAdvice()
                                 name.error = null
                             }
                         }
@@ -428,6 +478,8 @@ class ModelSettings : Activity() {
             }
             fun resetModelOptions() {
                 cancelLookup()
+                catalogImages = ImageSupport.UNKNOWN
+                updateAdvice()
                 noThinking.isChecked = false
                 input.text.clear()
                 output.text.clear()
@@ -437,7 +489,11 @@ class ModelSettings : Activity() {
                 key.text.clear()
                 resetModelOptions()
             }
-            key.onEdit { cancelLookup() }
+            key.onEdit {
+                cancelLookup()
+                catalogImages = ImageSupport.UNKNOWN
+                updateAdvice()
+            }
             name.onEdit {
                 resetModelOptions()
                 updateLiveHint()
@@ -446,20 +502,18 @@ class ModelSettings : Activity() {
             output.onEdit(::preview)
             preview()
             updateLiveHint()
+            updateAdvice()
             val apply = button(R.string.model_use, R.id.model_apply, primaryText).apply {
                 setOnClickListener {
                     val config = configuration()
                     if (!validServer(config)) return@setOnClickListener
                     val rates = rates()
-                    if (!provider.acceptsPlanner(config.model)) {
-                        name.error = getString(R.string.live_planner_hint)
+                    if (!provider.acceptsPlanner(config.model, allowRealtime = !livePlanner)) {
+                        name.error = getString(if (provider == ModelProvider.GEMINI) R.string.gemini_planner_hint
+                            else R.string.live_planner_hint)
                         name.requestFocus()
                     } else if (!config.isValid || name.text.hasAmbiguousFormatting()) {
                         name.error = getString(R.string.model_bad_id)
-                        name.requestFocus()
-                    } else if (provider == ModelProvider.OPENAI && intent.action == LiveSettings.CHOOSE_PLANNER &&
-                        !config.supportsLiveVideo) {
-                        name.error = getString(R.string.live_planner_hint)
                         name.requestFocus()
                     } else if (!blank() && rates == null) {
                         note.setText(R.string.model_bad_rates)
@@ -508,6 +562,7 @@ class ModelSettings : Activity() {
                 }
                 section(R.string.model_identifier)
                 line(name)
+                line(advice, 6)
                 liveHint?.let { line(it, 6) }
                 line(list)
                 line(note, 12)
@@ -520,10 +575,27 @@ class ModelSettings : Activity() {
     }
 
     private fun showModels(
-        models: List<ListedModel>, onDismiss: () -> Unit = {}, select: (ListedModel) -> Unit
+        provider: ModelProvider, models: List<ListedModel>, onDismiss: () -> Unit = {}, select: (ListedModel) -> Unit
     ) = with(ControlViews(this)) {
         val filter = field(R.string.model_filter, R.id.model_filter)
-        val adapter = ArrayAdapter(this@ModelSettings, android.R.layout.simple_list_item_1, models.toMutableList())
+        val adapter = object : ArrayAdapter<ListedModel>(
+            this@ModelSettings, android.R.layout.simple_list_item_2, android.R.id.text1, models.toMutableList()
+        ) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val row = super.getView(position, convertView, parent)
+                val model = requireNotNull(getItem(position))
+                row.findViewById<TextView>(android.R.id.text1).apply {
+                    typeface = strong
+                    setTextColor(primaryText)
+                }
+                row.findViewById<TextView>(android.R.id.text2).apply {
+                    typeface = font
+                    setTextColor(muted)
+                    text = modelHint(provider, model.id, model.images)
+                }
+                return row
+            }
+        }
         val list = ListView(this@ModelSettings).apply {
             this.adapter = adapter
             filterTouchesWhenObscured = true
@@ -552,7 +624,6 @@ class ModelSettings : Activity() {
             .setView(content)
             .setNegativeButton(android.R.string.cancel, null)
             .create().apply {
-                window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 window?.setBackgroundDrawable(shape(ink, 22))
                 setOnDismissListener {
                     picker = null
@@ -641,8 +712,9 @@ class ModelSettings : Activity() {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             text = ready
         }
-        fun config(id: String, effort: String? = null) =
-            PlannerConfig(provider.url, id, provider = provider, account = account, effort = effort)
+        fun config(model: ListedModel? = null) =
+            PlannerConfig(provider.url, model?.id.orEmpty(), provider = provider, account = account,
+                effort = model?.effort, catalogImages = model?.images ?: ImageSupport.UNKNOWN)
         val reconnect = button(if (chat) R.string.sign_in_chatgpt else R.string.sign_in_openrouter).apply {
             id = if (chat) R.id.login_chatgpt else R.id.login_openrouter
             isGone = true
@@ -659,7 +731,7 @@ class ModelSettings : Activity() {
                 }
                 // Keep the authenticated catalog connection for the first turn on this account.
                 val transport = ModelTransport()
-                val request = PlannerClient(config(""), transport)
+                val request = PlannerClient(config(), transport)
                 lookup = request
                 setText(R.string.model_list_stop)
                 worker.execute {
@@ -677,10 +749,10 @@ class ModelSettings : Activity() {
                         status.setTextColor(mint)
                         status.text = ready
                         var pending: ModelTransport? = transport
-                        showModels(catalog.models, onDismiss = { pending?.close() }) { selected ->
+                        showModels(provider, catalog.models, onDismiss = { pending?.close() }) { selected ->
                             val connection = pending ?: return@showModels
                             pending = null
-                            ModelSession.current = ModelSession(config(selected.id, selected.effort), null, connection)
+                            ModelSession.current = ModelSession(config(selected), null, connection)
                             finish()
                         }
                     }

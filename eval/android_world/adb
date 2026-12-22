@@ -1,0 +1,41 @@
+#!/bin/sh
+set -eu
+
+adb="${ANDROID_SDK_ROOT:?}/platform-tools/adb"
+serial=${ANDROID_SERIAL:?}
+printf '%s\n' "$serial" | grep -Eq '^emulator-[0-9]{4,5}$' || exit 64
+
+# AndroidEnv uses the default server port and passes a serial for device calls.
+if [ "${1:-}" = -P ] && [ "${2:-}" = 5037 ]
+then
+  shift 2
+fi
+
+# Keep startup probes and recovery on the selected emulator.
+if [ "$#" -eq 1 ] && [ "$1" = devices ]
+then
+  exec "$adb" -s "$serial" get-state
+fi
+if [ "$#" -eq 1 ] && printf '%s\n' "$1" | grep -Eq '^(kill|start)-server$'
+then
+  exec "$adb" -s "$serial" wait-for-device
+fi
+if [ "$#" -lt 3 ] || [ "$1" != -s ] || [ "$2" != "$serial" ]
+then
+  echo "Expected -s $serial and a device command" >&2
+  exit 64
+fi
+shift 2
+printf '%s\n' "$1" | grep -Eq '^(shell|exec-out|exec-in|logcat|root|wait-for-device|get-state|install|uninstall|push|pull|reverse|forward)$' || exit 64
+
+# API 33 r17 rejects even single launcher events without physical system keys.
+if [ "$1" = shell ] && [ "${2:-}" = monkey ] && [ "${3:-}" = -p ]
+then
+  if ( [ "$#" -eq 5 ] && [ "$5" = 1 ] ) ||
+     ( [ "$#" -eq 6 ] && [ "$6" = 1 ] )
+  then
+    shift 2
+    exec "$adb" -s "$serial" shell monkey --pct-syskeys 0 "$@"
+  fi
+fi
+exec "$adb" -s "$serial" "$@"

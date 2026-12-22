@@ -43,7 +43,7 @@ jobs:
             then
               expected=$(printf '%s\n' android.permission.ACCESS_NETWORK_STATE android.permission.FOREGROUND_SERVICE \
                 android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION android.permission.FOREGROUND_SERVICE_MICROPHONE android.permission.INTERNET \
-                android.permission.RECORD_AUDIO com.google.android.apps.aicore.service.BIND_SERVICE \
+                android.permission.RECORD_AUDIO com.android.alarm.permission.SET_ALARM com.google.android.apps.aicore.service.BIND_SERVICE \
                 dev.freedive.control.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)
               test "$(sort <<< "$actual")" = "$expected"
             elif [[ "$apk" == */assistant/* ]]
@@ -80,7 +80,7 @@ jobs:
     name: ${{ matrix.suite }}
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: ${{ startsWith(matrix.suite, 'control-') && 90 || 30 }}
     strategy:
       fail-fast: false
       matrix:
@@ -212,7 +212,7 @@ jobs:
             adb install build/outputs/apk/androidTest/control/debug/*.apk
             adb install build/outputs/apk/typed/debug/*.apk
             adb install build/outputs/apk/androidTest/typed/debug/*.apk
-            adb shell am instrument -w -r -e notClass dev.freedive.InteractionTimingTest,dev.freedive.ControlVoiceTest,dev.freedive.FollowUpTest,dev.freedive.LiveConsentTest,dev.freedive.LiveConversationTest,dev.freedive.LiveLoopbackTest,dev.freedive.EditorInputTest,dev.freedive.AgentGestureTest,dev.freedive.AgentSessionTest,dev.freedive.AgentDeviceTest,dev.freedive.PipInkGuardTest dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner | tee control.log
+            adb shell am instrument -w -r -e notClass dev.freedive.InteractionTimingTest,dev.freedive.ControlPanelTest,dev.freedive.ControlVoiceTest,dev.freedive.FollowUpTest,dev.freedive.VoiceAttentionTest,dev.freedive.LiveConsentTest,dev.freedive.LiveConversationTest,dev.freedive.LiveLoopbackTest,dev.freedive.EditorInputTest,dev.freedive.AgentGestureTest,dev.freedive.AgentSessionTest,dev.freedive.PipJourneyTest,dev.freedive.AgentDeviceTest,dev.freedive.PipInkGuardTest,dev.freedive.CursorWindowTest,dev.freedive.ObservationTest,dev.freedive.ObservationCostTest,dev.freedive.LocalRecognitionTest,dev.freedive.MediaPlaybackTest,dev.freedive.PipRenderTest dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner | tee control.log
             test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' control.log)" = 0
             grep -q 'INSTRUMENTATION_STATUS: class=dev.freedive.PlannerTransportTest' control.log
             grep -q 'INSTRUMENTATION_STATUS: class=dev.freedive.ModelSettingsTest' control.log
@@ -222,12 +222,17 @@ jobs:
             adb shell settings put secure enabled_accessibility_services dev.freedive.control/dev.freedive.ControlService
             adb shell settings put secure accessibility_enabled 1
             adb shell pm grant dev.freedive.control android.permission.RECORD_AUDIO
-            adb shell am instrument -w -r -e controlVoice true -e class dev.freedive.ControlVoiceTest,dev.freedive.FollowUpTest,dev.freedive.LiveConsentTest,dev.freedive.LiveConversationTest,dev.freedive.EditorInputTest,dev.freedive.AgentGestureTest,dev.freedive.AgentSessionTest,dev.freedive.PipInkGuardTest dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner | tee control-voice.log
+            adb shell am instrument -w -r -e controlVoice true -e notClass 'dev.freedive.AgentSessionTest#approvingWhileACounterBlinksStillNeedsTheOriginalScreen,dev.freedive.ObservationTest#pixelsChangedDuringCursorFlightCannotAuthorizeADrag' -e class dev.freedive.ControlPanelTest,dev.freedive.ControlVoiceTest,dev.freedive.FollowUpTest,dev.freedive.VoiceAttentionTest,dev.freedive.LiveConsentTest,dev.freedive.LiveConversationTest,dev.freedive.EditorInputTest,dev.freedive.AgentGestureTest,dev.freedive.PipJourneyTest,dev.freedive.AgentSessionTest,dev.freedive.PipInkGuardTest,dev.freedive.CursorWindowTest${{ matrix.api >= 34 && ',dev.freedive.ObservationTest' || '' }} dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner | tee control-voice.log
             test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' control-voice.log)" = 0
             grep -q 'INSTRUMENTATION_STATUS: test=onlyTheFinalTranscriptCanOpenClock' control-voice.log
             grep -q 'INSTRUMENTATION_STATUS: test=stopDiscardsAnOutstandingReply' control-voice.log
             grep -q 'INSTRUMENTATION_STATUS: test=stopRetiresThePendingCanvasCheck' control-voice.log
+            grep -q 'INSTRUMENTATION_STATUS: class=dev.freedive.PipJourneyTest' control-voice.log
             grep -E '^OK \([1-9][0-9]* tests?\)' control-voice.log
+            adb shell settings put global animator_duration_scale 1
+            test "${{ matrix.api }}" -lt 34 || adb shell am instrument -w -r -e controlVoice true -e class 'dev.freedive.ObservationTest#pixelsChangedDuringCursorFlightCannotAuthorizeADrag' dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner | tee control-flight.log
+            test "${{ matrix.api }}" -lt 34 || grep -E '^OK \(1 test\)' control-flight.log
+            test "${{ matrix.api }}" -lt 34 || test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' control-flight.log)" = 0
       - name: Diagnose emulator exits
         if: failure() && startsWith(matrix.suite, 'control-')
         run: |

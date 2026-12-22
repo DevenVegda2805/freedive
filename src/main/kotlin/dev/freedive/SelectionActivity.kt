@@ -14,7 +14,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -48,7 +47,6 @@ class SelectionActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         setResult(RESULT_CANCELED)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         val answer = if (state == null) selectionAnswer(intent, resources.configuration.locales[0]) else null
         setIntent(Intent())

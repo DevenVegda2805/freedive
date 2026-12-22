@@ -48,7 +48,11 @@ class PracticeInkTest {
     }
 
     private fun expectDrawing() {
-        assertTrue(device.wait(Until.hasObject(ink), 5000))
+        if (!device.wait(Until.hasObject(ink), 5000)) onMain {
+            val panel = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
+            val card = view(R.id.practice_label).parent as View
+            throw AssertionError("$status Viewport ${panel.getChildAt(0).height}, card ${card.height}")
+        }
         onMain {
             val layer = view(R.id.practice_ink)
             assertTrue(layer.isShown && layer.getGlobalVisibleRect(Rect()))

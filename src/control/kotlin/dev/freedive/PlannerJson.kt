@@ -140,13 +140,16 @@ internal fun plannerBody(
     model: String, goal: String, labels: List<String>, noThinking: Boolean = false,
     provider: ModelProvider = ModelProvider.CUSTOM, turn: AgentTurn? = null, effort: String? = null
 ): ByteArray {
-    val messages = turn?.messages(provider) ?: plannerMessages(goal, labels, noThinking && provider != ModelProvider.CHATGPT)
-    if (provider == ModelProvider.CHATGPT) {
+    val mode = provider.responsesMode(model)
+    val messages = turn?.messages(provider, responses = mode != null) ?: plannerMessages(goal, labels, noThinking && mode == null)
+    if (mode != null) {
         val request = JSONObject().put("model", model)
             .put("instructions", messages.getJSONObject(0).getString("content"))
             .put("input", JSONArray().put(messages.getJSONObject(1)))
-            .put("store", false).put("stream", true)
-        if (turn != null && effort in listOf("none", "minimal", "low")) {
+            .put("store", false).put("stream", mode == ResponsesMode.STREAM)
+        if (provider == ModelProvider.OPENAI) {
+            request.put("background", false).put("max_output_tokens", outputBudget(turn))
+        } else if (turn != null && effort in listOf("none", "minimal", "low")) {
             request.put("reasoning", JSONObject().put("effort", effort))
         }
         return request.toString().toByteArray()
@@ -357,7 +360,7 @@ internal fun parsePlannerReply(
             }
             require(reader.peek() == JsonToken.END_DOCUMENT)
         }
-        if (agent) PlannerResult(usage = usage, action = parseAgentAction(requireNotNull(content)))
+        if (agent) parseAgentReply(requireNotNull(content), usage)
         else PlannerResult(parseSteps(requireNotNull(content), goal, labels), usage)
     } catch (failure: ProviderFailure) {
         PlannerResult(usage = usage, error = failure.reason)
@@ -368,20 +371,81 @@ internal fun parsePlannerReply(
     }
 }
 
-internal fun parseModelIds(bytes: ByteArray, provider: ModelProvider): List<String> {
-    val ids = sortedSetOf<String>()
+private fun JsonReader.modalities(): Set<String> {
+    if (peek() != JsonToken.BEGIN_ARRAY) {
+        skipValue()
+        return emptySet()
+    }
+    val inputs = mutableSetOf<String>()
+    beginArray()
+    while (hasNext()) {
+        if (peek() == JsonToken.STRING) {
+            val value = nextString()
+            if (value.isNotBlank()) inputs.add(value)
+        } else skipValue()
+    }
+    endArray()
+    return inputs
+}
+
+private fun JsonReader.imageField(name: String, read: JsonReader.() -> ImageSupport): ImageSupport {
+    var images = ImageSupport.UNKNOWN
+    if (peek() == JsonToken.BEGIN_OBJECT) {
+        fields { if (it == name) images = read() else skipValue() }
+    } else skipValue()
+    return images
+}
+
+private fun JsonReader.claudeImages() = imageField("image_input") {
+    imageField("supported") {
+        if (peek() != JsonToken.BOOLEAN) {
+            skipValue()
+            ImageSupport.UNKNOWN
+        } else if (nextBoolean()) ImageSupport.SUPPORTED else ImageSupport.UNSUPPORTED
+    }
+}
+
+internal fun parseModelCatalog(bytes: ByteArray, provider: ModelProvider): List<ListedModel> {
+    val models = sortedMapOf<String, ImageSupport>()
+    val nonText = mutableSetOf<String>()
     strictReader(bytes.decodeToString(throwOnInvalidSequence = true)).use { reader ->
         reader.fields { name ->
             if (name == "data") {
                 beginArray()
                 while (hasNext()) {
+                    var id = ""
+                    var images = ImageSupport.UNKNOWN
+                    var textOutput = true
+                    // Custom servers can declare modalities in both places. Keep every explicit restriction.
+                    fun JsonReader.readModality(key: String) {
+                        when (key) {
+                            "input_modalities" -> {
+                                val value = imageInput(modalities())
+                                if (images == ImageSupport.UNKNOWN || value == ImageSupport.UNSUPPORTED) images = value
+                            }
+                            "output_modalities" -> {
+                                val outputs = modalities()
+                                if (outputs.isNotEmpty() && "text" !in outputs) textOutput = false
+                            }
+                            else -> skipValue()
+                        }
+                    }
                     fields { key ->
-                        if (key == "id") {
-                            val raw = stringValue()
-                            val id = if (provider == ModelProvider.GEMINI) raw.removePrefix("models/") else raw
-                            if (id.validModelId() && provider.acceptsPlanner(id)) ids.add(id)
-                            require(ids.size <= 4096)
-                        } else skipValue()
+                        when {
+                            key == "id" -> id = stringValue()
+                            (provider == ModelProvider.OPENROUTER || provider == ModelProvider.CUSTOM) &&
+                                key == "architecture" && peek() == JsonToken.BEGIN_OBJECT -> fields { readModality(it) }
+                            provider == ModelProvider.ANTHROPIC && key == "capabilities" -> images = claudeImages()
+                            provider == ModelProvider.CUSTOM -> readModality(key)
+                            else -> skipValue()
+                        }
+                    }
+                    if (provider == ModelProvider.GEMINI) id = id.removePrefix("models/")
+                    if (id.validModelId() && provider.acceptsPlanner(id)) {
+                        if (!textOutput) nonText.add(id)
+                        val previous = models[id]
+                        models[id] = if (previous == null || previous == images) images else ImageSupport.UNSUPPORTED
+                        require(models.size <= 4096)
                     }
                 }
                 endArray()
@@ -389,5 +453,7 @@ internal fun parseModelIds(bytes: ByteArray, provider: ModelProvider): List<Stri
         }
         require(reader.peek() == JsonToken.END_DOCUMENT)
     }
-    return ids.toList()
+    return models.mapNotNull { (id, images) ->
+        if (id in nonText) null else ListedModel(id, id, images = images)
+    }
 }

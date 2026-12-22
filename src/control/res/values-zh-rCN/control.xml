@@ -10,6 +10,10 @@
     <string name="control_show">显示 Pip</string>
     <string name="control_hide">隐藏 Pip</string>
     <string name="control_open_panel">打开 Pip</string>
+    <string name="control_move_left">向左移动 Pip</string>
+    <string name="control_move_right">向右移动 Pip</string>
+    <string name="control_move_up">向上移动 Pip</string>
+    <string name="control_move_down">向下移动 Pip</string>
     <string name="control_unavailable">无法打开 Pip。请检查 Android 无障碍设置。</string>
     <string name="control_model_setup">选择模型</string>
     <string name="control_model_ready">%1$s · %2$s</string>

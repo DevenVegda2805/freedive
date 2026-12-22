@@ -12,7 +12,6 @@
     <string name="pip_answer_title">Pip’s answer</string>
     <string name="pip_answer_move">Move Pip’s answer</string>
     <string name="pip_answer_close">Dismiss Pip’s answer</string>
-    <string name="pip_follow_up">Ask a follow-up…</string>
     <string name="pip_follow_up_send">Send follow-up</string>
     <string name="pip_follow_up_expired">This conversation ended. Ask Pip again.</string>
     <string name="pip_draft_title">Email draft</string>

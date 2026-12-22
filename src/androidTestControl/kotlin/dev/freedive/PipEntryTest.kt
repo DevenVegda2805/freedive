@@ -32,7 +32,7 @@ class PipEntryTest {
         val monitor = inst.addMonitor(type.name, null, false)
         try {
             inst.runOnMainSync(start)
-            val screen = checkNotNull(inst.waitForMonitorWithTimeout(monitor, 5000))
+            val screen = inst.afterPipSetup(checkNotNull(inst.waitForMonitorWithTimeout(monitor, 5000)))
             try {
                 screen.awaitCommandFocus()
                 check(screen)
@@ -52,7 +52,7 @@ class PipEntryTest {
                 screen.findViewById<View>(R.id.pip_entries).performClick()
             }) { choices ->
                 inst.runOnMainSync {
-                    assertTrue(choices.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+                    assertTrue(choices.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE == 0)
                     val roles = app.getSystemService(RoleManager::class.java)
                     assertEquals(roles.isRoleAvailable(RoleManager.ROLE_ASSISTANT),
                         choices.findViewById<View>(R.id.pip_choose_assistant) != null)

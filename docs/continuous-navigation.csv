@@ -1,0 +1,73 @@
+build,group,goal,trial,firstStatusMs,firstPreviewMs,terminalMs,verified,outcome,inferenceCallsInGroup
+f21c77b,open,Open Clock,1,37,299,1016,true,Done On screen · Clock null,12
+f21c77b,open,Open Clock,2,37,244,761,true,Done On screen · Clock null,12
+f21c77b,open,Open Clock,3,24,210,743,true,Done On screen · Clock null,12
+f21c77b,open,Open Clock,4,21,233,764,true,Done On screen · Clock null,12
+f21c77b,open,Open Clock,5,21,206,757,true,Done On screen · Clock null,12
+f21c77b,open,Open Clock,6,22,195,779,true,Done On screen · Clock null,12
+f21c77b,open,Open Clock,7,38,264,798,true,Done On screen · Clock null,12
+f21c77b,open,Open Clock,8,23,196,745,true,Done On screen · Clock null,12
+f21c77b,open,Open Clock,9,23,214,764,true,Done On screen · Clock null,12
+f21c77b,open,Open Clock,10,29,243,759,true,Done On screen · Clock null,12
+f21c77b,open,Open Clock,11,13,222,788,true,Done On screen · Clock null,12
+f21c77b,open,Open Clock,12,37,263,798,true,Done On screen · Clock null,12
+continuous,open,Open Clock,1,53,146,628,true,done,0
+continuous,open,Open Clock,2,23,94,498,true,done,0
+continuous,open,Open Clock,3,24,80,510,true,done,0
+continuous,open,Open Clock,4,23,82,498,true,done,0
+continuous,open,Open Clock,5,30,109,545,true,done,0
+continuous,open,Open Clock,6,25,78,511,true,done,0
+continuous,open,Open Clock,7,43,152,556,true,done,0
+continuous,open,Open Clock,8,18,78,482,true,done,0
+continuous,open,Open Clock,9,28,78,510,true,done,0
+continuous,open,Open Clock,10,37,119,522,true,done,0
+continuous,open,Open Clock,11,14,61,493,true,done,0
+continuous,open,Open Clock,12,20,81,549,true,done,0
+f21c77b,tabs,Open Clock then show me the stopwatch,1,64,1726,3860,false,null null Stopwatch is now selected.,24
+f21c77b,tabs,Open Clock then show me the timer,2,16,957,2024,true,null null The timer is ready to start.,24
+f21c77b,tabs,Open Clock then show me the stopwatch,3,45,486,1678,false,null null Stopwatch is now selected.,24
+f21c77b,tabs,Open Clock then show me the timer,4,25,404,1598,true,null null The timer is ready to start.,24
+f21c77b,tabs,Open Clock then show me the stopwatch,5,17,396,1293,false,null null Stopwatch is now selected.,24
+f21c77b,tabs,Open Clock then show me the timer,6,20,464,1768,true,null null The timer is ready to start.,24
+f21c77b,tabs,Open Clock then show me the stopwatch,7,28,478,1527,false,null null Stopwatch is now selected.,24
+f21c77b,tabs,Open Clock then show me the timer,8,21,429,1595,true,null null The timer is ready to start.,24
+f21c77b,tabs,Open Clock then show me the stopwatch,9,27,401,1352,false,null null Stopwatch is now selected.,24
+f21c77b,tabs,Open Clock then show me the timer,10,24,384,1552,true,null null The timer is ready to start.,24
+f21c77b,tabs,Open Clock then show me the stopwatch,11,23,430,1363,false,null null Stopwatch is now selected.,24
+f21c77b,tabs,Open Clock then show me the timer,12,22,418,1433,true,null null The timer is ready to start.,24
+continuous,tabs,Open Clock then show me the stopwatch,1,65,159,993,true,done,0
+continuous,tabs,Open Clock then show me the timer,2,36,116,895,true,done,0
+continuous,tabs,Open Clock then show me the stopwatch,3,51,155,1032,true,done,0
+continuous,tabs,Open Clock then show me the timer,4,33,77,810,true,done,0
+continuous,tabs,Open Clock then show me the stopwatch,5,19,82,766,true,done,0
+continuous,tabs,Open Clock then show me the timer,6,33,111,991,true,done,0
+continuous,tabs,Open Clock then show me the stopwatch,7,43,123,891,true,done,0
+continuous,tabs,Open Clock then show me the timer,8,19,64,846,true,done,0
+continuous,tabs,Open Clock then show me the stopwatch,9,37,98,864,true,done,0
+continuous,tabs,Open Clock then show me the timer,10,16,78,835,true,done,0
+continuous,tabs,Open Clock then show me the stopwatch,11,41,110,864,true,done,0
+continuous,tabs,Open Clock then show me the timer,12,16,62,661,true,done,0
+f21c77b,varied,Show me the Stopwatch tab in Clock,1,34,1670,2438,true,Done On screen · Stopwatch null,19
+f21c77b,varied,Please show the Timer tab in Clock,2,31,525,1375,true,Done On screen · Timer null,19
+f21c77b,varied,Could you open Stopwatch in Clock,3,26,,2030,false,Pip stopped Pip couldn’t understand the reply. Please try again. null,19
+f21c77b,varied,Select Timer inside Clock,4,25,944,1542,true,Done On screen · Timer null,19
+f21c77b,varied,Take me to Stopwatch within Clock,5,27,503,1354,true,Done On screen · Stopwatch null,19
+f21c77b,varied,Go to the Timer tab in Clock,6,26,529,1396,true,Done On screen · Timer null,19
+f21c77b,varied,I want to see Stopwatch in Clock,7,42,446,2512,false,null null Stopwatch is visible on the Clock screen.,19
+f21c77b,varied,Could you switch Clock to Timer,8,20,922,1977,true,null null Timer is already selected.,19
+f21c77b,varied,Bring up Clock and display Stopwatch,9,20,395,1462,false,null null Stopwatch is now displayed.,19
+f21c77b,varied,Start Clock on the Timer tab,10,21,475,2439,false,Pip stopped Pip could not verify the result. Check the app. null,19
+f21c77b,varied,I need the Stopwatch screen in Clock,11,33,541,1007,false,Pip stopped The app or target changed. Start again when ready. null,19
+f21c77b,varied,Get Clock onto the Timer page,12,21,496,1096,true,Done On screen · Timer null,19
+continuous,varied,Show me the Stopwatch tab in Clock,1,49,1784,2660,true,done,11
+continuous,varied,Please show the Timer tab in Clock,2,41,537,1271,true,done,11
+continuous,varied,Could you open Stopwatch in Clock,3,28,529,1246,true,done,11
+continuous,varied,Select Timer inside Clock,4,28,493,1193,true,done,11
+continuous,varied,Take me to Stopwatch within Clock,5,27,564,1330,true,done,11
+continuous,varied,Go to the Timer tab in Clock,6,20,477,1138,true,done,11
+continuous,varied,I want to see Stopwatch in Clock,7,38,400,1084,true,done,11
+continuous,varied,Could you switch Clock to Timer,8,30,478,1162,true,done,11
+continuous,varied,Bring up Clock and display Stopwatch,9,40,104,810,true,done,11
+continuous,varied,Start Clock on the Timer tab,10,13,476,1177,true,done,11
+continuous,varied,I need the Stopwatch screen in Clock,11,26,560,1359,true,done,11
+continuous,varied,Get Clock onto the Timer page,12,22,496,1149,true,done,11

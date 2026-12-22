@@ -14,6 +14,22 @@ class AgentJournalTest {
     private fun screen(app: String, vararg targets: ControlTarget) =
         ControlScreen("dev.example", 2, targets.toList()).forAgent(app)
 
+    @Test fun onlyAnIdenticalRejectedTurnIsRedundant() {
+        val view = screen("Notes", row("Journal"))
+        val frame = ScreenFrame(view.source, "sample", 201)
+        val turn = AgentTurn("Tap Journal", view, emptyList(), emptyList(), feedback = "Try another action")
+        val visual = turn.copy(frame = frame)
+        assertFalse(turn.repeatsCorrection(null))
+        assertTrue(turn.repeatsCorrection(turn))
+        assertTrue(visual.copy(frame = frame.copy(capturedAt = 504)).repeatsCorrection(visual))
+        assertFalse(turn.copy(feedback = null).repeatsCorrection(turn))
+        assertFalse(turn.copy(feedback = "Missing target").repeatsCorrection(turn))
+        assertFalse(turn.copy(history = listOf("Opened")).repeatsCorrection(turn))
+        assertFalse(turn.copy(screen = screen("Notes", row("New"))).repeatsCorrection(turn))
+        assertFalse(visual.repeatsCorrection(turn))
+        assertFalse(visual.copy(frame = frame.copy(image = "different")).repeatsCorrection(visual))
+    }
+
     @Test fun aLaunchCountsOnceWhateverTabOrPointerTheModelAdds() {
         val journal = AgentJournal()
         val home = screen("Launcher", row("Clock"))

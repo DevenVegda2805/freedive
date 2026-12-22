@@ -18,6 +18,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import java.net.InetAddress
@@ -26,10 +27,38 @@ import java.net.Socket
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
+internal fun UiDevice.withPreviewSetting(key: String, value: String, test: () -> Unit) {
+    assumeTrue(executeShellCommand("getprop ro.boot.qemu").trim() == "1")
+    val previous = executeShellCommand("settings get $key").trim()
+    try {
+        executeShellCommand("settings put $key $value")
+        test()
+    } finally {
+        executeShellCommand(if (previous == "null") "settings delete $key" else "settings put $key $previous")
+    }
+}
+
+internal fun Instrumentation.interceptSearches(test: (LinkedBlockingQueue<Intent>) -> Unit) {
+    val launches = LinkedBlockingQueue<Intent>()
+    val monitor = object : Instrumentation.ActivityMonitor() {
+        override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult {
+            launches.add(intent)
+            return Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null)
+        }
+    }
+    addMonitor(monitor)
+    try {
+        test(launches)
+    } finally {
+        removeMonitor(monitor)
+    }
+}
+
 class ModelReviewTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private val previous = ModelSession.current
+    private val previousQuick = context.quickNavigation
     private val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).apply { soTimeout = 5_000 }
     private lateinit var host: Activity
     private val prompt get() = host.findViewById<EditText>(R.id.model_prompt)
@@ -50,6 +79,7 @@ class ModelReviewTest {
         instrumentation.runOnMainSync {
             if (::host.isInitialized) host.finish()
             ModelSession.current = previous
+            context.quickNavigation = previousQuick
         }
     }
 
@@ -132,17 +162,39 @@ class ModelReviewTest {
         }
     }
 
-    @Test fun onlyQuickSearchesLaunchWithoutConfirmationAndStopCancelsThePreview() {
-        val launches = LinkedBlockingQueue<Intent>()
-        val monitor = object : Instrumentation.ActivityMonitor() {
-            override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult {
-                launches.add(intent)
-                return Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null)
-            }
+    @Test fun anExactAppRequestUsesQuickNavigationAndRespectsRevocation() = instrumentation.interceptSearches { launches ->
+        context.quickNavigation = true
+        reply("CALENDAR")
+        instrumentation.runOnMainSync {
+            assertFalse(review.isShown)
+            context.quickNavigation = false
         }
+        assertNull(launches.poll(SEARCH_PREVIEW_MS + 250, TimeUnit.MILLISECONDS))
+        instrumentation.runOnMainSync {
+            assertTrue(review.isShown)
+            prompt.setText("")
+            context.quickNavigation = true
+        }
+        reply("CALENDAR")
+        val launched = requireNotNull(launches.poll(4, TimeUnit.SECONDS))
+        assertEquals(Destination.CALENDAR.intent(host).action, launched.action)
+        assertNull(launches.poll(350, TimeUnit.MILLISECONDS))
+    }
+
+    @Test fun aPersonalQueryStillWaitsForPermission() = instrumentation.interceptSearches { launches ->
+        context.quickNavigation = true
+        respond("Search Google for lab results", """{"search":"GOOGLE","query":"lab results"}""")
+        instrumentation.runOnMainSync { assertTrue(review.isShown) }
+        assertNull(launches.poll(SEARCH_PREVIEW_MS + 250, TimeUnit.MILLISECONDS))
+        instrumentation.runOnMainSync { review.performClick() }
+        val launched = requireNotNull(launches.poll(4, TimeUnit.SECONDS))
+        assertEquals("lab results", launched.getStringExtra(SearchManager.QUERY) ?: launched.data?.getQueryParameter("q"))
+        assertNull(launches.poll(350, TimeUnit.MILLISECONDS))
+    }
+
+    @Test fun quickSearchesPreviewAndStopCancelsTheLaunch() = instrumentation.interceptSearches { launches ->
         val previousQuick = context.quickNavigation
         fun search() = respond("Search Google for puffins", """{"search":"GOOGLE","query":"puffins"}""")
-        instrumentation.addMonitor(monitor)
         try {
             context.quickNavigation = false
             search()
@@ -163,12 +215,36 @@ class ModelReviewTest {
             val intent = requireNotNull(launches.poll(4, TimeUnit.SECONDS))
             assertEquals("puffins", intent.getStringExtra(SearchManager.QUERY) ?: intent.data?.getQueryParameter("q"))
         } finally {
-            instrumentation.removeMonitor(monitor)
             context.quickNavigation = previousQuick
         }
     }
 
+    @Test fun quickSearchLeavesTimeToStopAtTheAndroidActionTimeout() {
+        val device = UiDevice.getInstance(instrumentation)
+        val quick = context.quickNavigation
+        device.withPreviewSetting("secure accessibility_interactive_ui_timeout_ms", "10000") {
+            check(waitUntil(5_000) { context.feedbackTimeout(900) >= 10_000 })
+            instrumentation.interceptSearches { launches ->
+                try {
+                    context.quickNavigation = true
+                    respond("Search Google for puffins", """{"search":"GOOGLE","query":"puffins"}""")
+                    instrumentation.runOnMainSync { assertTrue(status.contains("puffins")) }
+                    assertNull("Launched before the user could stop", launches.poll(1_500, TimeUnit.MILLISECONDS))
+                    instrumentation.runOnMainSync {
+                        val stop = host.findViewById<View>(R.id.model_stop)
+                        assertTrue(stop.isShown && stop.performClick())
+                        assertEquals(context.getString(R.string.model_cancelled), status)
+                    }
+                    assertNull(launches.poll(250, TimeUnit.MILLISECONDS))
+                } finally {
+                    context.quickNavigation = quick
+                }
+            }
+        }
+    }
+
     @Test fun listSelectAndAskUseTheSameServerWithoutSharingAGoalDuringSetup() {
+        context.quickNavigation = false
         val device = UiDevice.getInstance(instrumentation)
         fun field(id: String) = checkNotNull(device.wait(Until.findObject(By.res(context.packageName, id)), 5000)) { id }
         instrumentation.runOnMainSync { host.findViewById<View>(R.id.control_model).performClick() }
@@ -179,7 +255,7 @@ class ModelReviewTest {
             assertEquals("GET /v1/models HTTP/1.1", reader.readLine())
             val headers = generateSequence { reader.readLine() }.takeWhile { it.isNotEmpty() }.toList()
             assertFalse(headers.any { it.startsWith("Authorization:", true) || it.startsWith("Content-Length:", true) })
-            val body = """{"data":[{"id":"first"},{"id":"chosen-model"}]}"""
+            val body = """{"data":[{"id":"first"},{"id":"chosen-model","input_modalities":["text"]}]}"""
             socket.getOutputStream().write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n$body".toByteArray())
         }
         field("model_filter").text = "chosen"
@@ -190,11 +266,14 @@ class ModelReviewTest {
         field("control_model")
         host.awaitCommandFocus()
         assertEquals("chosen-model", ModelSession.current?.config?.model)
+        assertEquals(ImageSupport.UNSUPPORTED, ModelSession.current?.config?.imageSupport)
+        assertFalse(context.agentVision)
         reply("CALENDAR")
         instrumentation.runOnMainSync { assertTrue(review.isShown) }
     }
 
     @Test fun estimateAndReviewAreVisibleUntilAnEdit() {
+        context.quickNavigation = false
         reply("CALENDAR")
         instrumentation.runOnMainSync {
             assertTrue(host.hasWindowFocus())
@@ -240,9 +319,9 @@ class ModelReviewTest {
             assertTrue(status.contains(host.getString(R.string.model_format)))
             assertFalse(review.isShown)
         }
-        respond("what is on this screen", """{"inspect":true}""")
+        respond("Help me find a shortcut", """{"inspect":true}""")
         instrumentation.runOnMainSync {
-            assertEquals(host.getString(R.string.agent_needs_screen), status)
+            assertEquals(host.getString(R.string.agent_ask_over_app), status)
             assertFalse(review.isShown)
         }
     }
@@ -257,6 +336,22 @@ class ModelReviewTest {
             }
         } finally {
             context.quickNavigation = previousQuick
+        }
+    }
+
+    @Test fun aStandaloneQuestionCannotInventAnObservation() {
+        instrumentation.runOnMainSync {
+            prompt.setText("Can you read the labels on this screen?")
+            assertTrue(ask.performClick())
+            assertEquals(host.getString(R.string.agent_ask_over_app), status)
+            assertTrue(ask.isEnabled)
+            assertFalse(review.isShown)
+        }
+        server.soTimeout = 450
+        try {
+            server.accept().use { error("A visual question was sent without a screen") }
+        } catch (_: java.net.SocketTimeoutException) {
+            // No request should leave the phone.
         }
     }
 

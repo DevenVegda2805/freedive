@@ -4,30 +4,32 @@ import android.content.Context
 import android.os.Build
 import androidx.core.content.edit
 
+internal var Context.classicPlanner: Boolean
+    get() = getSharedPreferences("control_options", Context.MODE_PRIVATE).getBoolean("classic_planner", false)
+    set(value) {
+        if (value != classicPlanner) ModelSession.current?.let { ControlService.connected?.revokeSession(it) }
+        getSharedPreferences("control_options", Context.MODE_PRIVATE).edit { putBoolean("classic_planner", value) }
+    }
+
 internal var Context.followUpVoiceEnabled: Boolean
     get() = getSharedPreferences("control_options", Context.MODE_PRIVATE).getBoolean("follow_up_voice", false)
-    set(value) = getSharedPreferences("control_options", Context.MODE_PRIVATE).edit {
-        putBoolean("follow_up_voice", value)
+    set(value) {
+        if (value) earlyPlanning = false
+        getSharedPreferences("control_options", Context.MODE_PRIVATE).edit { putBoolean("follow_up_voice", value) }
     }
 
 internal val PlannerConfig.supportsVision: Boolean
-    get() = Build.VERSION.SDK_INT >= 34 && !phone && provider != ModelProvider.DEEPSEEK
+    get() = Build.VERSION.SDK_INT >= 34 && isValid && imageSupport != ImageSupport.UNSUPPORTED
 
 internal val PlannerConfig.isRealtime: Boolean
-    get() = account == null && provider.isRealtime(model)
+    get() = isValid && account == null && provider.isRealtime(model)
 
 internal val PlannerConfig.supportsLiveVideo: Boolean
-    get() = provider == ModelProvider.OPENAI && account == null && isValid && !isRealtime
+    get() = (provider == ModelProvider.OPENAI || provider == ModelProvider.GEMINI) &&
+        account == null && isValid && !isRealtime
 
 internal val PlannerConfig.supportsEarlyPlanning: Boolean
     get() = provider == ModelProvider.CHATGPT && account != null && isValid
-
-internal fun ModelProvider.isRealtime(model: String) = when (this) {
-    ModelProvider.OPENAI -> model.startsWith("gpt-realtime")
-    ModelProvider.CUSTOM -> model.startsWith("gpt-realtime") ||
-        model.startsWith("realtime/") && model.removePrefix("realtime/").validModelId()
-    else -> false
-}
 
 // A different account can use the same model ID. Keep consent in this session.
 internal enum class ScreenAccess { GOAL, CONTROLS, IMAGES }
@@ -47,7 +49,7 @@ internal var Context.agentScreenAccess: Boolean
 internal var Context.earlyPlanning: Boolean
     get() = ModelSession.current?.earlyPlanning == true && quickNavigation
     set(value) {
-        ModelSession.current?.earlyPlanning = value && quickNavigation
+        ModelSession.current?.earlyPlanning = value && quickNavigation && !followUpVoiceEnabled
     }
 
 internal var Context.agentLive: Boolean

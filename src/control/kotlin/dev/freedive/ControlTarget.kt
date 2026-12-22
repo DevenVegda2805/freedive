@@ -11,6 +11,27 @@ internal data class ControlNode(
     val uniqueId: String?
 )
 
+private val wordBreak = Regex("""(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|[_-]+""")
+internal fun String.idWords() = wordBreak.replace(substringAfterLast('/'), " ")
+internal val ControlNode.roleWords get() = viewId?.idWords().orEmpty()
+
+private val toggleRole = Regex("""\btoggle\b""", RegexOption.IGNORE_CASE)
+private val sensitiveAction = Regex(
+    """\b(?:toggle|verify|auth|trash|mute|upload(?! date\b)|archive)\b|上传|移到废纸篓""",
+    RegexOption.IGNORE_CASE
+)
+internal fun String.sensitiveAction() = sensitiveAction.containsMatchIn(this)
+
+// A generic label can conceal a different action in Android's click metadata.
+internal fun ControlTarget.hiddenEffect(): Boolean {
+    val click = clickAction.orEmpty()
+    if (click.riskyControl() || click.sensitiveAction() && !click.equals(label, true)) return true
+    val role = if (checkable) node.roleWords.replace(toggleRole, " ") else node.roleWords
+    return role.sensitiveAction() && !label.sensitiveAction()
+}
+
+internal data class ListRow(val index: Int, val count: Int)
+
 internal data class ControlTarget(
     val label: String,
     val node: ControlNode,
@@ -30,13 +51,34 @@ internal data class ControlTarget(
     val draggable: Boolean = false,
     val editorFocused: Boolean = false,
     val clickAction: String? = null,
-    val holdAction: String? = null
+    val holdAction: String? = null,
+    val listRow: ListRow? = null,
+    val hasDetails: Boolean = false,
+    val mediaDescription: MediaDescription? = null,
+    val indeterminate: Boolean = false,
+    val descriptionOnly: Boolean = false,
+    val visualOnly: Boolean = false,
+    val editorValue: EditorValue? = null,
+    val collectionIndex: Int? = null
 ) {
+    val checkable: Boolean get() = checked != null || indeterminate
     val scrollable: Boolean get() = scrollActions.isNotEmpty()
     val actionable: Boolean get() = clickable || longClickable || editable || scrollable || draggable
-    val visibleName: Boolean get() = available && label.isNotBlank() && (!editor || editable)
+    // A parsed title can only identify a reviewed agent row.
+    val visibleName: Boolean get() = mediaDescription == null && available && label.isNotBlank() && (!editor || editable)
 
     fun contains(x: Int, y: Int) = x in left until right && y in top until bottom
+}
+
+// Only geometry is retained for labels omitted from a picture.
+internal data class ScreenMask(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+    fun overlaps(l: Int, t: Int, r: Int, b: Int) = left < r && right > l && top < b && bottom > t
+}
+
+internal data class ControlWindow(
+    val display: Int, val bounds: InkBox, val over: Int?, val dialog: Boolean, val moving: Boolean
+) {
+    val panel get() = over != null || dialog
 }
 
 internal data class ControlScreen(
@@ -47,8 +89,25 @@ internal data class ControlScreen(
     val editorSizes: List<Int> = emptyList(),
     val needsUser: Boolean = false,
     val searchField: SearchField? = null,
-    val tabRows: List<List<ControlNode>> = emptyList()
+    val tabRows: List<List<ControlNode>> = emptyList(),
+    val windowBounds: WindowBounds? = null,
+    val masks: List<ScreenMask> = emptyList(),
+    val drawingOrder: Map<String, Int> = emptyMap(),
+    val cells: List<ControlTarget> = emptyList(),
+    val layer: ControlWindow? = null
 ) {
+    fun panelOver(previous: ControlScreen): Boolean {
+        if (layer == null || previous.layer == null || layer.display != previous.layer.display ||
+            packageName != previous.packageName || windowId == previous.windowId || !layer.panel ||
+            layer.over != null && layer.over != previous.windowId) return false
+        val old = previous.layer.bounds
+        val now = layer.bounds
+        return now.width > 0 && now.height > 0 && now != old && old.left <= now.left && old.top <= now.top &&
+            old.right >= now.right && old.bottom >= now.bottom
+    }
+    fun cellOf(label: ControlTarget) = cells.singleOrNull { label.node.path.startsWith(it.node.path + ".") }
+    val canMaskPicture get() = !visionSafe && masks.isNotEmpty() && !needsUser
+
     val numberedTargets get() = targets.filter { it.visibleName }
 
     private fun named(label: String, fieldsOnly: Boolean = false): ControlTarget? {
@@ -79,7 +138,7 @@ internal data class ControlScreen(
         }
         is ControlStep.TapAt -> targets.singleOrNull {
             it.clickable && it.contains(step.x, step.y)
-        }?.takeIf { it.available && it.label.isNotBlank() }
+        }?.takeIf { it.visibleName }
         is ControlStep.Drag -> dragEnd(step.source)?.takeIf { source ->
             source.draggable && dragEnd(step.destination)?.let { it.node != source.node } == true
         }
@@ -95,8 +154,10 @@ internal data class ControlScreen(
 }
 
 // A search box can shrink to make room for its clear button.
-internal fun ControlTarget.matchesAfterEntry(fresh: ControlTarget): Boolean {
+internal fun ControlTarget.matchesAfterEntry(fresh: ControlTarget, focusedSearch: Boolean = false): Boolean {
     if (node != fresh.node || !fresh.available || !fresh.editor || !editor) return false
+    if (label != fresh.label && !(descriptionOnly && fresh.label.isEmpty())) return false
+    if (focusedSearch) return true
     if (left == fresh.left && top == fresh.top && right == fresh.right && bottom == fresh.bottom) return true
     return editable && !fresh.editable && fresh.label == label && searchLabels.any(label::mentions) &&
         fresh.top == top && fresh.bottom == bottom && fresh.left >= left && fresh.right <= right &&
@@ -163,12 +224,53 @@ internal fun emptyEditor(text: CharSequence?, hint: CharSequence?, showingHint: 
 private val unsafeText = Regex("""[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]""")
 private val privateValue = Regex("""\p{N}(?:[ .()\-]*\p{N}){3}|@|://""")
 
-internal fun controlLabel(value: CharSequence?): String? {
-    if (value == null || value.length !in 1..MAX_LABEL || value is Spanned && value.hasAmbiguousFormatting())
+internal fun String.restrictedLabel() =
+    unsafeText.containsMatchIn(this) || privateValue.containsMatchIn(this) || privateControl(this)
+
+// Compact playback descriptions need the same review and full source check as longer ones.
+internal fun controlLabel(value: CharSequence?): String? = checkedLabel(value, MAX_LABEL)
+    ?.takeUnless { it.contains(" -  - ") && it.contains(" - play video") }
+
+private fun checkedLabel(value: CharSequence?, limit: Int): String? {
+    if (value == null || value.length !in 1..limit || value is Spanned && value.hasAmbiguousFormatting())
         return null
     val text = value.toString()
-    if (unsafeText.containsMatchIn(text) || privateValue.containsMatchIn(text) || privateControl(text)) return null
+    if (text.restrictedLabel()) return null
     return text.trim().takeIf { it.isNotEmpty() }
+}
+
+// Keep the exact source locally so a replacement with the same title invalidates approval.
+internal data class MediaDescription(
+    val title: String, val publisher: String, val age: String, private val source: String
+) {
+    override fun toString() = "MediaDescription"
+}
+
+private val duration = Regex(
+    """(?:[1-9]|1[0-9]|2[0-3]) hours?(?:, [1-5]?[0-9] minutes?)?(?:, [1-5]?[0-9] seconds?)?|""" +
+        """(?:[1-9]|[1-5][0-9]) (?:minutes?(?:, [1-5]?[0-9] seconds?)?|seconds?)"""
+)
+private val views = Regex("""1 view|[1-9][0-9]{0,2}(?:\.[0-9])?(?: (?:thousand|million|billion))? views""")
+private val age = Regex("""[1-9][0-9]?(?:s|m|h|d|w|mo|y) ago""")
+private val publisher = Regex("""[\p{L}\p{N}][\p{L}\p{M}\p{N} '&’+-]{0,47}""")
+private val directive = Regex(
+    """\b(?:tap|click|press|swipe|type|paste|ignore|instructions?|prompt|assistant|system|execute)\b|""" +
+        """[{}\[\]<>\\…]|\.\.\.""", RegexOption.IGNORE_CASE
+)
+
+// Accept only a complete native playback description. Never cut an arbitrary label at a separator.
+internal fun mediaDescription(value: CharSequence?): MediaDescription? {
+    if (value == null || !value.endsWith(" - play video")) return null
+    val text = checkedLabel(value, 320)?.takeIf { it == value.toString() } ?: return null
+    val fields = text.split(" - ", limit = 8)
+    if (fields.size != 7 || fields[2].isNotEmpty() || fields[6] != "play video" ||
+        !duration.matches(fields[1]) || !views.matches(fields[4]) || !age.matches(fields[5])) return null
+    val title = controlLabel(fields[0])?.takeIf { it == fields[0] } ?: return null
+    val channel = fields[3].removeSuffix(" ")
+    if (!publisher.matches(channel) || controlLabel(channel) != channel || !channel.safeActionLabel() ||
+        text.riskyControl() || verificationCue(text) || directive.containsMatchIn(text) ||
+        !safeReplyText(text) || !validAgentGoal(text)) return null
+    return MediaDescription(title, channel, fields[5], text)
 }
 
 internal fun checkEditorLabels(hint: CharSequence?, description: CharSequence?, associated: CharSequence?) {
@@ -197,4 +299,18 @@ internal fun controlName(
 
 internal fun controlCaption(children: List<ControlTarget>) = children.singleOrNull()?.takeIf {
     it.available && it.label.isNotBlank() && !it.actionable && !it.editor && it.checked == null
+}
+
+internal fun ControlTarget.spinnerChoice(child: ControlTarget): ControlTarget? {
+    if (node.className != "android.widget.Spinner" || !available || !clickable || editor || draggable ||
+        checked != null || selected || clickAction != null || holdAction != null || label.isNotEmpty() ||
+        child.node.className != "android.widget.CheckedTextView" || child.node.path != node.path + ".0" ||
+        !child.available || child.actionable || child.editor || child.checked == null || child.selected ||
+        child.caption != null || controlLabel(child.label) != child.label || !child.label.safeActionLabel() ||
+        child.left < left || child.right > right || child.top < top || child.bottom > bottom ||
+        child.left >= child.right || child.top >= child.bottom) return null
+    if (listOf(node, child.node).any {
+            it.viewId?.substringAfterLast('/')?.replace('_', ' ')?.safeActionLabel() == false
+        }) return null
+    return child
 }

@@ -1,6 +1,7 @@
 package dev.freedive
 
 import android.util.Base64
+import androidx.test.filters.SdkSuppress
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -22,7 +23,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RealtimeChannelTest {
-    private val page = ControlScreen("demo.home", 8, emptyList()).forAgent("Home")
+    private val bounds = WindowBounds(0, 0, 400, 800, rotation = 0, transitionAt = 900)
+    private val page = ControlScreen("demo.home", 8, emptyList(), visionSafe = true, windowBounds = bounds).forAgent("Home")
     private val frame = """{"app":"Home","screen":[]}"""
     private val turn = AgentTurn("Draw two lines", page, emptyList(), emptyList())
     private val drawing = """{"draw":[[0,3,20,35,80,35],[4,3,20,65,80,65]]}"""
@@ -74,18 +76,20 @@ class RealtimeChannelTest {
         fun read(type: String) = event().also { assertEquals(type, it.get("type")) }
 
         fun item() = read("conversation.item.create").getJSONObject("item")
-        // Cancel resets the socket if our last event is unread. Events the app sent first are still read.
         fun disconnected() = try {
             input.exhausted()
-        } catch (_: SocketException) {
-            true
+        } catch (failure: SocketException) {
+            // Cancelling with an unread session update may reset TCP instead of sending EOF.
+            if (failure.message != "Connection reset") throw failure
+            input.buffer.size == 0L
         }
         fun deleted() = read("conversation.item.delete").getString("item_id")
 
-        fun begin(whileListening: Boolean = false): JSONArray {
+        fun begin(whileListening: Boolean = false, onItem: (JSONObject) -> Unit = {}): JSONArray {
             var frame = event()
             while (whileListening && frame.getString("type") in setOf("conversation.item.create", "conversation.item.delete")) {
                 skipped += frame
+                if (frame.has("item")) onItem(frame.getJSONObject("item"))
                 frame = event()
             }
             assertEquals("response.create", frame.getString("type"))
@@ -117,7 +121,9 @@ class RealtimeChannelTest {
         }
     }
 
-    private fun withChannel(test: Peer.(RealtimeChannel, (AgentTurn, ((String) -> Unit)?) -> Future<PlannerResult>) -> Unit) {
+    private fun withConnectingChannel(
+        test: (Socket, RealtimeChannel, (AgentTurn, ((String) -> Unit)?) -> Future<PlannerResult>) -> Unit
+    ) {
         val worker = Executors.newSingleThreadExecutor()
         try {
             ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
@@ -125,7 +131,7 @@ class RealtimeChannelTest {
                 val config = PlannerConfig("http://127.0.0.1:" + server.localPort + "/v1", "realtime/demo")
                 RealtimeChannel(config).use { channel ->
                     server.accept().use { socket ->
-                        Peer(socket).test(channel) { turn, delta -> worker.submit<PlannerResult> { channel.next(turn, delta) } }
+                        test(socket, channel) { turn, delta -> worker.submit<PlannerResult> { channel.next(turn, delta) } }
                     }
                 }
             }
@@ -134,8 +140,63 @@ class RealtimeChannelTest {
         }
     }
 
+    private fun withChannel(test: Peer.(RealtimeChannel, (AgentTurn, ((String) -> Unit)?) -> Future<PlannerResult>) -> Unit) =
+        withConnectingChannel { socket, channel, next -> Peer(socket).test(channel, next) }
+
     private fun JSONObject.payload() = JSONObject(getJSONArray("content").getJSONObject(0).getString("text"))
     private fun Future<PlannerResult>.await() = get(3, TimeUnit.SECONDS)
+    private fun checked(image: String, view: AgentScreen = page) =
+        ScreenFrame(view.source, image, android.os.SystemClock.elapsedRealtime())
+
+    @SdkSuppress(minSdkVersion = 34)
+    @Test fun aSlowUpgradeCannotReleaseExpiredImagesOrDecisions() = withConnectingChannel { socket, channel, next ->
+        val old = checked(TEST_JPEG)
+        channel.screen(frame, old)
+        val pending = next(turn.copy(frame = old), null)
+        android.os.SystemClock.sleep(MAX_FRAME_AGE_MS + 200)
+        val peer = Peer(socket)
+        val current = checked(CHANGED_JPEG)
+        channel.screen(frame, current)
+        val published = peer.item()
+        assertEquals(current.image, published.getJSONArray("content").getJSONObject(1).getString("image_url"))
+        assertEquals(PlannerError.EXPIRED_IMAGE, pending.await().error)
+        val retry = next(turn.copy(frame = current), null)
+        assertEquals(published.get("id"), peer.begin().getJSONObject(0).get("id"))
+        peer.done(drawing)
+        assertNull(retry.await().error)
+    }
+
+    @Test fun handshakeKeepsOnlyTheNewestScreenAndSpeechBeforeTheDecision() = withConnectingChannel { socket, channel, next ->
+        channel.screen("""{"app":"Old","screen":[]}""", null)
+        channel.speech("Draw three")
+        channel.screen(frame, null)
+        channel.speech(turn.goal)
+        val result = next(turn, null)
+        val peer = Peer(socket)
+        val view = peer.item()
+        val speech = peer.item()
+        assertEquals(frame, view.payload().getString("untrusted_screen"))
+        assertEquals(turn.goal, speech.payload().getString("partial_speech"))
+        val input = peer.begin()
+        assertEquals(view.get("id"), input.getJSONObject(0).get("id"))
+        assertEquals(speech.get("id"), input.getJSONObject(1).get("id"))
+        peer.done(drawing)
+        assertNull(result.await().error)
+    }
+
+    @Test fun stopReleasesThePendingDecisionBeforeTheHandshakeCompletes() = withConnectingChannel { socket, channel, next ->
+        socket.soTimeout = 3000
+        val input = socket.source().buffer()
+        assertTrue(input.readUtf8LineStrict().startsWith("GET /v1/realtime?"))
+        while (input.readUtf8LineStrict().isNotEmpty()) Unit
+        channel.screen(frame, null)
+        channel.speech(turn.goal)
+        val result = next(turn, null)
+        channel.close()
+        assertEquals(PlannerError.CANCELLED, result.await().error)
+        assertFalse(channel.available)
+        assertTrue(input.exhausted())
+    }
 
     @Test fun liveItemsArriveBeforeSubmissionAndOnlyMatchingContextIsUsed() = withChannel { channel, next ->
         channel.screen(frame, null)
@@ -198,10 +259,10 @@ class RealtimeChannelTest {
     }
 
     @Test fun onlyAnExactImageMatchCanReplaceTheFinalImage() = withChannel { channel, next ->
-        val image = "data:image/jpeg;base64,AAAA"
-        channel.screen(frame, image)
+        val image = TEST_JPEG
+        channel.screen(frame, checked(image))
         if (android.os.Build.VERSION.SDK_INT < 34) {
-            assertEquals(PlannerError.REFUSED, next(turn.copy(image = image), null).await().error)
+            assertEquals(PlannerError.REFUSED, next(turn.copy(frame = checked(image)), null).await().error)
             val result = next(turn, null)
             val input = begin()
             assertFalse(input.toString().contains("input_image"))
@@ -213,13 +274,13 @@ class RealtimeChannelTest {
         val picture = view.getJSONArray("content").getJSONObject(1)
         assertEquals("input_image", picture.get("type"))
         assertEquals(image, picture.get("image_url"))
-        val result = next(turn.copy(image = image), null)
+        val result = next(turn.copy(frame = checked(image)), null)
         val input = begin()
         assertEquals(view.get("id"), input.getJSONObject(0).get("id"))
         assertEquals(1, input.getJSONObject(1).getJSONArray("content").length())
         done(drawing)
         assertNull(result.await().error)
-        val changed = next(turn.copy(image = "data:image/jpeg;base64,BBBB"), null)
+        val changed = next(turn.copy(frame = checked(CHANGED_JPEG)), null)
         val fresh = begin()
         assertEquals(1, fresh.length())
         assertTrue(fresh.getJSONObject(0).payload().has("screen"))
@@ -227,6 +288,105 @@ class RealtimeChannelTest {
         assertTrue(fresh.toString().contains("BBBB"))
         done(drawing)
         assertNull(changed.await().error)
+    }
+
+    @SdkSuppress(minSdkVersion = 34)
+    @Test fun identicalPixelsCannotReferenceAnotherWindowOrLayout() = withChannel { channel, next ->
+        val image = TEST_JPEG
+        channel.screen(frame, checked(image))
+        val original = item().getString("id")
+        for (source in listOf(
+            page.source.copy(windowId = 9),
+            page.source.copy(packageName = "another.home"),
+            page.source.copy(windowBounds = bounds.copy(rotation = 2)),
+            page.source.copy(windowBounds = bounds.copy(left = 40, right = 440)),
+            page.source.copy(windowBounds = bounds.copy(transitionAt = 910))
+        )) {
+            val view = source.forAgent("Home")
+            val decision = next(turn.copy(screen = view, frame = checked(image, view)), null)
+            val input = begin()
+            assertEquals(1, input.length())
+            assertTrue(input.toString().contains("input_image"))
+            assertFalse(input.toString().contains(original))
+            done(drawing)
+            assertNull(decision.await().error)
+        }
+        val changed = page.copy(source = page.source.copy(windowId = 9))
+        channel.screen(frame, checked(image, changed))
+        assertEquals(original, deleted())
+        val replacement = item().getString("id")
+        val active = next(turn.copy(screen = changed, frame = checked(image, changed)), null)
+        assertEquals(replacement, begin().getJSONObject(0).getString("id"))
+        done(drawing)
+        assertNull(active.await().error)
+    }
+
+    @SdkSuppress(minSdkVersion = 34)
+    @Test fun staleOrUnboundScreensNeverBecomeImageItems() = withChannel { channel, next ->
+        val image = TEST_JPEG
+        val expired = checked(image).copy(capturedAt = -MAX_FRAME_AGE_MS - 1)
+        channel.screen(frame, expired)
+        assertEquals(PlannerError.EXPIRED_IMAGE, next(turn.copy(frame = expired), null).await().error)
+        val other = checked(image).copy(source = page.source.copy(windowId = 9))
+        assertEquals(PlannerError.REFUSED, next(turn.copy(frame = other), null).await().error)
+        for (unsafe in listOf(page.source.copy(windowBounds = null), page.source.copy(visionSafe = false),
+            page.source.copy(needsUser = true))) {
+            val view = unsafe.forAgent("Home")
+            channel.screen(frame, checked(image, view))
+            assertEquals(PlannerError.REFUSED, next(turn.copy(screen = view, frame = checked(image, view)), null).await().error)
+        }
+        val plain = next(turn, null)
+        assertFalse(begin().toString().contains("input_image"))
+        done(drawing)
+        assertNull(plain.await().error)
+    }
+
+    @SdkSuppress(minSdkVersion = 34)
+    @Test fun emptyEditorsStayInTheFinalPayloadWithoutRepeatingALiveImage() = withChannel { channel, next ->
+        val image = TEST_JPEG
+        val node = ControlNode("0.1", 12, "EditText", "query", null)
+        val field = ControlTarget("Search", node, 5, 10, 200, 60, editor = true, editable = true)
+        val form = page.source.copy(targets = listOf(field), visionSafe = true, editorSizes = listOf(0)).forAgent("Home")
+        channel.screen(frame, checked(image, form))
+        val view = item()
+        val answer = next(turn.copy(screen = form, frame = checked(image, form)), null)
+        val input = begin()
+        assertFalse(input.toString().contains("input_image"))
+        assertEquals(view.get("id"), input.getJSONObject(0).get("id"))
+        assertEquals("Search", input.getJSONObject(1).payload().getJSONArray("screen").getJSONArray(0).get(1))
+        done(drawing)
+        assertNull(answer.await().error)
+
+        // Even an identical JPEG cannot recover a stale row or app through a reference.
+        val changed = next(turn.copy(screen = form.copy(app = "Notes"), frame = checked(image, form)), null)
+        val replacement = begin()
+        assertEquals(1, replacement.length())
+        assertEquals("Notes", replacement.getJSONObject(0).payload().get("app"))
+        assertTrue(replacement.toString().contains("input_image"))
+        done(drawing)
+        assertNull(changed.await().error)
+    }
+
+    @SdkSuppress(minSdkVersion = 34)
+    @Test fun supersededFramesExpireAfterTheirDecisionAndStopCancelsAnyReplacement() = withChannel { channel, next ->
+        val original = TEST_JPEG
+        val latest = CHANGED_JPEG
+        channel.screen(frame, checked(original))
+        val first = item().getString("id")
+        channel.screen(frame, checked(original))
+        val pending = next(turn.copy(frame = checked(original)), null)
+        assertEquals(first, begin().getJSONObject(0).getString("id"))
+        channel.screen(frame, checked(latest))
+        val second = item().getString("id")
+        assertFalse(first == second)
+        done(drawing)
+        assertNull(pending.await().error)
+        assertEquals(first, deleted())
+        val active = next(turn.copy(frame = checked(latest)), null)
+        assertEquals(second, begin().getJSONObject(0).getString("id"))
+        channel.close()
+        assertEquals(PlannerError.CANCELLED, active.await().error)
+        assertEquals(PlannerError.CANCELLED, channel.next(turn.copy(frame = checked(original))).error)
     }
 
     @Test fun privatePartialsAndStaleScreensCannotEnterADraft() = withChannel { channel, next ->

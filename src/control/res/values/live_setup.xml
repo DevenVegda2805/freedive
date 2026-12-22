@@ -1,11 +1,13 @@
 <resources>
+    <item type="id" name="gemini_choose" />
+    <item type="id" name="live_disclosure" />
     <item type="id" name="live_sessions" />
     <item type="id" name="live_action" />
     <item type="id" name="live_notice" />
     <item type="id" name="live_problem" />
-    <item type="id" name="live_joyride" />
     <string name="live_sessions">Live sessions</string>
-    <string name="live_sessions_detail">GPT-Live in Pip or Skydive via Joyride</string>
+    <string name="live_sessions_detail">Share your screen and mic with OpenAI or Google using an eligible API key</string>
+    <string name="live_plan_limit">ChatGPT sign-in supports text and images. Live audio and video require a separate API key.</string>
     <string name="live_native">GPT-Live 1.2</string>
     <string name="live_disclosure">With your approval, Pip shares your entire screen and mic with OpenAI for up to 10 minutes. This includes other apps and notifications, even with Share screenshots off.</string>
     <string name="live_billing">OpenAI bills calls and actions separately from ChatGPT. Tap Stop on Pip to end sharing.</string>
@@ -21,9 +23,20 @@
     <string name="live_end">End live session</string>
     <string name="live_cancelled">Screen sharing cancelled. No session started.</string>
     <string name="live_cannot_start">Couldn’t start sharing. Check your model and permissions, then try again.</string>
-    <string name="live_joyride">Skydive via Joyride</string>
-    <string name="live_joyride_detail">Joyride is an experimental third-party app. Sign in there with a ChatGPT account that has Skydive access. Joyride manages screen and mic sharing.</string>
-    <string name="live_joyride_open">Open Joyride</string>
-    <string name="live_joyride_github">View Joyride on GitHub</string>
-    <string name="live_joyride_error">Couldn’t open Joyride or its website.</string>
+    <string name="live_overview">Choose a live provider</string>
+    <string name="live_comparison">GPT-Live can talk and request Android actions. Gemini Live can talk about your screen. Both require a separate sharing prompt.</string>
+    <string name="live_keys">Use your own API key. Live sessions can incur charges.</string>
+    <string name="gemini_choose">Choose a Gemini model</string>
+    <string name="gemini_native">Gemini Live 1</string>
+    <string name="gemini_disclosure">For up to 10 minutes, Google receives your entire screen and mic, including other apps and notifications, even with Share screenshots off.</string>
+    <string name="gemini_billing">Use an eligible paid developer project. Google may charge for use and retain data. Avoid private screens. Tap Stop on Pip to end sharing.</string>
+    <string name="gemini_planner_hint">Choose a Gemini chat model for regular tasks. Live sessions use Gemini Live 1 for voice and screen questions only.</string>
+    <string name="gemini_ready">Conversation only. Pip can answer questions about your screen. To control apps, end the call first.</string>
+    <string name="gemini_start">Share screen and mic with Google</string>
+    <string name="gemini_needs_agent">Turn on Agent mode in Settings to allow screen access.</string>
+    <string name="gemini_needs_access">Enable Freedive Control in Accessibility so Pip can show the Stop button.</string>
+    <string name="gemini_connecting">Connecting to Gemini Live…</string>
+    <string name="gemini_active">Sharing with Google</string>
+    <string name="gemini_access">This key can’t use Gemini Live 1. Check your Google project access.</string>
+    <string name="gemini_unavailable">Couldn’t start Gemini Live. Check your connection, key and screen sharing.</string>
 </resources>

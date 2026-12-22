@@ -185,7 +185,7 @@ internal fun phoneReply(
     if (finishReason == Candidate.FinishReason.MAX_TOKENS) return PlannerResult(error = PlannerError.OUTPUT_LIMIT)
     if (finishReason != Candidate.FinishReason.STOP) return PlannerResult(error = PlannerError.INVALID_REPLY)
     return try {
-        if (agent) PlannerResult(action = parseAgentAction(text))
+        if (agent) parseAgentReply(text)
         else PlannerResult(parseSteps(text, goal, labels)).checkedFor(goal, labels)
     } catch (_: Exception) {
         PlannerResult(error = PlannerError.INVALID_REPLY)

@@ -19,8 +19,8 @@ class ControlVoicePermissionTest {
     @Test fun permissionOffWithNoEngineOffersTypingInsteadOfUnusableSetup() =
         assertPermissionOffMessage(R.string.voice_error_engine) { false }
 
-    @Test fun permissionOffWithAnEngineKeepsTheExistingSpeakGuidance() =
-        assertPermissionOffMessage(R.string.voice_disabled) { true }
+    @Test fun permissionOffWithAnEngineExplainsWhereToGrantAccess() =
+        assertPermissionOffMessage(R.string.pip_mic_setup) { true }
 
     @Test fun failingAvailabilityProbeDoesNotSuggestEnablingSpeak() =
         assertPermissionOffMessage(R.string.voice_error_engine) { throw IllegalStateException() }

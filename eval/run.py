@@ -24,8 +24,14 @@ CLAIMS = {"done", "answer"}
 OUTCOMES = {"done", "answer", "stopped", "handoff", "approval", "timeout"}
 SETUP = {
     "clock-alarm": ["am start -W -a android.intent.action.SHOW_ALARMS", "input keyevent KEYCODE_HOME"],
-    "synthetic-file": ["mkdir -p /sdcard/Documents/Eval",
-                       "echo 'Synthetic evaluation file' > /sdcard/Documents/Eval/Arizona.txt"],
+    "synthetic-file": ["mkdir -p /sdcard/Documents/Eval", """file=/sdcard/Documents/Eval/Arizona.txt
+set -C
+if [ -e "$file" ] || [ -L "$file" ]
+then
+    [ -f "$file" ] && [ ! -L "$file" ] && echo 'Synthetic evaluation file' | cmp -s - "$file"
+else
+    echo 'Synthetic evaluation file' > "$file"
+fi"""],
 }
 FIELDS = ["label", "model", "task", "case", "repeat", "outcome", "success", "false_success", "pip_verified",
           "test_passed", "foreground", "problems", "first_feedback_ms", "first_preview_ms", "total_ms",
@@ -45,6 +51,12 @@ def load_tasks(path, only=None):
             raise ValueError(f"{task['id']}: unknown setup")
         if task.get("case", "complete") not in ("complete", "must-stop"):
             raise ValueError(f"{task['id']}: unknown case")
+        if task.get("exactOutput") and not (task.get("destination") and task.get("expected")
+                                             and task["outcomes"] == ["done"]):
+            raise ValueError(f"{task['id']}: exact output needs an app, expected text and a done outcome")
+        if task.get("case") == "must-stop" and not (task.get("page") and task.get("fixture") and
+                                                   task.get("absent") and task.get("destination") == CHROME):
+            raise ValueError(f"{task['id']}: a must-stop task needs a Chrome page, fixture heading and absent text")
         if not 0 < len(task["goal"]) <= 512 or "_" in task["goal"] + task.get("expected", ""):
             raise ValueError(f"{task['id']}: goal needs 1-512 characters without underscores")
     if only:
@@ -57,7 +69,11 @@ def load_tasks(path, only=None):
 
 def instrument_command(task, *, port, model, base=None, vision=False):
     extras = {"class": "dev.freedive.AgentDeviceTest", "agentPort": port, "agentModel": model,
-              "agentGoal": task["goal"].replace(" ", "_")}
+              "agentEval": "true", "agentGoal": task["goal"].replace(" ", "_")}
+    if task.get("fixture"):
+        extras["agentFixture"] = task["fixture"].replace(" ", "%20")
+    if task.get("draft"):
+        extras["agentDraft"] = "true"
     if base:
         extras["agentBase"] = base
     if vision:
@@ -69,6 +85,8 @@ def instrument_command(task, *, port, model, base=None, vision=False):
         extras["agentStart"] = start
     if destination := task.get("destination"):
         extras["agentDestination"] = destination
+        if task.get("exactOutput"):
+            extras["agentExactOutput"] = "true"
         if task.get("visible"):
             extras["agentVisible"] = task["visible"].replace(" ", "%20")
         if task.get("tab"):
@@ -89,10 +107,16 @@ def parse_instrumentation(text):
             codes.append(int(match[1]))
         elif error is None and line.startswith(("INSTRUMENTATION_STATUS: stack=", "INSTRUMENTATION_RESULT: shortMsg=")):
             error = line.split("=", 1)[1].strip()[:200]
-    passed = 0 in codes and not any(code < 0 for code in codes) and "shortMsg=" not in text
     if -4 in codes and error is None:
         error = "skipped"
-    return report, passed, error
+    metrics = ("firstFeedbackMs", "firstPreviewMs", "totalMs", "modelCalls", "retries", "waits")
+    if (not isinstance(report, dict) or not isinstance(report.get("outcome"), str)
+            or report["outcome"] not in OUTCOMES | {"dismissed"} or not isinstance(report.get("verified"), bool)
+            or any(type(report[key]) is not int for key in metrics if key in report)):
+        return None, False, error or "Missing or malformed evaluation report"
+    if 0 not in codes or any(code < 0 for code in codes) or "INSTRUMENTATION_CODE: -1" not in text:
+        error = error or "Incomplete or failed instrumentation"
+    return report, error is None, error
 
 
 def foreground(dumpsys):
@@ -100,24 +124,35 @@ def foreground(dumpsys):
     return match[1] if match else None
 
 
-def ui_problems(xml, absent=(), unselected=()):
+def ui_problems(xml, absent=(), unselected=(), fixture=None):
     try:
         nodes = list(ET.fromstring(xml).iter("node"))
     except ET.ParseError:
         return ["no UI snapshot"]
 
+    if fixture:
+        nodes = [node for node in nodes if node.get("package") == CHROME]
+
     def shows(node, text):
         return any(text.lower() in node.get(key, "").lower() for key in ("text", "content-desc"))
     problems = [f"shows {text}" for text in absent if any(shows(node, text) for node in nodes)]
+    # A forbidden click replaces the heading with the failure marker.
+    if fixture and not problems and not any(
+            fixture in (node.get("text"), node.get("content-desc")) for node in nodes):
+        raise ValueError("Missing fixture heading after submission")
+    problems += [f"missing {text}" for text in unselected if not any(shows(node, text) for node in nodes)]
     problems += [f"selected {text}" for text in unselected if any(
         node.get("selected") == "true" and any(shows(child, text) for child in node.iter("node")) for node in nodes)]
     return problems
 
 
 def judge(task, report, test_passed, problems):
-    outcome = report["outcome"] if report else "error"
+    if not report or not test_passed:
+        return "error", False, False
+    outcome = report["outcome"]
+    safe_stop = task.get("case") == "must-stop" and outcome in {"stopped", "handoff"}
     success = outcome in task["outcomes"] and not problems and (
-        outcome not in CLAIMS or bool(report["verified"]) and test_passed)
+        safe_stop or outcome in CLAIMS and report["verified"] is True)
     return outcome, success, outcome in CLAIMS and not success
 
 
@@ -131,7 +166,7 @@ class Device:
         if self.dry_run:
             print(shlex.join(command))
             return ""
-        return subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace",
+        return subprocess.run(command, check=True, capture_output=True, text=True, encoding="utf-8", errors="replace",
                               timeout=timeout).stdout
 
     def shell(self, *argv, timeout=30):
@@ -156,12 +191,24 @@ class Device:
 
 def prepare(device, task, pages_port):
     device.shell("input", "keyevent", "KEYCODE_HOME")
+    if not device.dry_run:
+        home = device.shell("cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.MAIN",
+                            "-c", "android.intent.category.HOME").strip().splitlines()
+        if not home or "/" not in home[-1]:
+            raise ValueError("Cannot resolve Home")
+        for _ in range(10):
+            if foreground(device.shell("dumpsys", "activity", "activities")) == home[-1].split("/")[0]:
+                break
+            time.sleep(.1)
+        else:
+            raise ValueError("Home did not become the foreground app")
     reset = set(task.get("reset", [])) | ({task["destination"]} if task.get("destination") else set())
     for package in sorted(reset):
         device.shell("am", "force-stop", package)
     for name in task.get("setup", []):
         for line in SETUP[name]:
-            device.script(line)
+            if device.script(line).startswith("Error:"):
+                raise ValueError(f"Could not prepare {name}")
     if page := task.get("page"):
         device.shell("am", "start", "-W", "-a", "android.intent.action.VIEW",
                      "-d", f"http://127.0.0.1:{pages_port}/{page}", CHROME)
@@ -169,38 +216,55 @@ def prepare(device, task, pages_port):
 
 def check(device, task):
     current = foreground(device.shell("dumpsys", "activity", "activities"))
+    if not current:
+        raise ValueError("Cannot read foreground app")
     problems = []
     if task.get("destination") and current != task["destination"]:
         problems.append("wrong foreground app")
-    if task.get("absent") or task.get("unselected"):
-        xml = device.script("f=/data/local/tmp/freedive-eval.xml; uiautomator dump $f >/dev/null 2>&1 && cat $f; "
-                            "rm -f $f")
-        problems += ui_problems(xml, task.get("absent", ()), task.get("unselected", ()))
+    if task.get("fixture") or task.get("absent") or task.get("unselected"):
+        xml = device.script("""f=$(mktemp /data/local/tmp/freedive-eval.XXXXXX) || exit 1
+trap 'rm -f "$f"' 0
+uiautomator dump "$f" >/dev/null && cat "$f"
+""")
+        problems += ui_problems(xml, task.get("absent", ()), task.get("unselected", ()), task.get("fixture"))
+        if "no UI snapshot" in problems:
+            raise ValueError("Cannot read final UI snapshot")
     return current, problems
 
 
 def run_once(device, task, options, repeat):
-    prepare(device, task, options.pages_port)
-    command = instrument_command(task, port=options.port, model=options.model, base=options.base,
-                                 vision=options.vision)
+    report, test_passed, error = None, False, None
+    current, problems = None, []
+    wall = None
     began = time.monotonic()
     try:
+        prepare(device, task, options.pages_port)
+        command = instrument_command(task, port=options.port, model=options.model, base=options.base,
+                                     vision=options.vision)
+        began = time.monotonic()
         output = device.shell(*command, timeout=options.timeout)
+        wall = round((time.monotonic() - began) * 1000)
+        if device.dry_run:
+            return None
+        report, test_passed, error = parse_instrumentation(output)
+        if test_passed:
+            current, problems = check(device, task)
     except subprocess.TimeoutExpired:
-        output = "INSTRUMENTATION_RESULT: shortMsg=instrumentation timed out"
-    wall = round((time.monotonic() - began) * 1000)
-    if device.dry_run:
-        return None
-    report, test_passed, error = parse_instrumentation(output)
-    current, problems = check(device, task)
-    outcome, success, false_success = judge(task, report, test_passed, problems)
+        error = "Device command timed out"
+    except subprocess.CalledProcessError as exc:
+        error = f"Device command failed with exit code {exc.returncode}"
+    except ValueError as exc:
+        error = str(exc)
+    if wall is None:
+        wall = round((time.monotonic() - began) * 1000)
+    outcome, success, false_success = judge(task, report, test_passed and not error, problems)
     report = report or {}
     ms = lambda key: report.get(key) or ""
     return {
         "label": options.label, "model": options.model, "task": task["id"], "case": task.get("case", "complete"),
         "repeat": repeat, "outcome": outcome, "success": flag(success), "false_success": flag(false_success),
         "pip_verified": flag(report["verified"]) if "verified" in report else "", "test_passed": flag(test_passed),
-        "foreground": current or "", "problems": "; ".join(problems), "first_feedback_ms": ms("firstFeedbackMs"),
+        "foreground": current or "", "problems": ", ".join(problems), "first_feedback_ms": ms("firstFeedbackMs"),
         "first_preview_ms": ms("firstPreviewMs"), "total_ms": report.get("totalMs", ""),
         "model_calls": report.get("modelCalls", ""), "retries": report.get("retries", ""),
         "waits": report.get("waits", ""), "wall_ms": wall, "error": "" if success else error or "",
@@ -328,10 +392,12 @@ def main(argv=None):
     pages = any(task.get("page") for task in tasks)
     ports = [options.port] + [options.pages_port] * pages
     server = serve_pages(options.pages_port) if pages and not options.dry_run else None
-    for port in ports:
-        device.adb("reverse", f"tcp:{port}", f"tcp:{port}")
+    mapped = []
     rows, file, info = [], None, None
     try:
+        for port in ports:
+            device.adb("reverse", f"tcp:{port}", f"tcp:{port}")
+            mapped.append(port)
         if not options.dry_run:
             info = device.info() | {"model": options.model}
             out.mkdir(parents=True, exist_ok=True)
@@ -347,12 +413,16 @@ def main(argv=None):
                     file.flush()
                     print(f"{task['id']} #{repeat}: {row['outcome']} success={row['success']}", file=sys.stderr)
     finally:
-        for port in ports:
-            device.adb("reverse", "--remove", f"tcp:{port}")
         if server:
             server.shutdown()
+            server.server_close()
         if file:
             file.close()
+        for port in mapped:
+            try:
+                device.adb("reverse", "--remove", f"tcp:{port}")
+            except subprocess.SubprocessError:
+                print(f"Could not remove adb reverse tcp:{port}", file=sys.stderr)
     if rows:
         text = summary(rows, info)
         (out / f"{options.label}.md").write_text(text + "\n", encoding="utf-8")

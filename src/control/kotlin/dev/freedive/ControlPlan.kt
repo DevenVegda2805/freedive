@@ -7,6 +7,8 @@ private val consequential = Regex(
     """(?<![\p{L}\p{M}\p{N}])(?:delete|erase|remove|uninstall|install|confirm|approve|allow|grant|authorize|pay|buy|""" +
         """purchase|subscribe|transfer|order|checkout|send|submit|share|post|publish|call|dial|""" +
         """unlock|password|log in|sign in|sign up|accept|agree|reset|factory|continue|ok|yes|""" +
+        """permitir|autorizar|aprobar|aceptar|confirmar|autoriser|permettre|approuver|accepter|confirmer|""" +
+        """erlauben|zulassen|genehmigen|bestätigen|zustimmen|consenti|autorizza|conferma|""" +
         """eliminar|borrar|pagar|enviar|comprar|supprimer|envoyer|payer|acheter|löschen|senden|bezahlen|""" +
         """elimina|paga|invia|excluir|apagar|șterge|plătește|trimite|smazat|odstranit|zaplatit|odeslat|""" +
         """usuń|zapłać|wyślij|poista|maksa|lähetä|radera|ta bort|betala|skicka|sil|öde|gönder|""" +
@@ -28,6 +30,8 @@ internal val searchLabels = setOf(
 internal val navigationLabels = searchLabels + setOf("show more", "expand", "collapse", "show less", "展开", "收起")
 
 internal fun ControlScreen.decision(step: ControlStep, model: Boolean, quick: Boolean): Decision {
+    if (step == ControlStep.Stop) return Decision.DIRECT
+    if (requiresPerson()) return Decision.MANUAL
     val allow = if (model || !quick) Decision.REVIEW else Decision.DIRECT
     when (step) {
         ControlStep.Stop, ControlStep.Inspect -> return Decision.DIRECT
@@ -43,16 +47,22 @@ internal fun ControlScreen.decision(step: ControlStep, model: Boolean, quick: Bo
     }
     val target = resolve(step) ?: return Decision.MISSING
     if (step.isPoint) return if (model) Decision.REVIEW else Decision.DIRECT
-    val targetDecision = if (target.checked != null || target.caption != null) Decision.REVIEW else allow
+    val role = target.node.roleWords
+    val targetDecision = if (target.checkable || target.caption != null || target.clickAction != null ||
+        target.hasDetails || role.requestsChange()) Decision.REVIEW else allow
     if (step is ControlStep.Scroll) return targetDecision
-    if (privateControl(target.label) || consequential.containsMatchIn(target.label)) return Decision.MANUAL
+    if (target.label.riskyControl() || role.riskyControl() || target.hiddenEffect()) return Decision.MANUAL
     return when (step) {
         is ControlStep.Drag -> if (model || privateControl(step.destination) ||
             consequential.containsMatchIn(step.destination)) Decision.MANUAL else Decision.REVIEW
         is ControlStep.Tap -> if (step.hold || target.label.lowercase() !in navigationLabels) Decision.REVIEW else targetDecision
         is ControlStep.Type -> when {
             privateControl(step.text) || model && step.label == null -> Decision.MANUAL
-            step.label != null && target.label.lowercase() in searchLabels && controlLabel(step.text) != null -> targetDecision
+            step.label != null && target.label.lowercase() in searchLabels && controlLabel(step.text) != null ->
+                when (val decision = step.text.searchDecision()) {
+                    Decision.DIRECT -> if (step.text.isRelativeName()) Decision.REVIEW else targetDecision
+                    else -> decision
+                }
             else -> Decision.REVIEW
         }
         else -> Decision.REVIEW

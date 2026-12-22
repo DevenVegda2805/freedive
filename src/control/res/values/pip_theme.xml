@@ -1,10 +1,25 @@
 <resources>
-    <color name="pip_paper">#FCFAF7</color>
-    <color name="pip_iris">#6350CC</color>
-    <color name="pip_subtle">#646276</color>
-    <color name="pip_mist">#EFEDFC</color>
-    <color name="pip_stroke">#E7E4EC</color>
-    <color name="pip_blue">#ABC9F2</color>
+    <color name="pip_paper">#FFF9F6</color>
+    <color name="pip_iris">#B23660</color>
+    <color name="pip_subtle">#6F5F69</color>
+    <color name="pip_mist">#FFE6EC</color>
+    <color name="pip_stroke">#EEDFE1</color>
+    <color name="pip_night">#251E2B</color>
+    <color name="pip_night_surface">#3B2F40</color>
+    <color name="pip_night_accent">#FFB2C9</color>
+    <color name="pip_night_muted">#D9C8D2</color>
+    <color name="pip_night_stroke">#5F495C</color>
+    <color name="pip_night_rose">#FFAF98</color>
+    <color name="pip_success">#107357</color>
+    <color name="pip_night_success">#89DFC4</color>
+    <style name="PipNightTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/pip_night</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:colorAccent">@color/pip_night_accent</item>
+        <item name="android:fontFamily">@font/pip_sans</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
     <style name="PipTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/pip_paper</item>
         <item name="android:windowLightStatusBar">true</item>
@@ -19,8 +34,8 @@
     <item type="id" name="pip_settings" />
     <item type="id" name="pip_mic" />
     <item type="id" name="pip_follow_up_voice" />
-    <item type="id" name="pip_tools" />
     <item type="id" name="agent_screen_access" />
     <item type="id" name="agent_vision" />
+    <item type="id" name="agent_recognize" />
     <item type="id" name="model_options" />
 </resources>

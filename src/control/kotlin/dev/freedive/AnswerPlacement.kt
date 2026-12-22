@@ -28,10 +28,12 @@ internal fun InkBox.clearOfKeyboard(keyboard: InkBox, minWidth: Int, minHeight: 
 }
 
 // Keep geometry only. All coordinates stay on the phone.
-internal class AnswerPlacement(screen: AgentScreen?, anchorId: Int?) {
+internal class AnswerPlacement(screen: AgentScreen?, anchorId: Int?, evidence: List<InkBox> = emptyList()) {
     private data class Region(val box: InkBox, val weight: Int)
     private fun ControlTarget.box() = InkBox(left, top, right, bottom)
-    private val anchor = anchorId?.let { screen?.item(it)?.target?.box() }
+    private val cited = (listOfNotNull(anchorId?.let { screen?.item(it)?.target?.box() }) + evidence)
+        .filter { it.width > 0 && it.height > 0 }.distinct()
+    private val anchor = cited.singleOrNull()
     private val images = screen?.source?.targets.orEmpty()
         .filter { it.node.className == "android.widget.ImageView" }
         .map { it.box() }
@@ -39,13 +41,14 @@ internal class AnswerPlacement(screen: AgentScreen?, anchorId: Int?) {
         val box = target.box()
         if (box.width <= 0 || box.height <= 0 || box == anchor) return@mapNotNull null
         val weight = when {
-            target.selected || target.editor -> 6
-            target.clickable || target.checked != null -> 3
+            target.selected || target.editor || target.editable -> 6
+            target.clickable || target.longClickable || target.checkable || target.draggable -> 3
             target.scrollable -> return@mapNotNull null
             else -> 2
         }
         Region(box, weight)
     }
+    private val inputsAndSelections = regions.filter { it.weight == 6 }.map { it.box }
 
     // Photo viewers often report the entire window as the picture, including letterboxing.
     private fun focus(area: InkBox): InkBox? {
@@ -55,8 +58,23 @@ internal class AnswerPlacement(screen: AgentScreen?, anchorId: Int?) {
         else area.copy(left = area.left + area.width / 3, right = area.right - area.width / 3)
     }
 
-    // Let a long reply scroll before covering the label being explained.
+    // Fit between several cited rows before allowing a scrollable answer to cover them.
+    private inline fun largestFit(minimum: Int, maximum: Int, fallback: Int, fits: (Int) -> Boolean): Int {
+        if (fits(maximum)) return maximum
+        if (!fits(minimum)) return fallback
+        var low = minimum
+        var high = maximum
+        while (high - low > 1) {
+            val mid = (high + low) / 2
+            if (fits(mid)) low = mid else high = mid
+        }
+        return low
+    }
+
     fun maxWidth(area: InkBox, minimum: Int, minHeight: Int, gap: Int): Int {
+        if (cited.size > 1) return largestFit(minimum, area.width, area.width) {
+            inkPlacement(area, it, minHeight, null, cited, gap) != null
+        }
         val row = focus(area) ?: return area.width
         if (row.top - area.top >= minHeight + gap || area.bottom - row.bottom >= minHeight + gap) return area.width
         val side = max(row.left - area.left, area.right - row.right) - gap
@@ -64,25 +82,45 @@ internal class AnswerPlacement(screen: AgentScreen?, anchorId: Int?) {
     }
 
     fun maxHeight(area: InkBox, width: Int, minimum: Int, gap: Int): Int {
+        if (cited.size > 1) return largestFit(minimum, area.height, minimum) {
+            inkPlacement(area, width, it, null, cited, gap) != null
+        }
         val row = focus(area) ?: return area.height
         if (row.left - area.left >= width + gap || area.right - row.right >= width + gap) return area.height
         return (max(row.top - area.top, area.bottom - row.bottom) - gap).coerceIn(minimum, area.height)
     }
 
+    fun coveredEvidence(area: InkBox, card: InkBox): Long =
+        if (cited.size > 1) cited.sumOf { it.overlap(card).toLong() }
+        else focus(area)?.overlap(card)?.toLong() ?: 0L
+
+    fun coveredControls(card: InkBox): Double = regions.sumOf { (box, weight) ->
+        weight.toDouble() * card.overlap(box) / (box.width.toDouble() * box.height)
+    }
+
     fun place(area: InkBox, width: Int, height: Int, gap: Int): InkBox {
         val anchor = focus(area)
-        inkPlacement(area, width, height, anchor, regions.map { it.box }, gap)?.let { return it }
+        val evidence = if (cited.size > 1) cited else listOfNotNull(anchor)
+        if (evidence.isEmpty() && regions.isEmpty()) {
+            // Keep the center and the app's bottom controls accessible without reading the screen.
+            val margin = (area.height - height) / 3
+            return area.fit(area.centerX - width / 2, area.bottom - height - margin, width, height)
+        }
+        val visible = anchor?.takeIf { area.overlap(it) == it.width * it.height }
+        inkPlacement(area, width, height, visible, regions.map { it.box } + evidence, gap)?.let { return it }
 
         // On a dense screen prefer covering plain text over an input or selected control.
+        val clear = inkPlacement(area, width, height, visible, inputsAndSelections + evidence, gap)
         val x = (anchor?.centerX ?: area.centerX) - width / 2
         val y = anchor?.bottom?.plus(gap) ?: (area.top + (area.height - height) * 3 / 5)
         var best = area.fit(x, y, width, height)
-        var leastCovered = Int.MAX_VALUE
+        var leastCovered = Long.MAX_VALUE
         var cost = Double.POSITIVE_INFINITY
         val size = width.toDouble() * height
         fun tryAt(left: Int, top: Int) {
             val card = area.fit(left, top, width, height)
-            val covered = anchor?.overlap(card) ?: 0
+            if (clear != null && inputsAndSelections.any { it.overlap(card) > 0 }) return
+            val covered = evidence.sumOf { it.overlap(card).toLong() }
             if (covered > leastCovered) return
             var score = (abs(card.left - x) + abs(card.top - y)) * 0.04 / (area.width + area.height)
             for (region in regions) {
@@ -100,6 +138,10 @@ internal class AnswerPlacement(screen: AgentScreen?, anchorId: Int?) {
             }
         }
 
+        if (clear != null) tryAt(clear.left, clear.top)
+        else if (cited.size > 1) {
+            inkPlacement(area, width, height, null, cited, gap)?.let { tryAt(it.left, it.top) }
+        }
         if (anchor != null) {
             tryAt(x, y)
             tryAt(x, anchor.top - gap - height)

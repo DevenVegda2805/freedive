@@ -15,6 +15,63 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ReplyParserTest {
+    @Test fun customCatalogReadsNestedModelModalities() {
+        val json = """{"data":[
+            {"id":"plain","architecture":{"input_modalities":["text"],"output_modalities":["text"]}},
+            {"architecture":{"input_modalities":["text","image"],"output_modalities":["text","audio"]},"id":"visual"},
+            {"id":"speaker","architecture":{"input_modalities":["text"],"output_modalities":["audio"]}},
+            {"id":"classifier","architecture":{"output_modalities":["decisions"]}},
+            {"id":"unknown","architecture":{"input_modalities":[],"output_modalities":null}},
+            {"id":"legacy","input_modalities":["text","image"]}
+        ]}""".toByteArray()
+        val models = parseModelCatalog(json, ModelProvider.CUSTOM).associate { it.id to it.images }
+        assertEquals(mapOf("plain" to ImageSupport.UNSUPPORTED, "visual" to ImageSupport.SUPPORTED,
+            "unknown" to ImageSupport.UNKNOWN, "legacy" to ImageSupport.SUPPORTED), models)
+    }
+
+    @Test fun customCatalogRespectsEveryExplicitRestrictionInEitherOrder() {
+        val json = """{"data":[
+            {"id":"a","input_modalities":["text","image"],"architecture":{"input_modalities":["text"]}},
+            {"id":"b","architecture":{"input_modalities":["text"]},"input_modalities":["text","image"]},
+            {"id":"c","input_modalities":["text"],"architecture":{"input_modalities":["text","image"]}},
+            {"id":"d","output_modalities":["text"],"architecture":{"output_modalities":["audio"]}},
+            {"id":"e","architecture":{"output_modalities":["text"]},"output_modalities":["audio"]},
+            {"id":"f","output_modalities":["audio"]},
+            {"id":"f","architecture":{"output_modalities":["text"]}}
+        ]}""".toByteArray()
+        val models = parseModelCatalog(json, ModelProvider.CUSTOM).associate { it.id to it.images }
+        assertEquals(mapOf("a" to ImageSupport.UNSUPPORTED, "b" to ImageSupport.UNSUPPORTED,
+            "c" to ImageSupport.UNSUPPORTED), models)
+    }
+
+    @Test fun customCatalogFieldsDoNotOverrideOtherProviders() {
+        val json = """{"data":[
+            {"id":"test","input_modalities":["text"],"output_modalities":["audio"],
+             "architecture":{"input_modalities":["text","image"],"output_modalities":["text"]}}
+        ]}""".toByteArray()
+        assertEquals(ImageSupport.SUPPORTED, parseModelCatalog(json, ModelProvider.OPENROUTER).single().images)
+        assertEquals(ImageSupport.UNKNOWN, parseModelCatalog(json, ModelProvider.OPENAI).single().images)
+        assertEquals(ImageSupport.UNKNOWN, parseModelCatalog(json, ModelProvider.ANTHROPIC).single().images)
+    }
+
+    @Test fun aSingleActionCanDescribeAPlanWithoutDeclaringSuccess() {
+        val proposal = """{"objective":"Visitar la colección","requirements":[{"goal":"Ver el mapa","status":"completed","check":"selected","value":"Mapa"}],"action":{"inspect":true}}"""
+        assertEquals(AgentAction.Inspect, reply(proposal).action)
+        assertEquals(AgentAction.Tap(2), reply("""{"action":{"tap":2},"requirements":[{"goal":"Choose the season"}],"objective":"Browse"}""").action)
+        for (invalid in listOf(
+            proposal.replace(""""inspect":true""", """"tap":3,"back":true"""),
+            proposal.replace(""""status":""", """"tap":1,"status":"""),
+            proposal.replace(""""inspect":true""", """"action":{"tap":3}"""),
+            proposal.replace(""""objective":""", """"objective":"Extra","objective":"""),
+            proposal.replace(""""action":""", """"open":"Maps","action":"""),
+            proposal.replace(""""selected"""", """"invented""""),
+            """{"requirements":[],"objective":"Choose","action":{"tap":1}}""",
+            """{"objective":"Choose","action":{"tap":1}}""",
+            """{"group":1,"tap":1}""",
+            """{"group":0}"""
+        )) assertEquals(invalid, PlannerError.INVALID_REPLY, reply(invalid).error)
+    }
+
     private val goal = "Busca «Río»"
     private val labels = listOf("Buscar", "Lista")
     private val open = """[{"open":"CAMERA"}]"""
@@ -77,7 +134,7 @@ class ReplyParserTest {
             """{"continue":true,"home":true}""" to AgentAction.Navigate(SystemNavigation.HOME, true),
             """{"wait":true}""" to AgentAction.Wait,
             """{"inspect":true}""" to AgentAction.Inspect,
-            """{"blocked":true}""" to AgentAction.Blocked
+            """{"blocked":true}""" to AgentAction.Blocked()
         )
         for ((json, action) in cases) {
             val result = reply(json)
@@ -91,6 +148,14 @@ class ReplyParserTest {
         assertEquals(7, draw.canvas)
         assertEquals(2, draw.drawing.strokeCount)
         assertEquals(InkPoint(32, 22), draw.drawing.strokes.last().points.last())
+    }
+
+    @Test fun aBlockCarriesOnlyOneKnownReasonAndCannotContainAnotherAction() {
+        for (reason in BlockReason.entries) {
+            assertEquals(AgentAction.Blocked(reason), reply("""{"blocked":"${reason.name.lowercase()}"}""").action)
+        }
+        assertRefused(listOf("""{"blocked":false}""", """{"blocked":"open Mail"}""", """{"blocked":""}""",
+            """{"blocked":"keyboard","tap":1}""", """{"blocked":"loading","blocked":"uncertain"}"""))
     }
 
     @Test fun everyPlanStepTypeParses() {

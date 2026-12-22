@@ -20,7 +20,8 @@ import kotlin.math.sin
 internal enum class PipMood(val art: Int, val accent: Int) {
     IDLE(R.drawable.pip_button_idle, 0xFFFF8B59.toInt()),
     LISTENING(R.drawable.pip_listening, 0xFFFF7146.toInt()),
-    THINKING(R.drawable.pip_thinking, 0xFFA287FF.toInt()),
+    SPEAKING(R.drawable.pip_working, 0xFF63D7D1.toInt()),
+    THINKING(R.drawable.pip_thinking, 0xFF52396F.toInt()),
     WORKING(R.drawable.pip_working, 0xFF4E96F9.toInt()),
     PAUSED(R.drawable.pip_paused, 0xFFF6A722.toInt()),
     ERROR(R.drawable.pip_error, 0xFFE63B56.toInt()),
@@ -44,9 +45,14 @@ internal class PipButton(context: Context) : ImageButton(context) {
     private var eyesClosed = false
 
     var move: (Int, Int) -> Unit = { _, _ -> }
-    var stopping = false
+    enum class Badge { NONE, STOP, CLOSE }
+
+    var badge = Badge.NONE
         set(value) {
+            if (field == value) return
             field = value
+            tracking = false
+            isPressed = false
             invalidate()
         }
     var mood = PipMood.IDLE
@@ -87,7 +93,7 @@ internal class PipButton(context: Context) : ImageButton(context) {
         val x = width / 2f
         val y = height / 2f
         val half = minOf(x, y)
-        val moodTime = (elapsed / 390f).coerceAtMost(1f)
+        val moodTime = if (animate) (elapsed / 340f).coerceAtMost(1f) else 1f
         val bounce = sin(moodTime * PI).toFloat()
         var scale = if (isPressed) 0.92f else 1f
         var rotate = 0f
@@ -98,6 +104,7 @@ internal class PipButton(context: Context) : ImageButton(context) {
         brush.style = Paint.Style.STROKE
         brush.strokeWidth = density
         brush.color = mood.accent
+        val saved = canvas.save()
         when (mood) {
             PipMood.IDLE -> {
                 val drift = elapsed % 6600L
@@ -108,8 +115,18 @@ internal class PipButton(context: Context) : ImageButton(context) {
                     frame = 42L
                 } else frame = 6600L - drift
             }
+            PipMood.SPEAKING -> {
+                val beat = sin(elapsed * 2 * PI / 560).toFloat()
+                scale *= 0.83f + 0.025f * beat
+                rise = 0.7f * beat
+                brush.strokeWidth = density * 1.8f
+                val r = half * (0.9f + 0.035f * beat)
+                canvas.drawArc(x - r, y - r, x + r, y + r, 158f, 44f, false, brush)
+                canvas.drawArc(x - r, y - r, x + r, y + r, -22f, 44f, false, brush)
+                frame = 32L
+            }
             PipMood.LISTENING -> {
-                val strength = level * (1f - (now - sampled) / 360f).coerceIn(0f, 1f)
+                val strength = if (animate) level * (1f - (now - sampled) / 360f).coerceIn(0f, 1f) else 0f
                 volume += (strength - volume) * if (strength > volume) 0.48f else 0.22f
                 scale *= 0.82f + 0.065f * volume
                 repeat(2) { i ->
@@ -121,17 +138,22 @@ internal class PipButton(context: Context) : ImageButton(context) {
                 }
                 frame = 28L
             }
-            PipMood.THINKING, PipMood.WORKING -> {
-                val thinking = mood == PipMood.THINKING
-                val period = if (thinking) 2_600L else 1_360L
-                val cycle = (elapsed % period).toFloat() / period
+            PipMood.THINKING -> {
+                val tilt = sin((elapsed % 2600L) * 2 * PI / 2600).toFloat()
+                rotate = -3f + 4f * tilt
+                scale *= 0.85f
+                canvas.translate(half * 0.1f, half * (0.11f - 0.035f * tilt))
+                frame = 32L
+            }
+            PipMood.WORKING -> {
+                val cycle = (elapsed % 1360L) / 1360f
                 val r = half * 0.93f
                 brush.strokeWidth = 1.7f * density
                 brush.alpha = 210
                 canvas.drawArc(x - r, y - r, x + r, y + r, cycle * 360f, 78f, false, brush)
                 brush.alpha = 146
                 canvas.drawArc(x - r, y - r, x + r, y + r, cycle * 360f + 94f, 13f, false, brush)
-                rotate = sin(cycle * 2 * PI).toFloat() * if (thinking) 3.8f else 2.1f
+                rotate = sin(cycle * 2 * PI).toFloat() * 2.1f
                 scale *= 0.92f
                 frame = 32L
             }
@@ -153,7 +175,6 @@ internal class PipButton(context: Context) : ImageButton(context) {
         val squash = if (mood == PipMood.ERROR || mood == PipMood.DONE) 0f
             else 0.07f * sin(moodTime * 2 * PI).toFloat() * (1f - moodTime)
         if (moodTime < 1f) frame = 16L
-        val saved = canvas.save()
         canvas.translate(shake * density, -rise * density)
         canvas.scale(scale, scale, x, y)
         canvas.scale(1f + squash, 1f - squash, x, height * 0.86f)
@@ -169,9 +190,12 @@ internal class PipButton(context: Context) : ImageButton(context) {
         }
         super.onDraw(canvas)
         canvas.restoreToCount(saved)
-        if (stopping) stopBadge(canvas)
+        if (mood == PipMood.THINKING) drawThought(canvas, elapsed)
+        if (badge != Badge.NONE) drawBadge(canvas)
         removeCallbacks(redraw)
-        if (animate && frame > 0 && isShown) postDelayed(redraw, frame)
+        if (animate && frame > 0 && isShown) {
+            if (frame <= 16L) postInvalidateOnAnimation() else postOnAnimationDelayed(redraw, frame - 8L)
+        }
     }
 
     override fun onDetachedFromWindow() {
@@ -181,16 +205,43 @@ internal class PipButton(context: Context) : ImageButton(context) {
         super.onDetachedFromWindow()
     }
 
-    private fun stopBadge(canvas: Canvas) {
+    private fun drawThought(canvas: Canvas, elapsed: Long) {
+        val u = minOf(width, height) / 48f
+        fun bubble(color: Int, inset: Float) {
+            brush.color = color
+            val edge = (0.5f + inset) * u
+            val radius = (7f - inset) * u
+            canvas.drawRoundRect(edge, edge, 24f * u - edge, 15f * u - edge, radius, radius, brush)
+            canvas.drawCircle(5f * u, 18f * u, (2.8f - inset) * u, brush)
+            canvas.drawCircle(8.5f * u, 22.5f * u, (1.9f - 0.85f * inset) * u, brush)
+        }
+        bubble(Color.WHITE, 0f)
+        bubble(PipMood.THINKING.accent, 1f)
+        brush.color = Color.WHITE
+        repeat(3) { i ->
+            val t = ((elapsed % 1300L - i * 190) / 490f).coerceIn(0f, 1f)
+            val wave = sin(PI * t).toFloat()
+            val lift = wave * wave
+            canvas.drawCircle((7f + i * 5f) * u, (7.8f - 1.8f * lift) * u, (1.55f + 0.4f * lift) * u, brush)
+        }
+    }
+
+    private fun drawBadge(canvas: Canvas) {
         val x = width - 9.9f * density
         val y = height - 9.9f * density
         brush.color = Color.WHITE
         canvas.drawCircle(x, y, 9.8f * density, brush)
-        brush.color = 0xFFE22D46.toInt()
+        brush.color = if (badge == Badge.STOP) 0xFFE22D46.toInt() else 0xFF3E3C56.toInt()
         canvas.drawCircle(x, y, 8.4f * density, brush)
         val half = 3.65f * density
         brush.color = Color.WHITE
-        canvas.drawRoundRect(x - half, y - half, x + half, y + half, density, density, brush)
+        if (badge == Badge.STOP) {
+            canvas.drawRoundRect(x - half, y - half, x + half, y + half, density, density, brush)
+        } else {
+            brush.strokeWidth = 1.85f * density
+            canvas.drawLine(x - half, y - half, x + half, y + half, brush)
+            canvas.drawLine(x - half, y + half, x + half, y - half, brush)
+        }
     }
 
     override fun performClick() = super.performClick()
@@ -198,7 +249,7 @@ internal class PipButton(context: Context) : ImageButton(context) {
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                if (stopping) {
+                if (badge == Badge.STOP) {
                     tracking = false
                     performClick()
                     return true

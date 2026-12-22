@@ -2,6 +2,7 @@ package dev.freedive
 
 import java.net.Proxy
 import java.net.SocketTimeoutException
+import java.util.Collections
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -13,6 +14,7 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
+import okio.utf8Size
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -25,6 +27,8 @@ internal fun minimalRealtimeReasoning(provider: ModelProvider, model: String) =
 
 private fun textOnly() = JSONArray().put("text")
 
+internal fun AgentScreen.liveContext(): String = JSONObject().put("app", app).put("screen", rows()).toString()
+
 private fun userMessage(text: String, image: String?): JSONObject {
     val content = JSONArray().put(JSONObject().put("type", "input_text").put("text", text))
     if (image != null) content.put(JSONObject().put("type", "input_image").put("image_url", image))
@@ -33,17 +37,19 @@ private fun userMessage(text: String, image: String?): JSONObject {
 
 // Keep at most one unsent screen and one unsent partial, even on a slow connection.
 internal class RealtimeChannel(private val config: PlannerConfig) : WebSocketListener(), AutoCloseable {
-    private class Item(val id: String, val text: String, val image: String? = null)
+    private class Item(val id: String, val text: String, val picture: ScreenFrame? = null)
 
     private val writer = ScheduledThreadPoolExecutor(1)
     private var socket: WebSocket? = null
+    private var opened = false
     private var queued = false
     private var screen: Item? = null
     private var speech: Item? = null
     private var serial = 0
-    private val sent = mutableSetOf<String>()
+    private val sent = Collections.synchronizedSet(mutableSetOf<String>())
     @Volatile private var stopped: PlannerError? = null
     val available get() = stopped == null
+    private var listeningLoss: (() -> Unit)? = null
     @Volatile private var current: Exchange? = null
 
     init {
@@ -64,6 +70,7 @@ internal class RealtimeChannel(private val config: PlannerConfig) : WebSocketLis
             }.build()
             val client = if (url.isHttps) http else http.newBuilder().proxy(Proxy.NO_PROXY).build()
             if (stopped != null) return
+            PipTiming.mark("socket_start")
             val connection = client.newWebSocket(request, this)
             synchronized(this) {
                 if (stopped != null) return connection.cancel()
@@ -78,28 +85,58 @@ internal class RealtimeChannel(private val config: PlannerConfig) : WebSocketLis
         }
     }
 
-    private fun accepts(image: String?) = image == null || config.supportsVision &&
-        image.length <= 656_000 && (image.startsWith("data:image/jpeg;base64,") || image.startsWith("data:image/png;base64,"))
-
-    @Synchronized fun screen(text: String, image: String?) {
-        if (stopped != null || screen?.text == text && screen?.image == image) return
-        screen = if (text.length in 1..65_536 && accepts(image)) Item("screen_" + ++serial, text, image) else null
+    @Synchronized fun screen(text: String, picture: ScreenFrame?) {
+        if (stopped != null) return
+        val previous = screen
+        if (previous?.text == text && previous.picture?.image == picture?.image &&
+            previous.picture?.source == picture?.source) {
+            // Renew a pending observation without replaying an item already sent.
+            if (previous.id !in sent && picture?.fresh() == true) {
+                screen = Item(previous.id, text, picture)
+                queue()
+            }
+            return
+        }
+        val checked = config.imageError(picture, picture?.source) == null
+        screen = if (checked && text.length in 1..65_536) {
+            Item("screen_" + ++serial, text, picture)
+        } else null
         queue()
     }
 
-    @Synchronized fun speech(partial: String) {
+    // A checked replacement may still reference an item that already reached the socket.
+    @Synchronized fun discardPendingScreen() {
+        val pending = screen ?: return
+        if (pending.id !in sent) screen = null
+    }
+
+    @Synchronized fun speech(partial: String?) {
         if (stopped != null || speech?.text == partial) return
-        speech = if (validAgentGoal(partial) && !privateAnswer.containsMatchIn(partial) && !wantsEmailDraft(partial))
+        speech = if (partial != null && validAgentGoal(partial) && !privateAnswer.containsMatchIn(partial) && !wantsEmailDraft(partial))
             Item("partial_" + ++serial, partial) else null
         queue()
     }
 
-    fun next(turn: AgentTurn, delta: ((String) -> Unit)? = null): PlannerResult {
-        if (!validAgentGoal(turn.goal) || !accepts(turn.image) || turn.image != null && turn.screen == null) {
-            return PlannerResult(error = PlannerError.REFUSED)
+    @Synchronized fun onListeningLoss(callback: (() -> Unit)?) {
+        if (stopped == null) listeningLoss = callback else callback?.invoke()
+    }
+
+    // Only unsent predictions can leave this connection reusable immediately.
+    @Synchronized fun withdraw(turn: AgentTurn) {
+        val exchange = current ?: return
+        if (exchange.turn === turn && !exchange.submitted) {
+            exchange.result.complete(PlannerResult(error = PlannerError.CANCELLED))
         }
+    }
+
+    fun next(
+        turn: AgentTurn, delta: ((String) -> Unit)? = null, prediction: PreparedStep? = null
+    ): PlannerResult {
+        if (!turn.validGoal()) return PlannerResult(error = PlannerError.REFUSED)
+        config.imageError(turn.frame, turn.screen?.source)?.let { return PlannerResult(error = it) }
         val exchange = synchronized(this) {
             stopped?.let { return PlannerResult(error = it) }
+            if (prediction?.accepts(turn) == false) return PlannerResult(error = PlannerError.CANCELLED)
             if (current != null) return PlannerResult(error = PlannerError.INVALID_INPUT)
             Exchange((++serial).toString(), turn, delta).also {
                 current = it
@@ -119,15 +156,23 @@ internal class RealtimeChannel(private val config: PlannerConfig) : WebSocketLis
         } finally {
             synchronized(this) {
                 current = null
-                speech = null
+                if (prediction == null || speech?.text == turn.goal) speech = null
                 queue()
             }
         }
     }
 
-    // Callers hold the channel lock. Encoding and WebSocket writes stay on the worker.
+    // OkHttp accepts writes before the handshake. Keep observations local until it succeeds.
+    @Synchronized override fun onOpen(webSocket: WebSocket, response: Response) {
+        if (stopped != null) return
+        opened = true
+        PipTiming.mark("socket_open")
+        queue()
+    }
+
+    // The same worker sends session.update first, even when onOpen arrives during connect().
     private fun queue() {
-        if (queued || stopped != null) return
+        if (!opened || queued || stopped != null) return
         queued = true
         writer.execute {
             try {
@@ -147,6 +192,7 @@ internal class RealtimeChannel(private val config: PlannerConfig) : WebSocketLis
         synchronized(this) {
             if (stopped != null) return
             queued = false
+            if (screen?.let { it.id !in sent && it.picture?.fresh() == false } == true) screen = null
             frame = screen
             partial = speech
             exchange = current
@@ -158,24 +204,41 @@ internal class RealtimeChannel(private val config: PlannerConfig) : WebSocketLis
             sent.remove(id)
         }
         for (item in listOfNotNull(frame, partial)) {
-            if (!sent.add(item.id)) continue
+            if (item.id in sent) continue
             val key = if (item === frame) "untrusted_screen" else "partial_speech"
-            val message = userMessage(JSONObject().put(key, item.text).toString(), item.image).put("id", item.id)
-            send(JSONObject().put("type", "conversation.item.create").put("item", message))
+            val message = userMessage(JSONObject().put(key, item.text).toString(), item.picture?.image).put("id", item.id)
+            val event = JSONObject().put("type", "conversation.item.create").put("item", message)
+            send(event, item.picture, item = item)
         }
-        if (exchange != null && !exchange.submitted) {
-            val request = exchange.request(frame, partial)
-            exchange.submitted = true
-            send(JSONObject().put("type", "response.create").put("response", request))
+        if (exchange != null && !exchange.submitted && !exchange.result.isDone) {
+            PipTiming.mark("prepare_request")
+            val request = exchange.request(frame?.takeIf { it.id in sent }, partial?.takeIf { it.id in sent })
+            val event = JSONObject().put("type", "response.create").put("response", request)
+            if (!send(event, exchange.turn.frame, exchange)) {
+                exchange.result.complete(PlannerResult(error = stopped ?: PlannerError.EXPIRED_IMAGE))
+            }
         }
     }
 
-    private fun send(event: JSONObject) {
+    private fun send(
+        event: JSONObject, picture: ScreenFrame? = null, exchange: Exchange? = null, item: Item? = null
+    ): Boolean {
         val connection = socket ?: throw ProviderFailure(PlannerError.NETWORK)
         val json = event.toString()
-        if (json.toByteArray().size > MAX_EVENT) throw ProviderFailure(PlannerError.INPUT_LIMIT)
-        if (stopped != null) return
-        if (connection.queueSize() > MAX_QUEUED || !connection.send(json)) stop(PlannerError.NETWORK)
+        if (json.utf8Size() > MAX_EVENT) throw ProviderFailure(PlannerError.INPUT_LIMIT)
+        if (connection.queueSize() > MAX_QUEUED) throw ProviderFailure(PlannerError.NETWORK)
+        // Check after encoding. A refused socket write is terminal and cannot be retried.
+        synchronized(this) {
+            if (stopped != null || picture?.fresh() == false || exchange?.result?.isDone == true) return false
+            if (item != null && item !== screen && item !== speech) return false
+            if (exchange != null) {
+                exchange.submitted = true
+                PipTiming.mark("request_start")
+            }
+            if (!connection.send(json)) throw ProviderFailure(PlannerError.NETWORK)
+            if (item != null) sent.add(item.id)
+        }
+        return true
     }
 
     override fun onMessage(webSocket: WebSocket, text: String) {
@@ -208,16 +271,18 @@ internal class RealtimeChannel(private val config: PlannerConfig) : WebSocketLis
     override fun close() = stop(PlannerError.CANCELLED)
 
     private fun stop(error: PlannerError) {
-        synchronized(this) {
+        val notify = synchronized(this) {
             if (stopped != null) return
             stopped = error
             current?.result?.complete(PlannerResult(error = error))
             screen = null
             speech = null
+            listeningLoss.also { listeningLoss = null }
         }
         writer.shutdownNow()
         // Closing TLS can write to the network. Stop has already released the caller.
         socket?.let { http.dispatcher.executorService.execute(it::cancel) }
+        notify?.invoke()
     }
 
     private inner class Exchange(
@@ -236,20 +301,25 @@ internal class RealtimeChannel(private val config: PlannerConfig) : WebSocketLis
             val messages = turn.messages(config.provider)
             val content = messages.getJSONObject(1).get("content")
             val body = if (content is JSONArray) content.getJSONObject(0).getString("text") else content as String
-            val image = if (content is JSONArray) turn.image else null
+            val image = if (content is JSONArray) turn.frame?.image else null
             val input = JSONArray()
             fun reference(item: Item) {
                 references.add(item.id)
                 input.put(JSONObject().put("type", "item_reference").put("id", item.id))
             }
             val payload = JSONObject(body)
-            if (frame != null && payload.has("screen") && frame.image == image) {
+            if (frame != null && payload.has("screen") && frame.picture?.image == image &&
+                (image == null || turn.screen?.canShareImage(frame.picture?.source) == true)) {
                 val snapshot = JSONObject().put("app", payload.get("app")).put("screen", payload.get("screen"))
                 if (frame.text == snapshot.toString()) {
                     reference(frame)
                     // The referenced observation already contains this exact list.
                     payload.remove("screen")
                     payload.remove("app")
+                } else if (image != null && turn.screen?.source?.visionSafe == true &&
+                    frame.text == turn.screen.liveContext()) {
+                    // Live rows omit editors. Keep every final row and reference only the matching live item.
+                    reference(frame)
                 }
             }
             if (turn.screen != null && partial != null && partial.text == turn.goal && !turn.progressed && !wantsEmailDraft(turn.goal)) {
@@ -274,6 +344,7 @@ internal class RealtimeChannel(private val config: PlannerConfig) : WebSocketLis
                     if (response.optJSONObject("metadata")?.opt("turn") != id) return
                     require(responseId == null)
                     responseId = (response.get("id") as String).also { require(it.isNotEmpty()) }
+                    PipTiming.mark("response_created")
                 }
                 "response.output_text.delta", "response.output_text.done" -> {
                     if (responseId == null || event.get("response_id") != responseId) return
@@ -295,7 +366,9 @@ internal class RealtimeChannel(private val config: PlannerConfig) : WebSocketLis
                     val response = event.getJSONObject("response")
                     if (responseId == null || response.get("id") != responseId) return
                     require(response.getJSONObject("metadata").get("turn") == id)
-                    result.complete(complete(response))
+                    val reply = complete(response)
+                    PipTiming.mark("response_complete")
+                    result.complete(reply)
                 }
             }
         }
@@ -321,7 +394,7 @@ internal class RealtimeChannel(private val config: PlannerConfig) : WebSocketLis
             require(itemId == null || ended && text.toString() == answer)
             val usage = response.optJSONObject("usage")?.usageCounts("input_tokens", "output_tokens")
             return try {
-                PlannerResult(action = parseAgentAction(answer), usage = usage)
+                parseAgentReply(answer, usage)
             } catch (_: Exception) {
                 PlannerResult(error = PlannerError.INVALID_REPLY)
             }

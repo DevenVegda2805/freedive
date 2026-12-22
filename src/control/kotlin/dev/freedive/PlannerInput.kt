@@ -87,6 +87,19 @@ private val searchRequest = Regex("""^(?:search|busca|buscar|cherche|trouve|such
 private fun normalizedGoal(text: String) =
     spaces.replace(Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase().trim(), " ")
 
+internal fun String.locationRequest(): String? {
+    val words = normalizedGoal(controlLiteral.replace(this, " "))
+    val question = locationQuestion.find(words) ?: translatedQuestion.find(words) ?: return null
+    return words.removeRange(question.range).trim()
+}
+
+internal fun String.indirectActionContext(): Boolean {
+    if (isBlank()) return false
+    val words = normalizedGoal(this)
+    return reported.containsMatchIn(words) || veto.containsMatchIn(words) ||
+        translatedVeto.containsMatchIn(words) || words.hasTimingCondition()
+}
+
 // Identify the user's requested operation locally. Only the choice of visible label is semantic.
 internal enum class DescribedControl(val action: String) {
     POINT("point"), TAP("tap");

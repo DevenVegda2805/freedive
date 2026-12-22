@@ -57,6 +57,8 @@
     <string name="step_recents">Show recent apps</string>
     <string name="step_up">Scroll up</string>
     <string name="step_down">Scroll down</string>
+    <string name="step_forward">Show next items</string>
+    <string name="step_backward">Show previous items</string>
     <string name="step_left">Scroll left</string>
     <string name="step_right">Scroll right</string>
     <item type="id" name="screen_panel" />

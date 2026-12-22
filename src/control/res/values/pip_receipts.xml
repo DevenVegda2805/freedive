@@ -1,0 +1,4 @@
+<resources>
+    <string name="pip_receipt_partial">“%1$s” appeared. I couldn’t verify all the saved fields.</string>
+    <string name="pip_control_update">Tapped “%1$s”. The control now says “%2$s”.</string>
+</resources>

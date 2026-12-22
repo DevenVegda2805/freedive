@@ -56,6 +56,25 @@ class QuickRunTest {
     private fun launch() = instrumentation.startActivitySync(Intent(context, MainActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
 
+    @Test fun phoneToolsTipNamesTheButtonInTheCurrentMode() {
+        val activity = launch()
+        try {
+            activity.awaitCommandFocus()
+            instrumentation.runOnMainSync {
+                val tip = activity.findViewById<TextView>(R.id.setup_type_tip) ?: return@runOnMainSync
+                val action = activity.findViewById<TextView>(R.id.preview)
+                val quick = activity.findViewById<CheckBox>(R.id.quick_run)
+                repeat(2) {
+                    assertTrue(tip.text.toString(), tip.text.contains(action.text))
+                    quick.performClick()
+                }
+                if (control) assertTrue(activity.getString(R.string.assistant_disclosure).contains("Pip"))
+            }
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
     @Test fun reopeningRespectsTheControlOptOutAndOtherAppsStartWithPreview() {
         val first = launch()
         try {
