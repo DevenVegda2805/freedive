@@ -24,6 +24,9 @@ android {
             dimension = "interaction"
             minSdk = 31
             applicationIdSuffix = ".control"
+            if (providers.gradleProperty("arm64Only").orNull == "true") {
+                ndk { abiFilters += "arm64-v8a" }
+            }
         }
     }
 

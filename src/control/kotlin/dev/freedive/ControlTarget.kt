@@ -166,7 +166,10 @@ internal fun ControlTarget.matchesAfterEntry(fresh: ControlTarget, focusedSearch
 
 private val protectedPackage = Regex(
     """(?:^|\.)(?:settings|systemui|permissioncontroller|packageinstaller|keyguard|""" +
-        """credentialmanager|securitycenter|devicepolicy|setupwizard|installer)(?:\.|$)""",
+        """credentialmanager|securitycenter|devicepolicy|setupwizard|installer|""" +
+        """1password|onepassword|bitwarden|keepass\w*|dashlane|lastpass|protonpass|authy|authenticator|aegis|""" +
+        """phonepe|paytm|paisa|gpay|bhim|upi|paypal|venmo|wallet|netbanking|banking|bank|""" +
+        """sbi|hdfc\w*|icici\w*|kotak\w*|kbank)(?:\.|$)|^com\.dreamplug\.androidapp$|^com\.axis\.mobile$""",
     RegexOption.IGNORE_CASE
 )
 

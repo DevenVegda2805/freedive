@@ -144,7 +144,9 @@ class ControlTreeTest {
 
     @Test fun excludeTheAssistantAndSystemSurfaces() {
         for (pkg in listOf("android", "dev.freedive.control", "com.android.settings", "com.android.systemui",
-            "com.google.android.permissioncontroller", "com.android.packageinstaller", "com.vendor.keyguard")) {
+            "com.google.android.permissioncontroller", "com.android.packageinstaller", "com.vendor.keyguard",
+            "com.x8bit.bitwarden", "com.onepassword.android", "com.phonepe.app", "net.one97.paytm",
+            "com.google.android.apps.nbu.paisa.user", "com.dreamplug.androidapp", "com.example.bank")) {
             assertFalse(pkg, controlApp(pkg, "dev.freedive.control"))
         }
         assertTrue(controlApp("example.notes", "dev.freedive.control"))

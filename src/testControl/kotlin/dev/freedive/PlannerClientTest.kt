@@ -34,7 +34,9 @@ class PlannerClientTest {
     @Test fun onlyAnExplicitLoopbackCanUsePlainHttp() {
         assertTrue(local.isValid)
         assertEquals("http://127.0.0.1:8080/v1/chat/completions", local.endpoint.toString())
-        assertFalse(PlannerConfig(local.baseUrl, local.model, "demo").isValid)
+        assertTrue(PlannerConfig(local.baseUrl, local.model, "demo").isValid)
+        assertFalse(PlannerConfig(local.baseUrl, local.model, "demo\r\nHeader: x").isValid)
+        assertFalse(PlannerConfig("http://192.168.1.10:8317/v1", local.model, "demo").isValid)
         val remote = PlannerConfig("https://example.org:8443/proxy/v1/", "tiny", "fake-credential")
         assertTrue(remote.isValid)
         assertFalse(remote.toString().contains(remote.token))

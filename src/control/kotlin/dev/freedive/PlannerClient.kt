@@ -88,7 +88,8 @@ internal class PlannerConfig(
             return null
         }
         val host = uri.host ?: return null
-        if (uri.scheme != "https" && !(uri.scheme == "http" && host == "127.0.0.1" && token.isEmpty())) return null
+        if (uri.scheme != "https" && !(uri.scheme == "http" && host == "127.0.0.1" &&
+                (token.isEmpty() || provider == ModelProvider.CUSTOM))) return null
         if (uri.port != -1 && uri.port !in 1..65535) return null
         val authority = if (uri.port == -1) host else "$host:${uri.port}"
         if (uri.rawAuthority != authority || uri.rawQuery != null || uri.rawFragment != null) return null
